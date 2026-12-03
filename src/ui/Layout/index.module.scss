@@ -90,7 +90,7 @@
   .logo-container {
     display: block;
     flex: none;
-    width: 52px;
+    width: 44px;
     height: 48px;
     padding: 3px 0;
     margin: 0 10px 42px;
@@ -241,4 +241,20 @@
   .lobbyBackdrop {
     inset: var(--header-height) 0 0;
   }
+}
+
+.accountButton {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.lobbyNav .accountButton :global(.ant-avatar) {
+  background-color: #324354;
+  color: white;
 }

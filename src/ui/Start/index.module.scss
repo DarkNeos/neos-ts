@@ -20,6 +20,22 @@
   inset: 0;
   overflow: hidden;
   pointer-events: none;
+  &::before {
+    content: "";
+    position: absolute;
+    inset: -10%;
+    z-index: 1;
+    pointer-events: none;
+    background: linear-gradient(
+      118deg,
+      transparent 38%,
+      #d5f8ff2e 47%,
+      transparent 56%
+    );
+    @media (prefers-reduced-motion: no-preference) {
+      animation: lightPass 18s ease-in-out infinite alternate;
+    }
+  }
   &::after {
     content: "";
     position: absolute;
@@ -117,8 +133,7 @@
   background: #e1e3dfeb;
   border: 1px solid #737a7d6b;
 }
-.enter,
-.loading {
+.enter {
   min-width: 160px;
   background: #171a1e;
   color: #fff;
@@ -146,8 +161,14 @@
     padding: 5px;
   }
 }
-.loading {
-  padding: 6px;
+.progress {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 12px;
+}
+.enter:disabled {
+  cursor: progress;
 }
 .clients {
   padding: 8px 13px;
@@ -217,8 +238,7 @@
     margin-top: clamp(20px, 5vh, 64px);
     max-width: 100%;
   }
-  .enter,
-  .loading {
+  .enter {
     min-width: 0;
   }
   .enter {
@@ -230,5 +250,14 @@
     ul {
       gap: 2px 6px;
     }
+  }
+}
+
+@keyframes lightPass {
+  from {
+    transform: translateX(-12%);
+  }
+  to {
+    transform: translateX(12%);
   }
 }

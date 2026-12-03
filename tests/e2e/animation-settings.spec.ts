@@ -16,7 +16,7 @@ test("animation checkbox defaults on for old settings, ignores system motion and
 
   const openAnimations = async () => {
     await page.goto("/");
-    await page.locator("nav .ant-dropdown-trigger").hover();
+    await page.getByRole("button", { name: "账号菜单" }).hover();
     await page.getByRole("menuitem", { name: /系统设置/ }).click();
     await page.getByRole("tab", { name: /^动画/ }).click();
   };

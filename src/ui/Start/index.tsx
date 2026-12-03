@@ -1,4 +1,4 @@
-import { ArrowRightOutlined } from "@ant-design/icons";
+import { ArrowRightOutlined, LoadingOutlined } from "@ant-design/icons";
 import { useTranslation } from "react-i18next";
 import { LoaderFunction, useNavigate } from "react-router-dom";
 import { useSnapshot } from "valtio";
@@ -7,7 +7,6 @@ import { getSSOSignInUrl } from "@/api";
 import { useConfig } from "@/config";
 import { AudioActionType, changeScene } from "@/infra/audio";
 import { accountStore, initStore } from "@/stores";
-import { Loading } from "@/ui/Shared";
 
 import styles from "./index.module.scss";
 
@@ -50,26 +49,27 @@ export const Component: React.FC = () => {
           <p>{t("Details")}</p>
         </div>
         <div className={styles.dock}>
-          {progress === 1 ? (
-            <button
-              type="button"
-              className={styles.enter}
-              onClick={() =>
-                user
-                  ? navigate("/match")
-                  : location.replace(
-                      getSSOSignInUrl(`${location.origin}/match/`),
-                    )
-              }
-            >
-              {user ? t("StartGame") : t("LoginToGame")}
+          <button
+            type="button"
+            className={styles.enter}
+            disabled={progress !== 1}
+            aria-busy={progress !== 1}
+            onClick={() =>
+              user
+                ? navigate("/match")
+                : location.replace(getSSOSignInUrl(`${location.origin}/match/`))
+            }
+          >
+            {user ? t("StartGame") : t("LoginToGame")}
+            {progress === 1 ? (
               <ArrowRightOutlined aria-hidden="true" />
-            </button>
-          ) : (
-            <div className={styles.loading} role="status">
-              <Loading progress={progress * 100} />
-            </div>
-          )}
+            ) : (
+              <span className={styles.progress}>
+                <LoadingOutlined aria-hidden="true" />
+                {Math.floor(progress * 100)}%
+              </span>
+            )}
+          </button>
           <div className={styles.clients}>
             <span>{t("CompatibleClients")}</span>
             <ul>

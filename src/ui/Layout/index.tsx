@@ -170,6 +170,7 @@ export const Component = () => {
           <span className={styles.spacer} />
           <span className={styles.profile}>
             <Dropdown
+              trigger={["hover", "click"]}
               arrow
               menu={{
                 items: [
@@ -256,9 +257,13 @@ export const Component = () => {
                 ].map((x, key) => ({ ...x, key })),
               }}
             >
-              <div>
+              <button
+                className={styles.accountButton}
+                type="button"
+                aria-label={i18n("AccountMenu")}
+              >
                 <NeosAvatar />
-              </div>
+              </button>
             </Dropdown>
           </span>
           {lobbyPage && (
@@ -295,7 +300,5 @@ export const Component = () => {
 
 const NeosAvatar = () => {
   const { user } = useSnapshot(accountStore);
-  return (
-    <Avatar size="small" src={user?.avatar_url} style={{ cursor: "pointer" }} />
-  );
+  return <Avatar size="small" src={user?.avatar_url} icon={<UserOutlined />} />;
 };
