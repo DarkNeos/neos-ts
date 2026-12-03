@@ -130,6 +130,9 @@ export const DeckDatabase: React.FC = () => {
   const { t: i18n } = useTranslation("BuildDeck");
   return (
     <div className={styles.container} ref={dropRef}>
+      <h2 className={styles.panelHeading}>
+        {showMdproDecks ? i18n("MDProOnlineDeck") : i18n("CardDatabase")}
+      </h2>
       <div className={`${styles.title} ${styles["database-title"]}`}>
         <Input
           data-testid="deck-search-input"

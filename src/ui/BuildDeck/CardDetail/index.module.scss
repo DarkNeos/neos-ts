@@ -1,9 +1,9 @@
-@use "/src/styles/utils.scss";
-
 .detail {
   z-index: 10;
   position: absolute;
-  left: -100%;
+  left: 0;
+  transform: translateX(-102%);
+  visibility: hidden;
   top: 0;
   width: 100%;
   height: 100%;
@@ -12,7 +12,8 @@
 }
 
 .detail.open {
-  left: 0;
+  visibility: visible;
+  transform: none;
 }
 
 .container {
@@ -26,12 +27,13 @@
     -1px 0 0 2px rgba(255, 255, 255, 0.15),
     0 0 30px 0 #ffffff54;
   backdrop-filter: blur(1.25rem);
-  @include utils.noise-bg;
+  background: #202a31;
   padding: 1rem;
   display: flex;
   flex-direction: column;
   position: relative;
-  border-radius: 0.5rem;
+  border-radius: 0;
+  border-top: 4px solid #a0dfeb;
 }
 
 .btn-close {
@@ -67,4 +69,15 @@
 
 .content {
   color: white;
+}
+
+@media (max-width: 767px) {
+  .detail {
+    position: fixed;
+    inset: calc(var(--header-height) + 8px) 8px 8px;
+    width: auto;
+    height: auto;
+    padding: 0;
+    z-index: 9;
+  }
 }

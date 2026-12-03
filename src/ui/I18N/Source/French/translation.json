@@ -1,5 +1,6 @@
 {
   "Header": {
+    "CompactNavigation": "Navigation compacte",
     "AccountMenu": "Menu du compte",
     "Navigation": "Menu de navigation",
     "HomePage": "Page d'accueil",
@@ -21,6 +22,7 @@
     "LoginToGame": "Se connecter au jeu"
   },
   "Match": {
+    "SelectedDeck": "Deck sélectionné",
     "LobbyTitle": "Salon de duel",
     "AppearanceTitle": "Apparence",
     "AppearanceDesc": "Choisissez les protège-cartes des Main Decks et des Extra Decks des deux joueurs.",
@@ -55,6 +57,8 @@
     "WIPDesc": "D'autres fonctionnalités à venir."
   },
   "BuildDeck": {
+    "StudioTitle": "Éditeur de deck",
+    "CurrentDeck": "Deck actuel",
     "Environment": "Format",
     "Banlist": "Liste de restrictions",
     "NoBanlist": "Aucune liste disponible",

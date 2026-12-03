@@ -32,7 +32,6 @@ import { deckDraftStore } from "@/stores/deckDraftStore";
 import { deckLibraryStore, localDeckId } from "@/stores/deckLibraryStore";
 import { disconnectSession } from "@/ui/Match/util";
 import {
-  Background,
   DeckCardMouseUpEvent,
   DeckZone,
   Loading,
@@ -170,66 +169,74 @@ export const Component: React.FC = () => {
 
   return (
     <DndProvider options={HTML5toTouch}>
-      <Background />
-      <div className={styles.layout} style={{ width: "100%" }}>
-        <div className={styles.sider}>
-          <DeckSelect
-            decks={snapDecks.decks as IDeck[]}
-            selected={snapSelectedDeck.deckName}
-            selectedId={entryId}
-            onSelect={(name) => void selectEntry(localDeckId(name))}
-            onSelectCloud={(id) => void selectEntry(id)}
-            onDeleteCloud={async (id) => {
-              if (deckDraftStore.state.saving)
-                throw new Error("请等待保存完成后再删除");
-              await deckLibraryStore.deleteCloud(id);
-            }}
-            onDelete={async (name) => {
-              if (deckDraftStore.state.saving)
-                throw new Error("请等待保存完成后再删除");
-              await deckStore.delete(name);
-              await deckDraftStore.sync();
-            }}
-            onDownload={(name) => {
-              const deck = deckStore.get(name);
-              if (deck) downloadDeckAsYDK(deck);
-            }}
-            onCopy={async (name) => {
-              const deck = deckStore.get(name);
-              if (deck) return await copyDeckToClipboard(deck);
-              else return false;
-            }}
-          />
-          <HigherCardDetail />
-        </div>
-        <div className={styles.content}>
-          {progress === 1 ? (
-            <>
-              <div className={styles.deck}>
-                <DeckEditor
-                  cloud={entryId.startsWith("cloud:")}
-                  saving={saving}
-                  loading={loading}
-                  saveError={saveError}
-                  onSaveLocal={saveLocalCopy}
-                  onClear={editDeckStore.clear}
-                  onReset={handleDeckEditorReset}
-                  onSave={handleDeckEditorSave}
-                  onShuffle={handleDeckEditorShuffle}
-                  onSort={handleDeckEditorSort}
-                />
+      <section className={styles.studio}>
+        <header className={styles.masthead}>
+          <h1>{i18n("StudioTitle")}</h1>
+          <div className={styles.draftSummary}>
+            <span>{i18n("CurrentDeck")}</span>
+            <strong>{snapSelectedDeck.deckName || "—"}</strong>
+          </div>
+        </header>
+        <div className={styles.layout}>
+          <div className={styles.sider}>
+            <DeckSelect
+              decks={snapDecks.decks as IDeck[]}
+              selected={snapSelectedDeck.deckName}
+              selectedId={entryId}
+              onSelect={(name) => void selectEntry(localDeckId(name))}
+              onSelectCloud={(id) => void selectEntry(id)}
+              onDeleteCloud={async (id) => {
+                if (deckDraftStore.state.saving)
+                  throw new Error("请等待保存完成后再删除");
+                await deckLibraryStore.deleteCloud(id);
+              }}
+              onDelete={async (name) => {
+                if (deckDraftStore.state.saving)
+                  throw new Error("请等待保存完成后再删除");
+                await deckStore.delete(name);
+                await deckDraftStore.sync();
+              }}
+              onDownload={(name) => {
+                const deck = deckStore.get(name);
+                if (deck) downloadDeckAsYDK(deck);
+              }}
+              onCopy={async (name) => {
+                const deck = deckStore.get(name);
+                if (deck) return await copyDeckToClipboard(deck);
+                else return false;
+              }}
+            />
+            <HigherCardDetail />
+          </div>
+          <div className={styles.content}>
+            {progress === 1 ? (
+              <>
+                <div className={styles.deck}>
+                  <DeckEditor
+                    cloud={entryId.startsWith("cloud:")}
+                    saving={saving}
+                    loading={loading}
+                    saveError={saveError}
+                    onSaveLocal={saveLocalCopy}
+                    onClear={editDeckStore.clear}
+                    onReset={handleDeckEditorReset}
+                    onSave={handleDeckEditorSave}
+                    onShuffle={handleDeckEditorShuffle}
+                    onSort={handleDeckEditorSort}
+                  />
+                </div>
+                <div className={styles.select}>
+                  <DeckDatabase />
+                </div>
+              </>
+            ) : (
+              <div className={styles.container}>
+                <Loading progress={progress * 100} />
               </div>
-              <div className={styles.select}>
-                <DeckDatabase />
-              </div>
-            </>
-          ) : (
-            <div className={styles.container}>
-              <Loading progress={progress * 100} />
-            </div>
-          )}
+            )}
+          </div>
         </div>
-      </div>
+      </section>
     </DndProvider>
   );
 };

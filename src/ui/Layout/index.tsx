@@ -1,19 +1,18 @@
 import {
-  AppstoreOutlined,
   DatabaseFilled,
   FullscreenOutlined,
-  HomeOutlined,
   LoginOutlined,
   LogoutOutlined,
+  MenuFoldOutlined,
   MenuOutlined,
+  MenuUnfoldOutlined,
   SettingFilled,
   TeamOutlined,
-  TrophyOutlined,
   UserOutlined,
 } from "@ant-design/icons";
 import { App, Avatar, Button, Dropdown } from "antd";
 import classNames from "classnames";
-import React, { useEffect } from "react";
+import React, { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   type LoaderFunction,
@@ -40,6 +39,7 @@ import { setCssProperties } from "../Duel/PlayMat/css";
 import { Setting } from "../Setting";
 import { ConnectionStatus } from "../Shared/ConnectionStatus";
 import styles from "./index.module.scss";
+import { RailGlyph } from "./RailGlyph";
 import { getLoginStatus, handleSSOLogin, initializeApp } from "./utils";
 
 const NeosConfig = useConfig();
@@ -72,6 +72,8 @@ const HeaderBtn: React.FC<
   );
 };
 
+let entranceShown = false;
+
 export const Component = () => {
   const { t: i18n } = useTranslation("Header");
 
@@ -90,28 +92,32 @@ export const Component = () => {
 
   const { pathname } = routerLocation;
   const navigate = useNavigate();
+  const [compact, setCompact] = useState(false);
+  const [accountOpen, setAccountOpen] = useState(false);
+  useEffect(() => setAccountOpen(false), [pathname]);
   const routes = [
     {
       to: "/",
       label: i18n("HomePage"),
-      icon: <HomeOutlined />,
+      icon: <RailGlyph route="/" />,
       disabled: false,
     },
     {
       to: "/match",
       label: i18n("Match"),
-      icon: <TrophyOutlined />,
+      icon: <RailGlyph route="/match" />,
       disabled: !logined,
     },
     {
       to: "/build",
       label: i18n("DeckBuilding"),
-      icon: <AppstoreOutlined />,
+      icon: <RailGlyph route="/build" />,
       disabled: !logined,
     },
   ];
   const lobbyPage =
-    pathname === "/" || pathname === "/match" || pathname.startsWith("/match/");
+    ["/", "/build", "/build/", "/match"].includes(pathname) ||
+    pathname.startsWith("/match/");
   useEffect(() => {
     // Mobile browsers otherwise lay out this responsive menu at a desktop viewport width.
     if (!lobbyPage) return;
@@ -121,6 +127,13 @@ export const Component = () => {
     document.head.append(viewport);
     return () => viewport.remove();
   }, [lobbyPage]);
+  const [entrance, setEntrance] = useState(() => !entranceShown);
+  useEffect(() => {
+    entranceShown = true;
+    if (!entrance) return;
+    const timeout = window.setTimeout(() => setEntrance(false), 1300);
+    return () => window.clearTimeout(timeout);
+  }, [entrance]);
   useAdaptiveViewportScale(
     pathname === "/duel" ? DUEL_VIEWPORT_SCALE : DEFAULT_VIEWPORT_SCALE,
   );
@@ -135,28 +148,111 @@ export const Component = () => {
     location.replace(getSSOSignOutUrl(callbackUrl));
   };
 
+  const showSettings = () =>
+    modal.info({
+      content: <Setting />,
+      centered: true,
+      maskClosable: true,
+      icon: null,
+      footer: null,
+    });
+  const toggleFullscreen = () =>
+    document.fullscreenElement
+      ? document.exitFullscreen()
+      : document.documentElement.requestFullscreen();
+  const accountItems = [
+    {
+      key: "profile",
+      icon: <UserOutlined />,
+      label: (
+        <a href={NeosConfig.profileUrl} target="_blank" rel="noreferrer">
+          {i18n("PersonalCenter")}
+        </a>
+      ),
+    },
+    {
+      key: "community",
+      icon: <TeamOutlined />,
+      label: (
+        <a href="https://ygobbs.com" target="_blank" rel="noreferrer">
+          {i18n("MyCardCommunity")}
+        </a>
+      ),
+    },
+    {
+      key: "database",
+      icon: <DatabaseFilled />,
+      label: (
+        <a
+          href="https://mycard.moe/ygopro/arena/#/"
+          target="_blank"
+          rel="noreferrer"
+        >
+          {i18n("DuelDatabase")}
+        </a>
+      ),
+    },
+    {
+      key: "settings",
+      icon: <SettingFilled />,
+      label: i18n("SystemSettings"),
+      onClick: showSettings,
+    },
+    {
+      key: "fullscreen",
+      icon: <FullscreenOutlined />,
+      label: i18n("Fullscreen"),
+      onClick: toggleFullscreen,
+    },
+    {
+      key: "session",
+      icon: logined ? <LogoutOutlined /> : <LoginOutlined />,
+      label: i18n(logined ? "LogOut" : "Login"),
+      danger: logined,
+      onClick: logined ? onLogout : onLogin,
+    },
+  ];
+
   return (
     <>
+      {lobbyPage && entrance && (
+        <div
+          className={styles.entrance}
+          aria-hidden="true"
+          data-testid="site-entrance"
+        >
+          <div className={styles.shutter}>
+            <img src={`${NeosConfig.assetsPath}/neos-emblem.svg`} alt="" />
+            <i />
+          </div>
+        </div>
+      )}
       {!pathnamesHideHeader.includes(pathname) && (
         <nav
-          className={classNames(styles.navbar, {
-            [styles.lobbyNav]: lobbyPage,
-          })}
+          className={styles.lobbyNav}
+          data-compact={compact}
+          onPointerLeave={() => setCompact(false)}
+          onBlur={(e) => {
+            if (!e.currentTarget.contains(e.relatedTarget)) setCompact(false);
+          }}
+          data-account-open={accountOpen}
         >
           <a
             href="https://github.com/DarkNeos/neos-ts"
-            title="repo"
-            className={styles["logo-container"]}
+            title="NEOS"
+            className={styles.brand}
           >
-            <img
-              className={styles.logo}
-              src={`${NeosConfig.assetsPath}/neos-logo.svg${
-                lobbyPage ? "#ink" : ""
-              }`}
-              alt="NEOS"
-            />
+            <picture>
+              <source
+                media="(max-width: 767px)"
+                srcSet={`${NeosConfig.assetsPath}/neos-logo.svg#ink`}
+              />
+              <img
+                src={`${NeosConfig.assetsPath}/neos-emblem.svg`}
+                alt="NEOS"
+              />
+            </picture>
           </a>
-
           <div className={styles.routes}>
             {routes.map(({ to, label, icon, disabled }) => (
               <HeaderBtn key={to} to={to} disabled={disabled}>
@@ -167,126 +263,80 @@ export const Component = () => {
               </HeaderBtn>
             ))}
           </div>
-          <span className={styles.spacer} />
-          <span className={styles.profile}>
+          <div className={styles.spacer} />
+          <div className={styles.utilities}>
             <Dropdown
               trigger={["hover", "click"]}
-              arrow
+              open={accountOpen}
+              onOpenChange={setAccountOpen}
+              overlayClassName={styles.menuPopup}
               menu={{
-                items: [
-                  {
-                    label: (
-                      <a href={NeosConfig.profileUrl} target="_blank">
-                        <>
-                          <UserOutlined style={{ fontSize: "16px" }} />{" "}
-                          <strong>{i18n("PersonalCenter")}</strong>
-                        </>
-                      </a>
-                    ),
-                  },
-                  {
-                    label: (
-                      <a href="https://ygobbs.com" target="_blank">
-                        <>
-                          <TeamOutlined style={{ fontSize: "16px" }} />{" "}
-                          <strong>{i18n("MyCardCommunity")}</strong>
-                        </>
-                      </a>
-                    ),
-                  },
-                  {
-                    label: (
-                      <a
-                        href="https://mycard.moe/ygopro/arena/#/"
-                        target="_blank"
-                      >
-                        <>
-                          <DatabaseFilled style={{ fontSize: "16px" }} />{" "}
-                          <strong>{i18n("DuelDatabase")}</strong>
-                        </>
-                      </a>
-                    ),
-                  },
-                  {
-                    label: (
-                      <>
-                        <SettingFilled />{" "}
-                        <strong>{i18n("SystemSettings")}</strong>
-                      </>
-                    ),
-                    onClick: () => {
-                      modal.info({
-                        content: (
-                          <>
-                            <Setting />
-                          </>
-                        ),
-                        centered: true,
-                        maskClosable: true,
-                        icon: null,
-                        footer: null,
-                      });
-                    },
-                  },
-                  {
-                    label: (
-                      <>
-                        <strong style={{ color: "#1890ff" }}>
-                          <FullscreenOutlined style={{ fontSize: "16px" }} />{" "}
-                          {i18n("Fullscreen")}
-                        </strong>
-                      </>
-                    ),
-                    onClick: () => document.documentElement.requestFullscreen(),
-                  },
-                  {
-                    label: logined ? (
-                      <>
-                        <LogoutOutlined style={{ fontSize: "16px" }} />{" "}
-                        <strong>{i18n("LogOut")}</strong>
-                      </>
-                    ) : (
-                      <>
-                        <LoginOutlined style={{ fontSize: "16px" }} />{" "}
-                        <strong>{i18n("Login")}</strong>
-                      </>
-                    ),
-                    onClick: logined ? onLogout : onLogin,
-                    danger: logined ? true : false,
-                  },
-                ].map((x, key) => ({ ...x, key })),
+                items: accountItems,
+                onClick: () => setAccountOpen(false),
               }}
             >
               <button
-                className={styles.accountButton}
                 type="button"
+                className={styles.utility}
                 aria-label={i18n("AccountMenu")}
+                aria-haspopup="menu"
+                aria-expanded={accountOpen}
               >
                 <NeosAvatar />
+                <span className={styles.routeName}>
+                  {user?.username || i18n("AccountMenu")}
+                </span>
               </button>
             </Dropdown>
-          </span>
-          {lobbyPage && (
-            <Dropdown
-              trigger={["click"]}
-              menu={{
-                items: routes.map(({ to, label, icon, disabled }) => ({
-                  key: to,
-                  label,
-                  icon,
-                  disabled,
-                })),
-                onClick: ({ key }) => navigate(key),
-              }}
+            <button
+              type="button"
+              className={styles.utility}
+              onClick={showSettings}
+              aria-label={i18n("SystemSettings")}
             >
-              <Button
-                type="text"
-                className={styles.mobileMenu}
-                aria-label={i18n("Navigation")}
-                icon={<MenuOutlined />}
-              />
-            </Dropdown>
-          )}
+              <SettingFilled />
+              <span className={styles.routeName}>{i18n("SystemSettings")}</span>
+            </button>
+            <button
+              type="button"
+              className={styles.utility}
+              onClick={toggleFullscreen}
+              aria-label={i18n("Fullscreen")}
+            >
+              <FullscreenOutlined />
+              <span className={styles.routeName}>{i18n("Fullscreen")}</span>
+            </button>
+          </div>
+          <button
+            className={styles.switcher}
+            type="button"
+            aria-pressed={compact}
+            aria-label={i18n("CompactNavigation")}
+            title={i18n("CompactNavigation")}
+            onClick={() => setCompact((v) => !v)}
+          >
+            {compact ? <MenuUnfoldOutlined /> : <MenuFoldOutlined />}
+          </button>
+          <Dropdown
+            trigger={["click"]}
+            overlayClassName={styles.menuPopup}
+            menu={{
+              items: routes.map(({ to, label, icon, disabled }) => ({
+                key: to,
+                label,
+                icon,
+                disabled,
+              })),
+              onClick: ({ key }) => navigate(key),
+            }}
+          >
+            <Button
+              type="text"
+              className={styles.mobileMenu}
+              aria-label={i18n("Navigation")}
+              icon={<MenuOutlined />}
+            />
+          </Dropdown>
         </nav>
       )}
       {lobbyPage && <div className={styles.lobbyBackdrop} aria-hidden="true" />}

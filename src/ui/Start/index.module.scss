@@ -50,16 +50,6 @@
   object-fit: cover;
   object-position: center;
 }
-.neos {
-  position: absolute;
-  width: 65%;
-  height: 99%;
-  bottom: 0;
-  left: -3%;
-  object-fit: contain;
-  object-position: center bottom;
-  filter: drop-shadow(-12px 15px 20px #1d528c6b);
-}
 .ring {
   position: absolute;
   width: min(53vw, 77vh);
@@ -202,14 +192,7 @@
     );
   }
   .sky {
-    object-position: 36% center;
-  }
-  .neos {
-    width: 116%;
-    height: 72%;
-    top: -2%;
-    left: -8%;
-    object-position: center;
+    object-position: 34% center;
   }
   .ring {
     left: 50%;

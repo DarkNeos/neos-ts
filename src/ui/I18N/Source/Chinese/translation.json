@@ -1,5 +1,6 @@
 {
   "Header": {
+    "CompactNavigation": "紧凑导航",
     "AccountMenu": "账号菜单",
     "Navigation": "导航菜单",
     "HomePage": "主页",
@@ -21,6 +22,7 @@
     "LoginToGame": "登录游戏"
   },
   "Match": {
+    "SelectedDeck": "当前出战卡组",
     "LobbyTitle": "决斗大厅",
     "AppearanceTitle": "外观",
     "AppearanceDesc": "为双方的主卡组和额外卡组选择卡套。",
@@ -57,6 +59,8 @@
     "PleaseSelectTheRoomToSpectate": "请选择观战的房间"
   },
   "BuildDeck": {
+    "StudioTitle": "卡组编辑",
+    "CurrentDeck": "当前卡组",
     "Banlist": "禁限表",
     "NoBanlist": "暂无禁限表",
     "SearchNameOnly": "仅搜索卡名",

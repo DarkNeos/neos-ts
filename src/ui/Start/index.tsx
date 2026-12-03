@@ -29,15 +29,10 @@ export const Component: React.FC = () => {
         <div className={styles.art} aria-hidden="true">
           <img
             className={styles.sky}
-            src={`${assetsPath}/duel-arena.webp`}
+            src={`${assetsPath}/neos-arrival.webp`}
             alt=""
           />
           <div className={styles.ring} />
-          <img
-            className={styles.neos}
-            src={`${assetsPath}/neos-main.webp`}
-            alt=""
-          />
         </div>
         <div className={styles.intro}>
           <img

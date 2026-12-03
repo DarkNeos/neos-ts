@@ -1,5 +1,6 @@
 {
   "Header": {
+    "CompactNavigation": "Navegación compacta",
     "AccountMenu": "Menú de cuenta",
     "Navigation": "Menú de navegación",
     "HomePage": " Página Principal",
@@ -21,6 +22,7 @@
     "LoginToGame": "Iniciar sesión en el juego"
   },
   "Match": {
+    "SelectedDeck": "Mazo seleccionado",
     "LobbyTitle": "Sala de duelos",
     "AppearanceTitle": "Apariencia",
     "AppearanceDesc": "Elige fundas para los Decks Principales y Extra Decks de ambos jugadores.",
@@ -55,6 +57,8 @@
     "WIPDesc": "Espere por otras funciones."
   },
   "BuildDeck": {
+    "StudioTitle": "Editor de mazos",
+    "CurrentDeck": "Mazo actual",
     "Environment": "Formato",
     "Banlist": "Lista de restricciones",
     "NoBanlist": "No hay listas disponibles",

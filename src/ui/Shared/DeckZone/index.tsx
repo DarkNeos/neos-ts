@@ -101,7 +101,7 @@ export const DeckZone: React.FC<{
             banlistHash={banlistHash}
           />
         ))}
-        <div className={styles["editing-zone-name"]}>
+        <div className={styles["editing-zone-name"]} data-deck-count>
           {`${type.toUpperCase()}: ${cards.length}`}
         </div>
       </div>

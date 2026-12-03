@@ -18,18 +18,19 @@ import { LoaderFunction, useNavigate } from "react-router-dom";
 import { useSnapshot } from "valtio";
 
 import {
+  getCardImgUrl,
   getCreateRoomPasswd,
   getJoinRoomPasswd,
   getPrivateRoomID,
   getUserU16Secret,
   match,
 } from "@/api";
-import { duelAssetUrl } from "@/api/duelAssets";
 import { useConfig } from "@/config";
 import { type AIBot, getAIPassword } from "@/config/aiBots";
 import { AudioActionType, changeScene } from "@/infra/audio";
 import { accountStore, resetUniverse, roomStore } from "@/stores";
 import { connectionStore } from "@/stores/connectionStore";
+import { deckLibraryStore } from "@/stores/deckLibraryStore";
 import { DeckLibraryPicker } from "@/ui/Shared/DeckLibraryPicker";
 import { SaveReplayButton } from "@/ui/Shared/SaveReplayButton";
 
@@ -60,6 +61,7 @@ export const loader: LoaderFunction = () => {
 export const Component: React.FC = () => {
   const { message, modal } = App.useApp();
   const user = accountStore.user;
+  const { selectedDeck } = useSnapshot(deckLibraryStore);
   const { joined } = useSnapshot(roomStore);
   const { phase: connectionPhase } = useSnapshot(connectionStore);
   useEffect(() => {
@@ -332,7 +334,7 @@ export const Component: React.FC = () => {
               icon={
                 athleticMatchLoading ? <LoadingOutlined /> : <TrophyOutlined />
               }
-              fieldCode={43940008}
+              art="duel-arena.webp"
               onClick={onCompetitiveMatch}
             />
             <Mode
@@ -341,7 +343,7 @@ export const Component: React.FC = () => {
               icon={
                 entertainMatchLoading ? <LoadingOutlined /> : <CoffeeOutlined />
               }
-              fieldCode={5833312}
+              art="duel-academy.webp"
               onClick={onEntertainMatch}
             />
           </div>
@@ -388,6 +390,45 @@ export const Component: React.FC = () => {
               onClick={() => setAppearanceOpen(true)}
             />
           </div>
+          {selectedDeck && (
+            <section
+              className={styles.deckShelf}
+              aria-label={i18n("SelectedDeck")}
+            >
+              <div className={styles.deckIdentity}>
+                <span>{i18n("SelectedDeck")}</span>
+                <h2>{selectedDeck.deckName}</h2>
+              </div>
+              <dl className={styles.counts}>
+                {(["main", "extra", "side"] as const).map((section) => (
+                  <div key={section}>
+                    <dt>{section.toUpperCase()}</dt>
+                    <dd>{selectedDeck[section].length}</dd>
+                  </div>
+                ))}
+              </dl>
+              <div className={styles.cards} aria-hidden="true">
+                {[...new Set([...selectedDeck.extra, ...selectedDeck.main])]
+                  .slice(0, 4)
+                  .map((code) => (
+                    <img
+                      key={code}
+                      src={getCardImgUrl(code)}
+                      loading="lazy"
+                      decoding="async"
+                      alt=""
+                      onError={(e) => {
+                        if (
+                          e.currentTarget.getAttribute("src") !==
+                          getCardImgUrl(0, true)
+                        )
+                          e.currentTarget.src = getCardImgUrl(0, true);
+                      }}
+                    />
+                  ))}
+              </div>
+            </section>
+          )}
         </div>
       </div>
       <Modal
@@ -449,22 +490,18 @@ interface ModeProps {
   icon: React.ReactNode;
   onClick: () => void;
   testId?: string;
-  fieldCode?: number;
+  art?: string;
 }
 
-const Mode = ({ title, desc, icon, onClick, testId, fieldCode }: ModeProps) => (
+const Mode = ({ title, desc, icon, onClick, testId, art }: ModeProps) => (
   <button
     type="button"
     className={styles.mode}
     data-testid={testId}
     onClick={onClick}
   >
-    {fieldCode && (
-      <img
-        className={styles.field}
-        src={duelAssetUrl(`fields/${fieldCode}.webp`)}
-        alt=""
-      />
+    {art && (
+      <img className={styles.field} src={`${assetsPath}/${art}`} alt="" />
     )}
     <span className={styles.icon} aria-hidden="true">
       {icon}

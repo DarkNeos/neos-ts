@@ -1,10 +1,8 @@
-@use "/src/styles/utils.scss";
+@use "../../styles/lobby";
 
 .layout {
-  position: fixed;
-  left: 0;
-  top: var(--header-height);
-  height: calc(100% - var(--header-height));
+  min-height: 0;
+  flex: 1;
   display: flex;
 }
 
@@ -12,7 +10,8 @@
   --sider-width: 18.75rem;
   width: var(--sider-width);
   flex: 0 0 var(--sider-width);
-  background: transparent !important;
+  background: #20282d;
+  overflow: hidden;
   position: relative;
 }
 
@@ -21,7 +20,7 @@
   display: flex;
   flex: 1;
   padding-bottom: 0;
-  padding-right: 1rem;
+  gap: 1px;
   .deck {
     width: 50%;
     min-width: 0;
@@ -50,8 +49,8 @@
 
 .container {
   width: -webkit-fill-available;
-  height: calc(100% - 1.25rem);
-  border: 1px solid rgba(255, 255, 255, 0.05);
+  height: 100%;
+  border: 0;
   display: flex;
   flex-direction: column;
   & > *:not(:last-of-type) {
@@ -70,8 +69,7 @@
     min-height: 100%;
     --card-grid: 10;
   }
-  background-color: hsla(0, 0%, 100%, 0.05);
-  backdrop-filter: blur(0.3rem);
+  background: #242c31;
 }
 
 .editorHeader {
@@ -171,15 +169,6 @@
   }
 }
 
-.deck .container {
-  border-radius: var(--border-radius) 0 0 var(--border-radius);
-}
-
-.select .container {
-  border-left: none;
-  border-radius: 0 var(--border-radius) var(--border-radius) 0;
-}
-
 .search-cards-container {
   height: 100%;
 }
@@ -188,7 +177,7 @@
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  padding-right: 1rem;
+  gap: 1px;
 
   > :first-child {
     flex: 1;
@@ -214,4 +203,178 @@
   padding: 0.125rem 0.375rem;
   font-family: var(--theme-font);
   user-select: none;
+}
+
+.studio {
+  @include lobby.page;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  padding: clamp(15px, 2.2vw, 38px);
+  font-family: system-ui, sans-serif;
+  color: #eff2ef;
+}
+.masthead {
+  position: relative;
+  flex: none;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 0 0 15px;
+  color: #171b1d;
+  border-bottom: 4px solid #161b1d;
+  margin-bottom: 12px;
+  &::after {
+    content: "";
+    width: 54px;
+    height: 5px;
+    background: repeating-linear-gradient(
+      120deg,
+      #14191a 0 3px,
+      transparent 3px 6px
+    );
+    position: absolute;
+    right: 0;
+    bottom: -4px;
+  }
+  h1 {
+    margin: 0;
+    font-size: clamp(28px, 3.3vw, 54px);
+    line-height: 1.08;
+    font-weight: 850;
+    letter-spacing: -0.055em;
+  }
+}
+.draftSummary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  max-width: 55%;
+  padding: 6px 14px;
+  background: #e1e5dc;
+  border-left: 4px solid #292f30;
+  span {
+    font-size: 12px;
+    color: #424c50;
+    flex: none;
+  }
+  strong {
+    font: 700 clamp(16px, 1.6vw, 24px) / 1.2 system-ui;
+    text-overflow: ellipsis;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+}
+.layout {
+  gap: 1px;
+  background: #697378;
+  border: 1px solid #263035;
+  overflow: hidden;
+  :global(.ant-btn),
+  :global(.ant-input-affix-wrapper),
+  :global(.ant-select-selector) {
+    border-radius: 2px;
+  }
+  :global(.ant-btn-primary) {
+    background: #dfe94e;
+    color: #171e22;
+    font-weight: 700;
+  }
+  :global(.ant-btn-primary:not(:disabled):hover) {
+    background: #f6ff88;
+    color: #13181c;
+  }
+}
+.sider {
+  --sider-width: clamp(175px, 16.5vw, 295px);
+}
+.content .deck {
+  width: 56%;
+}
+.panelHeading {
+  flex: none;
+  display: flex;
+  align-items: center;
+  min-height: 39px;
+  margin: 0;
+  padding: 8px 14px;
+  border-left: 4px solid #91dbea;
+  background: #172027;
+  color: #f4f6f4;
+  font:
+    750 15px/1.25 system-ui,
+    sans-serif;
+}
+.editorHeader {
+  border-top: 4px solid #e8f048;
+  padding: 9px 12px;
+  background: #19232b;
+}
+.saveStatus {
+  color: #becbc9;
+}
+.deck-zone {
+  background-color: #253039;
+  background-image: linear-gradient(#a9c4cf0b 1px, transparent 1px),
+    linear-gradient(90deg, #a9c4cf0b 1px, transparent 1px);
+  background-size: 22px 22px;
+  [data-deck-zone] {
+    border-bottom: 1px solid #899a9f66;
+    padding-bottom: 22px;
+  }
+  [data-deck-count] {
+    color: #c3d1ce;
+    background: #151f25;
+  }
+}
+.select-btns {
+  background: #1b252b;
+}
+@media (max-width: 767px) {
+  .studio {
+    display: block;
+    padding: 14px 10px 26px;
+    font-size: 14px;
+  }
+  .masthead {
+    padding: 4px 0 12px;
+  }
+  .draftSummary {
+    gap: 6px;
+    padding: 6px;
+    flex-wrap: wrap;
+  }
+  .layout,
+  .content {
+    display: flex;
+    flex-direction: column;
+    overflow: visible;
+    background: none;
+    border: 0;
+    gap: 12px;
+  }
+  .sider {
+    width: 100%;
+    flex: none;
+    height: clamp(195px, 32vh, 280px);
+  }
+  .content .deck,
+  .content .select {
+    width: 100%;
+    flex: none;
+  }
+  .deck {
+    height: max(560px, 78vh);
+  }
+  .select {
+    height: max(480px, 70vh);
+  }
+  .container .deck-zone {
+    --card-grid: 8;
+  }
+  .container :global(.ant-btn) {
+    min-height: 28px;
+  }
 }

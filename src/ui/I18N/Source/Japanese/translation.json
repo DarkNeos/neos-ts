@@ -1,5 +1,6 @@
 {
   "Header": {
+    "CompactNavigation": "コンパクトナビ",
     "AccountMenu": "アカウントメニュー",
     "Navigation": "ナビゲーションメニュー",
     "HomePage": "ホームページ",
@@ -21,6 +22,7 @@
     "LoginToGame": "ゲームにログインする"
   },
   "Match": {
+    "SelectedDeck": "選択中のデッキ",
     "LobbyTitle": "デュエルロビー",
     "AppearanceTitle": "外観",
     "AppearanceDesc": "両プレイヤーのメインデッキとエクストラデッキのスリーブを選択します。",
@@ -55,6 +57,8 @@
     "WIPDesc": "他の機能をお楽しみに。"
   },
   "BuildDeck": {
+    "StudioTitle": "デッキ編集",
+    "CurrentDeck": "編集中のデッキ",
     "Banlist": "禁止・制限リスト",
     "NoBanlist": "リストなし",
     "SearchNameOnly": "カード名のみ検索",

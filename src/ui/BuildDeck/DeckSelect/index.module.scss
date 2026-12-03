@@ -38,7 +38,8 @@
       opacity: 0;
     }
     .selected {
-      background-color: rgba(255, 255, 255, 0.2);
+      background: #34464c;
+      border-left: 3px solid #dce843;
     }
     .btns {
       position: relative;
@@ -69,7 +70,10 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0.5rem 0.8rem;
+  padding: 9px 12px;
+  border-left: 4px solid #dfe64b;
+  background: #151e23;
+  font: 750 15px/1.2 system-ui;
   flex-shrink: 0;
 }
 

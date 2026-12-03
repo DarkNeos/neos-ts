@@ -70,6 +70,9 @@ test("sign-in returns to the lobby and both home actions work after reload", asy
     .click();
   await expect(page.getByTestId("match-deck-select")).toContainText("Hero");
   await expect(page.locator(".ant-select-dropdown:visible")).toHaveCount(0);
+  const deckPreview = page.getByRole("region", { name: "当前出战卡组" });
+  await expect(deckPreview.getByRole("heading")).toHaveText("Hero");
+  await expect(deckPreview.locator("dd")).toHaveCount(3);
   const replay = page.getByTestId("match-mode-replay");
   await replay.press("Enter");
   await expect(page.getByRole("dialog", { name: "选择回放" })).toBeVisible();
@@ -101,17 +104,35 @@ test("shows the full French deck label on hover and keyboard focus", async ({
   const rail = page.getByRole("navigation");
   const label = rail.getByText("Construction de Deck", { exact: true });
   const rightInset = () =>
-    label.evaluate(
-      (element) =>
+    label.evaluate((element) => {
+      const text = document.createRange();
+      text.selectNodeContents(element);
+      return (
         element.closest("nav")!.getBoundingClientRect().right -
-        element.getBoundingClientRect().right,
-    );
+        text.getBoundingClientRect().right
+      );
+    });
   await rail.hover();
+  await expect(label).toHaveCSS("opacity", "1");
   await expect.poll(rightInset).toBeGreaterThan(0);
   await page.mouse.move(600, 300);
-  await expect.poll(rightInset).toBeLessThan(0);
+  await expect(label).toHaveCSS("opacity", "0");
   await page.keyboard.press("Tab");
   await expect(rail.getByRole("link", { name: "NEOS" })).toBeFocused();
+  await expect(label).toHaveCSS("opacity", "1");
+  await expect.poll(rightInset).toBeGreaterThan(0);
+  await rail.getByRole("link", { name: "Page d'accueil" }).click();
+  await page.mouse.move(620, 280);
+  await expect(label).toHaveCSS("opacity", "0");
+  await rail.hover();
+  const compact = rail.getByRole("button", { name: "Navigation compacte" });
+  await compact.click();
+  await expect(compact).toHaveAttribute("aria-pressed", "true");
+  await expect(label).toHaveCSS("opacity", "0");
+  await page.mouse.move(620, 280);
+  await rail.hover();
+  await expect(compact).toHaveAttribute("aria-pressed", "false");
+  await expect(label).toHaveCSS("opacity", "1");
   await expect.poll(rightInset).toBeGreaterThan(0);
 });
 
