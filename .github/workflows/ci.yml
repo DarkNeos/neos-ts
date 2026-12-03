@@ -62,4 +62,4 @@ jobs:
           AWS_DEFAULT_REGION: us-east-1
         run: |
           test -s dist/index.html
-          aws s3 sync dist/ s3://mycard/neos --delete --endpoint-url https://minio.mycard.moe:9000
+          aws s3 sync dist/ s3://mycard/neos --delete --endpoint-url https://minio.moenext.com:9000

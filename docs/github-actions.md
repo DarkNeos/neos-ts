@@ -10,7 +10,7 @@ Download `dist` from the workflow run's **Artifacts** section. Its root contains
 
 ## MinIO deployment
 
-The deploy job requires a successful build and a push to `refs/heads/main`. It downloads the artifact from its own run into `dist/`. It checks for the site entry point before syncing the directory to `s3://mycard/neos` at `https://minio.mycard.moe:9000`. The sync removes destination objects absent from this build. Runs for `main` are serialized to keep two syncs from writing at the same time.
+The deploy job requires a successful build and a push to `refs/heads/main`. It downloads the artifact from its own run into `dist/`. It checks for the site entry point before syncing the directory to `s3://mycard/neos` at `https://minio.moenext.com:9000`. The former `minio.mycard.moe` hostname redirects bucket requests to this endpoint. The CLI signs requests for the destination host. The sync removes destination objects absent from this build. Runs for `main` are serialized to keep two syncs from writing at the same time.
 
 Configure the existing MinIO deployment credentials as Actions secrets named `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`. Only the sync step receives these values. Removing the root GitLab pipeline retires its deployment job when the migration reaches the GitLab mirror.
 
