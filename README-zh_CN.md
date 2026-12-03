@@ -68,7 +68,7 @@ npm run dev
 * 在[Cloudflare](https://www.cloudflare.com/)部署的站点：https://www.neos.moe
 
 ## 🤝贡献
-在[gitlab仓库](https://code.mycard.moe/mycard/Neos)中创建`Merge Request`来进行代码贡献。
+请在 [GitHub](https://github.com/DarkNeos/neos-ts/pulls) 上向 `main` 分支提交 PR。
 
 ## 🔗Community
 Neos目前在[萌卡社区](https://mycard.moe/)部署， 欢迎加入[QQ群](https://github.com/DarkNeos/ygopro-doc/blob/main/assets/ygo_qq.png)和我们一起交流。

@@ -68,7 +68,7 @@ Run `npm run fields:update` to adopt the latest artwork, then validate and commi
 * https://www.neos.moe by [Cloudflare](https://www.cloudflare.com/)
 
 ## 🤝Contributing
-Create merge requests in [gitlab repo](https://code.mycard.moe/mycard/Neos).
+Open a pull request against `main` on [GitHub](https://github.com/DarkNeos/neos-ts/pulls).
 
 ## 🔗Community
 Neos is developed in [mycard](https://mycard.moe/) community, join the [QQ Chat](https://github.com/DarkNeos/ygopro-doc/blob/main/assets/ygo_qq.png), where you can ask questions and make discussions.
