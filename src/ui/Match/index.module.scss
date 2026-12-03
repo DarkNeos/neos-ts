@@ -31,7 +31,11 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 10px;
-  color: #d5e7ff;
+  padding: 8px 12px;
+  border: 1px solid #3b5978;
+  border-inline-start: 3px solid #73ddff;
+  background: #10223b;
+  color: #e4f2ff;
   font-size: 14px;
 }
 

@@ -67,6 +67,7 @@
   z-index: -1;
   overflow: hidden;
   background: radial-gradient(ellipse at 60% 59%, #3770a6, transparent 67%);
+  mask-image: linear-gradient(90deg, transparent, black 16%);
 
   &::after {
     content: "";
@@ -178,6 +179,7 @@
   }
   .art {
     position: relative;
+    mask-image: none;
     inset: auto;
     height: clamp(215px, 35svh, 330px);
     &::after {

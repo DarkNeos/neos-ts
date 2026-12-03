@@ -15,14 +15,14 @@
     transition: 0.2s;
     border-radius: 20px;
     .logo {
-      width: 60px;
+      width: 82px;
       transform: translateY(1px);
       transition: 0.2s;
     }
     &:hover {
-      background-color: hsl(0, 0%, 100%, 0.9);
+      background-color: #193451;
       .logo {
-        filter: invert(1);
+        filter: brightness(1.15);
       }
     }
   }
@@ -81,7 +81,7 @@
     --header-height: 50px;
   }
   .lobbyNav {
-    gap: 12px;
+    gap: 10px;
     .link {
       font-size: 13px;
     }

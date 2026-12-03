@@ -84,6 +84,17 @@ export const Component = () => {
   }, [user]);
 
   const { pathname } = routerLocation;
+  const lobbyPage =
+    pathname === "/" || pathname === "/match" || pathname.startsWith("/match/");
+  useEffect(() => {
+    // Mobile browsers otherwise lay out this responsive menu at a desktop viewport width.
+    if (!lobbyPage) return;
+    const viewport = document.createElement("meta");
+    viewport.name = "viewport";
+    viewport.content = "width=device-width, initial-scale=1";
+    document.head.append(viewport);
+    return () => viewport.remove();
+  }, [lobbyPage]);
   useAdaptiveViewportScale(
     pathname === "/duel" ? DUEL_VIEWPORT_SCALE : DEFAULT_VIEWPORT_SCALE,
   );
@@ -103,10 +114,7 @@ export const Component = () => {
       {!pathnamesHideHeader.includes(pathname) && (
         <nav
           className={classNames(styles.navbar, {
-            [styles.lobbyNav]:
-              pathname === "/" ||
-              pathname === "/match" ||
-              pathname.startsWith("/match/"),
+            [styles.lobbyNav]: lobbyPage,
           })}
         >
           <a

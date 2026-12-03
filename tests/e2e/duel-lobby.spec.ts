@@ -53,11 +53,12 @@ test("sign-in returns to the lobby and both home actions work after reload", asy
     );
     await route.fulfill({ status: 302, headers: { location: callback.href } });
   });
-  await page.goto("/");
+  await page.goto("/", { waitUntil: "domcontentloaded" });
   await page.getByRole("button", { name: "登录游戏" }).click();
   await expect(page.getByRole("heading", { name: "决斗大厅" })).toBeVisible();
   await page.getByRole("link", { name: "主页" }).click();
-  await page.reload();
+  await expect(page.getByRole("button", { name: "开始游戏" })).toBeVisible();
+  await page.reload({ waitUntil: "domcontentloaded" });
   await page.getByRole("button", { name: "开始游戏" }).click();
   await expect(page).toHaveURL(/\/match$/);
   await expect(page.getByRole("button", { name: /MC竞技匹配/ })).toBeVisible();
@@ -72,7 +73,44 @@ test("sign-in returns to the lobby and both home actions work after reload", asy
   await replay.focus();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("dialog", { name: "选择回放" })).toBeVisible();
-  await page.keyboard.press("Escape");
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Close" })
+    .press("Escape");
   await expect(page.getByRole("dialog")).toBeHidden();
   await expect(replay).toBeFocused();
+});
+
+test.describe("phone layout", () => {
+  test.use({
+    viewport: { width: 390, height: 844 },
+    isMobile: true,
+    hasTouch: true,
+  });
+
+  test("keeps long mode labels and the deck controls inside the viewport", async ({
+    page,
+  }) => {
+    await page.addInitScript(() => localStorage.setItem("language", "fr"));
+    await page.goto("/match/", { waitUntil: "domcontentloaded" });
+    const replay = page.getByTestId("match-mode-replay");
+    await expect(replay).toBeVisible();
+    await expect.poll(() => page.evaluate(() => window.innerWidth)).toBe(390);
+    for (const control of [
+      page.getByRole("navigation"),
+      page.getByTestId("match-deck-select"),
+      replay,
+    ]) {
+      const box = await control.boundingBox();
+      expect(box!.x).toBeGreaterThanOrEqual(0);
+      expect(box!.x + box!.width).toBeLessThanOrEqual(390);
+    }
+    await replay.click();
+    await expect(page.getByRole("dialog")).toBeVisible();
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: "Close" })
+      .click();
+    await expect(page.getByRole("dialog")).toBeHidden();
+  });
 });

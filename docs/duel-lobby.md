@@ -4,7 +4,9 @@ The home page introduces the Yu-Gi-Oh! client and takes the player to MyCard sig
 
 ## Presentation
 
-The two routes share a midnight-blue field grid, electric-blue focus outlines and a navigation bar. Home pairs the existing NEOS wordmark and Elemental HERO Neos illustration with a single account-dependent action. A framed star field and summoning rings anchor the illustration. The lobby puts deck selection and editing beside its heading. Competitive and casual matchmaking each get a large illustrated button. Six smaller buttons retain the room, spectator, solo, replay and appearance tools. A saved duel still exposes the previous replay download. The inactive development placeholder can be removed.
+The two routes share a midnight-blue field grid, electric-blue focus outlines and a navigation bar. Home pairs a new NEOS wordmark and the existing Elemental HERO Neos illustration with a single account-dependent action. A framed star field and summoning rings anchor the illustration. The lobby puts deck selection and editing beside its heading. Competitive and casual matchmaking each get a large illustrated button. Six smaller buttons retain the room, spectator, solo, replay and appearance tools. A saved duel still exposes the previous replay download. The inactive development placeholder can be removed.
+
+The shared vector logo combines a fan of card frames, a faceted eye and a slanted four-letter wordmark. It keeps the existing asset URL, scales from the navigation link to the home hero, and has a dark outline for the README on light backgrounds.
 
 The page owns scrolling. Text wraps, the columns collapse on smaller screens, and portrait layouts use the device width. Decorative art is excluded from accessible names. All actions use native controls with visible keyboard focus. Text uses the existing translation namespaces.
 
