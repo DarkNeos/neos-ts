@@ -11,7 +11,7 @@ permissions:
 
 concurrency:
   group: neos-ci-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: true
 
 jobs:
   build:
@@ -43,23 +43,3 @@ jobs:
           path: dist/
           include-hidden-files: true
           if-no-files-found: error
-
-  deploy:
-    name: Deploy to MinIO
-    needs: build
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
-    steps:
-      - name: Download production site
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: dist
-          path: dist/
-      - name: Sync production site
-        env:
-          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
-          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
-          AWS_DEFAULT_REGION: us-east-1
-        run: |
-          test -s dist/index.html
-          aws s3 sync dist/ s3://mycard/neos --delete --endpoint-url https://minio.moenext.com:9000
