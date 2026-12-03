@@ -243,15 +243,15 @@ test("a cloud deck is directly selectable in match and room and sends its exact 
     "true",
   );
   await page.goto("/match");
-  await expect(page.getByTestId("match-deck-select")).toContainText("同名卡组");
-  await page.getByTestId("match-deck-select").click();
+  const matchSelect = page.getByTestId("match-deck-select");
+  await expect(matchSelect).toContainText("同名卡组");
+  await matchSelect.click();
+  await matchSelect.getByRole("combobox").fill("备用");
   await expect(
-    page.getByTestId("match-deck-select").getByRole("combobox"),
-  ).toHaveJSProperty("readOnly", true);
+    page.locator('.ant-select-item-option[title="同名卡组"]'),
+  ).toHaveCount(0);
   await page.getByTitle("云端备用卡组", { exact: true }).click();
-  await expect(page.getByTestId("match-deck-select")).toContainText(
-    "云端备用卡组",
-  );
+  await expect(matchSelect).toContainText("云端备用卡组");
   await page.evaluate(async () => {
     const { initUIContainer } = await import("/src/container/compat.ts");
     const { roomStore, ygopro } = {
@@ -278,9 +278,8 @@ test("a cloud deck is directly selectable in match and room and sends its exact 
     history.pushState({}, "", "/waitroom");
     dispatchEvent(new PopStateEvent("popstate"));
   });
-  await expect(page.getByTestId("waitroom-deck-select")).toContainText(
-    "云端备用卡组",
-  );
+  const roomSelect = page.getByTestId("waitroom-deck-select");
+  await expect(roomSelect).toContainText("云端备用卡组");
   await expect
     .poll(() => page.evaluate(() => window.__cloudDeckPackets.length))
     .toBeGreaterThan(0);
@@ -314,10 +313,8 @@ test("a cloud deck is directly selectable in match and room and sends its exact 
     window.__cloudDeckPackets = [];
   });
   state.decks[1].deckYdk = "#main\n1000002\n1000002\n1000001\n#extra\n!side\n";
-  await page.getByTestId("waitroom-deck-select").click();
-  await expect(
-    page.getByTestId("waitroom-deck-select").getByRole("combobox"),
-  ).toHaveJSProperty("readOnly", true);
+  await roomSelect.click();
+  await roomSelect.getByRole("combobox").fill("备用");
   await page.getByRole("button", { name: "刷新云卡组", exact: true }).click();
   await expect
     .poll(() =>

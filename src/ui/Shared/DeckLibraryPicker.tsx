@@ -26,7 +26,8 @@ export const DeckLibraryPicker = ({
     <Select
       title={title}
       data-testid={testId}
-      showSearch={false}
+      showSearch
+      optionFilterProp="label"
       style={style}
       value={snap.selectedEntry?.id ?? (snap.selectedId || undefined)}
       disabled={disabled}
