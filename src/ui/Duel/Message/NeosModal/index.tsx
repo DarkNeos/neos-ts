@@ -1,7 +1,9 @@
 import { MinusOutlined, UpOutlined } from "@ant-design/icons";
-import { Modal, type ModalProps } from "antd";
+import type { ModalProps } from "antd";
 import classNames from "classnames";
 import { useEffect, useRef, useState } from "react";
+
+import { LobbyDialog } from "@/ui/Shared/LobbyDialog";
 
 import { cancelOnRightClick } from "../../cancelOnRightClick";
 import styles from "./index.module.scss";
@@ -56,7 +58,7 @@ export const NeosModal: React.FC<
   }, []);
 
   return (
-    <Modal
+    <LobbyDialog
       centered
       // 选卡时打开的详情抽屉不应挡住后续点选。
       zIndex={movable ? 1100 : undefined}

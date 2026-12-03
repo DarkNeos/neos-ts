@@ -1708,7 +1708,7 @@ test("translucent selection can move within the viewport and still submit after 
   const alpha = await surface
     .locator(".ant-modal-content")
     .evaluate((node) => getComputedStyle(node).backgroundColor);
-  expect(alpha).toBe("rgba(30, 35, 48, 0.72)");
+  expect(alpha).toBe("rgba(246, 248, 242, 0.86)");
   const grip = (await handle.boundingBox())!;
   await page.mouse.move(grip.x + 20, grip.y + 10);
   await page.mouse.down();
@@ -1791,7 +1791,7 @@ test("effect confirmation is translucent and movable with quoted card names", as
     }
     await expect(surface.locator(".ant-modal-content")).toHaveCSS(
       "background-color",
-      "rgba(30, 35, 48, 0.72)",
+      "rgba(246, 248, 242, 0.86)",
     );
     await expect(
       handle.locator('xpath=ancestor::*[@role="dialog"]'),
@@ -1894,7 +1894,7 @@ test("all remaining effect dialogs are translucent, movable and keep their respo
     ).not.toHaveClass(/zoom/);
     await expect(surface.locator(".ant-modal-content")).toHaveCSS(
       "background-color",
-      "rgba(30, 35, 48, 0.72)",
+      "rgba(246, 248, 242, 0.86)",
     );
     const before = (await surface.boundingBox())!;
     await handle.focus();

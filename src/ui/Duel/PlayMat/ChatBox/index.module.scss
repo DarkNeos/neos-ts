@@ -2,10 +2,9 @@
   position: relative;
   height: 60% !important;
   width: 60% !important;
-  background-color: #0d0d0d8f !important;
   left: 20%;
   bottom: -30%;
-  border-radius: 6px;
+  border-radius: 2px;
 
   :global(.ant-drawer-header) {
     padding: 8px 4px;
@@ -34,14 +33,16 @@
 .dialogs {
   display: flex;
   flex-direction: column;
-  position: absolute;
+  flex: 1;
+  min-height: 0;
   padding: 8px 0;
   width: 100%;
   gap: 2px;
 
   .item {
     vertical-align: baseline;
-    .name, .content {
+    .name,
+    .content {
       display: inline-block;
     }
     .name {
@@ -50,7 +51,7 @@
     }
     .content {
       font-size: 14px;
-      color: green;
+      color: #273f40;
       margin-top: 2px;
     }
   }

@@ -8,7 +8,7 @@
   max-height: 100%;
   overflow: hidden;
   width: 100%;
-  background-color: #010514;
+  background-color: #16272c;
   z-index: -1;
   display: flex;
   justify-content: center;
@@ -19,14 +19,14 @@
   transform: translateY(50%);
   width: 60vw;
   height: 100vh;
-  background: radial-gradient(#00814f, #1c0161);
+  background: radial-gradient(#527772, #26363a);
   background-size: contain;
   background-repeat: repeat;
   filter: blur(502px);
   transition: 0.5s;
 }
 .opponent .inner {
-  background: radial-gradient(#810000, #54005f98);
+  background: radial-gradient(#68554a, #293940);
   transform: translateY(-50%);
   filter: blur(602px);
   opacity: 0.8;

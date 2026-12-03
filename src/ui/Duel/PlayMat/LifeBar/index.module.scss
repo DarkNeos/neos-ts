@@ -10,7 +10,7 @@
   left: max(12px, env(safe-area-inset-left));
   pointer-events: none;
   z-index: 100;
-  --bg-color: #323232;
+  --bg-color: #1b2b32;
   width: clamp(136px, 14vw, 200px);
 }
 
@@ -22,7 +22,11 @@
   background-color: var(--bg-color);
   font-family: var(--theme-font);
   padding: 10px 12px;
-  border-radius: 8px;
+  border-radius: 2px;
+  border-inline-start: 4px solid #8b9b98;
+  &:global(.life-bar-activated) {
+    border-color: #dfea53;
+  }
   // text-align: left;
   display: flex;
   flex-direction: column;
@@ -71,7 +75,7 @@
 
 .timer-container[data-active="true"] {
   .timer-track > div {
-    background: #59c9ef;
+    background: #dfea53;
   }
 }
 
@@ -96,5 +100,11 @@
       grid-row: 2;
       max-height: 3rem;
     }
+  }
+}
+
+@media (max-width: 600px) and (orientation: portrait) {
+  .container {
+    bottom: calc(100dvh - var(--duel-toolbar-top, 100dvh));
   }
 }

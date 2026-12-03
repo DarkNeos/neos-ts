@@ -1,4 +1,4 @@
-import { App, Button, Modal, Space, Tag } from "antd";
+import { App, Button, Space, Tag } from "antd";
 import { proxy, useSnapshot } from "valtio";
 
 import { deckStore, replayStore } from "@/stores";
@@ -12,16 +12,12 @@ export const openReplayDecks = () => {
   state.open = true;
 };
 
-export const ReplayDecks = ({
-  rightClickCancelable = false,
-  lobby = false,
-}) => {
+export const ReplayDecks = ({ rightClickCancelable = false }) => {
   const { open } = useSnapshot(state);
   const { decks, deckError } = useSnapshot(replayStore);
   const { message } = App.useApp();
-  const Dialog = lobby ? LobbyDialog : Modal;
   return (
-    <Dialog
+    <LobbyDialog
       title="提取录像卡组"
       open={open}
       onCancel={() => {
@@ -101,6 +97,6 @@ export const ReplayDecks = ({
           </Space>
         </div>
       ))}
-    </Dialog>
+    </LobbyDialog>
   );
 };

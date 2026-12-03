@@ -5,9 +5,13 @@
   .result {
     font-size: 1.875rem;
     font-family: var(--theme-font);
-    color: var(--text-color);
+    font-weight: 800;
+    color: #246054;
   }
 
+  &[data-duel-result="defeated"] .result {
+    color: #983b39;
+  }
   .reason {
     font-size: 1.25rem;
     font-family: var(--theme-font);

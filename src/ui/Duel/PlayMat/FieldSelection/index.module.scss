@@ -12,9 +12,12 @@
   max-width: 85vw;
   width: max-content;
   padding: 10px 16px;
-  border: 1px solid #6088a3;
-  background: #122131ed;
-  color: white;
-  border-radius: 8px;
-  > span:first-child { max-width: 45vw; }
+  border: 1px solid #a5b4ae;
+  background: #f6f8f2;
+  color: #1b2b32;
+  box-shadow: inset 4px 0 #dfea53;
+  border-radius: 2px;
+  > span:first-child {
+    max-width: 45vw;
+  }
 }

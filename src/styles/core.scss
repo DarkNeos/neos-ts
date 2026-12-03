@@ -35,7 +35,7 @@ html {
 }
 
 body {
-  color-scheme: dark;
+  color-scheme: light;
   color: rgba(255, 255, 255, 0.87);
   background: #0f131e;
   display: block;
@@ -130,13 +130,18 @@ html[data-neos-animation="disabled"] {
   }
 
   .ant-drawer-content {
-    background: rgba(30, 35, 48, 0.72);
+    background: rgba(246, 248, 242, 0.94);
     border: 1px solid rgba(255, 255, 255, 0.16);
     box-shadow: 0 12px 40px rgba(0, 0, 0, 0.3);
   }
 
   .ant-drawer-header {
-    background: transparent;
+    background: #1b2b32;
+    border-bottom: 3px solid #dfea53;
+    .ant-drawer-title,
+    .ant-drawer-close {
+      color: #f6f8f2;
+    }
   }
 }
 

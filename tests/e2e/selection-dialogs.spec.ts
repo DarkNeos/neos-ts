@@ -874,7 +874,7 @@ test("counter allocation keeps untouched cards at zero and resets on reopening",
   ]);
 });
 
-test("incremental selection retains blue frames across requests and sends only the clicked card", async ({
+test("incremental selection retains highlighted frames across requests and sends only the clicked card", async ({
   page,
 }) => {
   await setup(page);
@@ -969,7 +969,7 @@ test("incremental selection retains blue frames across requests and sends only t
         .poll(() =>
           card.evaluate((node) =>
             getComputedStyle(node, "::before").boxShadow.includes(
-              "rgb(0, 135, 230)",
+              "rgb(223, 234, 83)",
             ),
           ),
         )

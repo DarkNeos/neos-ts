@@ -1,5 +1,5 @@
 import { App } from "antd";
-import React, { CSSProperties, useState } from "react";
+import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { proxy, useSnapshot } from "valtio";
 
@@ -95,11 +95,7 @@ export const EndModal: React.FC = () => {
         data-testid="duel-end-modal"
         data-duel-result={isWin ? "win" : "defeated"}
       >
-        <p
-          className={styles.result}
-          data-testid="duel-end-result"
-          style={{ "--text-color": isWin ? "blue" : "red" } as CSSProperties}
-        >
+        <p className={styles.result} data-testid="duel-end-result">
           {isWin ? "Win" : "Defeated"}
         </p>
         <p className={styles.reason}>{reason}</p>

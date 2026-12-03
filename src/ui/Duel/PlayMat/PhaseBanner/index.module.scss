@@ -12,14 +12,14 @@
   padding: 14px 24px;
   box-sizing: border-box;
   color: #fff;
-  background: rgba(13, 23, 36, 0.9);
-  border-block: 1px solid rgba(137, 208, 255, 0.6);
+  background: #1b2b32ef;
+  border-block: 1px solid #79918b;
   pointer-events: none;
   user-select: none;
   animation: appear ease-in-out both;
 
   strong {
-    color: #8bd8ff;
+    color: #dfea53;
     font-size: clamp(24px, 4vw, 36px);
     line-height: 1;
   }

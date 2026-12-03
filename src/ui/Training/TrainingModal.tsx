@@ -1,5 +1,5 @@
 import { PlayCircleOutlined } from "@ant-design/icons";
-import { Alert, App, Checkbox, Form, InputNumber, Modal, Radio } from "antd";
+import { Alert, App, Checkbox, Form, InputNumber, Radio } from "antd";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
@@ -11,6 +11,7 @@ import {
   trainingStore,
 } from "@/stores";
 import { disconnectSession } from "@/ui/Match/util";
+import { LobbyDialog } from "@/ui/Shared/LobbyDialog";
 
 import {
   isTrainingHandSize,
@@ -77,7 +78,7 @@ export const TrainingModal: React.FC<{
   };
 
   return (
-    <Modal
+    <LobbyDialog
       title={t("TrainingSettings")}
       open={open}
       centered
@@ -144,6 +145,6 @@ export const TrainingModal: React.FC<{
         </Form.Item>
       </Form>
       <Alert type="info" showIcon message={t("TrainingCurrentDeck")} />
-    </Modal>
+    </LobbyDialog>
   );
 };

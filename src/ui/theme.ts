@@ -1,57 +1,25 @@
-import { theme as antdTheme, type ThemeConfig } from "antd";
+import { theme, type ThemeConfig } from "antd";
 
-export const theme: ThemeConfig = {
-  algorithm: antdTheme.darkAlgorithm,
+export const themeConfig: ThemeConfig = {
+  inherit: false,
+  algorithm: theme.defaultAlgorithm,
   token: {
-    colorPrimary: "#0085da",
+    colorPrimary: "#315f64",
+    colorBgElevated: "#f6f8f2",
+    colorBgMask: "rgba(13, 26, 30, 0.52)",
+    colorText: "#1e2b30",
+    colorBorder: "#a5b4ae",
+    borderRadius: 2,
+    fontFamily: "system-ui, sans-serif",
   },
   components: {
-    Message: {
-      colorBgElevated: "#3f4d60",
-      boxShadow:
-        "0 6px 16px 0 rgb(51 51 51 / 80%), 0 3px 6px -4px rgba(0, 0, 0, 0.12), 0 9px 28px 8px rgba(0, 0, 0, 0.05)",
-    },
-    Modal: {
-      colorBgElevated: "#1f2531",
-      paddingMD: 24,
-      paddingContentHorizontalLG: 36,
-    },
-    Select: {
-      colorBgElevated: "hsla(0, 0%, 20%, 0.1)",
-      controlItemBgActive: "#3a4e69",
-      colorBorder: "transparent",
-      colorBgContainer: "hsla(0, 0%, 100%, 0.05)",
-      colorPrimaryHover: "#3400d1",
-      lineWidth: 0,
-      fontSizeLG: 14,
-    },
-    InputNumber: {
-      colorBorder: "transparent",
-      lineWidth: 0,
-      colorBgContainer: "hsla(0, 0%, 100%, 0.05)",
-    },
-    Dropdown: {
-      colorBgElevated: "#2e3c50",
-      boxShadow:
-        "0 6px 16px 0 rgb(51 51 51 / 80%), 0 3px 6px -4px rgba(0, 0, 0, 0.12), 0 9px 28px 8px rgba(0, 0, 0, 0.05)",
-    },
-    Pagination: {
-      lineWidth: 0,
-      colorBgContainer: "hsla(0, 0%, 100%, 0.05)",
-    },
-    Layout: {
-      colorBgBody: "transparent",
-    },
     Button: {
-      lineWidth: 0,
-      fontSizeLG: 14,
-      fontSize: 12,
-      colorBgContainer: "hsla(0, 0%, 100%, 0.05)",
-      // colorPrimaryHover: "#ccc",
-      colorPrimaryActive: "#aaa",
+      primaryColor: "#192b30",
+      colorPrimary: "#e1eb51",
+      colorPrimaryHover: "#edf578",
+      colorPrimaryActive: "#ced840",
+      primaryShadow: "none",
     },
-    Popover: {
-      colorBgElevated: "hsla(0, 0%, 100%, 0.1)",
-    },
+    Layout: { bodyBg: "transparent" },
   },
 };

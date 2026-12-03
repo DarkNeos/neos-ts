@@ -1,5 +1,5 @@
 import { CloseCircleFilled } from "@ant-design/icons";
-import { App, Button, Modal } from "antd";
+import { App, Button } from "antd";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
@@ -11,6 +11,7 @@ import { matStore, replayStore, resetUniverse, trainingStore } from "@/stores";
 import { cancelOnRightClick } from "@/ui/Duel/cancelOnRightClick";
 import { endModalStore } from "@/ui/Duel/Message/EndModal";
 import { disconnectSession } from "@/ui/Match/util";
+import { LobbyDialog } from "@/ui/Shared/LobbyDialog";
 
 export const TrainingExitButton = () => {
   const [open, setOpen] = useState(false);
@@ -59,7 +60,7 @@ export const TrainingExitButton = () => {
       >
         {t("TrainingReturnToEditor")}
       </Button>
-      <Modal
+      <LobbyDialog
         title="退出训练"
         open={open}
         centered
@@ -105,7 +106,7 @@ export const TrainingExitButton = () => {
             ? "正在结束训练并保存录像…"
             : "可将本次训练录像保存到本机，再返回卡组编辑器。"}
         </p>
-      </Modal>
+      </LobbyDialog>
     </>
   );
 };

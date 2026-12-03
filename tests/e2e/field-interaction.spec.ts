@@ -645,7 +645,7 @@ test("incomplete summon hints appear only before detail text and update with que
   const detail = page.getByTestId("duel-card-detail");
   const hint = detail.getByTestId("card-summon-incomplete");
   await expect(hint).toHaveText("未正规登场");
-  await expect(hint).toHaveCSS("color", "rgb(15, 255, 15)");
+  await expect(hint).toHaveCSS("color", "rgb(128, 87, 27)");
   expect(
     await hint.evaluate((node) => node.nextElementSibling?.textContent),
   ).toContain("卡片效果文本");
@@ -1254,7 +1254,7 @@ test("overlay candidates keep their identity and can be unselected without bindi
   await expect(option).toHaveAttribute("data-card-code", "89631139");
   await expect(option.locator(".ant-pro-checkcard")).toHaveCSS(
     "border-top-color",
-    "rgb(0, 135, 230)",
+    "rgb(223, 234, 83)",
   );
   await option.click();
   await page.locator('[data-testid="duel-select-card-submit"]:visible').click();

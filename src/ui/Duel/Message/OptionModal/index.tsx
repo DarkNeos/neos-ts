@@ -50,6 +50,7 @@ export const OptionModal = () => {
       open={isOpen}
       footer={
         <Button
+          type="primary"
           data-testid="duel-option-submit"
           disabled={selecteds.length !== min}
           onClick={onSummit}

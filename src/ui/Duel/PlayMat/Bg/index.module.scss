@@ -37,7 +37,9 @@
 .block {
   height: var(--block-height-m);
   width: var(--block-width);
-  background-color: #ffffff1c;
+  background-color: #e5eee21c;
+  outline: 1px solid #d7e4de4a;
+  outline-offset: -1px;
   position: relative;
   &.extra {
     margin-inline: calc(var(--block-width) / 2 + var(--col-gap) / 2);
@@ -46,7 +48,8 @@
     height: var(--block-height-s);
   }
   &.highlight {
-    background: #ffffff4f;
+    background: #e1eb5154;
+    outline: 2px dashed #ebf57a;
     cursor: pointer;
     &:hover {
       opacity: 0.5;
@@ -138,10 +141,10 @@
 }
 
 .block.glowing {
-  --shadow-color: #13a1ff;
+  --shadow-color: #dfea53;
   box-shadow:
     0 0 3px 3px var(--shadow-color),
-    0 0 25px 2px #0099ff87;
+    0 0 25px 2px #dfea5355;
   background: var(--shadow-color);
   border-radius: 2px;
   .triangle {

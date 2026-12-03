@@ -81,7 +81,7 @@ root.render(
   <I18NProvider>
     <NeosConfigProvider>
       <App>
-        <ProConfigProvider dark>
+        <ProConfigProvider>
           <NeosRouter />
         </ProConfigProvider>
       </App>

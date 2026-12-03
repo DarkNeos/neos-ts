@@ -77,6 +77,7 @@ export const AnnounceModal: React.FC = () => {
       open={isOpen}
       footer={
         <Button
+          type="primary"
           data-testid="duel-announce-submit"
           disabled={selected === undefined}
           onClick={onSummit}

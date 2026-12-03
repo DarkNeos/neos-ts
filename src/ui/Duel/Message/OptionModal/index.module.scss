@@ -45,7 +45,7 @@
   }
 
   :global(.ant-pro-checkcard) {
-    background-color: #1414142b;
+    background-color: #f6f8f2;
   }
 
   :global(.ant-pro-checkcard-checked) {
@@ -54,8 +54,8 @@
       inset: 0;
       content: "";
       z-index: 1;
-      background-color: #0023bf32;
-      box-shadow: 0 0 0 1px #0087e6 inset;
+      background-color: #dfea532f;
+      box-shadow: 0 0 0 1px #315f64 inset;
       pointer-events: none;
     }
 
