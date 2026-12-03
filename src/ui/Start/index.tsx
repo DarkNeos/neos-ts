@@ -26,58 +26,58 @@ export const Component: React.FC = () => {
 
   return (
     <div className={styles.page}>
-      <div className={styles.stage}>
-        <div className={styles.hero}>
-          <div className={styles.art} aria-hidden="true">
-            <img
-              className={styles.sky}
-              src={`${assetsPath}/neos-main-bg.webp`}
-              alt=""
-            />
-            <div className={styles.ring} />
-            <img
-              className={styles.neos}
-              src={`${assetsPath}/neos-main.webp`}
-              alt=""
-            />
-          </div>
-          <div className={styles.intro}>
-            <img
-              className={styles.wordmark}
-              src={`${assetsPath}/neos-logo.svg`}
-              alt="NEOS"
-            />
-            <h1>{t("Title")}</h1>
-            <p>{t("Details")}</p>
-            {progress === 1 ? (
-              <button
-                type="button"
-                className={styles.enter}
-                onClick={() =>
-                  user
-                    ? navigate("/match")
-                    : location.replace(
-                        getSSOSignInUrl(`${location.origin}/match/`),
-                      )
-                }
-              >
-                {user ? t("StartGame") : t("LoginToGame")}
-                <ArrowRightOutlined aria-hidden="true" />
-              </button>
-            ) : (
-              <div className={styles.loading} role="status">
-                <Loading progress={progress * 100} />
-              </div>
-            )}
-          </div>
+      <div className={styles.hero}>
+        <div className={styles.art} aria-hidden="true">
+          <img
+            className={styles.sky}
+            src={`${assetsPath}/duel-arena.webp`}
+            alt=""
+          />
+          <div className={styles.ring} />
+          <img
+            className={styles.neos}
+            src={`${assetsPath}/neos-main.webp`}
+            alt=""
+          />
         </div>
-        <div className={styles.clients}>
-          <span>{t("CompatibleClients")}</span>
-          <ul>
-            {["YGOPro", "YGOPro2", "YGOMobile", "KoishiPro"].map((client) => (
-              <li key={client}>{client}</li>
-            ))}
-          </ul>
+        <div className={styles.intro}>
+          <img
+            className={styles.wordmark}
+            src={`${assetsPath}/neos-logo.svg#ink`}
+            alt="NEOS"
+          />
+          <h1>{t("Title")}</h1>
+          <p>{t("Details")}</p>
+        </div>
+        <div className={styles.dock}>
+          {progress === 1 ? (
+            <button
+              type="button"
+              className={styles.enter}
+              onClick={() =>
+                user
+                  ? navigate("/match")
+                  : location.replace(
+                      getSSOSignInUrl(`${location.origin}/match/`),
+                    )
+              }
+            >
+              {user ? t("StartGame") : t("LoginToGame")}
+              <ArrowRightOutlined aria-hidden="true" />
+            </button>
+          ) : (
+            <div className={styles.loading} role="status">
+              <Loading progress={progress * 100} />
+            </div>
+          )}
+          <div className={styles.clients}>
+            <span>{t("CompatibleClients")}</span>
+            <ul>
+              {["YGOPro", "YGOPro2", "YGOMobile", "KoishiPro"].map((client) => (
+                <li key={client}>{client}</li>
+              ))}
+            </ul>
+          </div>
         </div>
       </div>
     </div>

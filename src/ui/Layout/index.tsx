@@ -1,13 +1,17 @@
 import {
+  AppstoreOutlined,
   DatabaseFilled,
   FullscreenOutlined,
+  HomeOutlined,
   LoginOutlined,
   LogoutOutlined,
+  MenuOutlined,
   SettingFilled,
   TeamOutlined,
+  TrophyOutlined,
   UserOutlined,
 } from "@ant-design/icons";
-import { App, Avatar, Dropdown } from "antd";
+import { App, Avatar, Button, Dropdown } from "antd";
 import classNames from "classnames";
 import React, { useEffect } from "react";
 import { useTranslation } from "react-i18next";
@@ -16,6 +20,7 @@ import {
   NavLink,
   Outlet,
   useLocation,
+  useNavigate,
 } from "react-router-dom";
 import { useSnapshot } from "valtio";
 
@@ -84,6 +89,27 @@ export const Component = () => {
   }, [user]);
 
   const { pathname } = routerLocation;
+  const navigate = useNavigate();
+  const routes = [
+    {
+      to: "/",
+      label: i18n("HomePage"),
+      icon: <HomeOutlined />,
+      disabled: false,
+    },
+    {
+      to: "/match",
+      label: i18n("Match"),
+      icon: <TrophyOutlined />,
+      disabled: !logined,
+    },
+    {
+      to: "/build",
+      label: i18n("DeckBuilding"),
+      icon: <AppstoreOutlined />,
+      disabled: !logined,
+    },
+  ];
   const lobbyPage =
     pathname === "/" || pathname === "/match" || pathname.startsWith("/match/");
   useEffect(() => {
@@ -124,19 +150,24 @@ export const Component = () => {
           >
             <img
               className={styles.logo}
-              src={`${NeosConfig.assetsPath}/neos-logo.svg`}
+              src={`${NeosConfig.assetsPath}/neos-logo.svg${
+                lobbyPage ? "#ink" : ""
+              }`}
               alt="NEOS"
             />
           </a>
 
-          <HeaderBtn to="/">{i18n("HomePage")}</HeaderBtn>
-          <HeaderBtn to="/match" disabled={!logined}>
-            {i18n("Match")}
-          </HeaderBtn>
-          <HeaderBtn to="/build" disabled={!logined}>
-            {i18n("DeckBuilding")}
-          </HeaderBtn>
-          <span style={{ flexGrow: 1 }} />
+          <div className={styles.routes}>
+            {routes.map(({ to, label, icon, disabled }) => (
+              <HeaderBtn key={to} to={to} disabled={disabled}>
+                <span className={styles.routeIcon} aria-hidden="true">
+                  {icon}
+                </span>
+                <span className={styles.routeName}>{label}</span>
+              </HeaderBtn>
+            ))}
+          </div>
+          <span className={styles.spacer} />
           <span className={styles.profile}>
             <Dropdown
               arrow
@@ -230,6 +261,27 @@ export const Component = () => {
               </div>
             </Dropdown>
           </span>
+          {lobbyPage && (
+            <Dropdown
+              trigger={["click"]}
+              menu={{
+                items: routes.map(({ to, label, icon, disabled }) => ({
+                  key: to,
+                  label,
+                  icon,
+                  disabled,
+                })),
+                onClick: ({ key }) => navigate(key),
+              }}
+            >
+              <Button
+                type="text"
+                className={styles.mobileMenu}
+                aria-label={i18n("Navigation")}
+                icon={<MenuOutlined />}
+              />
+            </Dropdown>
+          )}
         </nav>
       )}
       {lobbyPage && <div className={styles.lobbyBackdrop} aria-hidden="true" />}

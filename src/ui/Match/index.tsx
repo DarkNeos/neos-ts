@@ -24,6 +24,7 @@ import {
   getUserU16Secret,
   match,
 } from "@/api";
+import { duelAssetUrl } from "@/api/duelAssets";
 import { useConfig } from "@/config";
 import { type AIBot, getAIPassword } from "@/config/aiBots";
 import { AudioActionType, changeScene } from "@/infra/audio";
@@ -304,6 +305,9 @@ export const Component: React.FC = () => {
     <>
       <div className={styles.container}>
         <div className={styles.wrap}>
+          <div className={styles.masthead} aria-hidden="true">
+            <img src={`${assetsPath}/neos-logo.svg#ink`} alt="" />
+          </div>
           <header className={styles.header}>
             <h1>{i18n("LobbyTitle")}</h1>
             <div className={styles.deckTools}>
@@ -328,7 +332,7 @@ export const Component: React.FC = () => {
               icon={
                 athleticMatchLoading ? <LoadingOutlined /> : <TrophyOutlined />
               }
-              sleeve="1070009.webp"
+              fieldCode={43940008}
               onClick={onCompetitiveMatch}
             />
             <Mode
@@ -337,7 +341,7 @@ export const Component: React.FC = () => {
               icon={
                 entertainMatchLoading ? <LoadingOutlined /> : <CoffeeOutlined />
               }
-              sleeve="1070086.webp"
+              fieldCode={5833312}
               onClick={onEntertainMatch}
             />
           </div>
@@ -445,20 +449,20 @@ interface ModeProps {
   icon: React.ReactNode;
   onClick: () => void;
   testId?: string;
-  sleeve?: string;
+  fieldCode?: number;
 }
 
-const Mode = ({ title, desc, icon, onClick, testId, sleeve }: ModeProps) => (
+const Mode = ({ title, desc, icon, onClick, testId, fieldCode }: ModeProps) => (
   <button
     type="button"
     className={styles.mode}
     data-testid={testId}
     onClick={onClick}
   >
-    {sleeve && (
+    {fieldCode && (
       <img
-        className={styles.sleeve}
-        src={`${assetsPath}/sleeves/${sleeve}`}
+        className={styles.field}
+        src={duelAssetUrl(`fields/${fieldCode}.webp`)}
         alt=""
       />
     )}

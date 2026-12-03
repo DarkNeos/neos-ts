@@ -112,5 +112,8 @@ test.describe("phone layout", () => {
       .getByRole("button", { name: "Close" })
       .click();
     await expect(page.getByRole("dialog")).toBeHidden();
+    await page.getByRole("button", { name: "Menu de navigation" }).click();
+    await page.getByRole("menuitem", { name: "Page d'accueil" }).click();
+    await expect(page).toHaveURL(/\/$/);
   });
 });

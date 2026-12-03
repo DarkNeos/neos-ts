@@ -1,5 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="490" height="102" viewBox="0 0 490 102" role="img" aria-labelledby="title">
   <title id="title">NEOS</title>
+  <view id="ink" viewBox="0 0 490 102"/>
+  <style>#ink:target ~ .letters { fill: #131921; stroke: #131921; }</style>
   <defs>
     <linearGradient id="metal" x2="0" y2="1" gradientUnits="objectBoundingBox">
       <stop stop-color="#ffffff"/>
@@ -26,7 +28,7 @@
   </g>
 
   <!-- Slanted, clipped letterforms stay solid at navigation size. -->
-  <g transform="translate(124 19) skewX(-12)" fill="url(#metal)" stroke="#162a43" stroke-width="1.8" paint-order="stroke" stroke-linejoin="round">
+  <g class="letters" transform="translate(124 19) skewX(-12)" fill="url(#metal)" stroke="#162a43" stroke-width="1.8" paint-order="stroke" stroke-linejoin="round">
     <path d="M0 64V0h18l38 39V0h18v64H57L18 24v40Z"/>
     <path d="M87 0h74l-12 14h-43v11h42l-11 13h-31v12h53l-12 14H87Z"/>
     <path fill-rule="evenodd" d="m184 0 52 0 13 13v37l-15 14h-52l-13-13V14Zm10 14-6 6v25l5 5h30l7-6V19l-5-5Z"/>

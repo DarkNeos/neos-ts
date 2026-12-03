@@ -1,21 +1,15 @@
 # Home and duel lobby
 
-The home page introduces the Yu-Gi-Oh! client and takes the player to MyCard sign-in or the duel lobby. The lobby previously gave every mode equal space. A player should be able to identify their deck and both matchmaking queues before exploring rooms, spectating, or replays.
+The visual reference is the [Endfield official site](https://endfield.hypergryph.com/). Its desktop cover combines a narrow white navigation rail, edge-to-edge key art, a title on the right and a compact action dock at the bottom. The gameplay section pairs oversized display type with panoramic pictures and high-visibility edge strips on a light background. Its mobile cover switches to a white top bar, centered title and bottom controls.
 
-## Presentation
+## Application to Neos
 
-The two routes share a midnight-blue field grid, electric-blue focus outlines and a navigation bar. Home pairs a new NEOS wordmark and the existing Elemental HERO Neos illustration with a single account-dependent action. A framed star field and summoning rings anchor the illustration. The lobby puts deck selection and editing beside its heading. Competitive and casual matchmaking each get a large illustrated button. Six smaller buttons retain the room, spectator, solo, replay and appearance tools. A saved duel still exposes the previous replay download. The inactive development placeholder can be removed.
+Home uses that composition with an original blue duel-arena landscape and the existing Elemental HERO Neos cutout. The card-and-eye NEOS mark, black title plate, yellow accents and blue light passing through the scene establish the identity. A bottom dock holds sign-in or start and the supported clients. A static composition is available under reduced motion and the in-game animation switch.
 
-The shared vector logo combines a fan of card frames, a faceted eye and a slanted four-letter wordmark. It keeps the existing asset URL, scales from the navigation link to the home hero, and has a dark outline for the README on light backgrounds.
+The lobby uses the reference's gameplay-section hierarchy. Both queues are directly actionable illustrated panels with a colored edge. Deck selection and editing sit alongside the heading. A ruled directory exposes rooms, spectating, solo play, replays and appearance. Desktop navigation expands to show text on hover or keyboard focus. On phones the two routes reflow at device width and expose navigation through a menu.
 
-A slowly drifting blue light sits behind both routes. A perspective grid marks the field plane, and the segmented ring around Neos rotates independently of the artwork. The layers ignore pointer input, keep the labels stationary and become static for reduced motion or the in-game animation switch.
+## Behavior and verification
 
-The page owns scrolling. Text wraps, the columns collapse on smaller screens, and portrait layouts use the device width. Decorative art is excluded from accessible names. All actions use native controls with visible keyboard focus. Text uses the existing translation namespaces.
+Layout still initializes resources and restores the account. Home waits for SQLite readiness before enabling sign-in or start. Match keeps the existing queue callbacks, room connections, replay dialogs, conditional previous-replay download and deck selector. Its mode controls are native buttons. Decorative layers ignore pointer input. Existing automation IDs and translation namespaces remain available.
 
-## State and compatibility
-
-Layout still initializes resources and restores the account. Home waits for SQLite readiness and calls the existing SSO URL builder or navigates to `/match`. Match continues to own matchmaking progress and its dialogs. The deck library, replay import, room connections, route loader, test IDs and session cleanup keep their current contracts.
-
-## Verification
-
-Exercise sign-in routing with a signed-out browser and the start action with a signed-in session. In the lobby check both queues, open and dismiss the deck selector and replay dialog, and check navigation by keyboard. Inspect both routes at desktop and phone widths, including long localized text. Run the relevant browser tests, unit suite, type check, lint and build. Capture both pages from the retained build for human review.
+Check both account states, the SSO return URL, start navigation, both queue entries, deck selection, replay open/close and focus restoration. Check phone navigation, long translations, motion preferences and the logo at navigation and poster sizes. Run unit tests, Chrome browser tests, type check, lint and build. Capture both routes from a standalone build for human approval.
