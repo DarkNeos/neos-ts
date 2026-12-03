@@ -620,7 +620,11 @@ for (const [zone, source, command] of [
       { zone, source, command },
     );
     const pile = page.getByTestId("duel-card").last();
-    await clickCardAction(page, pile, command);
+    await pile.click();
+    const menu = page.getByTestId(`duel-action-${command}`).last();
+    await expect(menu).toBeVisible();
+    await expect(menu.locator("xpath=ancestor::ul[1]")).toHaveCSS("background-color", "rgb(246, 248, 242)");
+    await menu.click();
     const modal = page.locator(
       '[data-testid="duel-select-cards-modal"]:visible',
     );

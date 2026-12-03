@@ -25,14 +25,11 @@
   font:
     700 clamp(14px, 1.5vw, 18px) / 1.4 system-ui,
     sans-serif;
-  max-height: 26dvh;
-  overflow-y: auto;
   display: flex;
   align-items: center;
   gap: 0.5rem;
   padding-right: 1.5rem;
   cursor: grab;
-  touch-action: none;
   user-select: none;
 
   &:active {
@@ -44,7 +41,20 @@
   }
 }
 
+.prompt {
+  min-width: 0;
+  max-height: 26dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+}
+
 .grip {
+  display: grid;
+  place-items: center;
+  min-width: 24px;
+  min-height: 32px;
+  touch-action: none;
   color: #e2ec51;
   flex-shrink: 0;
 }

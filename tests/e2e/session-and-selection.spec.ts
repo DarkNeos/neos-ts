@@ -2005,3 +2005,32 @@ test("card-name formatting covers effect descriptions and hints without nesting 
     multiple: "『青眼白龙』选择[?]",
   });
 });
+
+test("a touch swipe reads a long question without moving the window", async ({page, context}) => {
+  await page.setViewportSize({width: 390, height: 844});
+  await setup(page);
+  await page.evaluate(async () => {
+    const { displayYesNoModal } = await import("/src/ui/Duel/Message/YesNoModal/index.tsx");
+    void displayYesNoModal("请核对以下效果条件。".repeat(100) + "是否发动？");
+  });
+  const prompt = page.getByTestId("duel-selection-prompt");
+  const surface = page.getByTestId("duel-movable-selection");
+  const start = (await surface.boundingBox())!;
+  const box = (await prompt.boundingBox())!;
+  const touch = await context.newCDPSession(page);
+  const dispatch = (type: "touchStart"|"touchMove"|"touchEnd", x: number, y: number) =>
+    touch.send("Input.dispatchTouchEvent", {type, touchPoints: type === "touchEnd" ? [] : [{x,y}]});
+  const swipe = async (x:number, y:number, dy:number) => {
+    await dispatch("touchStart", x, y);
+    for (let step=1; step<=6; step++) await dispatch("touchMove", x, y + dy*step/6);
+    await dispatch("touchEnd", x, y + dy);
+  };
+  await swipe(box.x + box.width/2, box.y + box.height - 10, 20 - box.height);
+  await expect.poll(() => prompt.evaluate(el => el.scrollTop)).toBeGreaterThan(0);
+  expect((await surface.boundingBox())!.y).toBeCloseTo(start.y, 0);
+  const grip = (await surface.locator("[data-drag-grip]").boundingBox())!;
+  await swipe(grip.x+grip.width/2, grip.y+grip.height/2, 34);
+  await expect.poll(async () => (await surface.boundingBox())!.y).toBeGreaterThan(start.y+20);
+  await page.getByTestId("duel-yesno-yes").click();
+  await expect(surface).toBeHidden();
+});
