@@ -107,6 +107,9 @@
     border-top-color: #87e4ff;
     border-bottom-color: #509fda;
     border-radius: inherit;
+    @media (prefers-reduced-motion: no-preference) {
+      animation: orbit 48s linear infinite;
+    }
   }
 }
 
@@ -167,7 +170,7 @@
   }
 }
 
-@media (max-width: 650px) {
+@media (max-width: 767px) {
   .stage {
     width: 94%;
     padding: 15px 0;
@@ -204,5 +207,11 @@
   .clients {
     gap: 8px 18px;
     padding: 16px 6px;
+  }
+}
+
+@keyframes orbit {
+  to {
+    transform: rotate(360deg);
   }
 }

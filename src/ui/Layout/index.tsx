@@ -232,6 +232,7 @@ export const Component = () => {
           </span>
         </nav>
       )}
+      {lobbyPage && <div className={styles.lobbyBackdrop} aria-hidden="true" />}
       <main className={styles.main}>
         <ConnectionStatus />
         <Outlet />

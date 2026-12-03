@@ -3,18 +3,6 @@
   inset: var(--header-height) 0 0;
   overflow: auto;
   color: #f4f8ff;
-  background-color: #070f20;
-  background-image: radial-gradient(
-      ellipse at 75% 0,
-      #17366585,
-      transparent 62%
-    ),
-    linear-gradient(#76b4ff09 1px, transparent 1px),
-    linear-gradient(90deg, #76b4ff09 1px, transparent 1px);
-  background-size:
-    auto,
-    48px 48px,
-    48px 48px;
 }
 
 @mixin focus {

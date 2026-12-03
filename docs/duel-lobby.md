@@ -8,6 +8,8 @@ The two routes share a midnight-blue field grid, electric-blue focus outlines an
 
 The shared vector logo combines a fan of card frames, a faceted eye and a slanted four-letter wordmark. It keeps the existing asset URL, scales from the navigation link to the home hero, and has a dark outline for the README on light backgrounds.
 
+A slowly drifting blue light sits behind both routes. A perspective grid marks the field plane, and the segmented ring around Neos rotates independently of the artwork. The layers ignore pointer input, keep the labels stationary and become static for reduced motion or the in-game animation switch.
+
 The page owns scrolling. Text wraps, the columns collapse on smaller screens, and portrait layouts use the device width. Decorative art is excluded from accessible names. All actions use native controls with visible keyboard focus. Text uses the existing translation namespaces.
 
 ## State and compatibility

@@ -72,7 +72,7 @@
   }
 }
 
-@media (max-width: 650px) {
+@media (max-width: 767px) {
   // These two menu routes reflow at device width. The board still uses the scaled canvas.
   :global(#root):has(.lobbyNav) {
     width: 100%;
@@ -88,5 +88,57 @@
     .logo-container {
       padding: 3px;
     }
+  }
+}
+
+// Keep the light and field behind the routes, fixed while the mode list scrolls.
+.lobbyBackdrop {
+  position: absolute;
+  inset: var(--header-height) 0 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse at 76% 0, #1d355e, transparent 62%),
+    linear-gradient(#8bc2ff09 1px, transparent 1px) 0 0 / 48px 48px,
+    linear-gradient(90deg, #8bc2ff09 1px, transparent 1px) 0 0 / 48px 48px,
+    #070f20;
+
+  &::before,
+  &::after {
+    content: "";
+    position: absolute;
+  }
+
+  &::before {
+    inset: -8%;
+    background: radial-gradient(ellipse at 20% 62%, #158dbb3d, transparent 38%),
+      radial-gradient(ellipse at 76% 28%, #694cc746, transparent 36%),
+      linear-gradient(115deg, transparent 33%, #319ce10f 42%, transparent 51%);
+    @media (prefers-reduced-motion: no-preference) {
+      animation: ambientLight 16s ease-in-out infinite alternate;
+    }
+  }
+
+  &::after {
+    inset: auto -40% -2%;
+    height: min(95%, 720px);
+    transform-origin: center bottom;
+    transform: perspective(650px) rotateX(57deg);
+    background:
+      linear-gradient(#5bdaff64 1px, transparent 1px) 0 0 / 64px 48px,
+      linear-gradient(90deg, #78bbff57 1px, transparent 1px) 0 0 / 64px 48px;
+    mask-image: linear-gradient(transparent, #0009 36%, black);
+  }
+}
+
+@keyframes ambientLight {
+  from {
+    transform: translate(-4%, 1%);
+    opacity: 0.62;
+  }
+  to {
+    transform: translate(5%, -3%);
+    opacity: 1;
   }
 }
