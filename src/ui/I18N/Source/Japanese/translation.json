@@ -12,13 +12,16 @@
     "SystemSettings": "システム設定"
   },
   "Start": {
-    "Title": "遊戯王ウェブベースのバトルプラットフォーム",
-    "Keywords": "オープンソース、無料、軽量",
-    "Details": "Neosはオープンソースの遊戯王ウェブベースのバトルプラットフォームです。Neosでは、デッキを組み、部屋を作成し、友達を招待して対戦することができます。現在、Neosでは、YGOpro、YGOpro2、YGOmobile、KoishiProなどのプラットフォームからのプレイヤーとの対戦機能が実装されており、今後はさらに多くのクライアントがサポートされる予定です。",
+    "Title": "遊戯王オンライン対戦",
+    "Details": "デッキを組み、ルームを作成したり、MyCard のランク戦で他のデュエリストに挑んだりできます。",
+    "CompatibleClients": "対応クライアント",
     "StartGame": "ゲームを開始する",
     "LoginToGame": "ゲームにログインする"
   },
   "Match": {
+    "LobbyTitle": "デュエルロビー",
+    "AppearanceTitle": "外観",
+    "AppearanceDesc": "両プレイヤーのメインデッキとエクストラデッキのスリーブを選択します。",
     "AIOpponent": "AI 対戦相手",
     "RandomAI": "ランダム AI",
     "RandomAIHint": "サーバーが対戦相手を選びます。AI を選択するとデッキを確認できます。",

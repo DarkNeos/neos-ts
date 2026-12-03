@@ -101,7 +101,14 @@ export const Component = () => {
   return (
     <>
       {!pathnamesHideHeader.includes(pathname) && (
-        <nav className={styles.navbar}>
+        <nav
+          className={classNames(styles.navbar, {
+            [styles.lobbyNav]:
+              pathname === "/" ||
+              pathname === "/match" ||
+              pathname.startsWith("/match/"),
+          })}
+        >
           <a
             href="https://github.com/DarkNeos/neos-ts"
             title="repo"

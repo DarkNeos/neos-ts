@@ -54,3 +54,39 @@
 .main {
   flex: 1;
 }
+
+.lobbyNav {
+  background: #080f1f;
+  border-bottom: 1px solid #30445f;
+  padding-inline: max(3%, calc((100% - 1360px) / 2));
+  flex-wrap: nowrap;
+
+  .link {
+    white-space: nowrap;
+    color: #ccdbeb;
+    &:global(.active),
+    &:not(.disabled):hover {
+      color: #99eaff;
+      box-shadow: inset 0 -2px #66daff;
+    }
+  }
+}
+
+@media (max-width: 650px) {
+  // These two menu routes reflow at device width. The board still uses the scaled canvas.
+  :global(#root):has(.lobbyNav) {
+    width: 100%;
+    height: 100%;
+    transform: translate(-50%, -50%);
+    --header-height: 50px;
+  }
+  .lobbyNav {
+    gap: 12px;
+    .link {
+      font-size: 13px;
+    }
+    .logo-container {
+      padding: 3px;
+    }
+  }
+}

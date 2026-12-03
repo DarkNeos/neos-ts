@@ -12,13 +12,16 @@
     "SystemSettings": "系统设置"
   },
   "Start": {
-    "Title": "游戏王网页端对战平台",
-    "Keywords": "开源、免费、轻量级",
-    "Details": "Neos是一个开源的游戏王网页端对战平台。在Neos中，你可以组建卡组，创建房间，邀请好友进行对战。目前，Neos已经实现了与来自YGOpro、YGOpro2、YGOmobile和KoishiPro等平台的玩家进行对战的功能，而今后更多客户端也将得到支持。",
+    "Title": "游戏王在线对战",
+    "Details": "组建卡组，创建房间，或在萌卡天梯与其他决斗者交手。",
+    "CompatibleClients": "兼容客户端",
     "StartGame": "开始游戏",
     "LoginToGame": "登录游戏"
   },
   "Match": {
+    "LobbyTitle": "决斗大厅",
+    "AppearanceTitle": "外观",
+    "AppearanceDesc": "为双方的主卡组和额外卡组选择卡套。",
     "AIOpponent": "AI 对手",
     "RandomAI": "随机 AI",
     "RandomAIHint": "由服务器随机选择对手。选择指定 AI 可预览卡组。",

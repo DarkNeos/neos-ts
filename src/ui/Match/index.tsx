@@ -1,10 +1,15 @@
 import {
-  BulbOutlined,
+  ApartmentOutlined,
+  ArrowRightOutlined,
+  CoffeeOutlined,
+  ControlOutlined,
   EditOutlined,
+  EyeOutlined,
   LoadingOutlined,
-  PlayCircleFilled,
-  SettingFilled,
+  PlaySquareOutlined,
+  RobotOutlined,
   SkinOutlined,
+  TrophyOutlined,
 } from "@ant-design/icons";
 import { App, Button, Modal, Space } from "antd";
 import { useEffect, useState } from "react";
@@ -24,7 +29,6 @@ import { type AIBot, getAIPassword } from "@/config/aiBots";
 import { AudioActionType, changeScene } from "@/infra/audio";
 import { accountStore, resetUniverse, roomStore } from "@/stores";
 import { connectionStore } from "@/stores/connectionStore";
-import { Background, IconFont, ScrollableArea } from "@/ui/Shared";
 import { DeckLibraryPicker } from "@/ui/Shared/DeckLibraryPicker";
 import { SaveReplayButton } from "@/ui/Shared/SaveReplayButton";
 
@@ -41,7 +45,7 @@ import { SinglePlayerContent } from "./SinglePlayerContent";
 import { connectSrvpro, disconnectSession } from "./util";
 import { WatchContent, watchStore } from "./WatchContent";
 
-const { servers: serverList } = useConfig();
+const { assetsPath, servers: serverList } = useConfig();
 
 export const loader: LoaderFunction = () => {
   // 在加载这个页面之前先重置一些store，清掉上局游戏遗留的数据
@@ -298,98 +302,87 @@ export const Component: React.FC = () => {
 
   return (
     <>
-      <Background />
       <div className={styles.container}>
         <div className={styles.wrap}>
-          <Space size={16}>
-            <DeckLibraryPicker
-              testId="match-deck-select"
-              title={i18n("Deck")}
-              style={{ width: 200 }}
-            />
-            <Button
-              style={{ width: 150 }}
-              icon={<EditOutlined />}
-              onClick={() => navigate("/build")}
-              size="large"
-            >
-              {i18n("DeckEdit")}
-            </Button>
-          </Space>
-          <SaveReplayButton previous />
-          <div className={styles["mode-select"]}>
+          <header className={styles.header}>
+            <h1>{i18n("LobbyTitle")}</h1>
+            <div className={styles.deckTools}>
+              <DeckLibraryPicker
+                testId="match-deck-select"
+                title={i18n("Deck")}
+                style={{ width: "clamp(140px, 17vw, 240px)" }}
+              />
+              <Button
+                icon={<EditOutlined />}
+                onClick={() => navigate("/build")}
+              >
+                {i18n("DeckEdit")}
+              </Button>
+              <SaveReplayButton previous />
+            </div>
+          </header>
+          <div className={styles.queues}>
             <Mode
               title={i18n("MCCompetitiveMatchmakingTitle")}
               desc={i18n("MCCompetitiveMatchmakingDesc")}
               icon={
-                athleticMatchLoading ? (
-                  <LoadingOutlined />
-                ) : (
-                  <IconFont type="icon-battle" size={32} />
-                )
+                athleticMatchLoading ? <LoadingOutlined /> : <TrophyOutlined />
               }
+              sleeve="1070009.webp"
               onClick={onCompetitiveMatch}
             />
             <Mode
               title={i18n("MCCasualMatchmakingTitle")}
               desc={i18n("MCCasualMatchmakingDesc")}
               icon={
-                entertainMatchLoading ? (
-                  <LoadingOutlined />
-                ) : (
-                  <IconFont type="icon-coffee" size={28} />
-                )
+                entertainMatchLoading ? <LoadingOutlined /> : <CoffeeOutlined />
               }
+              sleeve="1070086.webp"
               onClick={onEntertainMatch}
             />
+          </div>
+          <div className={styles.tools}>
             <Mode
               title={i18n("MCCustomRoomTitle")}
               desc={i18n("MCCustomRoomDesc")}
-              icon={<BulbOutlined />}
+              icon={<ApartmentOutlined />}
               testId="match-mode-mc-custom-room"
               onClick={onMCCustomRoom}
             />
             <Mode
               title={i18n("MCSpectatorListTitle")}
               desc={i18n("MCSpectatorListDesc")}
-              icon={watchLoading ? <LoadingOutlined /> : <PlayCircleFilled />}
+              icon={watchLoading ? <LoadingOutlined /> : <EyeOutlined />}
               onClick={onMCWatch}
             />
             <Mode
               title={i18n("SinglePlayerModeTitle")}
               desc={i18n("SinglePlayerModeDesc")}
-              icon={
-                singleLoading ? (
-                  <LoadingOutlined />
-                ) : (
-                  <IconFont type="icon-chip" size={26} />
-                )
-              }
+              icon={singleLoading ? <LoadingOutlined /> : <RobotOutlined />}
               testId="match-mode-single-player"
               onClick={() => setSingleOpen(true)}
             />
             <Mode
               title={i18n("CustomRoomTitle")}
               desc={i18n("CustomRoomDesc")}
-              icon={<SettingFilled />}
+              icon={<ControlOutlined />}
               testId="match-mode-custom-room"
               onClick={onCustomRoom}
             />
             <Mode
               title={i18n("ReplayTitle")}
               desc={i18n("ReplayDesc")}
-              icon={<IconFont type="icon-record" size={24} />}
+              icon={<PlaySquareOutlined />}
               testId="match-mode-replay"
               onClick={replayOpen}
             />
             <Mode
-              title="外观"
-              desc="选择双方的卡背图案，为主卡组与额外卡组分别设置卡套。"
+              title={i18n("AppearanceTitle")}
+              desc={i18n("AppearanceDesc")}
               icon={<SkinOutlined />}
               testId="match-mode-appearance"
               onClick={() => setAppearanceOpen(true)}
             />
-            <Mode title={i18n("WIPTitle")} desc={i18n("WIPDesc")} icon={null} />
           </div>
         </div>
       </div>
@@ -446,18 +439,34 @@ export const Component: React.FC = () => {
 };
 Component.displayName = "Match";
 
-const Mode: React.FC<{
+interface ModeProps {
   title: string;
   desc: string;
   icon: React.ReactNode;
-  onClick?: () => void;
+  onClick: () => void;
   testId?: string;
-}> = ({ title, desc, icon, onClick, testId }) => (
-  <div className={styles.mode} data-testid={testId} onClick={onClick}>
-    <ScrollableArea maxHeight="15rem">
-      <div className={styles.icon}>{icon}</div>
-      <div className={styles.title}>{title}</div>
-      <div className={styles.desc}>{desc}</div>
-    </ScrollableArea>
-  </div>
+  sleeve?: string;
+}
+
+const Mode = ({ title, desc, icon, onClick, testId, sleeve }: ModeProps) => (
+  <button
+    type="button"
+    className={styles.mode}
+    data-testid={testId}
+    onClick={onClick}
+  >
+    {sleeve && (
+      <img
+        className={styles.sleeve}
+        src={`${assetsPath}/sleeves/${sleeve}`}
+        alt=""
+      />
+    )}
+    <span className={styles.icon} aria-hidden="true">
+      {icon}
+    </span>
+    <span className={styles.title}>{title}</span>
+    <span className={styles.desc}>{desc}</span>
+    <ArrowRightOutlined className={styles.arrow} aria-hidden="true" />
+  </button>
 );

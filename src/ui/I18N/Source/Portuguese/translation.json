@@ -12,13 +12,16 @@
     "SystemSettings": "Configurações do sistema"
   },
   "Start": {
-    "Title": "Plataforma de batalha online de Yu-Gi-Oh!",
-    "Keywords": "Código aberto, gratuito, leve",
-    "Details": "Neos é uma plataforma de batalha online de Yu-gi-oh de código aberto. No Neos, você pode construir decks, criar salas, convidar amigos para batalhas. Atualmente, o Neos implementou a funcionalidade de batalhar contra jogadores de plataformas como YGOpro, YGOpro2, YGOmobile e KoishiPro, e mais clientes serão suportados no futuro.",
+    "Title": "Duelos de Yu-Gi-Oh! online",
+    "Details": "Constrói um Deck, cria uma sala ou enfrenta outros duelistas no ranking MyCard.",
+    "CompatibleClients": "Clientes compatíveis",
     "StartGame": "Iniciar jogo",
     "LoginToGame": "Entrar no jogo"
   },
   "Match": {
+    "LobbyTitle": "Sala de duelos",
+    "AppearanceTitle": "Aparência",
+    "AppearanceDesc": "Escolhe as capas para os Decks Principais e Extras de ambos os jogadores.",
     "AIOpponent": "Adversário IA",
     "RandomAI": "IA aleatória",
     "RandomAIHint": "O servidor escolhe um adversário. Selecione uma IA para ver o deck.",

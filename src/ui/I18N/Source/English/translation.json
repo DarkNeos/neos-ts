@@ -12,13 +12,16 @@
     "SystemSettings": "System Settings"
   },
   "Start": {
-    "Title": "Yu-Gi-Oh! Web Based Battle Platform",
-    "Keywords": "Open Source, Free, Lightweight",
-    "Details": "Neos is an open-source Yu-gi-oh web-based battle platform. In Neos, you can build decks, create rooms, invite friends for battles. Currently, Neos has implemented the functionality to battle players from platforms such as YGOpro, YGOpro2, YGOmobile, and KoishiPro, and more clients will be supported in the future.",
+    "Title": "Yu-Gi-Oh! Online Duels",
+    "Details": "Build a deck, open a room or face other duelists on the MyCard ladder.",
+    "CompatibleClients": "Compatible clients",
     "StartGame": "Start game",
-    "LoginToGame": "Start game"
+    "LoginToGame": "Sign in to play"
   },
   "Match": {
+    "LobbyTitle": "Duel lobby",
+    "AppearanceTitle": "Appearance",
+    "AppearanceDesc": "Choose sleeves for both players’ Main and Extra Decks.",
     "AIOpponent": "AI opponent",
     "RandomAI": "Random AI",
     "RandomAIHint": "The server chooses an opponent. Select an AI to preview its deck.",
