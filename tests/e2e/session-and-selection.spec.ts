@@ -2034,3 +2034,65 @@ test("a touch swipe reads a long question without moving the window", async ({pa
   await page.getByTestId("duel-yesno-yes").click();
   await expect(surface).toBeHidden();
 });
+
+for (const [width, height, animated] of [
+  [1440, 900, true],
+  [390, 844, true],
+  [390, 844, false],
+] as const) {
+  test(`duel prompt opens without flashing at ${width}px with animations ${
+    animated ? "on" : "off"
+  }`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await setup(page);
+    if (!animated) {
+      await page.evaluate(async () => {
+        const { settingStore } = await import(
+          "/src/stores/settingStore/index.ts"
+        );
+        settingStore.animation.enabled = false;
+      });
+      await expect(page.locator("html")).toHaveAttribute(
+        "data-neos-animation",
+        "disabled",
+      );
+    }
+
+    for (let opening = 1; opening <= 2; opening++) {
+      const opacity = await page.evaluate(async () => {
+        const { displayYesNoModal } = await import(
+          "/src/ui/Duel/Message/YesNoModal/index.tsx"
+        );
+        void displayYesNoModal("确认发动效果？");
+        const frames: number[] = [];
+        const start = performance.now();
+        do {
+          await new Promise<void>((resolve) =>
+            requestAnimationFrame(() => resolve()),
+          );
+          const dialog = document
+            .querySelector('[data-testid="duel-yesno-yes"]')
+            ?.closest('[role="dialog"]');
+          if (dialog?.getClientRects().length)
+            frames.push(Number(getComputedStyle(dialog).opacity));
+        } while (performance.now() - start < 500);
+        return frames;
+      });
+      expect(opacity.length).toBeGreaterThan(1);
+      expect(opacity.at(-1)).toBe(1);
+      expect(opacity).toEqual([...opacity].sort((a, b) => a - b));
+      if (animated) {
+        expect(opacity).toContain(0);
+        expect(opacity.some((value) => value > 0 && value < 1)).toBe(true);
+      } else {
+        // The dialog may prepare a transparent frame even with motion disabled.
+        expect(opacity.filter((value) => value !== 0 && value !== 1)).toEqual(
+          [],
+        );
+      }
+      await page.getByTestId("duel-yesno-yes").click();
+      await expect(page.getByTestId("duel-yesno-yes")).toBeHidden();
+      expect(await page.evaluate(() => window.__sent.length)).toBe(opening);
+    }
+  });
+}
