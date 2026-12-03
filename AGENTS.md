@@ -31,7 +31,7 @@ npm run dev
 - When adding a configuration field, update both `neos.config.json` and `neos.config.prod.json`. The [environment selector](src/config/env.ts) checks that their shapes match.
 - Protocol bindings are checked in at `src/api/ocgcore/idl/ocgcore.ts`. For a schema change, initialize the `neos-protobuf` submodule and regenerate from `idl/ocgcore.proto` using [sync_proto.sh](sync_proto.sh). Review the diff because the script also runs ESLint fixes across `src`.
 
-Choose checks that exercise the changed behavior. The [GitLab pipeline](.gitlab-ci.yml) runs the type check, lint, and production build. Run relevant unit or browser scenarios locally.
+Choose checks that exercise the changed behavior. The [GitHub Actions workflow](.github/workflows/ci.yml) runs the type check, lint, and production build. Run relevant unit or browser scenarios locally.
 
 | Change | Verification |
 | --- | --- |
@@ -51,9 +51,9 @@ Choose checks that exercise the changed behavior. The [GitLab pipeline](.gitlab-
 - In React components, read reactive state with `useSnapshot` and apply changes through the store's methods or writable proxy. Keep wire-format conversion in the protocol adapter so components can work with typed game data.
 - Keep formatting changes scoped to the files being edited. `npm run lint` checks `src`, while `npm run fmt` type-checks and applies ESLint fixes across `src`.
 
-## Pull requests and merge requests
+## Pull requests
 
-Submit contributions as merge requests to the [Neos GitLab repository](https://code.mycard.moe/mycard/Neos), as directed in the [README](README.md). Prepare the change on a topic branch and keep each request focused on one reviewable behavior or maintenance task.
+Open pull requests against `main` in [DarkNeos/neos-ts](https://github.com/DarkNeos/neos-ts). Prepare the change on a topic branch and keep each request focused on one reviewable behavior or maintenance task.
 
 - **Title.** Name the observable change. Recent commit subjects use prefixes such as `fix:`, `feat:`, and `docs:`. For example, `fix: ignore clicks from a closed duel prompt`.
 - **Description.** Explain what triggers the problem, what happens after the change, and how a reviewer can verify it. Link the issue when available. For shared duel handlers, identify the affected live and replay paths.
