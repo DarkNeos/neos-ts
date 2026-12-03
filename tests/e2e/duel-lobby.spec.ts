@@ -73,10 +73,8 @@ test("sign-in returns to the lobby and both home actions work after reload", asy
   await replay.focus();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("dialog", { name: "选择回放" })).toBeVisible();
-  await page
-    .getByRole("dialog")
-    .getByRole("button", { name: "Close" })
-    .press("Escape");
+  await expect(page.getByRole("dialog").locator(":focus")).toHaveCount(1);
+  await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toBeHidden();
   await expect(replay).toBeFocused();
 });
