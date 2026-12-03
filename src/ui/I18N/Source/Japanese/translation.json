@@ -57,6 +57,13 @@
     "WIPDesc": "他の機能をお楽しみに。"
   },
   "BuildDeck": {
+    "MainZone": "メインデッキ",
+    "ExtraZone": "エクストラデッキ",
+    "SideZone": "サイドデッキ",
+    "Source": "検索対象",
+    "Search": "検索",
+    "ResultCount": "全 {{count}} 件",
+    "DeckActions": "デッキ操作",
     "StudioTitle": "デッキ編集",
     "CurrentDeck": "編集中のデッキ",
     "Banlist": "禁止・制限リスト",

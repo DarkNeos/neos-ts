@@ -59,6 +59,13 @@
     "PleaseSelectTheRoomToSpectate": "Please select the room to spectate"
   },
   "BuildDeck": {
+    "MainZone": "Main Deck",
+    "ExtraZone": "Extra Deck",
+    "SideZone": "Side Deck",
+    "Source": "Search source",
+    "Search": "Search",
+    "ResultCount": "Decks · {{count}}",
+    "DeckActions": "Deck actions",
     "StudioTitle": "Deck editor",
     "CurrentDeck": "Current deck",
     "Banlist": "Banlist",

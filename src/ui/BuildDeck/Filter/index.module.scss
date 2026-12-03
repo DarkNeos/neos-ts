@@ -1,8 +1,10 @@
 .title {
-  text-align: center;
+  text-align: left;
+  padding-bottom: 10px;
+  border-bottom: 3px solid #23373d;
   font-size: 1.5rem;
   font-weight: bold;
-  margin: 0.75rem 0 2rem;
+  margin: 0 0 16px;
 }
 
 .item {
@@ -20,18 +22,20 @@
 .form {
   display: flex;
   flex-direction: column;
-  gap: 1.25rem;
-  padding: 0.5rem;
+  gap: 12px;
+  padding: 0;
 }
 
 .btns {
   display: flex;
-  flex-direction: column;
-  gap: 0.625rem;
+  flex-direction: row;
+  justify-content: flex-end;
+  gap: 8px;
   align-items: center;
   padding: 1.875rem 0 0.625rem;
   & > button {
-    width: 13.75rem;
+    width: auto;
+    min-width: 86px;
     border-radius: 3px;
   }
 }
@@ -45,7 +49,9 @@
   .divider {
     flex: 0;
     flex-basis: 2rem;
-    text-align: center;
+    text-align: left;
+    padding-bottom: 10px;
+    border-bottom: 3px solid #23373d;
     line-height: 1.25rem;
   }
 }

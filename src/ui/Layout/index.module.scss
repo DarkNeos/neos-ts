@@ -383,3 +383,21 @@
 :global(html[data-neos-animation="disabled"]) .entrance {
   display: none;
 }
+
+@media (min-width: 768px) and (hover: none) {
+  .switcher {
+    display: none;
+  }
+  .mobileMenu {
+    display: grid;
+    place-items: center;
+    flex: none;
+    align-self: flex-start;
+    width: 42px;
+    height: 42px;
+    margin: 10px 0 0 calc((var(--lobby-rail) - 42px) / 2);
+    background: #1e2428;
+    color: #fff;
+    border-radius: 2px;
+  }
+}

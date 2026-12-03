@@ -5,6 +5,7 @@ import {
   DownloadOutlined,
   DownOutlined,
   FileAddOutlined,
+  FolderOutlined,
   MoreOutlined,
   PlusOutlined,
   ReloadOutlined,
@@ -242,7 +243,7 @@ export const DeckSelect: React.FC<{
                   onClick={() => deckLibraryStore.toggleGroup(source)}
                 >
                   <DownOutlined rotate={open ? 0 : -90} />
-                  {source === "cloud" && <CloudOutlined />}
+                  {source === "cloud" ? <CloudOutlined /> : <FolderOutlined />}
                   <span>{source === "cloud" ? "我的云卡组" : "本地卡组"}</span>
                   <small>{group.length}</small>
                 </button>
@@ -418,7 +419,6 @@ export const DeckSelect: React.FC<{
                           data-selected={active}
                           data-pinned={pinned}
                         >
-                          {active && <div className={styles.selected} />}
                           <button
                             type="button"
                             className={styles.deckName}

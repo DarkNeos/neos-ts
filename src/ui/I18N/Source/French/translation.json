@@ -57,6 +57,13 @@
     "WIPDesc": "D'autres fonctionnalités à venir."
   },
   "BuildDeck": {
+    "MainZone": "Main Deck",
+    "ExtraZone": "Extra Deck",
+    "SideZone": "Side Deck",
+    "Source": "Source de recherche",
+    "Search": "Rechercher",
+    "ResultCount": "Decks · {{count}}",
+    "DeckActions": "Actions du deck",
     "StudioTitle": "Éditeur de deck",
     "CurrentDeck": "Deck actuel",
     "Environment": "Format",

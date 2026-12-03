@@ -172,3 +172,17 @@ test.describe("phone layout", () => {
     await expect(page).toHaveURL(/\/$/);
   });
 });
+
+test.describe("touch tablet navigation", () => {
+  test.use({
+    viewport: { width: 820, height: 1180 },
+    hasTouch: true,
+    isMobile: true,
+  });
+  test("opens a labeled menu without hovering", async ({ page }) => {
+    await page.goto("/match/", { waitUntil: "domcontentloaded" });
+    await page.getByRole("button", { name: "导航菜单" }).tap();
+    await page.getByRole("menuitem", { name: "主页" }).tap();
+    await expect(page).toHaveURL(/\/$/);
+  });
+});

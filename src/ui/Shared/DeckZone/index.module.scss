@@ -37,3 +37,41 @@
   font-family: var(--theme-font);
   user-select: none;
 }
+
+.sectionHeading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 10px;
+  color: #f2f5ec;
+  font:
+    700 13px/1.2 system-ui,
+    sans-serif;
+  &::before {
+    content: "";
+    width: 5px;
+    height: 13px;
+    background: #e6ef59;
+    transform: skew(-13deg);
+  }
+  &::after {
+    content: "";
+    flex: 1;
+    height: 1px;
+    background: linear-gradient(90deg, #84929a66, transparent);
+  }
+  b {
+    padding: 3px 6px;
+    color: #c6d5d7;
+    background: #33434c;
+    font:
+      700 11px/1 ui-monospace,
+      monospace;
+  }
+}
+.extra .sectionHeading::before {
+  background: #93e4ec;
+}
+.side .sectionHeading::before {
+  background: #e1c2f2;
+}

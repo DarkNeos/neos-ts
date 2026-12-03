@@ -57,6 +57,13 @@
     "WIPDesc": "Espere por otras funciones."
   },
   "BuildDeck": {
+    "MainZone": "Deck Principal",
+    "ExtraZone": "Deck Extra",
+    "SideZone": "Side Deck",
+    "Source": "Fuente de búsqueda",
+    "Search": "Buscar",
+    "ResultCount": "Mazos · {{count}}",
+    "DeckActions": "Acciones del mazo",
     "StudioTitle": "Editor de mazos",
     "CurrentDeck": "Mazo actual",
     "Environment": "Formato",

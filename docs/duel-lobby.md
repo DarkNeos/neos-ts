@@ -23,3 +23,9 @@ The shared layout shows a short logo and line reveal on the first entrance to th
 The lobby pairs panoramic queue art with a live preview of the selected deck and its three section counts. The library store owns the selection, including cached and partially loaded cloud entries. The editor reuses the library, draft, rules, search, drag-and-drop and training components in a three-column workbench. The workbench follows the shared rail on desktop and allows vertical access to all panels on narrow screens.
 
 Verify the hover, pointer exit, keyboard, compact mode, account menu, first entrance and reduced motion. Verify deck selection updates the preview and edit, search, save and training controls remain reachable on the build route. Capture all three standalone pages.
+
+### Inside the workbench
+
+The library and search browser use separate off-white panels around a dark card mat. The draft name, save state and save action share the top row. Order and reset controls sit below the name. Rules and training remain independently accessible. Main, extra and side zones have a section heading above their cards with a live count. These headings are optional in the shared zone so side decking retains its existing layout.
+
+Card and MDPro searches are two persistent source buttons. Source-specific controls appear below the search field. Online results show a case thumbnail, full deck name and contributor in a responsive list. Case artwork falls back to a bundled case, and keyboard activation uses the same preview and unsaved-draft checks as a click. Verify switching sources, pagination, keyboard preview, missing case artwork, the save flow and all three drop targets.

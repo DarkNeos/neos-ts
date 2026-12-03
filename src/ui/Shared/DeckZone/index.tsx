@@ -13,6 +13,7 @@ import styles from "./index.module.scss";
 export type Type = "main" | "extra" | "side";
 export const DeckZone: React.FC<{
   type: Type;
+  heading?: string;
   cards: CardMeta[];
   canAdd: (
     card: CardMeta,
@@ -33,6 +34,7 @@ export const DeckZone: React.FC<{
   banlistHash?: number | null;
 }> = ({
   type,
+  heading,
   cards,
   canAdd,
   onChange,
@@ -87,6 +89,12 @@ export const DeckZone: React.FC<{
       data-testid="deck-zone"
       data-deck-zone={type}
     >
+      {heading && (
+        <h2 className={styles.sectionHeading}>
+          <span>{heading}</span>
+          <b>{String(cards.length).padStart(2, "0")}</b>
+        </h2>
+      )}
       <div className={styles["card-continer"]}>
         {cards.map((card, i) => (
           <DeckCard
@@ -101,9 +109,11 @@ export const DeckZone: React.FC<{
             banlistHash={banlistHash}
           />
         ))}
-        <div className={styles["editing-zone-name"]} data-deck-count>
-          {`${type.toUpperCase()}: ${cards.length}`}
-        </div>
+        {!heading && (
+          <div className={styles["editing-zone-name"]} data-deck-count>
+            {`${type.toUpperCase()}: ${cards.length}`}
+          </div>
+        )}
       </div>
     </div>
   );

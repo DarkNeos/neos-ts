@@ -59,6 +59,13 @@
     "PleaseSelectTheRoomToSpectate": "请选择观战的房间"
   },
   "BuildDeck": {
+    "MainZone": "主卡组",
+    "ExtraZone": "额外卡组",
+    "SideZone": "副卡组",
+    "Source": "搜索范围",
+    "Search": "搜索",
+    "ResultCount": "共 {{count}} 套",
+    "DeckActions": "卡组操作",
     "StudioTitle": "卡组编辑",
     "CurrentDeck": "当前卡组",
     "Banlist": "禁限表",
