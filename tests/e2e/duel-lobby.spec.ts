@@ -69,9 +69,9 @@ test("sign-in returns to the lobby and both home actions work after reload", asy
     .filter({ hasText: "Hero" })
     .click();
   await expect(page.getByTestId("match-deck-select")).toContainText("Hero");
+  await expect(page.locator(".ant-select-dropdown:visible")).toHaveCount(0);
   const replay = page.getByTestId("match-mode-replay");
-  await replay.focus();
-  await page.keyboard.press("Enter");
+  await replay.press("Enter");
   await expect(page.getByRole("dialog", { name: "选择回放" })).toBeVisible();
   await expect(page.getByRole("dialog").locator(":focus")).toHaveCount(1);
   await page.keyboard.press("Escape");
