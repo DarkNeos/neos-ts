@@ -1,9 +1,9 @@
-import { Checkbox, Col, Row, Tooltip } from "antd";
-import React, { useEffect } from "react";
+import React from "react";
 import { FlagIcon, FlagIconCode } from "react-flag-kit";
 import { useTranslation } from "react-i18next";
 
 import { useI18N } from "../I18NContext";
+import styles from "./index.module.scss";
 
 const languageOptions: { value: string; label: string; flag: FlagIconCode }[] =
   [
@@ -17,32 +17,22 @@ const languageOptions: { value: string; label: string; flag: FlagIconCode }[] =
   ];
 
 export const I18NSelector: React.FC = () => {
-  const { i18n } = useTranslation();
+  const { t } = useTranslation("SystemSettings");
   const { language, changeLanguage } = useI18N();
-
-  const onClickLanguageChange = (selectedLanguage: string) => {
-    changeLanguage(selectedLanguage);
-    i18n.changeLanguage(selectedLanguage);
-  };
-
-  useEffect(() => {
-    i18n.changeLanguage(language);
-  }, [language]);
-
   return (
-    <Row gutter={[16, 16]}>
+    <fieldset className={styles.languages} aria-label={t("LanguageSettings")}>
       {languageOptions.map((lang) => (
-        <Col key={lang.value}>
-          <Tooltip title={lang.label}>
-            <Checkbox
-              checked={i18n.language === lang.value}
-              onChange={() => onClickLanguageChange(lang.value)}
-            >
-              <FlagIcon code={lang.flag} size={24} />
-            </Checkbox>
-          </Tooltip>
-        </Col>
+        <label key={lang.value}>
+          <input
+            type="radio"
+            name="neos-language"
+            checked={language === lang.value}
+            onChange={() => changeLanguage(lang.value)}
+          />
+          <FlagIcon code={lang.flag} size={20} />
+          <span>{lang.label}</span>
+        </label>
       ))}
-    </Row>
+    </fieldset>
   );
 };

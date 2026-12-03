@@ -331,3 +331,47 @@ test.describe("touch dragging", () => {
     await session.detach();
   });
 });
+
+test("an expanded rail and settings stay above open card details", async ({
+  page,
+}) => {
+  await cards(page, "main").first().click();
+  const detail = page.getByTestId("deck-card-detail");
+  await expect(detail).toBeVisible();
+  const rail = page.getByRole("navigation");
+  await rail.hover({ position: { x: 8, y: 150 } });
+  await expect(rail.getByText("组卡", { exact: true })).toHaveCSS(
+    "opacity",
+    "1",
+  );
+  await expect
+    .poll(() =>
+      rail.evaluate((nav) => {
+        const railBox = nav.getBoundingClientRect();
+        const detailBox = document
+          .querySelector('[data-testid="deck-card-detail"]')!
+          .getBoundingClientRect();
+        const x = (railBox.right + detailBox.left) / 2;
+        return (
+          x > detailBox.left &&
+          nav.contains(document.elementFromPoint(x, detailBox.top + 45))
+        );
+      }),
+    )
+    .toBe(true);
+  await rail.getByRole("button", { name: "系统设置" }).click();
+  const dialog = page.getByRole("dialog", { name: "系统设置" });
+  await dialog.getByRole("checkbox", { name: "开启音乐" }).check();
+  const music = dialog.getByRole("slider", { name: "音乐音量" });
+  await music.press("Home");
+  await music.press("ArrowRight");
+  await expect(music).toHaveAttribute("aria-valuetext", "1%");
+  await dialog.getByRole("tab", { name: "动画" }).click();
+  await dialog.getByRole("checkbox", { name: "启用动画" }).uncheck();
+  await expect(dialog.getByRole("slider", { name: "动画速度" })).toBeDisabled();
+  await dialog.getByRole("tab", { name: "语言" }).click();
+  await expect(dialog.getByRole("radio", { name: "简体中文" })).toBeChecked();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(detail).toBeVisible();
+});

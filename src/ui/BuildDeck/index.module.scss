@@ -2,6 +2,7 @@
 
 .studio {
   @include lobby.page;
+  isolation: isolate;
   display: flex;
   flex-direction: column;
   padding: clamp(12px, 1.7vw, 30px);

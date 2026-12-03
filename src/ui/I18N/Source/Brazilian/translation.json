@@ -138,7 +138,8 @@
     "PendulumScale": "Escala Pêndulo",
     "MonsterEffect": "Efeito de Monstro",
     "PendulumEffect": "Efeito Pêndulo",
-    "CardEffect": "Efeito da Carta"
+    "CardEffect": "Efeito da Carta",
+    "CloseDetails": "Fechar detalhes da carta"
   },
   "WaitRoom": {
     "Deck": "Deck",
@@ -250,7 +251,17 @@
     "LanguageSettings": "Idioma",
     "AnimationSettings": "Animação",
     "EnableAnimations": "Ativar animações",
-    "AnimationSpeed": "Velocidade da animação"
+    "AnimationSpeed": "Velocidade da animação",
+    "DuelSettings": "Duelo",
+    "MusicVolume": "Volume da música",
+    "EffectsVolume": "Volume dos efeitos",
+    "InitialChain": "Modo de corrente inicial",
+    "ChainSmart": "Inteligente · perguntar em momentos importantes",
+    "ChainAll": "Todas · perguntar em todas as oportunidades",
+    "ChainAvailable": "Disponível · perguntar se houver um efeito ativável",
+    "ChainIgnore": "Ignorar · pular correntes opcionais",
+    "ChainHint": "Aplicado no início de cada duelo. Você pode mudar durante a partida.",
+    "FieldArtwork": "Mostrar ilustrações do campo"
   },
   "DeckResults": {
     "NoDeckGroupFound": "Não foi possível encontrar o baralho correspondente"

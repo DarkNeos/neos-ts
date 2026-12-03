@@ -10,7 +10,7 @@ import {
   TeamOutlined,
   UserOutlined,
 } from "@ant-design/icons";
-import { App, Avatar, Button, Dropdown } from "antd";
+import { Avatar, Button, Dropdown } from "antd";
 import classNames from "classnames";
 import React, { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -36,7 +36,7 @@ import { deckLibraryStore } from "@/stores/deckLibraryStore";
 import { mdproDeckStore } from "@/stores/mdproDeckStore";
 
 import { setCssProperties } from "../Duel/PlayMat/css";
-import { Setting } from "../Setting";
+import { SettingDialog } from "../Setting";
 import { ConnectionStatus } from "../Shared/ConnectionStatus";
 import styles from "./index.module.scss";
 import { RailGlyph } from "./RailGlyph";
@@ -138,7 +138,7 @@ export const Component = () => {
     pathname === "/duel" ? DUEL_VIEWPORT_SCALE : DEFAULT_VIEWPORT_SCALE,
   );
   const pathnamesHideHeader = ["/waitroom", "/duel", "/side"];
-  const { modal } = App.useApp();
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const callbackUrl = `${location.origin}/match/`;
   const onLogin = () => location.replace(getSSOSignInUrl(callbackUrl));
   const onLogout = () => {
@@ -148,14 +148,10 @@ export const Component = () => {
     location.replace(getSSOSignOutUrl(callbackUrl));
   };
 
-  const showSettings = () =>
-    modal.info({
-      content: <Setting />,
-      centered: true,
-      maskClosable: true,
-      icon: null,
-      footer: null,
-    });
+  const showSettings = () => {
+    setAccountOpen(false);
+    setSettingsOpen(true);
+  };
   const toggleFullscreen = () =>
     document.fullscreenElement
       ? document.exitFullscreen()
@@ -267,9 +263,10 @@ export const Component = () => {
           <div className={styles.utilities}>
             <Dropdown
               trigger={["hover", "click"]}
-              open={accountOpen}
-              onOpenChange={setAccountOpen}
+              open={accountOpen && !settingsOpen}
+              onOpenChange={(open) => setAccountOpen(open && !settingsOpen)}
               overlayClassName={styles.menuPopup}
+              overlayStyle={{ zIndex: 20 }}
               menu={{
                 items: accountItems,
                 onClick: () => setAccountOpen(false),
@@ -320,6 +317,7 @@ export const Component = () => {
           <Dropdown
             trigger={["click"]}
             overlayClassName={styles.menuPopup}
+            overlayStyle={{ zIndex: 20 }}
             menu={{
               items: routes.map(({ to, label, icon, disabled }) => ({
                 key: to,
@@ -340,6 +338,10 @@ export const Component = () => {
         </nav>
       )}
       {lobbyPage && <div className={styles.lobbyBackdrop} aria-hidden="true" />}
+      <SettingDialog
+        open={settingsOpen}
+        onClose={() => setSettingsOpen(false)}
+      />
       <main className={styles.main}>
         <ConnectionStatus />
         <Outlet />

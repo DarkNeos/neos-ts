@@ -29,3 +29,7 @@ Verify the hover, pointer exit, keyboard, compact mode, account menu, first entr
 The library and search browser use separate off-white panels around a dark card mat. The draft name, save state and save action share the top row. Order and reset controls sit below the name. Rules and training remain independently accessible. Main, extra and side zones have a section heading above their cards with a live count. These headings are optional in the shared zone so side decking retains its existing layout.
 
 Card and MDPro searches are two persistent source buttons. Source-specific controls appear below the search field. Online results show a case thumbnail, full deck name and contributor in a responsive list. Case artwork falls back to a bundled case, and keyboard activation uses the same preview and unsaved-draft checks as a click. Verify switching sources, pagination, keyboard preview, missing case artwork, the save flow and all three drop targets.
+
+### Settings and overlapping panels
+
+The system settings dialog shares a dark title strip and four selectable sections across all entry points. Desktop uses a vertical section menu and phones use horizontal tabs. Each audio channel has a labeled toggle and an independently adjustable level with its current percentage. Disabling animation also disables its speed control. Language choices show their native names and current selection. The editor creates its own stacking context so the expanded navigation stays above card details. Side decking keeps the persistent detail panel next to the field.

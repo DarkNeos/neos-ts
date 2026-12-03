@@ -1,0 +1,46 @@
+.languages {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  color: #243438;
+  label {
+    min-height: 43px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 10px;
+    border: 1px solid #c6d1c9;
+    background: white;
+    font:
+      600 13px/1.3 system-ui,
+      sans-serif;
+    cursor: pointer;
+    position: relative;
+    &:has(input:checked) {
+      border-color: #304e54;
+      box-shadow: inset 3px 0 #dce94e;
+      background: #e5ede6;
+    }
+    &:has(input:focus-visible) {
+      outline: 2px solid #287482;
+      outline-offset: 1px;
+    }
+    input {
+      position: absolute;
+      opacity: 0;
+      width: 1px;
+      height: 1px;
+    }
+    svg {
+      flex: none;
+    }
+  }
+}
+@media (max-width: 350px) {
+  .languages {
+    grid-template-columns: 1fr;
+  }
+}

@@ -159,3 +159,20 @@ test("dragging and right click can be mixed and confirmation submits the resulti
     ...expected.side,
   ]);
 });
+
+test("side decking keeps details beside the cards at a narrow viewport", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 680, height: 720 });
+  const detail = page.getByTestId("deck-card-detail");
+  await expect(detail).toHaveCSS("position", "absolute");
+  const first = cards(page, "main").first();
+  await first.click();
+  await expect(page.getByTestId("deck-card-detail-name")).toContainText(
+    "测试卡",
+  );
+  const cardBox = (await first.boundingBox())!;
+  const detailBox = (await detail.boundingBox())!;
+  expect(cardBox.x + cardBox.width).toBeLessThanOrEqual(detailBox.x);
+  await expect(detail.getByRole("button")).toHaveCount(0);
+});

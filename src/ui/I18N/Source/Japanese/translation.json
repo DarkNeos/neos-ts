@@ -138,7 +138,8 @@
     "PendulumScale": "ペンデュラムスケール",
     "MonsterEffect": "モンスター効果",
     "PendulumEffect": "ペンデュラム効果",
-    "CardEffect": "カード効果"
+    "CardEffect": "カード効果",
+    "CloseDetails": "カード詳細を閉じる"
   },
   "WaitRoom": {
     "Deck": "デッキ",
@@ -251,7 +252,17 @@
     "LanguageSettings": "言語",
     "AnimationSettings": "アニメーション",
     "EnableAnimations": "アニメーションを有効にする",
-    "AnimationSpeed": "アニメーション速度"
+    "AnimationSpeed": "アニメーション速度",
+    "DuelSettings": "デュエル設定",
+    "MusicVolume": "音楽の音量",
+    "EffectsVolume": "効果音の音量",
+    "InitialChain": "開始時のチェーン設定",
+    "ChainSmart": "スマート：重要なタイミングで確認",
+    "ChainAll": "すべて：すべてのタイミングで確認",
+    "ChainAvailable": "発動可能時：効果が発動できる時に確認",
+    "ChainIgnore": "無視：任意のチェーン確認をスキップ",
+    "ChainHint": "デュエル開始時に適用されます。対戦中も切り替えられます。",
+    "FieldArtwork": "フィールドのイラストを表示"
   },
   "DeckResults": {
     "NoDeckGroupFound": "対応するカードデッキが見つかりません"

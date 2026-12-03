@@ -138,7 +138,8 @@
     "PendulumScale": "Échelle Pendule",
     "MonsterEffect": "Effet Monstre",
     "PendulumEffect": "Effet Pendule",
-    "CardEffect": "Effet de Carte"
+    "CardEffect": "Effet de Carte",
+    "CloseDetails": "Fermer la fiche de carte"
   },
   "WaitRoom": {
     "Deck": "Deck",
@@ -250,7 +251,17 @@
     "LanguageSettings": "Langue",
     "AnimationSettings": "Animation",
     "EnableAnimations": "Activer les animations",
-    "AnimationSpeed": "Vitesse d'animation"
+    "AnimationSpeed": "Vitesse d'animation",
+    "DuelSettings": "Duel",
+    "MusicVolume": "Volume de la musique",
+    "EffectsVolume": "Volume des effets",
+    "InitialChain": "Mode de chaîne initial",
+    "ChainSmart": "Intelligent ・ aux moments clés",
+    "ChainAll": "Tous ・ à chaque occasion",
+    "ChainAvailable": "Disponible ・ si un effet est activable",
+    "ChainIgnore": "Ignorer ・ passer les chaînes facultatives",
+    "ChainHint": "Appliqué au début de chaque duel. Ce mode peut être modifié en jeu.",
+    "FieldArtwork": "Afficher les illustrations de terrain"
   },
   "DeckResults": {
     "NoDeckGroupFound": "Impossible de trouver le jeu de cartes correspondant"

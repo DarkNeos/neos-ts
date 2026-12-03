@@ -140,7 +140,8 @@
     "PendulumScale": "Pendulum Scale",
     "MonsterEffect": "Monster Effect",
     "PendulumEffect": "Pendulum Effect",
-    "CardEffect": "Card Effect"
+    "CardEffect": "Card Effect",
+    "CloseDetails": "Close card details"
   },
   "WaitRoom": {
     "Deck": "Deck",
@@ -254,7 +255,17 @@
     "LanguageSettings": "Language",
     "AnimationSettings": "Animation",
     "EnableAnimations": "Enable animations",
-    "AnimationSpeed": "Animation speed"
+    "AnimationSpeed": "Animation speed",
+    "DuelSettings": "Duel",
+    "MusicVolume": "Music volume",
+    "EffectsVolume": "Effects volume",
+    "InitialChain": "Starting chain mode",
+    "ChainSmart": "Smart — prompt at key moments",
+    "ChainAll": "All — prompt at every opportunity",
+    "ChainAvailable": "Available — prompt for activatable effects",
+    "ChainIgnore": "Ignore — skip optional chains",
+    "ChainHint": "Applied at the start of each duel. You can still change it during play.",
+    "FieldArtwork": "Show field artwork"
   },
   "DeckResults": {
     "NoDeckGroupFound": "Cannot find the corresponding card deck"

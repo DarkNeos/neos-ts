@@ -138,7 +138,8 @@
     "PendulumScale": "Escala de péndulo",
     "MonsterEffect": "Efecto de Monstruo",
     "PendulumEffect": "Efecto de Péndulo",
-    "CardEffect": "Efecto de Carta"
+    "CardEffect": "Efecto de Carta",
+    "CloseDetails": "Cerrar detalles de la carta"
   },
   "WaitRoom": {
     "Deck": "Mazo",
@@ -250,7 +251,17 @@
     "LanguageSettings": "Idioma",
     "AnimationSettings": "animación",
     "EnableAnimations": "Activar animaciones",
-    "AnimationSpeed": "Velocidad de animación"
+    "AnimationSpeed": "Velocidad de animación",
+    "DuelSettings": "Duelo",
+    "MusicVolume": "Volumen de la música",
+    "EffectsVolume": "Volumen de los efectos",
+    "InitialChain": "Modo de cadena inicial",
+    "ChainSmart": "Inteligente · preguntar en momentos clave",
+    "ChainAll": "Todos · preguntar en cada ocasión",
+    "ChainAvailable": "Disponible · preguntar si se puede activar un efecto",
+    "ChainIgnore": "Ignorar · omitir cadenas opcionales",
+    "ChainHint": "Se aplica al inicio de cada duelo. Puedes cambiarlo durante la partida.",
+    "FieldArtwork": "Mostrar ilustraciones del campo"
   },
   "DeckResults": {
     "NoDeckGroupFound": "No se puede encontrar el mazo de cartas correspondiente"
