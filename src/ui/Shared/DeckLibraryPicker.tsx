@@ -1,11 +1,18 @@
-import { CloudOutlined, ReloadOutlined } from "@ant-design/icons";
-import { App, Button } from "antd";
-import type { CSSProperties } from "react";
+import {
+  CheckOutlined,
+  CloudOutlined,
+  DownOutlined,
+  ReloadOutlined,
+} from "@ant-design/icons";
+import { App, Button, ConfigProvider, Select } from "antd";
+import { type CSSProperties, useId } from "react";
+import { useTranslation } from "react-i18next";
 import { useSnapshot } from "valtio";
 
 import { deckLibraryStore } from "@/stores/deckLibraryStore";
 
-import { Select } from "./Select";
+import styles from "./DeckLibraryPicker.module.scss";
+import { lobbyTheme } from "./lobbyTheme";
 
 export const DeckLibraryPicker = ({
   title,
@@ -22,69 +29,85 @@ export const DeckLibraryPicker = ({
 }) => {
   const snap = useSnapshot(deckLibraryStore);
   const { message } = App.useApp();
+  const { t } = useTranslation("DeckSelect");
+  const inputId = useId();
+  const value = snap.selectedEntry?.id ?? (snap.selectedId || undefined);
   return (
-    <Select
-      title={title}
-      data-testid={testId}
-      showSearch
-      optionFilterProp="label"
-      style={style}
-      value={snap.selectedEntry?.id ?? (snap.selectedId || undefined)}
-      disabled={disabled}
-      loading={snap.loading || snap.restoring || !!snap.selectingId}
-      placeholder="选择卡组"
-      options={(["cloud", "local"] as const).map((source) => ({
-        label: source === "cloud" ? "我的云卡组" : "本地卡组",
-        options: snap.entries
-          .filter((entry) => entry.source === source)
-          .map((entry) => ({
-            value: entry.id,
-            label: `${snap.pinned.includes(entry.id) ? "★ " : ""}${
-              entry.deckName
-            }`,
-          })),
-      }))}
-      onChange={async (id) => {
-        try {
-          const deck = await deckLibraryStore.select(String(id));
-          if (deck) onSelected?.();
-        } catch (error) {
-          message.error(
-            error instanceof Error ? error.message : "加载卡组失败，请重试",
-          );
-        }
-      }}
-      dropdownRender={(menu) => (
-        <>
-          {menu}
-          {snap.accountId !== undefined && (
-            <div
-              style={{
-                padding: "6px 10px",
-                borderTop: "1px solid #ffffff22",
-                maxWidth: 280,
-              }}
-            >
-              <small>
-                <CloudOutlined />{" "}
-                {snap.error
-                  ? `${snap.error}，已缓存的卡组仍可使用`
-                  : "云卡组可直接用于对战"}
-              </small>
-              <Button
-                type="text"
-                size="small"
-                icon={<ReloadOutlined />}
-                aria-label="刷新云卡组"
-                loading={snap.loading}
-                onClick={() => void deckLibraryStore.refresh()}
-              >
-                刷新
-              </Button>
-            </div>
+    <ConfigProvider theme={lobbyTheme}>
+      <div className={styles.field}>
+        <label htmlFor={inputId}>{title}</label>
+        <Select
+          id={inputId}
+          className={styles.input}
+          popupClassName={styles.menu}
+          data-testid={testId}
+          aria-label={title}
+          showSearch
+          optionFilterProp="label"
+          style={style}
+          popupMatchSelectWidth={286}
+          placement="bottomRight"
+          value={value}
+          disabled={disabled}
+          loading={snap.loading || snap.restoring || !!snap.selectingId}
+          placeholder={t("Choose")}
+          suffixIcon={<DownOutlined />}
+          options={(["cloud", "local"] as const)
+            .map((source) => ({
+              label: t(source === "cloud" ? "CloudGroup" : "LocalGroup"),
+              options: snap.entries
+                .filter((entry) => entry.source === source)
+                .map((entry) => ({
+                  value: entry.id,
+                  label: `${snap.pinned.includes(entry.id) ? "★ " : ""}${
+                    entry.deckName
+                  }`,
+                })),
+            }))
+            .filter((group) => group.options.length)}
+          optionRender={(option) => (
+            <span className={styles.option}>
+              <span>{option.label}</span>
+              {option.value === value && <CheckOutlined aria-hidden />}
+            </span>
           )}
-        </>
-      )}
-    />
+          onChange={async (id) => {
+            try {
+              const deck = await deckLibraryStore.select(String(id));
+              if (deck) onSelected?.();
+            } catch (error) {
+              message.error(
+                error instanceof Error ? error.message : t("LoadFailed"),
+              );
+            }
+          }}
+          dropdownRender={(menu) => (
+            <>
+              {menu}
+              {snap.accountId !== undefined && (
+                <div className={styles.footer}>
+                  <small>
+                    <CloudOutlined />{" "}
+                    {snap.error
+                      ? t("Cached", { error: snap.error })
+                      : t("CloudHint")}
+                  </small>
+                  <Button
+                    type="text"
+                    size="small"
+                    icon={<ReloadOutlined />}
+                    aria-label={t("RefreshCloud")}
+                    loading={snap.loading}
+                    onClick={() => void deckLibraryStore.refresh()}
+                  >
+                    {t("Refresh")}
+                  </Button>
+                </div>
+              )}
+            </>
+          )}
+        />
+      </div>
+    </ConfigProvider>
   );
 };

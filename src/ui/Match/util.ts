@@ -127,11 +127,10 @@ export const connectSrvpro = async (params: {
     if (token === attempt) disconnectSession();
   };
   params.signal?.addEventListener("abort", abort, { once: true });
+  roomStore.reset();
+  roomStore.localPlayerName = params.player;
+  roomStore.enteredWithoutCode = !params.replay && !params.passWd;
   roomStore.isSinglePlayer = params.singlePlayer ?? false;
-  roomStore.mode = null;
-  roomStore.joined = false;
-  roomStore.timeLimit = null;
-  roomStore.errorMsg = undefined;
   connectionStore.set("initializing");
   try {
     await initializeApp();

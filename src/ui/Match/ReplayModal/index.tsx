@@ -1,4 +1,5 @@
-import { Button, message, Modal, type UploadProps } from "antd";
+import { FileAddOutlined } from "@ant-design/icons";
+import { Button, message, Upload, type UploadProps } from "antd";
 import React, { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate, useSearchParams } from "react-router-dom";
@@ -7,9 +8,10 @@ import { proxy, useSnapshot } from "valtio";
 import { useEnv } from "@/hook";
 import { replayImport } from "@/service/replayImport";
 import type { ReplayImportOptions } from "@/stores/replayImportSession";
+import { LobbyDialog } from "@/ui/Shared/LobbyDialog";
 import { openReplayDecks, ReplayDecks } from "@/ui/Shared/ReplayDecks";
 
-import { Uploader } from "../../Shared";
+import styles from "./index.module.scss";
 
 const localStore = proxy({ open: false });
 
@@ -68,8 +70,8 @@ export const ReplayModal: React.FC = () => {
 
   return (
     <>
-      <ReplayDecks />
-      <Modal
+      <ReplayDecks lobby />
+      <LobbyDialog
         title={i18n("SelectReplay")}
         open={open}
         maskClosable={false}
@@ -84,9 +86,10 @@ export const ReplayModal: React.FC = () => {
                 if (await replayImport.run("extract")) openReplayDecks();
               }}
             >
-              提取卡组
+              {i18n("ExtractDecks")}
             </Button>
             <Button
+              type="primary"
               disabled={!hasFile}
               loading={busy}
               onClick={() => {
@@ -102,15 +105,17 @@ export const ReplayModal: React.FC = () => {
           localStore.open = false;
         }}
       >
-        <Uploader
-          {...uploadProps}
-          text={i18n("ClickOrDragFilesHereToUpload")}
-          hint={i18n("SupportsReplayExtensions", {
-            defaultValue: "支持 .yrp3d、.yrp 和 .yrp2 录像",
-          })}
-        />
+        <Upload.Dragger {...uploadProps} className={styles.drop}>
+          <span className={styles.fileIcon} aria-hidden>
+            <FileAddOutlined />
+          </span>
+          <strong>{i18n("ClickOrDragFilesHereToUpload")}</strong>
+          <span className={styles.hint}>
+            {i18n("SupportsReplayExtensions")}
+          </span>
+        </Upload.Dragger>
         {busy && progress && <div role="status">{progress}</div>}
-      </Modal>
+      </LobbyDialog>
     </>
   );
 };

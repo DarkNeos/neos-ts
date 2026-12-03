@@ -48,14 +48,28 @@
 .deckTools {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 10px;
-  border-left: 5px solid #e8e521;
-  background: #252b30;
-  color: #fff;
-  color-scheme: dark;
-  font-size: 14px;
+  align-items: stretch;
+  gap: 6px;
+  max-width: 100%;
+  color-scheme: light;
+  > :global(.ant-btn) {
+    height: 38px;
+    padding: 0 12px;
+    border: 1px solid #324a4d;
+    border-radius: 1px;
+    background: #23363c;
+    color: #f7f9ee;
+    font:
+      700 13px system-ui,
+      sans-serif;
+    box-shadow: none;
+    &:not(:disabled):hover,
+    &:focus-visible {
+      color: #1c2c2c;
+      background: #e5ed63;
+      border-color: #344839;
+    }
+  }
 }
 .queues,
 .tools {
@@ -330,5 +344,16 @@
   }
   .cards img {
     width: 44px;
+  }
+}
+.serverActions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  width: 100%;
+}
+@media (max-width: 420px) {
+  .serverActions {
+    grid-template-columns: 1fr;
   }
 }

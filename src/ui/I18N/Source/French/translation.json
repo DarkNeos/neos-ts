@@ -54,7 +54,16 @@
     "ReplayTitle": "Replay",
     "ReplayDesc": "Regardez librement les duels passés et revivez ces moments passionnants de retournement.",
     "WIPTitle": "En développement...",
-    "WIPDesc": "D'autres fonctionnalités à venir."
+    "WIPDesc": "D'autres fonctionnalités à venir.",
+    "SleeveTitle": "Apparence · Protège-cartes",
+    "Done": "Terminé",
+    "SleeveDescription": "Sélectionnez un emplacement puis un protège-carte. Votre choix est enregistré sur cet appareil.",
+    "Sleeve_meMain": "Mon Deck Principal",
+    "Sleeve_meExtra": "Mon Extra Deck",
+    "Sleeve_opMain": "Deck Principal adverse",
+    "Sleeve_opExtra": "Extra Deck adverse",
+    "SleeveSearch": "Rechercher un nom ou un numéro",
+    "SleeveCount": "Protège-cartes : {{count}}"
   },
   "BuildDeck": {
     "MainZone": "Main Deck",
@@ -142,6 +151,22 @@
     "CloseDetails": "Fermer la fiche de carte"
   },
   "WaitRoom": {
+    "RoomTitle": "Salon de préparation",
+    "Duelists": "Places de duel",
+    "Self": "Vous",
+    "Opponent": "Adversaire",
+    "Seat": "Place {{number}}",
+    "Ready": "Prêt",
+    "NotReady": "En préparation",
+    "EmptySeat": "Place libre",
+    "Chat": "Discussion du salon",
+    "ChatEmpty": "Aucun message",
+    "Send": "Envoyer",
+    "Disconnected": "Rejoignez une salle depuis le salon des duels.",
+    "ReturnLobby": "Retour au salon",
+    "ServerMenuHint": "Choisissez une salle de duel pour voir votre adversaire.",
+    "ChooseRoom": "Choisir une salle",
+    "SelectDeck": "Sélectionnez d’abord un deck",
     "Deck": "Deck",
     "JoinDuelist": "Rejoindre le duelliste",
     "JoinSpectator": "Rejoindre en tant que spectateur",
@@ -185,7 +210,8 @@
     "40MinutesAutomaticOvertime": "40 minutes de prolongation automatique",
     "EnterYourFriendsPrivateRoomPassword": "Entrez le mot de passe de la salle privée de votre ami ici.",
     "CreatePrivateRoom": "Créer une salle privée",
-    "JoinPrivateRoom": "Rejoindre une salle privée"
+    "JoinPrivateRoom": "Rejoindre une salle privée",
+    "CopyRoomCode": "Copier le code du salon"
   },
   "WatchContent": {
     "SearchRoomByPlayerUsername": "Rechercher une salle par le nom d'utilisateur du joueur",
@@ -193,6 +219,14 @@
     "Versus": "vs"
   },
   "DeckSelect": {
+    "Choose": "Choisir un deck",
+    "CloudGroup": "Mes decks en ligne",
+    "LocalGroup": "Decks locaux",
+    "CloudHint": "Les decks en ligne sont jouables",
+    "RefreshCloud": "Actualiser les decks en ligne",
+    "Refresh": "Actualiser",
+    "Cached": "{{error}}. Les decks en cache restent disponibles.",
+    "LoadFailed": "Impossible de charger le deck",
     "CopySuccessful": "Copie réussie",
     "CopyFailed.": "Échec de la copie",
     "CreateNewDeck": "Créer un nouveau deck",
@@ -223,7 +257,8 @@
     "ClickOrDragFilesHereToUpload": "Cliquez ou faites glisser les fichiers ici pour les télécharger",
     "SupportsReplayExtensions": "Les fichiers de replay .yrp3d, .yrp et .yrp2 sont pris en charge.",
     "StartReplay": "Démarrer le replay",
-    "PleaseUploadReplayFile": "Veuillez d'abord télécharger le fichier de replay."
+    "PleaseUploadReplayFile": "Veuillez d'abord télécharger le fichier de replay.",
+    "ExtractDecks": "Extraire les decks"
   },
   "Popover": {
     "First": "Premier",

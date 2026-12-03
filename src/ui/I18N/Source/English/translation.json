@@ -56,7 +56,16 @@
     "WIPTitle": "Under development...",
     "WIPDesc": "Stay tuned for other features.",
     "EnterSpectatorMode": "Enter Spectator Mode",
-    "PleaseSelectTheRoomToSpectate": "Please select the room to spectate"
+    "PleaseSelectTheRoomToSpectate": "Please select the room to spectate",
+    "SleeveTitle": "Appearance · Sleeves",
+    "Done": "Done",
+    "SleeveDescription": "Select a deck slot, then choose a sleeve. Your choices are saved on this device.",
+    "Sleeve_meMain": "My Main Deck",
+    "Sleeve_meExtra": "My Extra Deck",
+    "Sleeve_opMain": "Opponent’s Main Deck",
+    "Sleeve_opExtra": "Opponent’s Extra Deck",
+    "SleeveSearch": "Search sleeve name or number",
+    "SleeveCount": "Sleeves: {{count}}"
   },
   "BuildDeck": {
     "MainZone": "Main Deck",
@@ -144,6 +153,22 @@
     "CloseDetails": "Close card details"
   },
   "WaitRoom": {
+    "RoomTitle": "Duel waiting room",
+    "Duelists": "Duel seats",
+    "Self": "You",
+    "Opponent": "Opponent",
+    "Seat": "Seat {{number}}",
+    "Ready": "Ready",
+    "NotReady": "Not ready",
+    "EmptySeat": "Waiting for a player",
+    "Chat": "Room chat",
+    "ChatEmpty": "No messages yet",
+    "Send": "Send message",
+    "Disconnected": "Join a room from the duel lobby to see its players.",
+    "ReturnLobby": "Return to lobby",
+    "ServerMenuHint": "Choose a duel room from the server entrance to see your opponent.",
+    "ChooseRoom": "Choose room",
+    "SelectDeck": "Select a deck first",
     "Deck": "Deck",
     "JoinDuelist": "Join Duelist",
     "JoinSpectator": "Join Spectator",
@@ -187,7 +212,8 @@
     "40MinutesAutomaticOvertime": "40 Minutes Automatic Overtime",
     "EnterYourFriendsPrivateRoomPassword": "Enter your friend's private room password here.",
     "CreatePrivateRoom": "Create Private Room",
-    "JoinPrivateRoom": "Join Private Room"
+    "JoinPrivateRoom": "Join Private Room",
+    "CopyRoomCode": "Copy room code"
   },
   "WatchContent": {
     "SearchRoomByPlayerUsername": "Search Room by Player Username",
@@ -195,6 +221,14 @@
     "Versus": "vs"
   },
   "DeckSelect": {
+    "Choose": "Choose a deck",
+    "CloudGroup": "My cloud decks",
+    "LocalGroup": "Local decks",
+    "CloudHint": "Cloud decks are ready to play",
+    "RefreshCloud": "Refresh cloud decks",
+    "Refresh": "Refresh",
+    "Cached": "{{error}}. Cached decks are available.",
+    "LoadFailed": "Could not load the deck. Try again.",
     "CopySuccessful": "Copy successful",
     "CopyFailed.": "Copy failed",
     "CreateNewDeck": "Create new deck",
@@ -226,7 +260,8 @@
     "ClickOrDragFilesHereToUpload": "Click or drag files here to upload",
     "SupportsReplayExtensions": "Supports .yrp3d, .yrp and .yrp2 replay files.",
     "StartReplay": "Start Replay",
-    "PleaseUploadReplayFile": "Please upload the replay file first."
+    "PleaseUploadReplayFile": "Please upload the replay file first.",
+    "ExtractDecks": "Extract decks"
   },
   "Popover": {
     "First": "First",

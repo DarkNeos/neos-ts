@@ -1,44 +1,93 @@
-.container {
+.watch {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.rooms {
+  max-height: 50dvh;
+  overflow: auto;
+  display: grid;
+  gap: 5px;
+}
+.room {
+  width: 100%;
   display: flex;
-  flex-direction: column;
-  font: var(--theme-font);
-  font-size: 1rem;
-  .search {
-    margin-bottom: 1rem;
-    .input {
-      border: 1px solid #afbdd2;
-      background: transparent;
-    }
+  align-items: center;
+  gap: 10px;
+  padding: 11px 12px;
+  border: 1px solid #c8d2ca;
+  background: #fff;
+  color: #23383d;
+  text-align: start;
+  cursor: pointer;
+  font: inherit;
+  &:hover {
+    border-color: #688381;
+    background: #eef3ed;
   }
-  .item {
-    display: flex;
-    padding: 1rem 0;
-    .avatar {
-      flex: 1;
-      margin-left: 1rem;
-    }
-    .title {
-      flex: 2;
-    }
-    .mode {
-      flex: 1;
-      display: flex;
-      justify-content: center;
-      color: #5f6b7c;
-    }
+  &[aria-pressed="true"] {
+    background: #23393f;
+    color: #fff;
+    box-shadow: inset 4px 0 #dee953;
   }
-  .item:hover {
-    border: 2px solid #1059c6;
-    border-radius: 0.5rem;
-    cursor: pointer;
+  &:focus-visible {
+    outline: 2px solid #34707a;
+    outline-offset: -3px;
   }
-  .item-selected {
-    border: 2px solid #1059c6;
-    border-radius: 0.5rem;
-    box-shadow: 0 0 0 2px #0087e6 inset;
+}
+.duelists {
+  min-width: 0;
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  b {
+    font-weight: 500;
+    opacity: 0.65;
+    font-size: 12px;
   }
-
-  .divider {
-    margin: 0;
+}
+.player {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+  :global(.ant-avatar) {
+    flex: none;
+    width: 28px;
+    height: 28px;
+    line-height: 28px;
+    color: #284247;
+    background: #dce5df;
+  }
+}
+.mode {
+  font-size: 11px;
+  background: #e4eae4;
+  color: #385358;
+  padding: 2px 6px;
+}
+@media (max-width: 520px) {
+  .room {
+    padding: 10px 7px;
+    gap: 7px;
+  }
+  .mode {
+    display: none;
+  }
+  .duelists {
+    gap: 6px;
+  }
+  .player {
+    gap: 4px;
+    font-size: 13px;
+    :global(.ant-avatar) {
+      width: 23px;
+      height: 23px;
+      line-height: 23px;
+    }
   }
 }

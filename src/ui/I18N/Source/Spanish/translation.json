@@ -54,7 +54,16 @@
     "ReplayTitle": "Repetición",
     "ReplayDesc": "Mira libremente duelos pasados y revive esos emocionantes momentos de reversión.",
     "WIPTitle": "En desarrollo...",
-    "WIPDesc": "Espere por otras funciones."
+    "WIPDesc": "Espere por otras funciones.",
+    "SleeveTitle": "Apariencia · Fundas",
+    "Done": "Listo",
+    "SleeveDescription": "Selecciona un mazo y después una funda. La selección se guarda en este dispositivo.",
+    "Sleeve_meMain": "Mi Deck Principal",
+    "Sleeve_meExtra": "Mi Deck Extra",
+    "Sleeve_opMain": "Deck Principal rival",
+    "Sleeve_opExtra": "Deck Extra rival",
+    "SleeveSearch": "Buscar funda por nombre o número",
+    "SleeveCount": "Fundas: {{count}}"
   },
   "BuildDeck": {
     "MainZone": "Deck Principal",
@@ -142,6 +151,22 @@
     "CloseDetails": "Cerrar detalles de la carta"
   },
   "WaitRoom": {
+    "RoomTitle": "Sala de preparación",
+    "Duelists": "Puestos de duelo",
+    "Self": "Tú",
+    "Opponent": "Rival",
+    "Seat": "Puesto {{number}}",
+    "Ready": "Listo",
+    "NotReady": "Sin preparar",
+    "EmptySeat": "Esperando jugador",
+    "Chat": "Chat de la sala",
+    "ChatEmpty": "Aún no hay mensajes",
+    "Send": "Enviar",
+    "Disconnected": "Únete a una sala desde el vestíbulo de duelos.",
+    "ReturnLobby": "Volver al vestíbulo",
+    "ServerMenuHint": "Elige una sala de duelo para ver a tu rival.",
+    "ChooseRoom": "Elegir sala",
+    "SelectDeck": "Selecciona un deck primero",
     "Deck": "Mazo",
     "JoinDuelist": "Unirse como Duelista",
     "JoinSpectator": "Unirse como Espectador",
@@ -185,7 +210,8 @@
     "40MinutesAutomaticOvertime": "40 Minutos de Tiempo Extra Automático",
     "EnterYourFriendsPrivateRoomPassword": "Ingresa la contraseña de la sala privada de tu amigo aquí.",
     "CreatePrivateRoom": "Crear Sala Privada",
-    "JoinPrivateRoom": "Unirse a Sala Privada"
+    "JoinPrivateRoom": "Unirse a Sala Privada",
+    "CopyRoomCode": "Copiar código de sala"
   },
   "WatchContent": {
     "SearchRoomByPlayerUsername": "Buscar Sala por Nombre de Usuario del Jugador",
@@ -193,6 +219,14 @@
     "Versus": "vs"
   },
   "DeckSelect": {
+    "Choose": "Elegir deck",
+    "CloudGroup": "Mis decks en la nube",
+    "LocalGroup": "Decks locales",
+    "CloudHint": "Puedes jugar con tus decks en la nube",
+    "RefreshCloud": "Actualizar decks en la nube",
+    "Refresh": "Actualizar",
+    "Cached": "{{error}}. Los decks guardados siguen disponibles.",
+    "LoadFailed": "No se pudo cargar el deck",
     "CopySuccessful": "Copia exitosa",
     "CopyFailed.": "Copia fallida",
     "CreateNewDeck": "Crear nuevo mazo",
@@ -223,7 +257,8 @@
     "ClickOrDragFilesHereToUpload": "Haz clic o arrastra archivos aquí para subir",
     "SupportsReplayExtensions": "Se admiten archivos de repetición .yrp3d, .yrp y .yrp2.",
     "StartReplay": "Iniciar Repetición",
-    "PleaseUploadReplayFile": "Por favor, sube primero el archivo de repetición."
+    "PleaseUploadReplayFile": "Por favor, sube primero el archivo de repetición.",
+    "ExtractDecks": "Extraer mazos"
   },
   "Popover": {
     "First": "Primero",

@@ -5,17 +5,23 @@ import { deckStore, replayStore } from "@/stores";
 import { downloadDeckAsYDK } from "@/ui/BuildDeck/utils";
 import { cancelOnRightClick } from "@/ui/Duel/cancelOnRightClick";
 
+import { LobbyDialog } from "./LobbyDialog";
+
 const state = proxy({ open: false });
 export const openReplayDecks = () => {
   state.open = true;
 };
 
-export const ReplayDecks = ({ rightClickCancelable = false }) => {
+export const ReplayDecks = ({
+  rightClickCancelable = false,
+  lobby = false,
+}) => {
   const { open } = useSnapshot(state);
   const { decks, deckError } = useSnapshot(replayStore);
   const { message } = App.useApp();
+  const Dialog = lobby ? LobbyDialog : Modal;
   return (
-    <Modal
+    <Dialog
       title="提取录像卡组"
       open={open}
       onCancel={() => {
@@ -49,7 +55,7 @@ export const ReplayDecks = ({ rightClickCancelable = false }) => {
         <div
           key={index}
           data-testid="replay-extracted-deck"
-          style={{ padding: "12px 0", borderTop: "1px solid #ffffff26" }}
+          style={{ padding: "12px 0", borderTop: "1px solid #82928b55" }}
         >
           <strong>
             第 {deck.game} 局 · {deck.player}
@@ -95,6 +101,6 @@ export const ReplayDecks = ({ rightClickCancelable = false }) => {
           </Space>
         </div>
       ))}
-    </Modal>
+    </Dialog>
   );
 };

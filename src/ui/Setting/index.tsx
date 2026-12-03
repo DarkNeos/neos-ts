@@ -4,12 +4,12 @@ import {
   SoundOutlined,
   TranslationOutlined,
 } from "@ant-design/icons";
-import { ConfigProvider, Grid, Modal, Tabs, theme } from "antd";
+import { Grid, Tabs } from "antd";
 import { useState } from "react";
 import { createRoot } from "react-dom/client";
 import { useTranslation } from "react-i18next";
 
-import { useConfig } from "@/config";
+import { LobbyDialog } from "@/ui/Shared/LobbyDialog";
 
 import { I18NProvider, I18NSelector } from "../I18N";
 import { NeosConfigProvider } from "../NeosConfigProvider";
@@ -82,40 +82,19 @@ export function SettingDialog({
   defaultKey,
 }: DialogProps) {
   const { t } = useTranslation("Header");
-  const { assetsPath } = useConfig();
   return (
-    <ConfigProvider
-      theme={{
-        inherit: false,
-        algorithm: theme.defaultAlgorithm,
-        token: {
-          colorPrimary: "#315f64",
-          colorText: "#1e2b30",
-          colorBorder: "#a5b4ae",
-          borderRadius: 2,
-          fontFamily: "system-ui, sans-serif",
-        },
-      }}
+    <LobbyDialog
+      open={open}
+      onCancel={onClose}
+      afterClose={afterClose}
+      destroyOnClose
+      width={700}
+      flush
+      footer={null}
+      title={t("SystemSettings")}
     >
-      <Modal
-        open={open}
-        onCancel={onClose}
-        afterClose={afterClose}
-        centered
-        destroyOnClose
-        width={700}
-        footer={null}
-        className={styles.dialog}
-        title={
-          <div className={styles.banner}>
-            <img src={assetsPath + "/neos-emblem.svg"} alt="" />
-            <span>{t("SystemSettings")}</span>
-          </div>
-        }
-      >
-        <Setting defaultKey={defaultKey} />
-      </Modal>
-    </ConfigProvider>
+      <Setting defaultKey={defaultKey} />
+    </LobbyDialog>
   );
 }
 

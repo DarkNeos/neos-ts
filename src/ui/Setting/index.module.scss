@@ -1,60 +1,3 @@
-.dialog {
-  max-width: calc(100vw - 24px);
-  color-scheme: light;
-  :global(.ant-modal-content) {
-    overflow: hidden;
-    padding: 0;
-    border: 1px solid #19282e;
-    border-radius: 2px;
-    background: #f6f8f2;
-    box-shadow: 0 20px 65px #0a1b2760;
-  }
-  :global(.ant-modal-header) {
-    margin: 0;
-  }
-  :global(.ant-modal-close) {
-    top: 16px;
-    right: 16px;
-    color: #fff;
-    background: #283b42;
-    border: 1px solid #627176;
-    border-radius: 1px;
-    width: 34px;
-    height: 34px;
-    &:hover,
-    &:focus-visible {
-      background: #e2ec51;
-      color: #1a2a2f;
-    }
-  }
-  :global(.ant-modal-body) {
-    max-height: calc(100dvh - 124px);
-    overflow: auto;
-  }
-}
-.banner {
-  min-height: 68px;
-  padding: 12px 66px 12px 20px;
-  position: relative;
-  display: flex;
-  gap: 14px;
-  align-items: center;
-  color: #fbfcf6;
-  background:
-    repeating-linear-gradient(125deg, transparent 0 6px, #ffffff08 6px 7px)
-      right / 38% 100% no-repeat,
-    #1b2b32;
-  box-shadow: inset 0 -3px #dfea53;
-  font:
-    800 23px/1.2 system-ui,
-    sans-serif;
-  img {
-    height: 38px;
-    width: 38px;
-    padding: 4px;
-    background: #e4ed58;
-  }
-}
 .tabs {
   min-height: 320px;
   :global(.ant-tabs-nav) {
@@ -248,21 +191,6 @@
   line-height: 1.55;
 }
 @media (max-width: 575px) {
-  .dialog {
-    :global(.ant-modal-close) {
-      top: 12px;
-      right: 12px;
-    }
-  }
-  .banner {
-    min-height: 58px;
-    padding-left: 12px;
-    font-size: 20px;
-    img {
-      width: 32px;
-      height: 32px;
-    }
-  }
   .tabs {
     min-height: 0;
     :global(.ant-tabs-nav-list) {

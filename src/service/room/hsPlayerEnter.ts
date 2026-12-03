@@ -6,19 +6,18 @@ export default function handleHsPlayerEnter(
   container: Container,
   pb: ygopro.YgoStocMsg,
 ) {
+  const { name, pos } = pb.stoc_hs_player_enter;
+  if (pos < 0 || pos > 5) return;
   playEffect(AudioActionType.SOUND_PLAYER_ENTER);
-  const name = pb.stoc_hs_player_enter.name;
-  const pos = pb.stoc_hs_player_enter.pos;
-  const context = container.context;
-
-  const player = context.roomStore.players[pos];
-
-  if (player) {
+  const room = container.context.roomStore;
+  const player = room.players[pos];
+  if (player && (!player.name || player.name === name)) {
     player.name = name;
   } else {
-    context.roomStore.players[pos] = {
+    room.players[pos] = {
       name,
       state: ygopro.StocHsPlayerChange.State.NO_READY,
+      isMe: pos === room.localSeat,
     };
   }
 }

@@ -54,7 +54,16 @@
     "ReplayTitle": "リプレイ",
     "ReplayDesc": "過去のデュエルを自由に見て、それらのエキサイティングな逆転の瞬間を振り返りましょう。",
     "WIPTitle": "開発中...",
-    "WIPDesc": "他の機能をお楽しみに。"
+    "WIPDesc": "他の機能をお楽しみに。",
+    "SleeveTitle": "外観 · スリーブ",
+    "Done": "完了",
+    "SleeveDescription": "デッキの位置を選んでからスリーブを選択してください。設定はこの端末に自動保存されます。",
+    "Sleeve_meMain": "自分のメインデッキ",
+    "Sleeve_meExtra": "自分のEXデッキ",
+    "Sleeve_opMain": "相手のメインデッキ",
+    "Sleeve_opExtra": "相手のEXデッキ",
+    "SleeveSearch": "名前・番号でスリーブを検索",
+    "SleeveCount": "スリーブ {{count}} 件"
   },
   "BuildDeck": {
     "MainZone": "メインデッキ",
@@ -142,6 +151,22 @@
     "CloseDetails": "カード詳細を閉じる"
   },
   "WaitRoom": {
+    "RoomTitle": "デュエル準備室",
+    "Duelists": "デュエル席",
+    "Self": "自分",
+    "Opponent": "対戦相手",
+    "Seat": "席 {{number}}",
+    "Ready": "準備完了",
+    "NotReady": "準備中",
+    "EmptySeat": "入室待ち",
+    "Chat": "ルームチャット",
+    "ChatEmpty": "メッセージはまだありません",
+    "Send": "送信",
+    "Disconnected": "ロビーからルームに入室してください。",
+    "ReturnLobby": "ロビーに戻る",
+    "ServerMenuHint": "サーバー入口です。対戦ルームを選ぶと相手が表示されます。",
+    "ChooseRoom": "ルームを選択",
+    "SelectDeck": "デッキを選択してください",
     "Deck": "デッキ",
     "JoinDuelist": "デュエリストとして参加",
     "JoinSpectator": "観戦者として参加",
@@ -185,7 +210,8 @@
     "40MinutesAutomaticOvertime": "40分自動延長",
     "EnterYourFriendsPrivateRoomPassword": "友達のプライベートルームのパスワードをここに入力してください。",
     "CreatePrivateRoom": "プライベートルームを作成",
-    "JoinPrivateRoom": "プライベートルームに参加"
+    "JoinPrivateRoom": "プライベートルームに参加",
+    "CopyRoomCode": "ルームパスワードをコピー"
   },
   "WatchContent": {
     "SearchRoomByPlayerUsername": "プレイヤーのユーザー名でルームを検索",
@@ -193,6 +219,14 @@
     "Versus": "対"
   },
   "DeckSelect": {
+    "Choose": "デッキを選択",
+    "CloudGroup": "マイクラウドデッキ",
+    "LocalGroup": "ローカルデッキ",
+    "CloudHint": "クラウドデッキで対戦できます",
+    "RefreshCloud": "クラウドデッキを更新",
+    "Refresh": "更新",
+    "Cached": "{{error}}。保存済みのデッキは使用できます。",
+    "LoadFailed": "デッキを読み込めませんでした",
     "CopySuccessful": "コピー成功",
     "CopyFailed.": "コピー失敗",
     "CreateNewDeck": "新しいデッキを作成",
@@ -224,7 +258,8 @@
     "ClickOrDragFilesHereToUpload": "ここをクリックまたはファイルをドラッグしてアップロード",
     "SupportsReplayExtensions": ".yrp3d、.yrp、.yrp2 のリプレイファイルに対応しています。",
     "StartReplay": "リプレイを開始",
-    "PleaseUploadReplayFile": "まずリプレイファイルをアップロードしてください。"
+    "PleaseUploadReplayFile": "まずリプレイファイルをアップロードしてください。",
+    "ExtractDecks": "デッキを抽出"
   },
   "Popover": {
     "First": "先行",

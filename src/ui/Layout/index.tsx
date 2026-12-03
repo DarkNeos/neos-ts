@@ -118,15 +118,17 @@ export const Component = () => {
   const lobbyPage =
     ["/", "/build", "/build/", "/match"].includes(pathname) ||
     pathname.startsWith("/match/");
+  const responsivePage =
+    lobbyPage || pathname.replace(/\/$/, "") === "/waitroom";
   useEffect(() => {
     // Mobile browsers otherwise lay out this responsive menu at a desktop viewport width.
-    if (!lobbyPage) return;
+    if (!responsivePage) return;
     const viewport = document.createElement("meta");
     viewport.name = "viewport";
     viewport.content = "width=device-width, initial-scale=1";
     document.head.append(viewport);
     return () => viewport.remove();
-  }, [lobbyPage]);
+  }, [responsivePage]);
   const [entrance, setEntrance] = useState(() => !entranceShown);
   useEffect(() => {
     entranceShown = true;

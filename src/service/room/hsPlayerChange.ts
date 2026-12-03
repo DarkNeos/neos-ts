@@ -5,51 +5,30 @@ export default function handleHsPlayerChange(
   container: Container,
   pb: ygopro.YgoStocMsg,
 ) {
-  const change = pb.stoc_hs_player_change;
-  const context = container.context;
-
-  if (change.pos > 1) {
-    console.log("Currently only supported 2v2 mode.");
-  } else {
-    switch (change.state) {
-      case ygopro.StocHsPlayerChange.State.UNKNOWN: {
-        console.log("Unknown HsPlayerChange State");
-
-        break;
-      }
-      case ygopro.StocHsPlayerChange.State.MOVE: {
-        // TODO: 这个分支可能有BUG，后面注意一下
-        console.info(
-          "<HsPlayerChange>Player " +
-            change.pos +
-            " moved to " +
-            change.moved_pos,
-        );
-        context.roomStore.players[change.moved_pos] =
-          context.roomStore.players[change.pos];
-        context.roomStore.players[change.pos] = undefined;
-        break;
-      }
-      case ygopro.StocHsPlayerChange.State.READY:
-      case ygopro.StocHsPlayerChange.State.NO_READY: {
-        const player = context.roomStore.players[change.pos];
-        if (player) {
-          player.state = change.state;
-        }
-        break;
-      }
-      case ygopro.StocHsPlayerChange.State.LEAVE: {
-        context.roomStore.players[change.pos] = undefined;
-        break;
-      }
-      case ygopro.StocHsPlayerChange.State.TO_OBSERVER: {
-        context.roomStore.players[change.pos] = undefined;
-        context.roomStore.observerCount += 1;
-        break;
-      }
-      default: {
-        break;
-      }
-    }
+  const { pos, state, moved_pos: target } = pb.stoc_hs_player_change;
+  const room = container.context.roomStore;
+  const State = ygopro.StocHsPlayerChange.State;
+  if (pos < 0 || pos > 5) return;
+  const player = room.players[pos];
+  switch (state) {
+    case State.MOVE:
+      if (target === pos || target < 0 || target > 5 || !player) return;
+      room.players[target] = player;
+      room.players[pos] = undefined;
+      // TYPE_CHANGE can arrive on either side of the move notification.
+      if (room.localSeat === pos) room.selfType = target + 1;
+      player.isMe = room.localSeat === target;
+      break;
+    case State.READY:
+    case State.NO_READY:
+      if (player) player.state = state;
+      else
+        room.players[pos] = { name: "", state, isMe: room.localSeat === pos };
+      break;
+    case State.TO_OBSERVER:
+    case State.LEAVE:
+      if (state === State.TO_OBSERVER) room.observerCount++;
+      room.players[pos] = undefined;
+      break;
   }
 }

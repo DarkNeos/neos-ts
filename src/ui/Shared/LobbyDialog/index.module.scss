@@ -1,0 +1,128 @@
+.dialog {
+  max-width: calc(100vw - 24px);
+  color-scheme: light;
+  :global(.ant-modal-content) {
+    display: flex;
+    flex-direction: column;
+    max-height: calc(100dvh - 40px);
+    overflow: hidden;
+    padding: 0;
+    border: 1px solid #19282e;
+    border-radius: 2px;
+    background: #f6f8f2;
+    box-shadow: 0 20px 65px #0a1b2760;
+  }
+  :global(.ant-modal-header) {
+    margin: 0;
+  }
+  :global(.ant-modal-close) {
+    top: 16px;
+    right: 16px;
+    color: #fff;
+    background: #283b42;
+    border: 1px solid #627176;
+    border-radius: 1px;
+    width: 34px;
+    height: 34px;
+    &:hover,
+    &:focus-visible {
+      background: #e2ec51;
+      color: #1a2a2f;
+    }
+  }
+  :global(.ant-modal-body) {
+    min-height: 0;
+    overflow: auto;
+  }
+}
+.banner {
+  min-height: 68px;
+  padding: 12px 66px 12px 20px;
+  position: relative;
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  color: #fbfcf6;
+  background:
+    repeating-linear-gradient(125deg, transparent 0 6px, #ffffff08 6px 7px)
+      right / 38% 100% no-repeat,
+    #1b2b32;
+  box-shadow: inset 0 -3px #dfea53;
+  font:
+    800 23px/1.2 system-ui,
+    sans-serif;
+  img {
+    height: 38px;
+    width: 38px;
+    padding: 4px;
+    background: #e4ed58;
+  }
+}
+@media (max-width: 575px) {
+  .dialog {
+    :global(.ant-modal-close) {
+      top: 12px;
+      right: 12px;
+    }
+  }
+  .banner {
+    min-height: 58px;
+    padding-left: 12px;
+    font-size: 20px;
+    img {
+      width: 32px;
+      height: 32px;
+    }
+  }
+}
+
+.dialog {
+  :global(.ant-modal-header),
+  :global(.ant-modal-footer) {
+    flex: none;
+  }
+  :global(.ant-modal-footer) {
+    margin: 0;
+    padding: 12px 20px;
+    border-top: 1px solid #c7d1ca;
+    background: #e9eee7;
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    flex-wrap: wrap;
+    & > :global(.ant-btn) {
+      margin-inline-start: 0 !important;
+    }
+  }
+  :global(.ant-btn-primary:not(:disabled):not(.ant-btn-loading)) {
+    background: #e1eb51;
+    border-color: #899437;
+    color: #18292b;
+    font-weight: 700;
+    box-shadow: none;
+  }
+  :global(.ant-btn-primary:not(:disabled):hover) {
+    background: #edf578;
+    border-color: #475a39;
+    color: #162529;
+  }
+  :global(.ant-btn) {
+    white-space: normal;
+    height: auto;
+    min-height: 36px;
+  }
+}
+.padded :global(.ant-modal-body) {
+  padding: 18px 20px;
+}
+@media (max-width: 575px) {
+  .padded :global(.ant-modal-body) {
+    padding: 12px;
+  }
+  .dialog :global(.ant-modal-content) {
+    max-height: calc(100dvh - 24px);
+  }
+  .dialog :global(.ant-modal-footer) {
+    padding: 10px 12px;
+  }
+}

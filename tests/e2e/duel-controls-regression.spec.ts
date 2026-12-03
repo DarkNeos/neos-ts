@@ -490,3 +490,105 @@ test("phase status remains visible for spectators and replays and shows battle s
   await expect(button).toHaveAttribute("data-available-phases", "end");
   await expect(button.locator("..")).toHaveAttribute("data-owner", "self");
 });
+
+async function roomPacket(
+  page: Page,
+  type: number,
+  payload: number[] | Buffer,
+) {
+  const wire = Buffer.alloc(payload.length + 3);
+  wire.writeUInt16LE(payload.length + 1);
+  wire[2] = type;
+  Buffer.from(payload).copy(wire, 3);
+  await page.evaluate(
+    async (wire) => {
+      const { default: dispatch } = await import(
+        "/src/service/onSocketMessage.ts"
+      );
+      const { getUIContainer } = await import("/src/container/compat.ts");
+      await dispatch(
+        getUIContainer(),
+        new MessageEvent("message", {
+          data: Uint8Array.from(wire).buffer,
+        }),
+      );
+    },
+    [...wire],
+  );
+}
+
+function seatEntry(pos: number, name: string) {
+  const payload = Buffer.alloc(41);
+  payload.write(name, 0, 40, "utf16le");
+  payload[40] = pos;
+  return payload;
+}
+
+test("waiting room preserves seat IDs and confirmed readiness across role and roster packets", async ({
+  page,
+}) => {
+  await setup(page);
+  await navigate(page, "/waitroom");
+  const me = page.getByTestId("waitroom-player-me");
+  const other = page.getByTestId("waitroom-player-op");
+  await roomPacket(page, 0x13, [0x11]); // The local host occupies seat 2.
+  await roomPacket(page, 0x20, seatEntry(1, "Atlas"));
+  await roomPacket(page, 0x20, seatEntry(0, "Vega"));
+  await expect(me).toHaveAttribute("data-player-name", "Atlas");
+  await expect(other).toHaveAttribute("data-player-name", "Vega");
+  await roomPacket(page, 0x21, [0x19]);
+  await roomPacket(page, 0x13, [0x11]);
+  await expect(me).toHaveAttribute("data-player-ready", "true");
+  await expect(page.getByTestId("waitroom-start")).toBeDisabled();
+  await roomPacket(page, 0x21, [0x09]);
+  await expect(page.getByTestId("waitroom-start")).toBeEnabled();
+  await roomPacket(page, 0x20, seatEntry(0, "Atlas")); // Two players can have the same nickname.
+  await expect(other).toHaveAttribute("data-player-ready", "false");
+  await roomPacket(page, 0x13, [7]);
+  await expect(me).toHaveCount(0);
+  await expect(other).toHaveCount(2);
+  await expect(page.getByTestId("waitroom-ready-toggle")).toHaveCount(0);
+  await roomPacket(page, 0x21, [0x0b]);
+  await expect(other.nth(0)).toHaveAttribute("data-player-name", "");
+  await roomPacket(page, 0x21, [0x15]); // A move to seat 6 must not alias seat 2.
+  await roomPacket(page, 0x20, seatEntry(5, "Atlas"));
+  await roomPacket(page, 0x21, [0x59]);
+  await expect(other.nth(5)).toHaveAttribute("data-player-ready", "true");
+  await expect(other.nth(1)).toHaveAttribute("data-player-name", "");
+});
+
+test("Koishi server menu entries are excluded from waiting-room identities", async ({
+  page,
+}) => {
+  await setup(page);
+  await page.evaluate(async () => {
+    const { roomStore } = await import("/src/stores/index.ts");
+    roomStore.players = [];
+    roomStore.localPlayerName = "Neos-QA";
+    roomStore.mode = 2;
+  });
+  await roomPacket(page, 0x13, [0x17]);
+  for (const [index, name] of [
+    "房间列表",
+    "随机对战",
+    "人机对战",
+    "更多",
+  ].entries()) {
+    await roomPacket(page, 0x20, seatEntry(index, name));
+  }
+  await navigate(page, "/waitroom");
+  await expect(page.getByTestId("waitroom-player-me")).toHaveAttribute(
+    "data-player-name",
+    "Neos-QA",
+  );
+  await expect(page.getByTestId("waitroom-player-op")).toHaveAttribute(
+    "data-player-name",
+    "",
+  );
+  await expect(page.getByTestId("waitroom-ready-toggle")).toHaveCount(0);
+  await page.getByRole("button", { name: "选择房间" }).click();
+  await expect(page.getByTestId("match-modal-player")).toHaveValue("Neos-QA");
+  await page.goto("/waitroom");
+  await page.getByRole("button", { name: "返回大厅" }).click();
+  await expect(page).toHaveURL(/\/match$/);
+});

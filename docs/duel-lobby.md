@@ -33,3 +33,17 @@ Card and MDPro searches are two persistent source buttons. Source-specific contr
 ### Settings and overlapping panels
 
 The system settings dialog shares a dark title strip and four selectable sections across all entry points. Desktop uses a vertical section menu and phones use horizontal tabs. Each audio channel has a labeled toggle and an independently adjustable level with its current percentage. Disabling animation also disables its speed control. Language choices show their native names and current selection. The editor creates its own stacking context so the expanded navigation stays above card details. Side decking keeps the persistent detail panel next to the field.
+
+### Room and mode dialogs
+
+The six lobby tools share the settings dialog's responsive frame, focus management and scoped light palette. Private rooms separate hosting from joining: the host sees a copyable personal code, match parameters and deck rules; a guest needs only the friend's code. The generic server connection form keeps its saved address and validation. Spectating uses selectable player pairs with live search. Solo play pairs an opponent picker and optional deck preview with its two server actions. The replay drop area retains file selection, extraction and cancellation. Appearance separates four equipped sleeve slots from the searchable catalog. Check every entry at desktop and phone sizes, keyboard access, the resulting room requests, replay actions and saved sleeve choices.
+
+### Waiting room seats and readiness
+
+The waiting room uses the same paper surface, ink header and high-contrast action color as the lobby. Player IDs and server-confirmed readiness share a seat card, with deck selection and chat alongside the roster. Empty seats have an explicit text state. A direct visit without a session offers a return to the lobby.
+
+The server seat number identifies a participant. The participant role identifies the local seat independently of the order in which names and readiness arrive. Spectators see the occupied seats once each and have no ready action. The Koishi entry menu sends four navigation labels as spectator seats. In that entry state the UI shows the connecting nickname and an unoccupied opponent slot. Duel-board orientation and replay perspective retain their existing semantics.
+
+### Deck selector
+
+Both the duel lobby and waiting room use the same searchable deck selector. An opaque paper panel groups cloud and local decks, marks the selected deck with a check and keeps refresh beside its cloud status. The selection remains keyed by the library entry ID so duplicate names are independently selectable. The underlying combobox retains keyboard navigation, search and mobile tap behavior. The lobby edit action shares the height and border treatment of the selector.

@@ -1,0 +1,37 @@
+.drop {
+  :global(.ant-upload-drag) {
+    border: 1px dashed #77958e;
+    border-radius: 2px;
+    background:
+      repeating-linear-gradient(135deg, transparent 0 7px, #617c7210 7px 8px)
+        right bottom/70px 55px no-repeat,
+      #edf2e9;
+  }
+  :global(.ant-upload-btn) {
+    padding: 26px 12px !important;
+  }
+  strong,
+  .hint {
+    display: block;
+    margin-top: 8px;
+  }
+  strong {
+    font:
+      700 15px/1.4 system-ui,
+      sans-serif;
+    color: #233c40;
+  }
+}
+.fileIcon {
+  display: inline-grid;
+  width: 48px;
+  height: 48px;
+  place-items: center;
+  background: #253d42;
+  color: #e2ec59;
+  font-size: 24px;
+}
+.hint {
+  color: #50645e;
+  font-size: 12px;
+}
