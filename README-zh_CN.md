@@ -53,7 +53,7 @@ NEOS现在开启公测啦，详情请移步[萌卡社区帖子](https://ygobbs.c
 
 ## 开发与场地图资源
 
-场地图由 [neos-filed](https://code.moenext.com/hex/neos-filed) 的 CI 从上游转换为 WebP，当前项目通过 Git submodule 固定图片和清单的版本。首次开发或构建前初始化该依赖：
+场地图由 [neos-field](https://github.com/DarkNeos/neos-field) 的 CI 从上游转换为 WebP，当前项目通过 Git submodule 固定图片和清单的版本。首次开发或构建前初始化该依赖：
 
 ```sh
 npm run fields:init

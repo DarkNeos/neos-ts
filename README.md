@@ -53,7 +53,7 @@ See the [Document for Neos](https://doc.neos.moe).
 
 ## Development and field artwork
 
-The [neos-filed](https://code.moenext.com/hex/neos-filed) CI converts upstream field artwork to WebP. This project pins the images and their manifest together using a Git submodule. Initialize it before development or builds:
+The [neos-field](https://github.com/DarkNeos/neos-field) CI converts upstream field artwork to WebP. This project pins the images and their manifest together using a Git submodule. Initialize it before development or builds:
 
 ```sh
 npm run fields:init
