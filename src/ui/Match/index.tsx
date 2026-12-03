@@ -218,7 +218,7 @@ export const Component: React.FC = () => {
     } else {
       modal.info({
         icon: null,
-        width: "40vw",
+        width: "min(calc(100vw - 24px), max(480px, 40vw))",
         okText: i18n("EnterSpectatorMode"),
         onOk: async () => {
           if (!watchStore.watchID) {

@@ -77,6 +77,42 @@ test("sign-in returns to the lobby and both home actions work after reload", asy
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toBeHidden();
   await expect(replay).toBeFocused();
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.routeWebSocket(/tiramisu.*:8923/, (socket) => {
+    socket.send(JSON.stringify({ event: "init", data: [] }));
+  });
+  await page.getByRole("button", { name: /MC观战列表/ }).click();
+  const search = page.getByRole("dialog").getByRole("textbox");
+  await search.fill("duelist");
+  await expect(search).toHaveValue("duelist");
+  await expect
+    .poll(async () => (await search.boundingBox())?.width ?? 0)
+    .toBeGreaterThan(160);
+  await search.press("Escape");
+  await expect(page.getByRole("dialog")).toBeHidden();
+});
+
+test("shows the full French deck label on hover and keyboard focus", async ({
+  page,
+}) => {
+  await page.addInitScript(() => localStorage.setItem("language", "fr"));
+  await page.goto("/", { waitUntil: "domcontentloaded" });
+  const rail = page.getByRole("navigation");
+  const label = rail.getByText("Construction de Deck", { exact: true });
+  const rightInset = () =>
+    label.evaluate(
+      (element) =>
+        element.closest("nav")!.getBoundingClientRect().right -
+        element.getBoundingClientRect().right,
+    );
+  await rail.hover();
+  await expect.poll(rightInset).toBeGreaterThan(0);
+  await page.mouse.move(600, 300);
+  await expect.poll(rightInset).toBeLessThan(0);
+  await page.keyboard.press("Tab");
+  await expect(rail.getByRole("link", { name: "NEOS" })).toBeFocused();
+  await expect.poll(rightInset).toBeGreaterThan(0);
 });
 
 test.describe("phone layout", () => {
