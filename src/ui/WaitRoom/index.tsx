@@ -19,15 +19,7 @@ import {
 } from "@/api";
 import PlayerState = ygopro.StocHsPlayerChange.State;
 import SelfType = ygopro.StocTypeChange.SelfType;
-import {
-  App,
-  Avatar,
-  Button,
-  ConfigProvider,
-  Skeleton,
-  Space,
-  Typography,
-} from "antd";
+import { App, Avatar, Button, Skeleton, Space, Typography } from "antd";
 import classNames from "classnames";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -51,7 +43,6 @@ import { matchStore } from "@/ui/Match/MatchModal";
 import { disconnectSession } from "@/ui/Match/util";
 import { IconFont } from "@/ui/Shared";
 import { DeckLibraryPicker } from "@/ui/Shared/DeckLibraryPicker";
-import { lobbyTheme } from "@/ui/Shared/lobbyTheme";
 
 import { Chat } from "./Chat";
 import styles from "./index.module.scss";
@@ -69,25 +60,23 @@ export function Component() {
   const { t } = useTranslation("WaitRoom");
   const navigate = useNavigate();
   return (
-    <ConfigProvider theme={lobbyTheme}>
-      <div className={styles.container}>
-        {hasUIConnection() ? (
-          <ActiveRoom />
-        ) : (
-          <section className={styles.offline}>
-            <RoomHeading />
-            <p>{t("Disconnected")}</p>
-            <Button
-              type="primary"
-              icon={<ArrowLeftOutlined />}
-              onClick={() => navigate("/match", { replace: true })}
-            >
-              {t("ReturnLobby")}
-            </Button>
-          </section>
-        )}
-      </div>
-    </ConfigProvider>
+    <div className={styles.container}>
+      {hasUIConnection() ? (
+        <ActiveRoom />
+      ) : (
+        <section className={styles.offline}>
+          <RoomHeading />
+          <p>{t("Disconnected")}</p>
+          <Button
+            type="primary"
+            icon={<ArrowLeftOutlined />}
+            onClick={() => navigate("/match", { replace: true })}
+          >
+            {t("ReturnLobby")}
+          </Button>
+        </section>
+      )}
+    </div>
   );
 }
 

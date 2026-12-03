@@ -24,6 +24,7 @@ import {
   Tooltip,
 } from "antd";
 import { cloneElement, useEffect, useRef } from "react";
+import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { useSnapshot } from "valtio";
@@ -170,7 +171,7 @@ export const Menu = () => {
     },
   ].map((item, i) => ({ key: i, ...item }));
 
-  return (
+  return createPortal(
     <div
       ref={toolbarRef}
       data-testid="duel-toolbar"
@@ -205,6 +206,7 @@ export const Menu = () => {
       )}
       <Tooltip title={i18n("History")}>
         <Button
+          aria-label={i18n("History")}
           icon={<FileSearchOutlined />}
           onClick={displayActionHistory}
           type="text"
@@ -212,6 +214,7 @@ export const Menu = () => {
       </Tooltip>
       <Tooltip title={i18n("ChatRoom")}>
         <Button
+          aria-label={i18n("ChatRoom")}
           icon={<MessageFilled />}
           onClick={openChatBox}
           type="text"
@@ -240,7 +243,8 @@ export const Menu = () => {
           ></Button>
         </DropdownWithTitle>
       )}
-    </div>
+    </div>,
+    document.body,
   );
 };
 
@@ -373,6 +377,7 @@ const DropdownWithTitle: React.FC<DropdownProps & { title?: string }> = (
   const { token } = useToken();
   const contentStyle = {
     backgroundColor: token.colorBgElevated,
+    color: token.colorText,
     borderRadius: token.borderRadiusLG,
     boxShadow: token.boxShadowSecondary,
   };

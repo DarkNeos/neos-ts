@@ -253,7 +253,12 @@ export async function completeDuelStartSelections(
 
     const mora = page.getByTestId(`waitroom-mora-${options.mora}`);
     if (await mora.isVisible()) {
-      await mora.click();
+      // The server can move to turn selection or start the duel during the popover exit animation.
+      try {
+        await mora.click({ timeout: 1500 });
+      } catch (error) {
+        if (await mora.isVisible()) throw error;
+      }
     }
 
     await page.waitForTimeout(250);

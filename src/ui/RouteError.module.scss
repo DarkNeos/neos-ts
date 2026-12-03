@@ -1,0 +1,16 @@
+.error {
+  margin: auto;
+  width: min(520px, calc(100% - 24px));
+  padding: 24px;
+  border-top: 5px solid #dfea53;
+  color: #1b2b32;
+  background: #f6f8f2;
+  font-family: system-ui, sans-serif;
+  h1 {
+    margin-top: 0;
+  }
+  a {
+    color: #315f64;
+    font-weight: 700;
+  }
+}

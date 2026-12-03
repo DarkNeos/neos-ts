@@ -51,7 +51,12 @@
   font:
     800 23px/1.2 system-ui,
     sans-serif;
+  > div {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
   img {
+    flex-shrink: 0;
     height: 38px;
     width: 38px;
     padding: 4px;

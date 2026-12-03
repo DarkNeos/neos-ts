@@ -3,6 +3,7 @@ import { App, Button, Space } from "antd";
 import { HTML5toTouch } from "rdndmb-html5-to-touch";
 import React, { useEffect, useState } from "react";
 import { DndProvider } from "react-dnd-multi-backend";
+import { useTranslation } from "react-i18next";
 import { LoaderFunction, useNavigate } from "react-router-dom";
 import { useSnapshot } from "valtio";
 
@@ -14,7 +15,6 @@ import { IDeck, roomStore, SideStage, sideStore } from "@/stores";
 
 import { CardDetail } from "../BuildDeck/CardDetail";
 import {
-  Background,
   DeckCardMouseUpEvent,
   DeckZone,
   ScrollableArea,
@@ -31,6 +31,7 @@ export const loader: LoaderFunction = async () => {
 };
 
 export const Component: React.FC = () => {
+  const { t } = useTranslation("BuildDeck");
   const container = getUIContainer();
   const { message } = App.useApp();
   const initialDeck = sideStore.getSideDeck();
@@ -111,7 +112,6 @@ export const Component: React.FC = () => {
 
   return (
     <DndProvider options={HTML5toTouch}>
-      <Background />
       <div className={styles.container}>
         <div className={styles.sider}>
           <Chat />
@@ -119,7 +119,10 @@ export const Component: React.FC = () => {
         <div className={styles.content}>
           <div className={styles["deck-container"]}>
             <Space className={styles.title}>
-              <div>拖动或右键卡片更换副卡组</div>
+              <div>
+                <h1>{t("SideZone")}</h1>
+                <p>拖动或右键卡片更换副卡组</p>
+              </div>
               <Space style={{ marginRight: 6 }}>
                 <Button
                   type="text"
@@ -143,6 +146,11 @@ export const Component: React.FC = () => {
             <ScrollableArea className={styles["deck-zone"]}>
               {(["main", "extra", "side"] as const).map((type) => (
                 <DeckZone
+                  heading={t(
+                    { main: "MainZone", extra: "ExtraZone", side: "SideZone" }[
+                      type
+                    ],
+                  )}
                   key={type}
                   type={type}
                   cards={[...deck[type]].map((id) => fetchCard(id))}

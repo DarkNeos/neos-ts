@@ -36,3 +36,23 @@
   display: flex;
   justify-content: end;
 }
+
+.ant-modal-confirm {
+  color-scheme: light;
+  .ant-modal-content {
+    border-top: 4px solid #dfea53;
+    background: #f6f8f2;
+    max-height: calc(100dvh - 32px);
+    overflow: auto;
+  }
+  .ant-modal-confirm-title {
+    font-weight: 750;
+  }
+}
+
+.ant-modal-body .os-theme-light,
+.ant-drawer-body .os-theme-light {
+  --os-handle-bg: #61777280;
+  --os-handle-bg-hover: #405b54bb;
+  --os-handle-bg-active: #405b54;
+}

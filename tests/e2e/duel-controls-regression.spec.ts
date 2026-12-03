@@ -7,6 +7,7 @@ async function setup(page: Page) {
   await page.goto("/match");
   await expect(page.getByTestId("match-deck-select")).toBeVisible();
   await page.evaluate(async () => {
+    await (await import("/src/ui/Layout/utils.ts")).initializeApp();
     const stores = await import("/src/stores/index.ts");
     const { initUIContainer } = await import("/src/container/compat.ts");
     const { ygopro } = await import("/src/api/index.ts");

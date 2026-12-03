@@ -1,5 +1,5 @@
 .drawer :global(.ant-drawer-content) {
-  background: rgba(30, 35, 48, 0.94);
+  border-top: 3px solid #dfea53;
 }
 
 .card {
@@ -7,7 +7,7 @@
   flex-direction: column;
   width: 6.25rem;
   padding: 0;
-  color: #edf2f7;
+  color: #1b2b32;
   background: transparent;
   border: 0;
   text-align: left;
@@ -23,6 +23,6 @@
   overflow-wrap: anywhere;
 }
 .renamed {
-  color: #efd987;
+  color: #746016;
   overflow-wrap: anywhere;
 }

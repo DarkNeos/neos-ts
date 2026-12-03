@@ -1,5 +1,5 @@
 .control {
-  --phase-accent: #6ed5ff;
+  --phase-accent: #dfea53;
   position: absolute;
   z-index: 20;
   // 右侧 EX 区右边缘与除外区左边缘之间的中点。
@@ -46,7 +46,7 @@
   strong { font-size: 23px; font-weight: 600; line-height: 1.25; letter-spacing: -0.6px; }
   &:disabled { cursor: default; }
   &[data-active="true"] { border-color: var(--phase-accent); }
-  &[data-active="true"]::before { opacity: 1; box-shadow: 0 0 12px #6ed5ff45; }
+  &[data-active="true"]::before { opacity: 1; box-shadow: 0 0 12px #dfea5345; }
   &:hover:not(:disabled) { filter: brightness(1.3); }
   &:active:not(:disabled) { transform: translateY(3px); }
   &:focus-visible { outline: 2px solid white; outline-offset: 6px; }
@@ -63,17 +63,7 @@
   padding-bottom: max(18px, 11vh);
   :global(.ant-modal) { top: 0; margin: 0 auto; padding-bottom: 0; }
 }
-.picker {
-  :global(.ant-modal-content) {
-    background: linear-gradient(180deg, #14202bf5, #080f19fa);
-    border: 1px solid #667682;
-    border-radius: 6px;
-    box-shadow: 0 24px 80px #000b;
-    padding: 22px 24px 18px;
-  }
-  :global(.ant-modal-header) { margin: 0; }
-}
-.pickerTurn { text-align: center; color: #b9c4cf; font-size: 12px; letter-spacing: 3px; margin-bottom: 25px; }
+.pickerTurn { text-align: center; color: #395354; font-size: 12px; letter-spacing: 3px; margin-bottom: 25px; }
 .phases {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
@@ -98,11 +88,11 @@
     background: #60727f;
     top: calc(50% - 12px);
   }
-  &:disabled { color: #77818b; cursor: default; }
+  &:disabled { color: #b8c2c1; cursor: default; }
   &:disabled .disc { border-color: #47535e; background: #19222c; box-shadow: 0 5px 0 #080e16; }
-  &[data-current="true"] .disc { border-color: #e3d9ae; box-shadow: 0 0 0 3px #1a2530, 0 0 0 4px #c6ba87, 0 5px 0 4px #070e17; }
-  &[data-current="true"] .nodeMark { color: #e3d9ae; }
-  &[data-available="true"] .disc { border-color: #6ed5ff; color: #d8f5ff; box-shadow: 0 5px 0 #080e16, inset 0 0 20px #42acdf26; }
+  &[data-current="true"] .disc { border-color: #dfea53; box-shadow: 0 0 0 3px #1a2530, 0 0 0 4px #c6ba87, 0 5px 0 4px #070e17; }
+  &[data-current="true"] .nodeMark { color: #526020; }
+  &[data-available="true"] .disc { border-color: #dfea53; color: #d8f5ff; box-shadow: 0 5px 0 #080e16, inset 0 0 20px #42acdf26; }
   &[data-phase="end"][data-available="true"] .disc { border-color: #ee8293; color: #ffccd6; }
   &:hover:not(:disabled) .disc { transform: translateY(-3px); filter: brightness(1.25); }
   &:active:not(:disabled) .disc { transform: translateY(2px); }
@@ -124,7 +114,7 @@
   svg { width: 34%; height: 34%; }
   span { font-size: clamp(10px, 1.6vw, 17px); line-height: 1.2; }
 }
-.nodeMark { display: block; height: 24px; line-height: 24px; font-size: 15px; color: #6ed5ff; }
+.nodeMark { display: block; height: 24px; line-height: 24px; font-size: 15px; color: #315f64; }
 .cancel {
   display: block;
   width: 160px;
@@ -135,11 +125,11 @@
 }
 .srOnly { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 @keyframes turn-in { from { transform: scale(0.7); opacity: 0; } to { transform: scale(1); opacity: 1; } }
-@keyframes hint { 50% { box-shadow: 0 0 22px #6ed5ff99; } }
+@keyframes hint { 50% { box-shadow: 0 0 22px #dfea5399; } }
 @media (max-width: 600px) {
-  .picker :global(.ant-modal-content) { padding: 16px 12px 12px; }
+
   .phases { gap: 8px; }
-  .pickerTurn { margin-bottom: 18px; }
+  .pickerTurn { margin-bottom: 12px; }
   .node:not(:last-child)::after { left: calc(100% + 2px); width: 4px; }
   .disc { gap: 2px; }
 }

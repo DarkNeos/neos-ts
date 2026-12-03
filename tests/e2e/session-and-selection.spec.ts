@@ -1708,7 +1708,7 @@ test("translucent selection can move within the viewport and still submit after 
   const alpha = await surface
     .locator(".ant-modal-content")
     .evaluate((node) => getComputedStyle(node).backgroundColor);
-  expect(alpha).toBe("rgba(30, 35, 48, 0.72)");
+  expect(alpha).toBe("rgba(246, 248, 242, 0.86)");
   const grip = (await handle.boundingBox())!;
   await page.mouse.move(grip.x + 20, grip.y + 10);
   await page.mouse.down();
@@ -1791,7 +1791,7 @@ test("effect confirmation is translucent and movable with quoted card names", as
     }
     await expect(surface.locator(".ant-modal-content")).toHaveCSS(
       "background-color",
-      "rgba(30, 35, 48, 0.72)",
+      "rgba(246, 248, 242, 0.86)",
     );
     await expect(
       handle.locator('xpath=ancestor::*[@role="dialog"]'),
@@ -1894,7 +1894,7 @@ test("all remaining effect dialogs are translucent, movable and keep their respo
     ).not.toHaveClass(/zoom/);
     await expect(surface.locator(".ant-modal-content")).toHaveCSS(
       "background-color",
-      "rgba(30, 35, 48, 0.72)",
+      "rgba(246, 248, 242, 0.86)",
     );
     const before = (await surface.boundingBox())!;
     await handle.focus();
@@ -2005,3 +2005,94 @@ test("card-name formatting covers effect descriptions and hints without nesting 
     multiple: "『青眼白龙』选择[?]",
   });
 });
+
+test("a touch swipe reads a long question without moving the window", async ({page, context}) => {
+  await page.setViewportSize({width: 390, height: 844});
+  await setup(page);
+  await page.evaluate(async () => {
+    const { displayYesNoModal } = await import("/src/ui/Duel/Message/YesNoModal/index.tsx");
+    void displayYesNoModal("请核对以下效果条件。".repeat(100) + "是否发动？");
+  });
+  const prompt = page.getByTestId("duel-selection-prompt");
+  const surface = page.getByTestId("duel-movable-selection");
+  const start = (await surface.boundingBox())!;
+  const box = (await prompt.boundingBox())!;
+  const touch = await context.newCDPSession(page);
+  const dispatch = (type: "touchStart"|"touchMove"|"touchEnd", x: number, y: number) =>
+    touch.send("Input.dispatchTouchEvent", {type, touchPoints: type === "touchEnd" ? [] : [{x,y}]});
+  const swipe = async (x:number, y:number, dy:number) => {
+    await dispatch("touchStart", x, y);
+    for (let step=1; step<=6; step++) await dispatch("touchMove", x, y + dy*step/6);
+    await dispatch("touchEnd", x, y + dy);
+  };
+  await swipe(box.x + box.width/2, box.y + box.height - 10, 20 - box.height);
+  await expect.poll(() => prompt.evaluate(el => el.scrollTop)).toBeGreaterThan(0);
+  expect((await surface.boundingBox())!.y).toBeCloseTo(start.y, 0);
+  const grip = (await surface.locator("[data-drag-grip]").boundingBox())!;
+  await swipe(grip.x+grip.width/2, grip.y+grip.height/2, 34);
+  await expect.poll(async () => (await surface.boundingBox())!.y).toBeGreaterThan(start.y+20);
+  await page.getByTestId("duel-yesno-yes").click();
+  await expect(surface).toBeHidden();
+});
+
+for (const [width, height, animated] of [
+  [1440, 900, true],
+  [390, 844, true],
+  [390, 844, false],
+] as const) {
+  test(`duel prompt opens without flashing at ${width}px with animations ${
+    animated ? "on" : "off"
+  }`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await setup(page);
+    if (!animated) {
+      await page.evaluate(async () => {
+        const { settingStore } = await import(
+          "/src/stores/settingStore/index.ts"
+        );
+        settingStore.animation.enabled = false;
+      });
+      await expect(page.locator("html")).toHaveAttribute(
+        "data-neos-animation",
+        "disabled",
+      );
+    }
+
+    for (let opening = 1; opening <= 2; opening++) {
+      const opacity = await page.evaluate(async () => {
+        const { displayYesNoModal } = await import(
+          "/src/ui/Duel/Message/YesNoModal/index.tsx"
+        );
+        void displayYesNoModal("确认发动效果？");
+        const frames: number[] = [];
+        const start = performance.now();
+        do {
+          await new Promise<void>((resolve) =>
+            requestAnimationFrame(() => resolve()),
+          );
+          const dialog = document
+            .querySelector('[data-testid="duel-yesno-yes"]')
+            ?.closest('[role="dialog"]');
+          if (dialog?.getClientRects().length)
+            frames.push(Number(getComputedStyle(dialog).opacity));
+        } while (performance.now() - start < 500);
+        return frames;
+      });
+      expect(opacity.length).toBeGreaterThan(1);
+      expect(opacity.at(-1)).toBe(1);
+      expect(opacity).toEqual([...opacity].sort((a, b) => a - b));
+      if (animated) {
+        expect(opacity).toContain(0);
+        expect(opacity.some((value) => value > 0 && value < 1)).toBe(true);
+      } else {
+        // The dialog may prepare a transparent frame even with motion disabled.
+        expect(opacity.filter((value) => value !== 0 && value !== 1)).toEqual(
+          [],
+        );
+      }
+      await page.getByTestId("duel-yesno-yes").click();
+      await expect(page.getByTestId("duel-yesno-yes")).toBeHidden();
+      expect(await page.evaluate(() => window.__sent.length)).toBe(opening);
+    }
+  });
+}

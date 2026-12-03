@@ -176,3 +176,30 @@ test("side decking keeps details beside the cards at a narrow viewport", async (
   expect(cardBox.x + cardBox.width).toBeLessThanOrEqual(detailBox.x);
   await expect(detail.getByRole("button")).toHaveCount(0);
 });
+
+test("phone side deck keeps every zone and the next-game turn choice reachable", async ({
+  page,
+}, info) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (const type of ["main", "extra", "side"] as const) {
+    const first = cards(page, type).first();
+    await first.scrollIntoViewIfNeeded();
+    await expect(first).toBeInViewport({ ratio: 1 });
+    await first.click();
+    await expect(page.getByTestId("deck-card-detail-name")).toContainText(
+      "测试卡",
+    );
+  }
+  await page.getByRole("button", { name: /确\s*定/ }).click();
+  await expect.poll(() => page.evaluate(() => window.__sent.length)).toBe(1);
+  await page.screenshot({ path: info.outputPath("side-phone.png") });
+  await page.evaluate(async () => {
+    const { sideStore, SideStage } = await import("/src/stores/index.ts");
+    sideStore.stage = SideStage.TP_SELECTING;
+  });
+  const dialog = page.getByRole("dialog", { name: "选择先后手" });
+  await expect(dialog).toBeInViewport({ ratio: 1 });
+  await dialog.getByRole("button", { name: /后\s*手/ }).click();
+  await expect(dialog).toBeHidden();
+  await expect.poll(() => page.evaluate(() => window.__sent.length)).toBe(2);
+});

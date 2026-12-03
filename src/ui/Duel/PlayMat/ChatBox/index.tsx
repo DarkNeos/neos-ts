@@ -26,6 +26,8 @@ export const ChatBox: React.FC = () => {
     <Drawer
       open={open}
       placement="bottom"
+      title={i18n("ChatRoom", { ns: "Menu" })}
+      rootClassName="duel-translucent-drawer"
       mask={false}
       className={styles.chatbox}
       onClose={onClose}

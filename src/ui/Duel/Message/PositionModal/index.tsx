@@ -109,7 +109,7 @@ export const PositionModal = () => {
       open={isOpen}
       width="min(38.25rem, calc(100vw - 2rem))"
       centered
-      footer={<></>}
+      footer={null}
     >
       <div className={styles.container} data-testid="duel-position-modal">
         {positions.map((position, idx) => (

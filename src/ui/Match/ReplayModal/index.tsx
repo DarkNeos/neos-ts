@@ -70,7 +70,7 @@ export const ReplayModal: React.FC = () => {
 
   return (
     <>
-      <ReplayDecks lobby />
+      <ReplayDecks />
       <LobbyDialog
         title={i18n("SelectReplay")}
         open={open}

@@ -1,7 +1,9 @@
 import { MinusOutlined, UpOutlined } from "@ant-design/icons";
-import { Modal, type ModalProps } from "antd";
+import type { ModalProps } from "antd";
 import classNames from "classnames";
 import { useEffect, useRef, useState } from "react";
+
+import { LobbyDialog } from "@/ui/Shared/LobbyDialog";
 
 import { cancelOnRightClick } from "../../cancelOnRightClick";
 import styles from "./index.module.scss";
@@ -56,7 +58,7 @@ export const NeosModal: React.FC<
   }, []);
 
   return (
-    <Modal
+    <LobbyDialog
       centered
       // 选卡时打开的详情抽屉不应挡住后续点选。
       zIndex={movable ? 1100 : undefined}
@@ -93,7 +95,7 @@ export const NeosModal: React.FC<
             role="button"
             tabIndex={0}
             aria-label="移动窗口"
-            title="拖动标题移动，双击复位；方向键微调"
+            title="拖动握柄移动窗口，双击复位；方向键微调"
             onDoubleClick={() => setOffset({ x: 0, y: 0 })}
             onKeyDown={(event) => {
               const steps: Record<string, [number, number]> = {
@@ -110,6 +112,15 @@ export const NeosModal: React.FC<
             }}
             onPointerDown={(event) => {
               if (mini || event.button !== 0) return;
+              // A vertical swipe on the question reads the rest of a long prompt.
+              if (
+                event.pointerType === "touch" &&
+                !(
+                  event.target instanceof Element &&
+                  event.target.closest("[data-drag-grip]")
+                )
+              )
+                return;
               drag.current = {
                 pointerId: event.pointerId,
                 x: event.clientX,
@@ -140,10 +151,12 @@ export const NeosModal: React.FC<
               drag.current = null;
             }}
           >
-            <span className={styles.grip} aria-hidden="true">
+            <span className={styles.grip} data-drag-grip aria-hidden="true">
               ⠿
             </span>
-            <span>{props.title}</span>
+            <span className={styles.prompt} data-testid="duel-selection-prompt">
+              {props.title}
+            </span>
           </div>
         ) : (
           props.title

@@ -1,4 +1,4 @@
-import { Button, Modal } from "antd";
+import { Button } from "antd";
 import { useEffect, useState } from "react";
 import { useSnapshot } from "valtio";
 
@@ -7,6 +7,7 @@ import { cardStore, matStore, replayStore } from "@/stores";
 import { connectionStore } from "@/stores/connectionStore";
 import { registerDuelDialogReset } from "@/stores/duelDialogs";
 import { fieldSelection } from "@/stores/fieldSelection";
+import { LobbyDialog } from "@/ui/Shared/LobbyDialog";
 
 import { cancelOnRightClick } from "../../cancelOnRightClick";
 import {
@@ -141,7 +142,8 @@ export const PhaseControl = () => {
           </span>
         </button>
       </div>
-      <Modal
+      <LobbyDialog
+        transitionName=""
         open={open && active}
         onCancel={() => setOpen(false)}
         wrapProps={{
@@ -152,9 +154,8 @@ export const PhaseControl = () => {
         footer={null}
         closable={false}
         width="min(940px, calc(100vw - 24px))"
-        className={styles.picker}
         wrapClassName={styles.wrap}
-        title={<span className={styles.srOnly}>选择阶段</span>}
+        title="选择阶段"
         destroyOnClose
       >
         <div data-testid="duel-phase-picker">
@@ -193,7 +194,7 @@ export const PhaseControl = () => {
             取消
           </Button>
         </div>
-      </Modal>
+      </LobbyDialog>
     </>
   );
 };

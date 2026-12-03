@@ -61,7 +61,7 @@ export const CheckCounterModal = () => {
       title={`请移除${min}个${counterName}`}
       open={isOpen}
       footer={
-        <Button disabled={!finishable} onClick={onFinish}>
+        <Button type="primary" disabled={!finishable} onClick={onFinish}>
           finish
         </Button>
       }

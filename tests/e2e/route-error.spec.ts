@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-for (const path of ["/duel", "/waitroom", "/side"]) {
+for (const path of ["/duel", "/side"]) {
   test(`opening ${path} without a session returns home`, async ({ page }) => {
     await page.goto(path);
     await expect(page).toHaveURL("/");
@@ -10,6 +10,17 @@ for (const path of ["/duel", "/waitroom", "/side"]) {
     );
   });
 }
+
+test("an offline waiting room explains how to return to the lobby", async ({
+  page,
+}) => {
+  await page.goto("/waitroom");
+  await expect(
+    page.getByText("尚未加入房间。请从决斗大厅进入对局。"),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "返回大厅" }).click();
+  await expect(page).toHaveURL(/\/match/);
+});
 
 test("a route module error returns home", async ({ page }) => {
   await page.route("**/src/ui/Duel/Main.tsx", (route) =>

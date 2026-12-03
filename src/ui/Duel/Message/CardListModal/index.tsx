@@ -79,7 +79,7 @@ export const CardListModal = () => {
           {node}
         </div>
       )}
-      // headerStyle={{ display: "none" }}
+      title={isZone ? "区域卡片" : "超量素材"}
       width={DRAWER_WIDTH}
       style={{ maxHeight: "100%" }}
       mask={false}

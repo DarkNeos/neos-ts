@@ -620,7 +620,11 @@ for (const [zone, source, command] of [
       { zone, source, command },
     );
     const pile = page.getByTestId("duel-card").last();
-    await clickCardAction(page, pile, command);
+    await pile.click();
+    const menu = page.getByTestId(`duel-action-${command}`).last();
+    await expect(menu).toBeVisible();
+    await expect(menu.locator("xpath=ancestor::ul[1]")).toHaveCSS("background-color", "rgb(246, 248, 242)");
+    await menu.click();
     const modal = page.locator(
       '[data-testid="duel-select-cards-modal"]:visible',
     );
@@ -874,7 +878,7 @@ test("counter allocation keeps untouched cards at zero and resets on reopening",
   ]);
 });
 
-test("incremental selection retains blue frames across requests and sends only the clicked card", async ({
+test("incremental selection retains highlighted frames across requests and sends only the clicked card", async ({
   page,
 }) => {
   await setup(page);
@@ -969,7 +973,7 @@ test("incremental selection retains blue frames across requests and sends only t
         .poll(() =>
           card.evaluate((node) =>
             getComputedStyle(node, "::before").boxShadow.includes(
-              "rgb(0, 135, 230)",
+              "rgb(223, 234, 83)",
             ),
           ),
         )
