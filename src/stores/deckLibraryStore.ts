@@ -1,5 +1,11 @@
 import { proxy, subscribe } from "valtio";
 
+import {
+  loadReleasedCardCodes,
+  mayHaveReleasedCode,
+  resolveReleasedCardCode,
+} from "@/api/releasedCardCode";
+
 import { deckStore, type IDeck } from "./deckStore";
 import type { DeckAccount } from "./onlineDecks";
 import type { CloudDeckRecord } from "./personalCloudDecks";
@@ -10,6 +16,7 @@ export interface DeckLibraryEntry {
   source: "local" | "cloud";
   deckName: string;
   deck?: IDeck;
+  cached?: boolean;
 }
 
 interface Preferences {
@@ -27,6 +34,30 @@ let selectionRevision = 0;
 export const localDeckId = (name: string) => `local:${name}`;
 export const cloudDeckId = (userId: number, deckId: string) =>
   `cloud:${userId}:${deckId}`;
+
+/** 原样返回表示无须保存；只在三个卡组分区内逐张换号。 */
+export async function upgradeReleasedCards(deck: IDeck): Promise<IDeck> {
+  if (
+    ![deck.main, deck.extra, deck.side].some((zone) =>
+      zone.some(mayHaveReleasedCode),
+    )
+  )
+    return deck;
+  await loadReleasedCardCodes();
+  let changed = false;
+  const replace = (code: number) => {
+    const next = resolveReleasedCardCode(code);
+    if (next !== code) changed = true;
+    return next;
+  };
+  const upgraded = {
+    deckName: deck.deckName,
+    main: deck.main.map(replace),
+    extra: deck.extra.map(replace),
+    side: deck.side.map(replace),
+  };
+  return changed ? upgraded : deck;
+}
 
 const preferenceKey = () => `neos.deck-library.${account?.id ?? "guest"}`;
 function readPreferences(): Preferences {
@@ -99,6 +130,7 @@ export const deckLibraryStore = proxy({
         source: "cloud",
         deckName: deck.deckName,
         deck: deck.content,
+        cached: !personalCloudDeckStore.hasConfirmedContent(deck),
       }),
     );
     return [...local, ...cloud].sort(
@@ -165,6 +197,19 @@ export const deckLibraryStore = proxy({
     const currentSession = session;
     deckLibraryStore.selectingId = id;
     try {
+      const entry = deckLibraryStore.entries.find((item) => item.id === id);
+      if (
+        entry?.source === "cloud" &&
+        !entry.cached &&
+        entry.deck &&
+        (await upgradeReleasedCards(entry.deck)) !== entry.deck
+      ) {
+        if (revision !== selectionRevision || currentSession !== session)
+          return;
+        // 列表可能停留已久，不能用旧的卡序覆盖其他设备的修改。
+        await personalCloudDeckStore.refresh().catch(() => undefined);
+      }
+      if (revision !== selectionRevision || currentSession !== session) return;
       const deck = await deckLibraryStore.resolve(id);
       if (revision !== selectionRevision || currentSession !== session) return;
       deckLibraryStore.selectedId = id;
@@ -197,12 +242,13 @@ export const deckLibraryStore = proxy({
 
   async saveLocalCopy(deck: IDeck) {
     const base = deck.deckName.trim() || "未命名卡组";
-    let name = base;
-    for (let suffix = 2; deckStore.get(name); suffix++)
-      name = `${base} (${suffix})`;
-    const copy = { ...deck, deckName: name };
-    await deckStore.add(copy);
-    return copy;
+    for (let suffix = 1; ; suffix++) {
+      const copy = {
+        ...deck,
+        deckName: suffix === 1 ? base : `${base} (${suffix})`,
+      };
+      if (await deckStore.add(copy)) return copy;
+    }
   },
 
   renameLocal(previousName: string, nextName: string) {

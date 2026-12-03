@@ -11,6 +11,17 @@ const user = {
   avatar_url: "",
 };
 const ydk = "#main\n1000001\n1000002\n#extra\n1000003\n!side\n1000002\n";
+const localDeck = {
+  deckName: "同名卡组",
+  main: [1000002],
+  extra: [] as number[],
+  side: [] as number[],
+};
+// 对照表保留已从超先行卡库移除的旧号；正式库里只有新号。
+const legacyTrap = 101307079;
+const releasedTrap = 78716089;
+const legacyFusion = 101306036;
+const releasedFusion = 17242022;
 const cloud = (id: string, name: string) => ({
   deckId: id,
   deckName: name,
@@ -38,6 +49,8 @@ test.beforeAll(async () => {
     [1000001, 1],
     [1000002, 1],
     [1000003, 0x41],
+    [releasedTrap, 4],
+    [releasedFusion, 0x41],
   ]) {
     db.run("INSERT INTO datas (id, type) VALUES (?, ?)", [id, type]);
     db.run("INSERT INTO texts VALUES (?, ?, '')", [id, `测试卡 ${id}`]);
@@ -46,9 +59,12 @@ test.beforeAll(async () => {
   db.close();
 });
 
-async function setup(page: Page) {
+async function setup(page: Page, local = localDeck, alphaYdk = ydk) {
   const state = {
-    decks: [cloud("alpha", "同名卡组"), cloud("beta", "云端备用卡组")],
+    decks: [
+      { ...cloud("alpha", "同名卡组"), deckYdk: alphaYdk },
+      cloud("beta", "云端备用卡组"),
+    ],
     offline: false,
     saveFails: false,
     saveData: "true",
@@ -64,6 +80,13 @@ async function setup(page: Page) {
   await page.route("**/*.conf", (route) => route.fulfill({ body: "" }));
   await page.route(/\/test-release-v2\.json(?:\?.*)?$/, (route) =>
     route.fulfill({ json: [] }),
+  );
+  await page.route(
+    "https://ygocdb-mirror.moecube.com/api/v0/idChangelog.jsonp",
+    (route) =>
+      route.fulfill({
+        json: { [legacyTrap]: releasedTrap, [legacyFusion]: releasedFusion },
+      }),
   );
   // 个人数据与所有写请求均使用隔离的模拟接口，不修改真实账号。
   await page.route("**/api/mdpro3/**", async (route) => {
@@ -112,27 +135,232 @@ async function setup(page: Page) {
   });
   await page.goto("/match");
   await expect(page.getByTestId("match-deck-select")).toBeVisible();
-  await page.evaluate(async (user) => {
-    const { initializeApp } = await import("/src/ui/Layout/utils.ts");
-    await initializeApp();
-    const { accountStore, deckStore } = await import("/src/stores/index.ts");
-    const { setCookie, CookieKeys } = await import("/src/api/index.ts");
-    await deckStore.reset();
-    await deckStore.add({
-      deckName: "同名卡组",
-      main: [1000002],
-      extra: [],
-      side: [],
-    });
-    setCookie(CookieKeys.USER, JSON.stringify(user));
-    accountStore.login(user);
-    history.pushState({}, "", "/build");
-    dispatchEvent(new PopStateEvent("popstate"));
-  }, user);
+  await page.evaluate(
+    async ({ user, local }) => {
+      const { initializeApp } = await import("/src/ui/Layout/utils.ts");
+      await initializeApp();
+      const { accountStore, deckStore } = await import("/src/stores/index.ts");
+      const { setCookie, CookieKeys } = await import("/src/api/index.ts");
+      await deckStore.reset();
+      await deckStore.add(local);
+      setCookie(CookieKeys.USER, JSON.stringify(user));
+      accountStore.login(user);
+      history.pushState({}, "", "/build");
+      dispatchEvent(new PopStateEvent("popstate"));
+    },
+    { user, local },
+  );
   await expect(entry(page, "cloud:12345:alpha")).toBeVisible();
   await expect(nameInput(page)).toBeVisible();
   return state;
 }
+
+for (const source of ["local", "cloud"]) {
+  test(`opening a ${source} deck replaces released cards and keeps their order after reload`, async ({
+    page,
+  }) => {
+    const cards = (trap: number, fusion: number) => ({
+      main: [trap, 1000001, trap, 101399999], // 无对照的旧号保持原位。
+      extra: [1000003, fusion],
+      side: [fusion, releasedTrap, trap],
+    });
+    const original = cards(legacyTrap, legacyFusion);
+    const expected = cards(releasedTrap, releasedFusion);
+    const asYdk = ({ main, extra, side }: typeof original) =>
+      ["#main", ...main, "#extra", ...extra, "!side", ...side].join("\n") +
+      "\n#field\n#1090009\n##alpha\n###12345";
+    await page.route(/\/\d+\.(webp|jpg)$/, (route) =>
+      route.fulfill({ path: "neos-assets/card_back.webp" }),
+    );
+    const local =
+      source === "local" ? { ...localDeck, ...original } : localDeck;
+    const state = await setup(
+      page,
+      local,
+      source === "cloud" ? asYdk(original) : ydk,
+    );
+    const selected =
+      source === "local" ? "local:同名卡组" : "cloud:12345:alpha";
+    if (source === "cloud")
+      await entry(page, selected)
+        .getByRole("button", { name: "同名卡组", exact: true })
+        .click();
+
+    const visibleCards = () =>
+      page
+        .getByTestId("deck-zone")
+        .evaluateAll((zones) =>
+          Object.fromEntries(
+            zones.map((zone) => [
+              zone.dataset.deckZone,
+              Array.from(
+                zone.querySelectorAll<HTMLElement>('[data-testid="deck-card"]'),
+                (card) => Number(card.dataset.cardCode),
+              ),
+            ]),
+          ),
+        );
+    await expect.poll(visibleCards).toEqual(expected);
+    const image = page.locator('[data-card-source="main"] img').first();
+    await expect(image).toHaveAttribute(
+      "src",
+      new RegExp(`/${releasedTrap}\\.webp$`),
+    );
+    await expect
+      .poll(() => image.evaluate((img: HTMLImageElement) => img.naturalWidth))
+      .toBeGreaterThan(0);
+    if (source === "cloud") {
+      await expect.poll(() => state.decks[0].deckYdk).toBe(asYdk(expected));
+      expect(state.writes[0]).toMatchObject({
+        body: {
+          userId: user.id,
+          deck: { deckId: "alpha", deckName: localDeck.deckName },
+        },
+      });
+    }
+    // 直接读取 IndexedDB，避免重新打开时又临时换号掩盖未写入的旧记录。
+    await expect
+      .poll(() =>
+        page.evaluate(
+          () =>
+            new Promise((resolve, reject) => {
+              const open = indexedDB.open("decks");
+              open.onerror = () => reject(open.error);
+              open.onsuccess = () => {
+                const db = open.result;
+                const read = db
+                  .transaction("decks")
+                  .objectStore("decks")
+                  .getAll();
+                read.onsuccess = () => resolve(read.result);
+                read.onerror = () => reject(read.error);
+                db.close();
+              };
+            }),
+        ),
+      )
+      .toEqual([
+        source === "local" ? { ...localDeck, ...expected } : localDeck,
+      ]);
+
+    await page.reload();
+    await expect.poll(visibleCards).toEqual(expected);
+    await expect(page.getByTestId("deck-save-status")).toHaveText(
+      source === "cloud" ? "云端卡组 · 已保存" : "本地卡组",
+    );
+    expect(state.writes).toHaveLength(source === "cloud" ? 1 : 0);
+  });
+}
+
+test("a restored cloud deck waits for the latest server contents before saving released codes", async ({
+  page,
+}) => {
+  const cachedYdk = `#main\n${legacyTrap}\n#extra\n!side\n`;
+  const state = await setup(page, localDeck, cachedYdk);
+  await expect
+    .poll(() =>
+      page.evaluate(
+        async () =>
+          (await import("/src/stores/deckLibraryStore.ts")).deckLibraryStore
+            .loading,
+      ),
+    )
+    .toBe(false);
+  await page.evaluate(() => {
+    const key = "neos.deck-library.12345";
+    localStorage.setItem(
+      key,
+      JSON.stringify({
+        ...JSON.parse(localStorage.getItem(key) ?? "{}"),
+        selectedId: "cloud:12345:alpha",
+      }),
+    );
+  });
+  const updatedYdk = (trap: number, fusion: number) =>
+    `#main\n1000002\n${trap}\n#extra\n${fusion}\n!side\n1000001\n`;
+  const latest = {
+    ...state.decks[0],
+    deckName: "其他设备改过的名称",
+    deckYdk: updatedYdk(legacyTrap, legacyFusion),
+    deckUpdateDate: 200,
+  };
+  state.decks[0] = latest;
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/sync/12345/nodel", async (route) => {
+    await gate;
+    return route.fulfill({ json: { code: 0, data: [latest] } });
+  });
+  const requested = page.waitForRequest("**/sync/12345/nodel");
+  try {
+    await page.reload();
+    await requested;
+    await expect(entry(page, "cloud:12345:alpha")).toContainText("同名卡组");
+    await page.evaluate(async () =>
+      (await import("/src/ui/Layout/utils.ts")).initializeApp(),
+    );
+    expect(state.writes).toEqual([]);
+  } finally {
+    release();
+  }
+  await expect(nameInput(page)).toHaveValue(latest.deckName);
+  await expect
+    .poll(() => state.decks[0].deckYdk)
+    .toBe(updatedYdk(releasedTrap, releasedFusion));
+  await expect(page.getByTestId("deck-save-status")).toHaveText(
+    "云端卡组 · 已保存",
+  );
+  expect(state.writes.map(({ body }) => body.deck.deckYdk)).toEqual([
+    updatedYdk(releasedTrap, releasedFusion),
+  ]);
+});
+
+test("selecting a deck from an old cloud list rechecks it before replacing released cards", async ({
+  page,
+}) => {
+  const state = await setup(
+    page,
+    localDeck,
+    `#main\n${legacyTrap}\n#extra\n!side\n`,
+  );
+  const authenticatedReads: boolean[] = [];
+  await page.route(
+    /\/api\/mdpro3\/(?:sync\/12345\/nodel|deck\/(?:alpha|beta))$/,
+    (route) => {
+      authenticatedReads.push(route.request().headers().token === user.token);
+      return route.fallback();
+    },
+  );
+  // 不含待替换卡的记录仍然直接打开。
+  await entry(page, "cloud:12345:beta")
+    .getByRole("button", { name: "云端备用卡组", exact: true })
+    .click();
+  await expect(nameInput(page)).toHaveValue("云端备用卡组");
+  expect(authenticatedReads).toEqual([]);
+
+  // 列表加载完以后，另一台设备又改了名称、主卡组和额外卡组；页面仍显示旧名称。
+  const deckName = "刚在另一台设备修改";
+  const latest = (trap: number, fusion: number) =>
+    `#main\n1000002\n${trap}\n1000002\n#extra\n${fusion}\n!side\n1000001\n`;
+  Object.assign(state.decks[0], {
+    deckName,
+    deckYdk: latest(legacyTrap, legacyFusion),
+    deckUpdateDate: 200,
+  });
+  await entry(page, "cloud:12345:alpha")
+    .getByRole("button", { name: "同名卡组", exact: true })
+    .click();
+  await expect.poll(() => state.writes.length).toBe(1);
+  expect(state.writes[0].body.deck).toMatchObject({
+    deckId: "alpha",
+    deckName,
+    deckYdk: latest(releasedTrap, releasedFusion),
+  });
+  await expect(nameInput(page)).toHaveValue(deckName);
+  expect(authenticatedReads).toEqual([true]);
+});
 
 for (const id of ["local:同名卡组", "cloud:12345:alpha"]) {
   test(`Chinese IME can rename a deck without interrupting composition (${id})`, async ({
@@ -885,4 +1113,54 @@ test("an offline reload without cached records preserves the selected cloud deck
     "data-selected",
     "true",
   );
+});
+
+test("a cloud deck copied from the sidebar survives a reload with all its cards", async ({
+  page,
+}) => {
+  await setup(page);
+  await entry(page, "cloud:12345:alpha")
+    .getByRole("button", { name: "卡组操作", exact: true })
+    .click();
+  await page.getByRole("menuitem", { name: /另存为本地$/ }).click();
+  await expect(
+    page.getByText("已另存为本地卡组", { exact: true }),
+  ).toBeVisible();
+  await page.reload();
+  await expect(entry(page, "local:同名卡组 (2)")).toBeVisible();
+  expect(
+    await page.evaluate(async () =>
+      (await import("/src/stores/index.ts")).deckStore.get("同名卡组 (2)"),
+    ),
+  ).toEqual({
+    deckName: "同名卡组 (2)",
+    main: [1000001, 1000002],
+    extra: [1000003],
+    side: [1000002],
+  });
+});
+
+test("a rejected local rename keeps the original and the concurrently saved deck", async ({
+  page,
+}) => {
+  await setup(page);
+  const results = await page.evaluate(async () => {
+    const { deckStore } = await import("/src/stores/index.ts");
+    const existing = deckStore.get("同名卡组")!;
+    const deckName = "同时保存";
+    return Promise.all([
+      deckStore.add({ deckName, main: [], extra: [], side: [1000001] }),
+      deckStore.update(existing.deckName, { ...existing, deckName }),
+    ]);
+  });
+  expect(results).toEqual([true, false]);
+  await expect(entry(page, "local:同名卡组")).toBeVisible();
+  await page.reload();
+  await expect(entry(page, "local:同名卡组")).toBeVisible();
+  expect(
+    await page.evaluate(async () => {
+      const { deckStore } = await import("/src/stores/index.ts");
+      return [deckStore.get("同名卡组")?.main, deckStore.get("同时保存")?.side];
+    }),
+  ).toEqual([[1000002], [1000001]]);
 });

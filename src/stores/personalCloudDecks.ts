@@ -8,6 +8,7 @@ import type { DeckAccount } from "./onlineDecks";
 
 export interface CloudDeckRecord extends MdproDeck {
   content?: IDeck;
+  /** true 需要拉取详情，false 已核实；未设置时可先展示缓存，等待列表刷新。 */
   needsRefresh?: boolean;
 }
 
@@ -77,6 +78,14 @@ export class PersonalCloudDecks {
     return this.deleted.has(`${userId}:${deckId}`);
   }
 
+  hasConfirmedContent(deck: CloudDeckRecord): boolean {
+    return (
+      !this.state.restoring &&
+      !this.state.loading &&
+      deck.needsRefresh === false
+    );
+  }
+
   setAccount(next?: DeckAccount): Promise<void> {
     if (this.initialized && this.matches(next))
       return this.ready ?? Promise.resolve();
@@ -100,9 +109,12 @@ export class PersonalCloudDecks {
         .catch(() => undefined);
       if (session !== this.session) return;
       if (cached)
-        this.state.decks = cached.filter(
-          (deck) => !this.isDeleted(deck.deckId, next.id),
-        );
+        this.state.decks = cached
+          .filter((deck) => !this.isDeleted(deck.deckId, next.id))
+          .map((deck) => ({
+            ...deck,
+            needsRefresh: deck.needsRefresh || undefined,
+          }));
       this.state.restoring = false;
       await this.refresh();
     })();
@@ -120,6 +132,9 @@ export class PersonalCloudDecks {
     const revision = ++this.revision;
     this.state.loading = true;
     this.state.error = "";
+    // 新列表返回前，旧原文仅供展示；刷新失败也不会把旧卡组自动写回。
+    for (const deck of this.state.decks)
+      if (deck.needsRefresh === false) deck.needsRefresh = undefined;
     const operation = (async () => {
       const response = await this.dependencies.list(owner);
       if (session !== this.session || revision !== this.revision) return;

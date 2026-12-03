@@ -38,6 +38,7 @@ import {
 import { banlistStore } from "@/stores/banlistStore";
 import { deckDraftStore } from "@/stores/deckDraftStore";
 import { deckLibraryStore, localDeckId } from "@/stores/deckLibraryStore";
+import { initializeApp } from "@/ui/Layout/utils";
 import { disconnectSession } from "@/ui/Match/util";
 import {
   DeckCardMouseUpEvent,
@@ -141,12 +142,13 @@ const Workbench = () => {
   const { t: i18n } = useTranslation("BuildDeck");
   useEffect(() => {
     deckDraftStore.resume();
-    void deckDraftStore.sync();
-  }, []);
+    if (progress === 1) void deckDraftStore.sync();
+  }, [progress]);
 
   const selectEntry = async (id: string) => {
     const select = async (discard = false) => {
       try {
+        if (initStore.sqlite.progress !== 1) await initializeApp();
         const result = await deckDraftStore.select(id, discard);
         if (result === "confirm")
           modal.confirm({
