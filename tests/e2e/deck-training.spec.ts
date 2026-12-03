@@ -1018,6 +1018,8 @@ test("multiplayer results keep the connection available for the next game", asyn
   const sessions = await mockServer(page, { mode: 1 });
   await setupEditor(page);
   await page.goto("/match");
+  // The lobby loader closes the previous session before its controls mount.
+  await expect(page.getByTestId("match-deck-select")).toBeVisible();
   await page.evaluate(async () => {
     const { connectSrvpro } = await import("/src/ui/Match/util.ts");
     await connectSrvpro({
