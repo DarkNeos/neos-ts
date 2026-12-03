@@ -16,13 +16,15 @@ import {
 } from "@/common";
 import { CardEffectText, IconFont, ScrollableArea, YgoCard } from "@/ui/Shared";
 
-import styles from "./index.module.scss";
+import matchStyles from "./index.module.scss";
+import editorStyles from "./workbench.module.scss";
 
 export const CardDetail: React.FC<{
   code: number;
   open: boolean;
-  onClose: () => void;
+  onClose?: () => void;
 }> = ({ code, open, onClose }) => {
+  const styles = onClose ? editorStyles : matchStyles;
   const { t: i18n } = useTranslation("CardDetails");
   const [card, setCard] = useState<CardMeta>();
   const text = card?.text ?? {};
@@ -114,12 +116,15 @@ export const CardDetail: React.FC<{
       data-card-code={code}
     >
       <div className={styles.container}>
-        <Button
-          className={styles["btn-close"]}
-          icon={<IconFont type="icon-side-bar-fill" size={16} />}
-          type="text"
-          onClick={onClose}
-        />
+        {onClose && (
+          <Button
+            className={styles["btn-close"]}
+            icon={<IconFont type="icon-side-bar-fill" size={16} />}
+            type="text"
+            aria-label={i18n("CloseDetails")}
+            onClick={onClose}
+          />
+        )}
         <a href={`https://ygocdb.com/card/${code}`} target="_blank">
           <YgoCard className={styles.card} code={code} />
         </a>

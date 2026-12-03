@@ -1,47 +1,51 @@
 import {
-  BulbOutlined,
+  ApartmentOutlined,
+  ArrowRightOutlined,
+  CoffeeOutlined,
+  ControlOutlined,
   EditOutlined,
+  EyeOutlined,
   LoadingOutlined,
-  PlayCircleFilled,
-  SettingFilled,
+  PlaySquareOutlined,
+  RobotOutlined,
   SkinOutlined,
+  TrophyOutlined,
 } from "@ant-design/icons";
-import { App, Button, Modal, Space } from "antd";
-import { useEffect, useState } from "react";
+import { App, Button } from "antd";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { LoaderFunction, useNavigate } from "react-router-dom";
 import { useSnapshot } from "valtio";
 
 import {
+  getCardImgUrl,
   getCreateRoomPasswd,
   getJoinRoomPasswd,
   getPrivateRoomID,
   getUserU16Secret,
   match,
+  type Options,
 } from "@/api";
 import { useConfig } from "@/config";
 import { type AIBot, getAIPassword } from "@/config/aiBots";
 import { AudioActionType, changeScene } from "@/infra/audio";
 import { accountStore, resetUniverse, roomStore } from "@/stores";
 import { connectionStore } from "@/stores/connectionStore";
-import { Background, IconFont, ScrollableArea } from "@/ui/Shared";
+import { deckLibraryStore } from "@/stores/deckLibraryStore";
 import { DeckLibraryPicker } from "@/ui/Shared/DeckLibraryPicker";
+import { LobbyDialog } from "@/ui/Shared/LobbyDialog";
 import { SaveReplayButton } from "@/ui/Shared/SaveReplayButton";
 
 import { Appearance } from "./Appearance";
-import {
-  CustomRoomContent,
-  CustomRoomFooter,
-  mcCustomRoomStore,
-} from "./CustomRoomContent";
+import { CustomRoomContent } from "./CustomRoomContent";
 import styles from "./index.module.scss";
 import { MatchModal, matchStore } from "./MatchModal";
 import { ReplayModal, replayOpen } from "./ReplayModal";
 import { SinglePlayerContent } from "./SinglePlayerContent";
 import { connectSrvpro, disconnectSession } from "./util";
-import { WatchContent, watchStore } from "./WatchContent";
+import { WatchContent } from "./WatchContent";
 
-const { servers: serverList } = useConfig();
+const { assetsPath, servers: serverList } = useConfig();
 
 export const loader: LoaderFunction = () => {
   // 在加载这个页面之前先重置一些store，清掉上局游戏遗留的数据
@@ -53,8 +57,8 @@ export const loader: LoaderFunction = () => {
 };
 
 export const Component: React.FC = () => {
-  const { message, modal } = App.useApp();
-  const user = accountStore.user;
+  const { message } = App.useApp();
+  const { selectedDeck } = useSnapshot(deckLibraryStore);
   const { joined } = useSnapshot(roomStore);
   const { phase: connectionPhase } = useSnapshot(connectionStore);
   useEffect(() => {
@@ -62,7 +66,6 @@ export const Component: React.FC = () => {
       setSingleLoading(false);
       setAthleticMatchLoading(false);
       setEntertainMatchLoading(false);
-      setWatchLoading(false);
     }
   }, [connectionPhase]);
   const [singleLoading, setSingleLoading] = useState<
@@ -73,13 +76,24 @@ export const Component: React.FC = () => {
   const [appearanceOpen, setAppearanceOpen] = useState(false);
   const [athleticMatchLoading, setAthleticMatchLoading] = useState(false); // 竞技匹配的loading状态
   const [entertainMatchLoading, setEntertainMatchLoading] = useState(false); // 娱乐匹配的loading状态
-  const [watchLoading, setWatchLoading] = useState(false); // 观战模式的loading状态
+  const [mcDialog, setMcDialog] = useState<"private" | "watch" | null>(null);
+  const [mcBusy, setMcBusy] = useState(false);
+  const [watchID, setWatchID] = useState<string>();
+  const mcRequest = useRef(0);
+  useEffect(
+    () => () => {
+      mcRequest.current++;
+    },
+    [],
+  );
   const navigate = useNavigate();
   const { t: i18n } = useTranslation("Match");
+  const { t: privateI18n } = useTranslation("CustomRoomContent");
   const { t: roomI18n } = useTranslation("MatchModal");
 
   // 匹配
   const onMatch = async (arena: "athletic" | "entertain") => {
+    const user = accountStore.user;
     if (!user) {
       message.error("请先登录萌卡账号");
       return;
@@ -121,140 +135,52 @@ export const Component: React.FC = () => {
   // 娱乐匹配
   const onEntertainMatch = async () => await onMatch("entertain");
 
-  // MC自定义房间
-  const onMCCustomRoom = () => {
-    if (!user) {
-      message.error("请先登录萌卡账号");
-    } else {
-      modal.info({
-        icon: null,
-        centered: true,
-        maskClosable: true,
-        content: <CustomRoomContent />,
-        footer: (
-          <CustomRoomFooter
-            onCreateRoom={onCreateMCRoom}
-            onJoinRoom={onJoinMCRoom}
-          />
-        ),
-      });
-    }
+  const openMC = (dialog: "private" | "watch") => {
+    if (!accountStore.user) return message.error("请先登录萌卡账号");
+    setWatchID(undefined);
+    setMcDialog(dialog);
   };
 
-  // 创建MC自定义房间
-  const onCreateMCRoom = async () => {
-    if (!user) {
-      return;
-    }
+  const closeMC = () => {
+    mcRequest.current++;
+    if (mcBusy) disconnectSession();
+    setMcBusy(false);
+    setMcDialog(null);
+  };
 
+  const connectMC = async (
+    serverName: string,
+    encode: (secret: number) => string,
+  ) => {
+    const user = accountStore.user;
+    if (!user || mcBusy) return;
+    const request = ++mcRequest.current;
+    setMcBusy(true);
     try {
-      const mcServer = serverList.find(
-        (server) => server.name === "mycard-custom",
-      );
-      if (mcServer) {
-        // 每次操作前都要重新获取 u16Secret
-        const u16Secret = await getUserU16Secret(user.token);
-        const passWd = getCreateRoomPasswd(
-          mcCustomRoomStore.options,
-          String(getPrivateRoomID(user.external_id)),
-          u16Secret,
-          true,
-        );
-        await connectSrvpro({
-          ip: mcServer.ip + ":" + mcServer.port,
-          player: user.username,
-          passWd,
-        });
-      }
-    } catch (error) {
-      const errorMsg = error instanceof Error ? error.message : "未知错误";
-      message.error(errorMsg);
-    }
-  };
-  // 加入MC自定义房间
-  const onJoinMCRoom = async () => {
-    if (!user) {
-      return;
-    }
-
-    if (mcCustomRoomStore.friendPrivateID === undefined) {
-      message.error("请输入朋友的私密房间密码！");
-      return;
-    }
-
-    try {
-      const mcServer = serverList.find(
-        (server) => server.name === "mycard-custom",
-      );
-      if (mcServer) {
-        // 每次操作前都要重新获取 u16Secret
-        const u16Secret = await getUserU16Secret(user.token);
-        const passWd = getJoinRoomPasswd(
-          String(mcCustomRoomStore.friendPrivateID),
-          u16Secret,
-          true,
-        );
-        await connectSrvpro({
-          ip: mcServer.ip + ":" + mcServer.port,
-          player: user.username,
-          passWd,
-        });
-      }
-    } catch (error) {
-      const errorMsg = error instanceof Error ? error.message : "未知错误";
-      message.error(errorMsg);
-    }
-  };
-
-  // MC观战
-  const onMCWatch = () => {
-    if (!user) {
-      message.error("请先登录萌卡账号");
-    } else {
-      modal.info({
-        icon: null,
-        width: "40vw",
-        okText: i18n("EnterSpectatorMode"),
-        onOk: async () => {
-          if (!watchStore.watchID) {
-            message.error(`${i18n("PleaseSelectTheRoomToSpectate")}`);
-            return;
-          }
-
-          try {
-            setWatchLoading(true);
-
-            // 找到MC竞技匹配的Server
-            const mcServer = serverList.find(
-              (server) => server.name === "mycard-athletic",
-            );
-            if (mcServer) {
-              // 每次操作前都要重新获取 u16Secret
-              const u16Secret = await getUserU16Secret(user.token);
-              const passWd = getJoinRoomPasswd(watchStore.watchID, u16Secret);
-              await connectSrvpro({
-                ip: mcServer.ip + ":" + mcServer.port,
-                player: user.username,
-                passWd,
-              });
-            } else {
-              message.error(
-                "Something unexpected happened, please contact <ccc@neos.moe> to fix",
-              );
-              setWatchLoading(false);
-            }
-          } catch (error) {
-            const errorMsg =
-              error instanceof Error ? error.message : "未知错误";
-            message.error(errorMsg);
-            setWatchLoading(false);
-          }
-        },
-        centered: true,
-        maskClosable: true,
-        content: <WatchContent />,
+      const server = serverList.find((item) => item.name === serverName);
+      if (!server) throw new Error("未配置所选服务器");
+      const secret = await getUserU16Secret(user.token);
+      if (request !== mcRequest.current || accountStore.user?.id !== user.id)
+        return;
+      await connectSrvpro({
+        ip: server.ip + ":" + server.port,
+        player: user.username,
+        passWd: encode(secret),
       });
+    } catch (error) {
+      if (request === mcRequest.current)
+        message.error(
+          error instanceof Error ? error.message : "连接失败，请重试",
+        );
+    } finally {
+      if (request === mcRequest.current) setMcBusy(false);
     }
+  };
+  const createPrivateRoom = (options: Options) => {
+    const code = String(getPrivateRoomID(accountStore.user?.external_id ?? 0));
+    return connectMC("mycard-custom", (secret) =>
+      getCreateRoomPasswd(options, code, secret, true),
+    );
   };
 
   // 单人模式
@@ -268,7 +194,7 @@ export const Component: React.FC = () => {
       if (!server) throw new Error("未配置所选服务器，请检查服务器配置");
       await connectSrvpro({
         ip: `${server.ip}:${server.port}`,
-        player: user?.username ?? "Guest",
+        player: accountStore.user?.username ?? "Guest",
         passWd: getAIPassword(selectedAI),
         singlePlayer: true,
       });
@@ -290,151 +216,232 @@ export const Component: React.FC = () => {
       setSingleOpen(false);
       setAthleticMatchLoading(false);
       setEntertainMatchLoading(false);
-      setWatchLoading(false);
-      Modal.destroyAll(); // 销毁当前所有modal
+      setMcDialog(null);
       navigate(`/waitroom`);
     }
   }, [joined]);
 
   return (
     <>
-      <Background />
       <div className={styles.container}>
         <div className={styles.wrap}>
-          <Space size={16}>
-            <DeckLibraryPicker
-              testId="match-deck-select"
-              title={i18n("Deck")}
-              style={{ width: 200 }}
-            />
-            <Button
-              style={{ width: 150 }}
-              icon={<EditOutlined />}
-              onClick={() => navigate("/build")}
-              size="large"
-            >
-              {i18n("DeckEdit")}
-            </Button>
-          </Space>
-          <SaveReplayButton previous />
-          <div className={styles["mode-select"]}>
+          <div className={styles.masthead} aria-hidden="true">
+            <img src={`${assetsPath}/neos-logo.svg#ink`} alt="" />
+          </div>
+          <header className={styles.header}>
+            <h1>{i18n("LobbyTitle")}</h1>
+            <div className={styles.deckTools}>
+              <DeckLibraryPicker
+                testId="match-deck-select"
+                title={i18n("Deck")}
+                style={{ width: "clamp(140px, 17vw, 240px)" }}
+              />
+              <Button
+                icon={<EditOutlined />}
+                onClick={() => navigate("/build")}
+              >
+                {i18n("DeckEdit")}
+              </Button>
+              <SaveReplayButton previous />
+            </div>
+          </header>
+          <div className={styles.queues}>
             <Mode
               title={i18n("MCCompetitiveMatchmakingTitle")}
               desc={i18n("MCCompetitiveMatchmakingDesc")}
               icon={
-                athleticMatchLoading ? (
-                  <LoadingOutlined />
-                ) : (
-                  <IconFont type="icon-battle" size={32} />
-                )
+                athleticMatchLoading ? <LoadingOutlined /> : <TrophyOutlined />
               }
+              art="duel-arena.webp"
               onClick={onCompetitiveMatch}
             />
             <Mode
               title={i18n("MCCasualMatchmakingTitle")}
               desc={i18n("MCCasualMatchmakingDesc")}
               icon={
-                entertainMatchLoading ? (
-                  <LoadingOutlined />
-                ) : (
-                  <IconFont type="icon-coffee" size={28} />
-                )
+                entertainMatchLoading ? <LoadingOutlined /> : <CoffeeOutlined />
               }
+              art="duel-academy.webp"
               onClick={onEntertainMatch}
             />
+          </div>
+          <div className={styles.tools}>
             <Mode
               title={i18n("MCCustomRoomTitle")}
               desc={i18n("MCCustomRoomDesc")}
-              icon={<BulbOutlined />}
+              icon={<ApartmentOutlined />}
               testId="match-mode-mc-custom-room"
-              onClick={onMCCustomRoom}
+              onClick={() => openMC("private")}
             />
             <Mode
               title={i18n("MCSpectatorListTitle")}
               desc={i18n("MCSpectatorListDesc")}
-              icon={watchLoading ? <LoadingOutlined /> : <PlayCircleFilled />}
-              onClick={onMCWatch}
+              icon={
+                mcBusy && mcDialog === "watch" ? (
+                  <LoadingOutlined />
+                ) : (
+                  <EyeOutlined />
+                )
+              }
+              testId="match-mode-watch"
+              onClick={() => openMC("watch")}
             />
             <Mode
               title={i18n("SinglePlayerModeTitle")}
               desc={i18n("SinglePlayerModeDesc")}
-              icon={
-                singleLoading ? (
-                  <LoadingOutlined />
-                ) : (
-                  <IconFont type="icon-chip" size={26} />
-                )
-              }
+              icon={singleLoading ? <LoadingOutlined /> : <RobotOutlined />}
               testId="match-mode-single-player"
               onClick={() => setSingleOpen(true)}
             />
             <Mode
               title={i18n("CustomRoomTitle")}
               desc={i18n("CustomRoomDesc")}
-              icon={<SettingFilled />}
+              icon={<ControlOutlined />}
               testId="match-mode-custom-room"
               onClick={onCustomRoom}
             />
             <Mode
               title={i18n("ReplayTitle")}
               desc={i18n("ReplayDesc")}
-              icon={<IconFont type="icon-record" size={24} />}
+              icon={<PlaySquareOutlined />}
               testId="match-mode-replay"
               onClick={replayOpen}
             />
             <Mode
-              title="外观"
-              desc="选择双方的卡背图案，为主卡组与额外卡组分别设置卡套。"
+              title={i18n("AppearanceTitle")}
+              desc={i18n("AppearanceDesc")}
               icon={<SkinOutlined />}
               testId="match-mode-appearance"
               onClick={() => setAppearanceOpen(true)}
             />
-            <Mode title={i18n("WIPTitle")} desc={i18n("WIPDesc")} icon={null} />
           </div>
+          {selectedDeck && (
+            <section
+              className={styles.deckShelf}
+              aria-label={i18n("SelectedDeck")}
+            >
+              <div className={styles.deckIdentity}>
+                <span>{i18n("SelectedDeck")}</span>
+                <h2>{selectedDeck.deckName}</h2>
+              </div>
+              <dl className={styles.counts}>
+                {(["main", "extra", "side"] as const).map((section) => (
+                  <div key={section}>
+                    <dt>{section.toUpperCase()}</dt>
+                    <dd>{selectedDeck[section].length}</dd>
+                  </div>
+                ))}
+              </dl>
+              <div className={styles.cards} aria-hidden="true">
+                {[...new Set([...selectedDeck.extra, ...selectedDeck.main])]
+                  .slice(0, 4)
+                  .map((code) => (
+                    <img
+                      key={code}
+                      src={getCardImgUrl(code)}
+                      loading="lazy"
+                      decoding="async"
+                      alt=""
+                      onError={(e) => {
+                        if (
+                          e.currentTarget.getAttribute("src") !==
+                          getCardImgUrl(0, true)
+                        )
+                          e.currentTarget.src = getCardImgUrl(0, true);
+                      }}
+                    />
+                  ))}
+              </div>
+            </section>
+          )}
         </div>
       </div>
-      <Modal
+      <LobbyDialog
+        open={mcDialog === "private"}
+        destroyOnClose
+        width={640}
+        title={privateI18n("CreateJoinPrivateRoom")}
+        onCancel={closeMC}
+        footer={null}
+      >
+        <CustomRoomContent
+          busy={mcBusy}
+          onCreateRoom={createPrivateRoom}
+          onJoinRoom={(code) =>
+            connectMC("mycard-custom", (secret) =>
+              getJoinRoomPasswd(String(Number(code)), secret, true),
+            )
+          }
+        />
+      </LobbyDialog>
+      <LobbyDialog
+        open={mcDialog === "watch"}
+        destroyOnClose
+        width={720}
+        title={i18n("MCSpectatorListTitle")}
+        onCancel={closeMC}
+        footer={
+          <Button
+            type="primary"
+            disabled={!watchID}
+            loading={mcBusy}
+            onClick={() => {
+              if (watchID)
+                void connectMC("mycard-athletic", (secret) =>
+                  getJoinRoomPasswd(watchID, secret),
+                );
+            }}
+          >
+            {i18n("EnterSpectatorMode")}
+          </Button>
+        }
+      >
+        <WatchContent selected={watchID} onSelect={setWatchID} />
+      </LobbyDialog>
+      <LobbyDialog
         open={singleOpen}
         title={i18n("SinglePlayerModeTitle")}
-        width="40rem"
+        width={640}
         centered
         onCancel={() => {
           disconnectSession();
           setSingleLoading(false);
           setSingleOpen(false);
         }}
-        footer={null}
+        footer={
+          <div className={styles.serverActions}>
+            <Button
+              data-testid="single-player-server"
+              type="primary"
+              data-server="koishi"
+              block
+              size="large"
+              disabled={!!singleLoading}
+              loading={singleLoading === "koishi"}
+              onClick={() => onAIMatch("koishi")}
+            >
+              {roomI18n("KoishiServer")} (7210)
+            </Button>
+            <Button
+              data-testid="single-player-server"
+              data-server="pre-release"
+              block
+              size="large"
+              disabled={!!singleLoading}
+              loading={singleLoading === "pre-release"}
+              onClick={() => onAIMatch("pre-release")}
+            >
+              {roomI18n("UltraPreemptiveServer")}
+            </Button>
+          </div>
+        }
       >
         <SinglePlayerContent
           selected={selectedAI}
           disabled={!!singleLoading}
           onChange={setSelectedAI}
         />
-        <Space direction="vertical" size="middle" style={{ width: "100%" }}>
-          <Button
-            data-testid="single-player-server"
-            data-server="koishi"
-            block
-            size="large"
-            disabled={!!singleLoading}
-            loading={singleLoading === "koishi"}
-            onClick={() => onAIMatch("koishi")}
-          >
-            {roomI18n("KoishiServer")} (7210)
-          </Button>
-          <Button
-            data-testid="single-player-server"
-            data-server="pre-release"
-            block
-            size="large"
-            disabled={!!singleLoading}
-            loading={singleLoading === "pre-release"}
-            onClick={() => onAIMatch("pre-release")}
-          >
-            {roomI18n("UltraPreemptiveServer")}
-          </Button>
-        </Space>
-      </Modal>
+      </LobbyDialog>
       <MatchModal />
       <ReplayModal />
       <Appearance
@@ -446,18 +453,30 @@ export const Component: React.FC = () => {
 };
 Component.displayName = "Match";
 
-const Mode: React.FC<{
+interface ModeProps {
   title: string;
   desc: string;
   icon: React.ReactNode;
-  onClick?: () => void;
+  onClick: () => void;
   testId?: string;
-}> = ({ title, desc, icon, onClick, testId }) => (
-  <div className={styles.mode} data-testid={testId} onClick={onClick}>
-    <ScrollableArea maxHeight="15rem">
-      <div className={styles.icon}>{icon}</div>
-      <div className={styles.title}>{title}</div>
-      <div className={styles.desc}>{desc}</div>
-    </ScrollableArea>
-  </div>
+  art?: string;
+}
+
+const Mode = ({ title, desc, icon, onClick, testId, art }: ModeProps) => (
+  <button
+    type="button"
+    className={styles.mode}
+    data-testid={testId}
+    onClick={onClick}
+  >
+    {art && (
+      <img className={styles.field} src={`${assetsPath}/${art}`} alt="" />
+    )}
+    <span className={styles.icon} aria-hidden="true">
+      {icon}
+    </span>
+    <span className={styles.title}>{title}</span>
+    <span className={styles.desc}>{desc}</span>
+    <ArrowRightOutlined className={styles.arrow} aria-hidden="true" />
+  </button>
 );

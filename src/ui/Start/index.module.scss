@@ -1,75 +1,246 @@
-.wrap {
+@use "../../styles/lobby";
+.page {
+  @include lobby.page;
+}
+.hero {
+  isolation: isolate;
   position: relative;
-  height: calc(100% - var(--header-height));
   display: flex;
   flex-direction: column;
-  align-items: center;
   justify-content: center;
-  gap: 3rem;
+  align-items: flex-end;
+  min-height: max(540px, 100%);
+  padding: 65px 5% 140px;
+  overflow: hidden;
+  background: #d7edf8;
 }
-
-.main {
-  height: 50vh;
-  width: 60vw;
-  max-height: 100%;
-  position: relative;
-  display: flex;
-  justify-content: space-between;
-  .left {
-    height: 100%;
-    width: 40%;
-    display: flex;
-    flex-direction: column;
-    gap: 0.4rem;
-    .neos-logo {
-      width: 9rem;
-      height: 2rem;
-    }
-    .title {
-      font-size: 2rem;
-      font-weight: 500;
-      color: rgba(255, 255, 255, 0.86);
-    }
-    .keywords {
-      font-size: 1.5rem;
-      font-weight: 500;
-      color: rgba(235, 245, 235, 0.8);
-    }
-    .details {
-      margin-top: 2rem;
-      width: 28rem;
-      max-width: 100%;
-      font-size: 1rem;
-      font-weight: 500;
-      line-height: 1.75rem;
-      color: rgba(235, 245, 235, 0.5);
+.art {
+  z-index: -1;
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  &::before {
+    content: "";
+    position: absolute;
+    inset: -10%;
+    z-index: 1;
+    pointer-events: none;
+    background: linear-gradient(
+      118deg,
+      transparent 38%,
+      #d5f8ff2e 47%,
+      transparent 56%
+    );
+    @media (prefers-reduced-motion: no-preference) {
+      animation: lightPass 18s ease-in-out infinite alternate;
     }
   }
-  .right {
-    height: 100%;
-    width: 40%;
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(0deg, #f7f8f3 0%, #f4f5f0df 5%, transparent 25%),
+      radial-gradient(ellipse at 77% 49%, #ffffff81, transparent 45%);
+  }
+}
+.sky {
+  height: 100%;
+  width: 100%;
+  object-fit: cover;
+  object-position: center;
+}
+.ring {
+  position: absolute;
+  width: min(53vw, 77vh);
+  aspect-ratio: 1;
+  left: 27%;
+  top: 42%;
+  transform: translate(-50%, -50%) rotate(-25deg);
+  border: 1px solid #b1efffbb;
+  border-radius: 50%;
+  outline: 1px dashed #e2faffaa;
+  outline-offset: 8px;
+  &::before {
+    content: "";
+    position: absolute;
+    inset: -5px;
+    border: 3px solid transparent;
+    border-top-color: #c7f7ff;
+    border-bottom-color: #76c9ed;
+    border-radius: inherit;
+    @media (prefers-reduced-motion: no-preference) {
+      animation: orbit 48s linear infinite;
+    }
+  }
+}
+@keyframes orbit {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.intro {
+  position: relative;
+  width: min(44%, 590px);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  filter: drop-shadow(0 2px 14px #ffffffaa);
+  h1 {
+    margin: 10px 0 0;
+    padding: 6px 15px 8px;
+    transform: skewX(-5deg);
+    background: #15171b;
+    color: white;
+    box-shadow: 6px 5px 0 #f4ee33;
+    font-size: clamp(28px, 3.3vw, 60px);
+    font-weight: 850;
+    line-height: 1.13;
+    letter-spacing: -0.04em;
+  }
+  p {
+    margin: 16px 0 0;
+    padding: 4px 8px;
+    background: #fafbf1e8;
+    color: #222a32;
+    font-size: 15px;
+    line-height: 1.45;
+    max-width: 44ch;
+  }
+}
+.wordmark {
+  width: min(94%, 465px);
+}
+.dock {
+  position: absolute;
+  right: 3%;
+  bottom: 4%;
+  display: flex;
+  align-items: stretch;
+  gap: 5px;
+  padding: 6px;
+  background: #e1e3dfeb;
+  border: 1px solid #737a7d6b;
+}
+.enter {
+  min-width: 160px;
+  background: #171a1e;
+  color: #fff;
+}
+.enter {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  border: none;
+  padding: 14px 16px 14px 18px;
+  font: inherit;
+  font-size: 18px;
+  font-weight: 700;
+  cursor: pointer;
+  &:hover {
+    background: #2a3038;
+  }
+  &:focus-visible {
+    @include lobby.focus;
+  }
+  :global(.anticon) {
+    background: #f3ec36;
+    color: #14171a;
+    padding: 5px;
+  }
+}
+.progress {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 12px;
+}
+.enter:disabled {
+  cursor: progress;
+}
+.clients {
+  padding: 8px 13px;
+  color: #303538;
+  border-left: 1px solid #a1a6a6;
+  font-size: 12px;
+  ul {
+    display: grid;
+    grid-template-columns: auto auto;
+    gap: 2px 14px;
+    margin: 3px 0 0;
+    padding: 0;
+    list-style: none;
+    font-weight: 700;
+  }
+}
+@media (max-width: 767px) {
+  .hero {
+    min-height: max(600px, 100%);
+    align-items: center;
+    justify-content: flex-end;
+    padding: 0 16px 24px;
+  }
+  .art::after {
+    background: linear-gradient(
+      0deg,
+      #f5f6f3 0%,
+      #f8f9f0ec 19%,
+      #fff8 35%,
+      transparent 58%
+    );
+  }
+  .sky {
+    object-position: 34% center;
+  }
+  .ring {
+    left: 50%;
+    top: 32%;
+    width: 80%;
+  }
+  .intro {
+    width: 100%;
+    align-items: center;
+    text-align: center;
+  }
+  .wordmark {
+    width: min(63%, 240px);
+  }
+  .intro h1 {
+    font-size: clamp(25px, 6vw, 40px);
+  }
+  .intro p {
+    font-size: 13px;
+    max-width: 35ch;
+    margin-top: 12px;
+  }
+  .dock {
     position: relative;
-    overflow: hidden;
-    border-bottom-right-radius: 11.25rem;
-    border-bottom-left-radius: 11.25rem;
-    .neos-main-bg {
-      position: absolute;
-      bottom: 0;
-      width: fit-content;
-      height: fit-content;
-      border-radius: 50%;
-      filter: brightness(0.7);
+    inset: auto;
+    margin-top: clamp(20px, 5vh, 64px);
+    max-width: 100%;
+  }
+  .enter {
+    min-width: 0;
+  }
+  .enter {
+    gap: 12px;
+    font-size: 16px;
+  }
+  .clients {
+    padding-inline: 8px;
+    ul {
+      gap: 2px 6px;
     }
-    .neos-main {
-      position: absolute;
-      bottom: 0;
-      width: 80%;
-      border-bottom-right-radius: 50%;
-      transform: scale(1.25);
-      transform-origin: 50% 100%;
-      filter: drop-shadow(0px 8px 8px rgba(255, 255, 255, 0.3))
-        drop-shadow(0px 0px 4px rgba(255, 255, 255, 0.8));
-      transition: 0.2s;
-    }
+  }
+}
+
+@keyframes lightPass {
+  from {
+    transform: translateX(-12%);
+  }
+  to {
+    transform: translateX(12%);
   }
 }

@@ -1,215 +1,226 @@
-import { CopyOutlined, KeyOutlined } from "@ant-design/icons";
-import type { CheckboxProps } from "antd";
-import { App, Button, Checkbox, Input } from "antd";
-import React, { ChangeEvent, useEffect } from "react";
+import {
+  ArrowRightOutlined,
+  CopyOutlined,
+  KeyOutlined,
+  PlusOutlined,
+} from "@ant-design/icons";
+import { App, Button, Checkbox, Input, Select, Tabs } from "antd";
 import { useTranslation } from "react-i18next";
 import { proxy, useSnapshot } from "valtio";
 
-import { defaultOptions, getPrivateRoomID, Options } from "@/api";
+import { defaultOptions, getPrivateRoomID, type Options } from "@/api";
 import { accountStore } from "@/stores";
-import { Select } from "@/ui/Shared";
 
 import styles from "./index.module.scss";
 
-interface CustomRoomProps {
-  options: Options;
-  isPrivate: boolean;
-  friendPrivateID?: number;
+const room = proxy({ options: { ...defaultOptions }, friendCode: "" });
+interface Props {
+  onCreateRoom: (options: Options) => Promise<void>;
+  onJoinRoom: (code: string) => Promise<void>;
+  busy: boolean;
 }
 
-const defaultProps: CustomRoomProps = {
-  options: defaultOptions,
-  isPrivate: true, // 暂时只支持私密模式
-};
-
-export const mcCustomRoomStore = proxy<CustomRoomProps>(defaultProps);
-
-// TODO: support public room
-export const CustomRoomContent: React.FC = () => {
+export function CustomRoomContent({ onCreateRoom, onJoinRoom, busy }: Props) {
+  const { user } = useSnapshot(accountStore);
+  const { options, friendCode } = useSnapshot(room);
   const { message } = App.useApp();
-  const user = useSnapshot(accountStore).user;
-  const { options, friendPrivateID } = useSnapshot(mcCustomRoomStore);
-  const privateRoomID = getPrivateRoomID(user?.external_id ?? 0);
+  const { t } = useTranslation("CustomRoomContent");
+  const { t: tDeck } = useTranslation("DeckSelect");
+  const roomCode = String(getPrivateRoomID(user?.external_id ?? 0));
 
-  useEffect(() => {
-    if (!user) {
-      message.error("请先登录萌卡账号!");
-    }
-  }, [user]);
-
-  const onCopy = async () => {
-    if (navigator.clipboard) {
-      await navigator.clipboard
-        .writeText(String(privateRoomID))
-        .then(() => {
-          message.info("房间密码复制成功！");
-        })
-        .catch((err) => {
-          message.error("复制到剪贴板失败:", err);
-        });
-    } else {
-      message.error("浏览器不支持 Clipboard API");
+  const copyCode = async () => {
+    try {
+      await navigator.clipboard.writeText(roomCode);
+      message.success(tDeck("CopySuccessful"));
+    } catch {
+      message.error(tDeck("CopyFailed"));
     }
   };
-  const onChangeStartLP = (event: ChangeEvent<HTMLInputElement>) => {
-    mcCustomRoomStore.options.start_lp = Number(event.target.value);
-  };
-  const onChangeStartHand = (event: ChangeEvent<HTMLInputElement>) => {
-    mcCustomRoomStore.options.start_hand = Number(event.target.value);
-  };
-  const onChangeDrawCount = (event: ChangeEvent<HTMLInputElement>) => {
-    mcCustomRoomStore.options.draw_count = Number(event.target.value);
-  };
-  const onChangeRule = (value: any) => {
-    mcCustomRoomStore.options.rule = value;
-  };
-  const onChangeMode = (value: any) => {
-    mcCustomRoomStore.options.mode = value;
-  };
-  const onChangeDuelRule = (value: any) => {
-    mcCustomRoomStore.options.duel_rule = value;
-  };
-  const onChangeNoCheckDeck: CheckboxProps["onChange"] = (e) => {
-    mcCustomRoomStore.options.no_check_deck = e.target.checked;
-  };
-  const onChangeNoShuffleDeck: CheckboxProps["onChange"] = (e) => {
-    mcCustomRoomStore.options.no_shuffle_deck = e.target.checked;
-  };
-  const onChangeAutoDeath: CheckboxProps["onChange"] = (e) => {
-    mcCustomRoomStore.options.auto_death = e.target.checked;
-  };
-  const onChangePrivateID = (event: ChangeEvent<HTMLInputElement>) => {
-    mcCustomRoomStore.friendPrivateID = Number(event.target.value);
-  };
-  const { t: i18n } = useTranslation("CustomRoomContent");
+  const parameters = [
+    { key: "start_lp", value: options.start_lp, label: t("Initial") + "LP" },
+    {
+      key: "start_hand",
+      value: options.start_hand,
+      label: t("InitialHandSize"),
+    },
+    { key: "draw_count", value: options.draw_count, label: t("DrawPerTurn") },
+  ] as const;
+  const flags = [
+    {
+      key: "no_check_deck",
+      checked: options.no_check_deck,
+      label: "NoDeckCheck",
+    },
+    {
+      key: "no_shuffle_deck",
+      checked: options.no_shuffle_deck,
+      label: "NoShuffleDeck",
+    },
+    {
+      key: "auto_death",
+      checked: options.auto_death,
+      label: "40MinutesAutomaticOvertime",
+    },
+  ] as const;
+  const selects = [
+    {
+      key: "rule",
+      value: options.rule,
+      label: t("CardsAllowed"),
+      choices: [
+        "OCG",
+        "TCG",
+        t("SimplifiedChinese"),
+        t("CustomCards"),
+        t("ExclusiveCardsProhibited"),
+        t("AllCards"),
+      ],
+      start: 0,
+    },
+    {
+      key: "mode",
+      value: options.mode,
+      label: t("DuelMode"),
+      choices: [t("SingleMatchMode"), t("TournamentMode")],
+      start: 0,
+    },
+    {
+      key: "duel_rule",
+      value: options.duel_rule,
+      label: t("DuelRules"),
+      choices: [
+        t("MasterRule1"),
+        t("MasterRule2"),
+        t("MasterRule3"),
+        t("NewMasterRule"),
+        t("MasterRule2020"),
+      ],
+      start: 1,
+    },
+  ] as const;
   return (
-    <div className={styles.container}>
-      <p>{i18n("CreateJoinPrivateRoom")}</p>
-      <div className={styles.clipboard}>
-        <div className={styles.title}>
-          {i18n("RoomPassword")}
-          <KeyOutlined />
-        </div>
-        <Input
-          className={styles.input}
-          value={privateRoomID}
-          type="number"
-          readOnly
-        />
-        <Button icon={<CopyOutlined />} onClick={onCopy} />
-      </div>
-      <div className={styles["digit-option"]}>
-        <div className={styles.title}>{i18n("Initial")}LP</div>
-        <Input
-          className={styles.input}
-          value={options.start_lp}
-          onChange={onChangeStartLP}
-          type="number"
-        />
-      </div>
-      <div className={styles["digit-option"]}>
-        <div className={styles.title}>{i18n("InitialHandSize")}</div>
-        <Input
-          className={styles.input}
-          value={options.start_hand}
-          onChange={onChangeStartHand}
-          type="number"
-        />
-      </div>
-      <div className={styles["digit-option"]}>
-        <div className={styles.title}>{i18n("DrawPerTurn")}</div>
-        <Input
-          className={styles.input}
-          value={options.draw_count}
-          onChange={onChangeDrawCount}
-          type="number"
-        />
-      </div>
-      <div className={styles["select-option"]}>
-        <Select
-          title={i18n("CardsAllowed")}
-          value={options.rule}
-          options={[
-            { value: 0, label: "OCG" },
-            { value: 1, label: "TCG" },
-            { value: 2, label: i18n("SimplifiedChinese") },
-            { value: 3, label: i18n("CustomCards") },
-            { value: 4, label: i18n("ExclusiveCardsProhibited") },
-            { value: 5, label: i18n("AllCards") },
-          ]}
-          onChange={onChangeRule}
-        />
-      </div>
-      <div className={styles["select-option"]}>
-        <Select
-          title={i18n("DuelMode")}
-          value={options.mode}
-          options={[
-            { value: 0, label: i18n("SingleMatchMode") },
-            { value: 1, label: i18n("TournamentMode") },
-            // {value: 2, label: "TAG"},
-          ]}
-          onChange={onChangeMode}
-        />
-      </div>
-      <div className={styles["select-option"]}>
-        <Select
-          title={i18n("DuelRules")}
-          value={options.duel_rule}
-          options={[
-            { value: 1, label: i18n("MasterRule1") },
-            { value: 2, label: i18n("MasterRule2") },
-            { value: 3, label: i18n("MasterRule3") },
-            { value: 4, label: i18n("NewMasterRule") },
-            { value: 5, label: i18n("MasterRule2020") },
-          ]}
-          onChange={onChangeDuelRule}
-        />
-      </div>
-      <Checkbox
-        className={styles.check}
-        checked={options.no_check_deck}
-        onChange={onChangeNoCheckDeck}
-      >
-        {i18n("NoDeckCheck")}
-      </Checkbox>
-      <Checkbox
-        className={styles.check}
-        checked={options.no_shuffle_deck}
-        onChange={onChangeNoShuffleDeck}
-      >
-        {i18n("NoShuffleDeck")}
-      </Checkbox>
-      <Checkbox
-        className={styles.check}
-        checked={options.auto_death}
-        onChange={onChangeAutoDeath}
-      >
-        {i18n("40MinutesAutomaticOvertime")}
-      </Checkbox>
-      <Input
-        value={friendPrivateID}
-        onChange={onChangePrivateID}
-        placeholder={i18n("EnterYourFriendsPrivateRoomPassword")}
-        type="text"
-      />
-    </div>
+    <Tabs
+      className={styles.tabs}
+      items={[
+        {
+          key: "host",
+          label: t("CreatePrivateRoom"),
+          children: (
+            <form
+              className={styles.form}
+              onSubmit={(e) => {
+                e.preventDefault();
+                void onCreateRoom({ ...room.options });
+              }}
+            >
+              <div className={styles.pass}>
+                <span className={styles.passLabel}>
+                  <KeyOutlined />
+                  {t("RoomPassword")}
+                </span>
+                <output className={styles.code}>{roomCode}</output>
+                <Button
+                  htmlType="button"
+                  icon={<CopyOutlined />}
+                  aria-label={t("CopyRoomCode")}
+                  title={t("CopyRoomCode")}
+                  onClick={copyCode}
+                />
+              </div>
+              <div className={styles.parameters}>
+                {parameters.map(({ key, value, label }) => (
+                  <label key={key}>
+                    {label}
+                    <Input
+                      type="number"
+                      value={value}
+                      onChange={(e) => {
+                        room.options[key] = Number(e.target.value);
+                      }}
+                    />
+                  </label>
+                ))}
+                {selects.map(({ key, label, choices, start, value }) => (
+                  <div key={key}>
+                    <label htmlFor={"mc-room-" + key}>{label}</label>
+                    <Select
+                      id={"mc-room-" + key}
+                      value={value}
+                      options={choices.map((text, i) => ({
+                        value: start + i,
+                        label: text,
+                      }))}
+                      onChange={(v) => {
+                        room.options[key] = v;
+                      }}
+                    />
+                  </div>
+                ))}
+              </div>
+              <div className={styles.flags}>
+                {flags.map(({ key, checked, label }) => (
+                  <Checkbox
+                    key={key}
+                    checked={checked}
+                    onChange={(e) => {
+                      room.options[key] = e.target.checked;
+                    }}
+                  >
+                    {t(label)}
+                  </Checkbox>
+                ))}
+              </div>
+              <div className={styles.actions}>
+                <Button
+                  type="primary"
+                  htmlType="submit"
+                  icon={<PlusOutlined />}
+                  loading={busy}
+                >
+                  {t("CreatePrivateRoom")}
+                </Button>
+              </div>
+            </form>
+          ),
+        },
+        {
+          key: "join",
+          label: t("JoinPrivateRoom"),
+          children: (
+            <form
+              className={styles.form}
+              onSubmit={(e) => {
+                e.preventDefault();
+                void onJoinRoom(room.friendCode.trim());
+              }}
+            >
+              <label className={styles.joinField}>
+                {t("RoomPassword")}
+                <Input
+                  value={friendCode}
+                  inputMode="numeric"
+                  placeholder={t("EnterYourFriendsPrivateRoomPassword")}
+                  required
+                  pattern="-?[0-9]+"
+                  onChange={(e) => {
+                    room.friendCode = e.target.value;
+                  }}
+                />
+              </label>
+              <div className={styles.actions}>
+                <Button
+                  htmlType="submit"
+                  type="primary"
+                  icon={<ArrowRightOutlined />}
+                  loading={busy}
+                >
+                  {t("JoinPrivateRoom")}
+                </Button>
+              </div>
+            </form>
+          ),
+        },
+      ]}
+    />
   );
-};
-
-export const CustomRoomFooter: React.FC<{
-  onCreateRoom: () => void;
-  onJoinRoom: () => void;
-}> = ({ onCreateRoom, onJoinRoom }) => {
-  const { t: i18n } = useTranslation("CustomRoomContent");
-  return (
-    <div className={styles.footer}>
-      <Button className={styles.btn} onClick={onCreateRoom}>
-        {i18n("CreatePrivateRoom")}
-      </Button>
-      <Button className={styles.btn} onClick={onJoinRoom}>
-        {i18n("JoinPrivateRoom")}
-      </Button>
-    </div>
-  );
-};
+}

@@ -1,9 +1,10 @@
 import {
+  AppstoreOutlined,
+  CloudOutlined,
   DeleteOutlined,
   FilterOutlined,
   SearchOutlined,
   SortAscendingOutlined,
-  SwapOutlined,
 } from "@ant-design/icons";
 import { App, Button, Checkbox, Dropdown, Input } from "antd";
 import { MenuProps } from "antd/lib";
@@ -29,7 +30,8 @@ import { DeckResults } from "./DeckResults";
 /** 卡片库，选择卡片加入正在编辑的卡组 */
 export const DeckDatabase: React.FC = () => {
   const { modal } = App.useApp();
-  const [searchWord, setSearchWord] = useState("");
+  const [cardQuery, setCardQuery] = useState("");
+  const [deckQuery, setDeckQuery] = useState(() => mdproDeckStore.state.query);
   const [namesOnly, setNamesOnly] = useState(false);
   const [searchConditions, setSearchConditions] = useState<FtsConditions>(
     emptySearchConditions,
@@ -41,7 +43,9 @@ export const DeckDatabase: React.FC = () => {
   const [sortEdited, setSortEdited] = useState(false);
 
   const [showMdproDecks, setShowMdproDecks] = useState(false);
-  const { onlyMine } = useSnapshot(mdproDeckStore.state);
+  const { onlyMine, total } = useSnapshot(mdproDeckStore.state);
+  const searchWord = showMdproDecks ? deckQuery : cardQuery;
+  const setSearchWord = showMdproDecks ? setDeckQuery : setCardQuery;
 
   const setSortRef = (sort: (a: CardMeta, b: CardMeta) => number) => {
     sortRef.current = sort;
@@ -130,6 +134,28 @@ export const DeckDatabase: React.FC = () => {
   const { t: i18n } = useTranslation("BuildDeck");
   return (
     <div className={styles.container} ref={dropRef}>
+      <div
+        className={styles.sourceTabs}
+        role="group"
+        aria-label={i18n("Source")}
+      >
+        <button
+          type="button"
+          aria-pressed={!showMdproDecks}
+          onClick={() => setShowMdproDecks(false)}
+        >
+          <AppstoreOutlined />
+          {i18n("CardDatabase")}
+        </button>
+        <button
+          type="button"
+          aria-pressed={showMdproDecks}
+          onClick={() => setShowMdproDecks(true)}
+        >
+          <CloudOutlined />
+          {i18n("MDProOnlineDeck")}
+        </button>
+      </div>
       <div className={`${styles.title} ${styles["database-title"]}`}>
         <Input
           data-testid="deck-search-input"
@@ -140,6 +166,7 @@ export const DeckDatabase: React.FC = () => {
               data-testid="deck-search-submit"
               type="text"
               icon={<SearchOutlined />}
+              aria-label={i18n("Search")}
               onClick={() => handleSearch()}
             />
           }
@@ -148,12 +175,6 @@ export const DeckDatabase: React.FC = () => {
           onKeyUp={(e) => e.key === "Enter" && handleSearch()}
           allowClear
         />
-        <Button
-          icon={<SwapOutlined />}
-          onClick={() => setShowMdproDecks(!showMdproDecks)}
-        >
-          {showMdproDecks ? i18n("CardDatabase") : i18n("MDProOnlineDeck")}
-        </Button>
       </div>
       <div className={styles["select-btns"]}>
         {!showMdproDecks && (
@@ -170,7 +191,7 @@ export const DeckDatabase: React.FC = () => {
           <Select
             title=""
             data-testid="mdpro-deck-scope"
-            style={{ width: "18.90rem" }}
+            style={{ width: "100%" }}
             value={onlyMine}
             options={[
               { value: true, label: i18n("OnlyShowDecksIUploaded") },
@@ -182,53 +203,55 @@ export const DeckDatabase: React.FC = () => {
           />
         ) : (
           <Button
-            block
             type={
               isEqual(emptySearchConditions, searchConditions)
                 ? "text"
                 : "primary"
             }
-            disabled={showMdproDecks}
             icon={<FilterOutlined />}
             onClick={showFilterModal}
           >
             {i18n("Filter")}
           </Button>
         )}
-        <Dropdown
-          menu={{ items: dropdownOptions }}
-          disabled={showMdproDecks}
-          trigger={["click"]}
-          placement="bottom"
-          arrow
-        >
-          <Button
-            block
-            type={sortEdited ? "primary" : "text"}
-            icon={<SortAscendingOutlined />}
-          >
-            <span>
-              {i18n("SortBy")}
-              <span className={styles["search-count"]}>
-                ({searchCardResult.length})
-              </span>
-            </span>
-          </Button>
-        </Dropdown>
-        <Button
-          block
-          type="text"
-          disabled={showMdproDecks}
-          icon={<DeleteOutlined />}
-          onClick={() => {
-            setSearchConditions(emptySearchConditions);
-            setSortRef(defaultSort);
-            setSortEdited(false);
-            handleSearch(emptySearchConditions);
-          }}
-        >
-          {i18n("Reset")}
-        </Button>
+        {showMdproDecks ? (
+          <span className={styles.resultCount}>
+            {i18n("ResultCount", { count: total })}
+          </span>
+        ) : (
+          <>
+            <Dropdown
+              menu={{ items: dropdownOptions }}
+              trigger={["click"]}
+              placement="bottom"
+              arrow
+            >
+              <Button
+                type={sortEdited ? "primary" : "text"}
+                icon={<SortAscendingOutlined />}
+              >
+                <span>
+                  {i18n("SortBy")}
+                  <span className={styles["search-count"]}>
+                    ({searchCardResult.length})
+                  </span>
+                </span>
+              </Button>
+            </Dropdown>
+            <Button
+              type="text"
+              icon={<DeleteOutlined />}
+              onClick={() => {
+                setSearchConditions(emptySearchConditions);
+                setSortRef(defaultSort);
+                setSortEdited(false);
+                handleSearch(emptySearchConditions);
+              }}
+            >
+              {i18n("Reset")}
+            </Button>
+          </>
+        )}
       </div>
       <ScrollableArea className={styles["search-cards-container"]} ref={ref}>
         {showMdproDecks ? (

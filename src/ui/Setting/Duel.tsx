@@ -1,49 +1,50 @@
-import { Checkbox, Form, Select } from "antd";
+import { PictureOutlined } from "@ant-design/icons";
+import { Select } from "antd";
+import { useTranslation } from "react-i18next";
 import { useSnapshot } from "valtio";
 
 import { ChainSetting } from "@/stores/matStore/types";
 import { settingStore } from "@/stores/settingStore";
 
+import { Toggle } from "./Controls";
+import styles from "./index.module.scss";
+
 export const DuelSetting = () => {
   const { duel } = useSnapshot(settingStore);
+  const { t } = useTranslation("SystemSettings");
   return (
-    <Form layout="vertical">
-      <Form.Item
-        label="入场连锁模式"
-        extra="进入每一局对战时生效，对战中仍可临时切换。"
-      >
+    <div className={styles.controls}>
+      <div className={styles.row}>
+        <label htmlFor="neos-initial-chain" className={styles.fieldLabel}>
+          {t("InitialChain")}
+        </label>
         <Select
-          aria-label="入场连锁模式"
+          id="neos-initial-chain"
+          aria-label={t("InitialChain")}
           data-testid="initial-chain-setting"
           value={duel.initialChain}
           onChange={(initialChain) =>
             settingStore.saveDuelConfig({ initialChain })
           }
           options={[
-            {
-              value: ChainSetting.CHAIN_SMART,
-              label: "智能连锁：询问关键时点",
-            },
-            { value: ChainSetting.CHAIN_ALL, label: "全部连锁：询问全部时点" },
-            {
-              value: ChainSetting.CHAIN_AVAILABLE,
-              label: "可用连锁：有可发动效果时询问",
-            },
-            {
-              value: ChainSetting.CHAIN_IGNORE,
-              label: "不连锁：跳过可选连锁询问",
-            },
+            { value: ChainSetting.CHAIN_SMART, label: t("ChainSmart") },
+            { value: ChainSetting.CHAIN_ALL, label: t("ChainAll") },
+            { value: ChainSetting.CHAIN_AVAILABLE, label: t("ChainAvailable") },
+            { value: ChainSetting.CHAIN_IGNORE, label: t("ChainIgnore") },
           ]}
         />
-      </Form.Item>
-      <Checkbox
-        checked={duel.fieldArtwork}
-        onChange={(event) =>
-          settingStore.saveDuelConfig({ fieldArtwork: event.target.checked })
-        }
-      >
-        显示场地立绘
-      </Checkbox>
-    </Form>
+        <p className={styles.hint}>{t("ChainHint")}</p>
+      </div>
+      <div className={styles.row}>
+        <Toggle
+          icon={<PictureOutlined />}
+          label={t("FieldArtwork")}
+          checked={duel.fieldArtwork}
+          onChange={(fieldArtwork) =>
+            settingStore.saveDuelConfig({ fieldArtwork })
+          }
+        />
+      </div>
+    </div>
   );
 };

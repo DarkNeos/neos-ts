@@ -1,4 +1,10 @@
-import { CheckCircleFilled, LoadingOutlined } from "@ant-design/icons";
+import {
+  ArrowLeftOutlined,
+  CheckOutlined,
+  CommentOutlined,
+  LoadingOutlined,
+  UserOutlined,
+} from "@ant-design/icons";
 import HandType = ygopro.HandType;
 import {
   sendHandResult,
@@ -13,20 +19,27 @@ import {
 } from "@/api";
 import PlayerState = ygopro.StocHsPlayerChange.State;
 import SelfType = ygopro.StocTypeChange.SelfType;
-import { App, Avatar, Button, Skeleton, Space, Typography } from "antd";
+import {
+  App,
+  Avatar,
+  Button,
+  ConfigProvider,
+  Skeleton,
+  Space,
+  Typography,
+} from "antd";
 import classNames from "classnames";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { LoaderFunction, useNavigate } from "react-router-dom";
 import { useSnapshot } from "valtio";
 
 import { useConfig } from "@/config";
-import { getUIContainer } from "@/container/compat";
+import { getUIContainer, hasUIConnection } from "@/container/compat";
 import { AudioActionType, changeScene } from "@/infra/audio";
 import {
   accountStore,
   IDeck,
-  Player,
   resetUniverse,
   RoomStage,
   roomStore,
@@ -34,9 +47,11 @@ import {
   trainingStore,
 } from "@/stores";
 import { deckLibraryStore } from "@/stores/deckLibraryStore";
+import { matchStore } from "@/ui/Match/MatchModal";
 import { disconnectSession } from "@/ui/Match/util";
-import { Background, IconFont, SpecialButton } from "@/ui/Shared";
+import { IconFont } from "@/ui/Shared";
 import { DeckLibraryPicker } from "@/ui/Shared/DeckLibraryPicker";
+import { lobbyTheme } from "@/ui/Shared/lobbyTheme";
 
 import { Chat } from "./Chat";
 import styles from "./index.module.scss";
@@ -50,7 +65,43 @@ export const loader: LoaderFunction = async () => {
   return null;
 };
 
-export const Component: React.FC = () => {
+export function Component() {
+  const { t } = useTranslation("WaitRoom");
+  const navigate = useNavigate();
+  return (
+    <ConfigProvider theme={lobbyTheme}>
+      <div className={styles.container}>
+        {hasUIConnection() ? (
+          <ActiveRoom />
+        ) : (
+          <section className={styles.offline}>
+            <RoomHeading />
+            <p>{t("Disconnected")}</p>
+            <Button
+              type="primary"
+              icon={<ArrowLeftOutlined />}
+              onClick={() => navigate("/match", { replace: true })}
+            >
+              {t("ReturnLobby")}
+            </Button>
+          </section>
+        )}
+      </div>
+    </ConfigProvider>
+  );
+}
+
+function RoomHeading() {
+  const { t } = useTranslation("WaitRoom");
+  return (
+    <header className={styles.header}>
+      <img src={NeosConfig.assetsPath + "/neos-emblem.svg"} alt="NEOS" />
+      <h1>{t("RoomTitle")}</h1>
+    </header>
+  );
+}
+
+const ActiveRoom: React.FC = () => {
   const container = getUIContainer();
   const { t: i18n } = useTranslation("WaitRoom");
   const { t: trainingText } = useTranslation("BuildDeck");
@@ -62,27 +113,70 @@ export const Component: React.FC = () => {
   const room = useSnapshot(roomStore);
   const { session: training } = useSnapshot(trainingStore);
   const { errorMsg } = room;
-  const me = room.getMePlayer();
+  const players = room.players;
+  const seat = room.localSeat;
+  const me = seat === undefined ? undefined : players[seat];
+  // Koishi's virtual lobby announces its navigation entries using TAG seat packets.
+  const koishi = NeosConfig.servers.find((server) => server.name === "koishi");
+  const knownEntrance =
+    room.enteredWithoutCode &&
+    koishi &&
+    container.conn.ws?.url === `wss://${koishi.ip}:${koishi.port}/`;
+  const menu =
+    room.selfType === SelfType.OBSERVER &&
+    room.isHost &&
+    room.mode === 2 &&
+    (knownEntrance ||
+      ["房间列表", "随机对战", "人机对战", "更多"].every(
+        (name, index) => players[index]?.name === name,
+      ));
+  const expectedSeats = menu
+    ? 2
+    : Math.max(
+        room.mode === 2 ? 4 : 2,
+        players.reduce((n, player, i) => (player ? i + 1 : n), 0),
+      );
+  const seats = Array.from({ length: expectedSeats }, (_, index) => index);
+  if (seat !== undefined && seat > 0) {
+    seats.splice(seat, 1);
+    seats.unshift(seat);
+  }
+  const confirmedReady =
+    !menu &&
+    seat !== undefined &&
+    !!me &&
+    seats.every((index) => players[index]?.state === PlayerState.READY);
   const navigate = useNavigate();
 
+  const uploaded = useRef<{ deck: IDeck; seat: number | undefined }>();
   const updateDeck = (deck: IDeck) => {
+    uploaded.current = { deck, seat };
     sendUpdateDeck(container.conn, deck);
     // 设置side里面的卡组
     sideStore.setSideDeck(deck);
   };
 
   const onDeckSelected = () => {
-    sendHsNotReady(container.conn);
+    if (
+      roomStore.localSeat !== undefined &&
+      roomStore.stage === RoomStage.WAITING
+    )
+      sendHsNotReady(container.conn);
   };
 
   const onReady = () => {
-    if (deckLibraryStore.selectingId) return;
-    if (me?.state === PlayerState.NO_READY) {
+    if (
+      deckLibraryStore.selectingId ||
+      !me ||
+      roomStore.stage !== RoomStage.WAITING
+    )
+      return;
+    if (me.state === PlayerState.NO_READY) {
       if (deck) {
         updateDeck(deck);
         sendHsReady(container.conn);
       } else {
-        message.error("请先选择卡组");
+        message.error(i18n("SelectDeck"));
       }
     } else {
       sendHsNotReady(container.conn);
@@ -90,17 +184,22 @@ export const Component: React.FC = () => {
   };
 
   useEffect(() => {
-    // 入场或切换卡组时同步服务端及换副卡组缓存。
-    // 训练卡组已由身份消息上传，不能再用大厅中已保存的卡组覆盖它。
+    if (seat === undefined) uploaded.current = undefined;
     if (
-      !training &&
-      deck &&
-      room.selfType !== SelfType.OBSERVER &&
-      room.stage === RoomStage.WAITING &&
-      me?.state === PlayerState.NO_READY
+      training ||
+      !deck ||
+      seat === undefined ||
+      room.stage !== RoomStage.WAITING ||
+      me?.state !== PlayerState.NO_READY
     )
-      updateDeck(deck);
-  }, [deck, room.selfType, room.stage, me?.state, training]);
+      return;
+    if (uploaded.current?.deck === deck && uploaded.current.seat === seat)
+      return;
+    // Some servers implicitly ready the seat on UPDATE_DECK. A passive library
+    // sync must leave it unready, including after an explicit cancellation.
+    updateDeck(deck);
+    sendHsNotReady(container.conn);
+  }, [deck, seat, room.stage, me?.state, training]);
   useEffect(() => {
     if (room.stage === RoomStage.DUEL_START) {
       // 决斗开始，跳转决斗页面
@@ -118,135 +217,149 @@ export const Component: React.FC = () => {
   }, [errorMsg]);
 
   return (
-    <div
-      className={classNames(styles.container, {
-        [styles.collapsed]: collapsed,
-      })}
-    >
-      <Background />
-      <div className={styles.sider}>
-        <Chat />
-      </div>
-      <div className={styles.content}>
+    <div className={styles.sheet}>
+      <div className={styles.mast}>
+        <RoomHeading />
         <SideButtons
           collapsed={collapsed}
           switchCollapse={() => setCollapsed(!collapsed)}
         />
-        <div className={styles.wrap}>
-          {/* 训练自动准备和选择先后攻，这里只显示规则摘要与返回编辑器入口。 */}
-          {training ? (
-            <Space
-              direction="vertical"
-              align="center"
-              data-testid="training-waitroom"
-            >
-              <Typography.Text>{training.deck.deckName}</Typography.Text>
-              <Typography.Text type="secondary">
-                {trainingText(
-                  training.first ? "TrainingFirst" : "TrainingSecond",
-                )}
-                {` · ${trainingText("TrainingHandSizeSummary", {
-                  count: training.handSize,
-                })}`}
-                {training.noShuffle &&
-                  ` · ${trainingText("TrainingNoShuffle")}`}
-              </Typography.Text>
-            </Space>
-          ) : (
-            <Controller onDeckChange={onDeckSelected} />
-          )}
-          <div className={styles["both-side-container"]}>
-            <PlayerZone
-              who={Who.Me}
-              player={me}
-              avatar={user?.avatar_url}
-              ready={me?.state === PlayerState.READY}
-              btn={
-                room.stage === RoomStage.WAITING ? (
-                  training ? (
-                    <LoadingOutlined className={styles["btn-join"]} />
-                  ) : (
-                    <Button
-                      data-testid="waitroom-ready-toggle"
-                      data-player-ready={me?.state === PlayerState.READY}
-                      disabled={!!selectingId}
-                      size="large"
-                      className={styles["btn-join"]}
-                      onClick={onReady}
-                    >
-                      {me?.state === PlayerState.NO_READY
-                        ? i18n("DuelReady")
-                        : i18n("CancelReady")}
-                    </Button>
-                  )
-                ) : (
-                  <MoraAvatar
-                    mora={
-                      me?.moraResult !== undefined &&
-                      me.moraResult !== HandType.UNKNOWN
-                        ? moraByHand[me.moraResult]
-                        : undefined
-                    }
-                  />
-                )
-              }
-            />
-            {room.players
-              .filter((player) => player !== undefined && !player.isMe)
-              .map((player, idx) => (
+      </div>
+      <div className={classNames(styles.layout, collapsed && styles.collapsed)}>
+        <section className={styles.board}>
+          <h2>{i18n("Duelists")}</h2>
+          <div className={styles.roster} aria-live="polite">
+            {seats.map((index) => {
+              const own = menu ? index === 0 : index === seat;
+              const player = menu ? undefined : players[index];
+              const name =
+                player?.name ||
+                (own ? room.localPlayerName || user?.username : "");
+              const ready = player?.state === PlayerState.READY;
+              return (
                 <PlayerZone
-                  key={idx}
-                  who={Who.Op}
-                  player={player}
-                  ready={player?.state === PlayerState.READY}
-                  btn={
-                    room.stage === RoomStage.WAITING ? null : (
-                      <MoraAvatar
-                        mora={
-                          player?.moraResult !== undefined &&
-                          player.moraResult !== HandType.UNKNOWN
-                            ? moraByHand[player.moraResult]
-                            : undefined
-                        }
-                      />
-                    )
+                  key={index}
+                  own={own}
+                  name={name}
+                  ready={ready}
+                  avatar={own ? user?.avatar_url : undefined}
+                  label={
+                    own
+                      ? i18n("Self")
+                      : (seat !== undefined && seats.length === 2) || menu
+                      ? i18n("Opponent")
+                      : i18n("Seat", { number: index + 1 })
                   }
-                />
-              ))}
+                  state={
+                    name && !menu
+                      ? i18n(ready ? "Ready" : "NotReady")
+                      : undefined
+                  }
+                  emptyLabel={i18n("EmptySeat")}
+                >
+                  {own &&
+                    player &&
+                    room.stage === RoomStage.WAITING &&
+                    (training ? (
+                      <LoadingOutlined />
+                    ) : (
+                      <Button
+                        data-testid="waitroom-ready-toggle"
+                        data-player-ready={ready}
+                        disabled={!!selectingId}
+                        onClick={onReady}
+                      >
+                        {i18n(ready ? "CancelReady" : "DuelReady")}
+                      </Button>
+                    ))}
+                  {player && room.stage !== RoomStage.WAITING && (
+                    <MoraAvatar
+                      mora={moraByHand[player.moraResult ?? HandType.UNKNOWN]}
+                    />
+                  )}
+                </PlayerZone>
+              );
+            })}
           </div>
-          {training ? (
-            <Space
-              direction="vertical"
-              align="center"
-              className={styles["btns-action"]}
-            >
-              <Typography.Text data-testid="training-auto-start">
-                <LoadingOutlined /> {trainingText("TrainingAutoStart")}
-              </Typography.Text>
-              <Button
-                data-testid="training-return-editor"
-                onClick={() => {
-                  disconnectSession();
-                  resetUniverse();
-                  navigate("/build", { replace: true });
-                }}
-              >
-                {trainingText("TrainingReturnToEditor")}
-              </Button>
-            </Space>
-          ) : (
-            <ActionButton
-              onMoraSelect={(mora) => {
-                sendHandResult(container.conn, mora);
-                roomStore.stage = RoomStage.HAND_SELECTED;
-              }}
-              onTpSelect={(tp) => {
-                sendTpResult(container.conn, tp === Tp.First);
-                roomStore.stage = RoomStage.TP_SELECTED;
-              }}
-            />
-          )}
-        </div>
+          <div className={styles.controls}>
+            {menu ? (
+              <div className={styles.menuHint}>
+                <span>{i18n("ServerMenuHint")}</span>
+                <Button
+                  onClick={() => {
+                    matchStore.open = true;
+                    navigate("/match", {
+                      state: { roomNickname: roomStore.localPlayerName },
+                    });
+                  }}
+                >
+                  {i18n("ChooseRoom")}
+                </Button>
+              </div>
+            ) : (
+              <>
+                {/* 训练自动准备和选择先后攻，这里只显示规则摘要与返回编辑器入口。 */}
+                {training ? (
+                  <Space
+                    direction="vertical"
+                    align="center"
+                    data-testid="training-waitroom"
+                  >
+                    <Typography.Text>{training.deck.deckName}</Typography.Text>
+                    <Typography.Text type="secondary">
+                      {trainingText(
+                        training.first ? "TrainingFirst" : "TrainingSecond",
+                      )}
+                      {` · ${trainingText("TrainingHandSizeSummary", {
+                        count: training.handSize,
+                      })}`}
+                      {training.noShuffle &&
+                        ` · ${trainingText("TrainingNoShuffle")}`}
+                    </Typography.Text>
+                  </Space>
+                ) : (
+                  <Controller onDeckChange={onDeckSelected} />
+                )}
+                {training ? (
+                  <Space
+                    direction="vertical"
+                    align="center"
+                    className={styles.actions}
+                  >
+                    <Typography.Text data-testid="training-auto-start">
+                      <LoadingOutlined /> {trainingText("TrainingAutoStart")}
+                    </Typography.Text>
+                    <Button
+                      data-testid="training-return-editor"
+                      onClick={() => {
+                        disconnectSession();
+                        resetUniverse();
+                        navigate("/build", { replace: true });
+                      }}
+                    >
+                      {trainingText("TrainingReturnToEditor")}
+                    </Button>
+                  </Space>
+                ) : (
+                  <ActionButton
+                    ready={confirmedReady}
+                    onMoraSelect={(mora) => {
+                      sendHandResult(container.conn, mora);
+                      roomStore.stage = RoomStage.HAND_SELECTED;
+                    }}
+                    onTpSelect={(tp) => {
+                      sendTpResult(container.conn, tp === Tp.First);
+                      roomStore.stage = RoomStage.TP_SELECTED;
+                    }}
+                  />
+                )}
+              </>
+            )}
+          </div>
+        </section>
+        <aside className={styles.chatPanel} hidden={collapsed}>
+          <Chat />
+        </aside>
       </div>
     </div>
   );
@@ -258,57 +371,59 @@ const moraByHand: Partial<Record<HandType, Mora>> = {
   [HandType.PAPER]: Mora.Paper,
 };
 
-enum Who {
-  Me = "me",
-  Op = "op",
-}
-
-// 玩家区域: 双方各有一个
-const PlayerZone: React.FC<{
-  btn?: React.ReactNode; // 在内部右侧可以放一个按钮
-  who: Who;
-  player?: Player;
-  avatar?: string; // 因为对手的头像目前不清楚如何获取，因此暂时这里作为一个参数传入
+function PlayerZone({
+  own,
+  name,
+  ready,
+  avatar,
+  label,
+  state,
+  emptyLabel,
+  children,
+}: React.PropsWithChildren<{
+  own: boolean;
+  name?: string;
   ready: boolean;
-}> = ({ btn, who, player, avatar, ready }) => {
+  avatar?: string;
+  label: string;
+  state?: string;
+  emptyLabel: string;
+}>) {
   return (
-    <div
-      data-testid={`waitroom-player-${who}`}
-      data-player-name={
-        player && player.state !== PlayerState.LEAVE ? player.name : ""
-      }
+    <article
+      data-testid={`waitroom-player-${own ? "me" : "op"}`}
+      data-player-name={name || ""}
       data-player-ready={ready}
-      className={classNames(styles["side-box"], styles[who], {
-        [styles.ready]: ready,
-      })}
+      className={classNames(
+        styles.seat,
+        own && styles.own,
+        !name && styles.empty,
+      )}
     >
-      <div className={styles.inner}></div>
-      <div style={{ position: "relative" }}>
+      <div className={styles.seatTop}>
+        <span>{label}</span>
+        {state && (
+          <span className={classNames(styles.state, ready && styles.ready)}>
+            {ready && <CheckOutlined />}
+            {state}
+          </span>
+        )}
+      </div>
+      <div className={styles.identity}>
         <Avatar
-          src={
-            avatar && player
-              ? avatar
-              : player && player.state !== PlayerState.LEAVE
-              ? `${NeosConfig.assetsPath}/default-avatar.png`
-              : ""
-          }
-          size={48}
-        />
-        {player?.state === PlayerState.READY && (
-          <CheckCircleFilled className={styles.check} />
-        )}
+          shape="square"
+          size={44}
+          src={avatar}
+          icon={!name ? <UserOutlined /> : undefined}
+        >
+          {Array.from(name || "")[0]}
+        </Avatar>
+        <strong>{name || emptyLabel}</strong>
       </div>
-      <div className={styles.name}>
-        {player && player.state !== PlayerState.LEAVE ? (
-          player.name
-        ) : (
-          <Skeleton.Input size="small" />
-        )}
-      </div>
-      {btn}
-    </div>
+      {children && <div className={styles.seatAction}>{children}</div>}
+    </article>
   );
-};
+}
 
 // 展示猜拳结果的组件
 const MoraAvatar: React.FC<{ mora?: Mora }> = ({ mora }) => (
@@ -336,19 +451,22 @@ const Controller: React.FC<{ onDeckChange: () => void }> = ({
   const { t: i18n } = useTranslation("WaitRoom");
   const snapRoom = useSnapshot(roomStore);
   return (
-    <Space>
+    <div className={styles.picker}>
       <DeckLibraryPicker
         testId="waitroom-deck-select"
         title={i18n("Deck")}
-        style={{ width: "15.6rem" }}
+        style={{ width: "min(220px, 46vw)" }}
         disabled={
           snapRoom.stage !== RoomStage.WAITING ||
-          snapRoom.selfType === SelfType.OBSERVER
+          snapRoom.localSeat === undefined
         }
         onSelected={onDeckChange}
       />
       <Button
-        size="large"
+        disabled={
+          snapRoom.stage !== RoomStage.WAITING ||
+          snapRoom.selfType === SelfType.UNKNOWN
+        }
         icon={<IconFont type="icon-record" size={18} />}
         onClick={() => {
           if (snapRoom.selfType !== SelfType.OBSERVER) {
@@ -367,7 +485,7 @@ const Controller: React.FC<{ onDeckChange: () => void }> = ({
           </Avatar>
         )}
       </Button>
-    </Space>
+    </div>
   );
 };
 
@@ -378,106 +496,88 @@ const SideButtons: React.FC<{
   const navigate = useNavigate();
   const { t: i18n } = useTranslation("WaitRoom");
   return (
-    <div className={styles["btns-side"]}>
+    <div className={styles.utilities}>
       <Button
-        className={styles["btn"]}
-        danger
-        icon={
-          <span className={styles["btn-icon"]}>
-            <IconFont type="icon-exit" size={17} />
-            <span className={styles["btn-text"]}>
-              &nbsp;&nbsp;{i18n("LeaveRoom")}
-            </span>
-          </span>
-        }
+        icon={<CommentOutlined />}
+        aria-expanded={!collapsed}
+        onClick={switchCollapse}
+      >
+        {i18n("Chat")}
+      </Button>
+      <Button
+        icon={<ArrowLeftOutlined />}
         onClick={() => {
-          // 断开连接会清除训练状态，先保存返回目标再进行清理。
           const destination = trainingStore.session ? "/build" : "/match";
-          // 断开websocket🔗
           disconnectSession();
-          // 重置stores
           resetUniverse();
-          // 返回上一个路由
           navigate(destination, { replace: destination === "/build" });
         }}
-      />
-      <Button
-        className={styles["btn"]}
-        icon={
-          <span className={styles["btn-icon"]}>
-            <IconFont type="icon-side-bar-fill" size={16} />
-            <span className={styles["btn-text"]}>
-              &nbsp;&nbsp;{collapsed ? i18n("Expand") : i18n("Collapse")}{" "}
-              {i18n("Sidebar")}
-            </span>
-          </span>
-        }
-        onClick={switchCollapse}
-      />
+      >
+        {i18n("LeaveRoom")}
+      </Button>
     </div>
   );
 };
 
 const ActionButton: React.FC<{
+  ready: boolean;
   onMoraSelect: (mora: Mora) => void;
   onTpSelect: (tp: Tp) => void;
-}> = ({ onMoraSelect, onTpSelect }) => {
+}> = ({ ready, onMoraSelect, onTpSelect }) => {
   const container = getUIContainer();
   const room = useSnapshot(roomStore);
   const { stage, isHost } = room;
   const { t: i18n } = useTranslation("WaitRoom");
-  const startDisabled =
-    stage !== RoomStage.WAITING ||
-    (stage === RoomStage.WAITING &&
-      (!isHost ||
-        room.getMePlayer()?.state !== PlayerState.READY ||
-        room.getOpPlayer()?.state !== PlayerState.READY));
+  const startDisabled = stage !== RoomStage.WAITING || !isHost || !ready;
   return (
     <MoraPopover onSelect={onMoraSelect}>
       <TpPopover onSelect={onTpSelect}>
-        <SpecialButton
-          data-testid="waitroom-start"
-          data-room-stage={stage}
-          data-room-is-host={isHost}
-          aria-disabled={startDisabled}
-          className={styles["btns-action"]}
-          disabled={startDisabled}
-          onClick={() => {
-            sendHsStart(container.conn);
-          }}
-        >
-          {stage === RoomStage.WAITING ? (
-            <>
-              <IconFont type="icon-play" size={12} />
-              <span>{i18n("StartGame")}</span>
-            </>
-          ) : stage === RoomStage.HAND_SELECTING ? (
-            <>
-              <IconFont type="icon-mora" size={20} />
-              <span>{i18n("PlsRockPaperScissors")}</span>
-            </>
-          ) : stage === RoomStage.HAND_SELECTED ? (
-            <>
-              <LoadingOutlined />
-              <span>{i18n("WaitOpponentPlayRockPaperScissors")}</span>
-            </>
-          ) : stage === RoomStage.TP_SELECTING ? (
-            <>
-              <IconFont type="icon-one" size={18} />
-              <span>{i18n("PlsChooseWhoGoesFirst")}</span>
-            </>
-          ) : stage === RoomStage.TP_SELECTED ? (
-            <>
-              <LoadingOutlined />
-              <span>{i18n("WaitingForGameToStart")}</span>
-            </>
-          ) : (
-            <>
-              <LoadingOutlined />
-              <span>{i18n("WaitingForGameToStart")}</span>
-            </>
-          )}
-        </SpecialButton>
+        <span className={styles.startAnchor}>
+          <Button
+            type="primary"
+            data-testid="waitroom-start"
+            data-room-stage={stage}
+            data-room-is-host={isHost}
+            aria-disabled={startDisabled}
+            className={styles.actions}
+            disabled={startDisabled}
+            onClick={() => {
+              sendHsStart(container.conn);
+            }}
+          >
+            {stage === RoomStage.WAITING ? (
+              <>
+                <IconFont type="icon-play" size={12} />
+                <span>{i18n("StartGame")}</span>
+              </>
+            ) : stage === RoomStage.HAND_SELECTING ? (
+              <>
+                <IconFont type="icon-mora" size={20} />
+                <span>{i18n("PlsRockPaperScissors")}</span>
+              </>
+            ) : stage === RoomStage.HAND_SELECTED ? (
+              <>
+                <LoadingOutlined />
+                <span>{i18n("WaitOpponentPlayRockPaperScissors")}</span>
+              </>
+            ) : stage === RoomStage.TP_SELECTING ? (
+              <>
+                <IconFont type="icon-one" size={18} />
+                <span>{i18n("PlsChooseWhoGoesFirst")}</span>
+              </>
+            ) : stage === RoomStage.TP_SELECTED ? (
+              <>
+                <LoadingOutlined />
+                <span>{i18n("WaitingForGameToStart")}</span>
+              </>
+            ) : (
+              <>
+                <LoadingOutlined />
+                <span>{i18n("WaitingForGameToStart")}</span>
+              </>
+            )}
+          </Button>
+        </span>
       </TpPopover>
     </MoraPopover>
   );

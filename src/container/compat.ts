@@ -33,6 +33,11 @@ export function initUIContainer(conn: WebSocketStream) {
   CONTAINERS.set(UI_KEY, container);
 }
 
+export function hasUIConnection(): boolean {
+  const container = CONTAINERS.get(UI_KEY);
+  return !!container && !container.conn.isClosed();
+}
+
 export function getUIContainer(): Container {
   const container = CONTAINERS.get(UI_KEY);
 

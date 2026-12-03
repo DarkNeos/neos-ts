@@ -39,6 +39,8 @@ export class RoomStore implements NeosStore {
   mode: number | null = null; // 服务端确认的模式，0 为单局，1 为多局比赛
   joined: boolean = false; // 是否已经加入房间
   isSinglePlayer: boolean = false; // 从单人模式入口建立的 AI 对局
+  enteredWithoutCode = false;
+  localPlayerName = ""; // Nickname sent in PLAYER_INFO for this connection.
   players: (Player | undefined)[] = Array.from({ length: 4 }).map(
     (_) => undefined,
   ); // 进入房间的玩家列表
@@ -47,6 +49,13 @@ export class RoomStore implements NeosStore {
   selfType: SelfType = 0; // 当前玩家的类型
   stage: RoomStage = RoomStage.WAITING;
   errorMsg?: string = undefined; // 错误信息
+
+  get localSeat(): number | undefined {
+    return this.selfType >= SelfType.PLAYER1 &&
+      this.selfType <= SelfType.PLAYER6
+      ? this.selfType - 1
+      : undefined;
+  }
 
   getMePlayer() {
     // 观战者不占玩家席位，下方显示第一个席位，上方显示第二个席位。
@@ -65,6 +74,8 @@ export class RoomStore implements NeosStore {
     this.joined = false;
     this.isSinglePlayer = false;
     this.players = [];
+    this.localPlayerName = "";
+    this.enteredWithoutCode = false;
     this.observerCount = 0;
     this.isHost = false;
     this.selfType = SelfType.UNKNOWN;

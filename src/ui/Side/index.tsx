@@ -156,7 +156,7 @@ export const Component: React.FC = () => {
           </div>
         </div>
         <div className={styles["detail-container"]}>
-          <CardDetail code={selectedCard} open={true} onClose={() => {}} />
+          <CardDetail code={selectedCard} open />
         </div>
       </div>
       <TpModal />

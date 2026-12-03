@@ -1,5 +1,8 @@
 {
   "Header": {
+    "CompactNavigation": "Compact navigation",
+    "AccountMenu": "Account menu",
+    "Navigation": "Navigation menu",
     "HomePage": "Home Page",
     "Match": "Match",
     "DeckBuilding": "Deck Building",
@@ -12,13 +15,17 @@
     "SystemSettings": "System Settings"
   },
   "Start": {
-    "Title": "Yu-Gi-Oh! Web Based Battle Platform",
-    "Keywords": "Open Source, Free, Lightweight",
-    "Details": "Neos is an open-source Yu-gi-oh web-based battle platform. In Neos, you can build decks, create rooms, invite friends for battles. Currently, Neos has implemented the functionality to battle players from platforms such as YGOpro, YGOpro2, YGOmobile, and KoishiPro, and more clients will be supported in the future.",
+    "Title": "Yu-Gi-Oh! Online Duels",
+    "Details": "Build a deck, open a room or face other duelists on the MyCard ladder.",
+    "CompatibleClients": "Compatible clients",
     "StartGame": "Start game",
-    "LoginToGame": "Start game"
+    "LoginToGame": "Sign in to play"
   },
   "Match": {
+    "SelectedDeck": "Selected deck",
+    "LobbyTitle": "Duel lobby",
+    "AppearanceTitle": "Appearance",
+    "AppearanceDesc": "Choose sleeves for both players’ Main and Extra Decks.",
     "AIOpponent": "AI opponent",
     "RandomAI": "Random AI",
     "RandomAIHint": "The server chooses an opponent. Select an AI to preview its deck.",
@@ -49,9 +56,27 @@
     "WIPTitle": "Under development...",
     "WIPDesc": "Stay tuned for other features.",
     "EnterSpectatorMode": "Enter Spectator Mode",
-    "PleaseSelectTheRoomToSpectate": "Please select the room to spectate"
+    "PleaseSelectTheRoomToSpectate": "Please select the room to spectate",
+    "SleeveTitle": "Appearance · Sleeves",
+    "Done": "Done",
+    "SleeveDescription": "Select a deck slot, then choose a sleeve. Your choices are saved on this device.",
+    "Sleeve_meMain": "My Main Deck",
+    "Sleeve_meExtra": "My Extra Deck",
+    "Sleeve_opMain": "Opponent’s Main Deck",
+    "Sleeve_opExtra": "Opponent’s Extra Deck",
+    "SleeveSearch": "Search sleeve name or number",
+    "SleeveCount": "Sleeves: {{count}}"
   },
   "BuildDeck": {
+    "MainZone": "Main Deck",
+    "ExtraZone": "Extra Deck",
+    "SideZone": "Side Deck",
+    "Source": "Search source",
+    "Search": "Search",
+    "ResultCount": "Decks · {{count}}",
+    "DeckActions": "Deck actions",
+    "StudioTitle": "Deck editor",
+    "CurrentDeck": "Current deck",
     "Banlist": "Banlist",
     "NoBanlist": "No banlist available",
     "SearchNameOnly": "Search card names only",
@@ -124,9 +149,26 @@
     "PendulumScale": "Pendulum Scale",
     "MonsterEffect": "Monster Effect",
     "PendulumEffect": "Pendulum Effect",
-    "CardEffect": "Card Effect"
+    "CardEffect": "Card Effect",
+    "CloseDetails": "Close card details"
   },
   "WaitRoom": {
+    "RoomTitle": "Duel waiting room",
+    "Duelists": "Duel seats",
+    "Self": "You",
+    "Opponent": "Opponent",
+    "Seat": "Seat {{number}}",
+    "Ready": "Ready",
+    "NotReady": "Not ready",
+    "EmptySeat": "Waiting for a player",
+    "Chat": "Room chat",
+    "ChatEmpty": "No messages yet",
+    "Send": "Send message",
+    "Disconnected": "Join a room from the duel lobby to see its players.",
+    "ReturnLobby": "Return to lobby",
+    "ServerMenuHint": "Choose a duel room from the server entrance to see your opponent.",
+    "ChooseRoom": "Choose room",
+    "SelectDeck": "Select a deck first",
     "Deck": "Deck",
     "JoinDuelist": "Join Duelist",
     "JoinSpectator": "Join Spectator",
@@ -170,7 +212,8 @@
     "40MinutesAutomaticOvertime": "40 Minutes Automatic Overtime",
     "EnterYourFriendsPrivateRoomPassword": "Enter your friend's private room password here.",
     "CreatePrivateRoom": "Create Private Room",
-    "JoinPrivateRoom": "Join Private Room"
+    "JoinPrivateRoom": "Join Private Room",
+    "CopyRoomCode": "Copy room code"
   },
   "WatchContent": {
     "SearchRoomByPlayerUsername": "Search Room by Player Username",
@@ -178,6 +221,14 @@
     "Versus": "vs"
   },
   "DeckSelect": {
+    "Choose": "Choose a deck",
+    "CloudGroup": "My cloud decks",
+    "LocalGroup": "Local decks",
+    "CloudHint": "Cloud decks are ready to play",
+    "RefreshCloud": "Refresh cloud decks",
+    "Refresh": "Refresh",
+    "Cached": "{{error}}. Cached decks are available.",
+    "LoadFailed": "Could not load the deck. Try again.",
     "CopySuccessful": "Copy successful",
     "CopyFailed.": "Copy failed",
     "CreateNewDeck": "Create new deck",
@@ -209,7 +260,8 @@
     "ClickOrDragFilesHereToUpload": "Click or drag files here to upload",
     "SupportsReplayExtensions": "Supports .yrp3d, .yrp and .yrp2 replay files.",
     "StartReplay": "Start Replay",
-    "PleaseUploadReplayFile": "Please upload the replay file first."
+    "PleaseUploadReplayFile": "Please upload the replay file first.",
+    "ExtractDecks": "Extract decks"
   },
   "Popover": {
     "First": "First",
@@ -238,7 +290,17 @@
     "LanguageSettings": "Language",
     "AnimationSettings": "Animation",
     "EnableAnimations": "Enable animations",
-    "AnimationSpeed": "Animation speed"
+    "AnimationSpeed": "Animation speed",
+    "DuelSettings": "Duel",
+    "MusicVolume": "Music volume",
+    "EffectsVolume": "Effects volume",
+    "InitialChain": "Starting chain mode",
+    "ChainSmart": "Smart — prompt at key moments",
+    "ChainAll": "All — prompt at every opportunity",
+    "ChainAvailable": "Available — prompt for activatable effects",
+    "ChainIgnore": "Ignore — skip optional chains",
+    "ChainHint": "Applied at the start of each duel. You can still change it during play.",
+    "FieldArtwork": "Show field artwork"
   },
   "DeckResults": {
     "NoDeckGroupFound": "Cannot find the corresponding card deck"

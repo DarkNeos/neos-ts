@@ -54,6 +54,23 @@ window.addEventListener(
   browserEventOptions,
 );
 
+// Load the optional display fonts after the game can paint and accept input.
+function loadFonts() {
+  if (document.getElementById("neos-fonts")) return;
+  const link = document.createElement("link");
+  link.id = "neos-fonts";
+  link.rel = "stylesheet";
+  link.href =
+    "https://fonts.font.im/css2?family=Electrolize&family=Noto+Serif+SC:wght@700&display=swap";
+  document.head.append(link);
+}
+if (document.readyState === "complete") loadFonts();
+else
+  window.addEventListener("load", loadFonts, {
+    once: true,
+    signal: browserDefaults.signal,
+  });
+
 import.meta.hot?.dispose(() => browserDefaults.abort());
 
 const root = ReactDOM.createRoot(

@@ -242,3 +242,33 @@ test("a late public list response cannot replace the personal list", async ({
   await expect(page.getByTestId("mdpro-online-deck")).toHaveCount(2);
   await expect(page.locator('[data-deck-id="someone-else"]')).toHaveCount(0);
 });
+
+test("opens an online deck by keyboard and uses the default case when its art is missing", async ({
+  page,
+}) => {
+  await page.route("**/deck-cases/DeckCase2012_L.png", (route) =>
+    route.fulfill({ status: 404, body: "" }),
+  );
+  await page.route("**/deck/someone-else", (route) =>
+    route.fulfill({
+      json: {
+        code: 0,
+        data: { ...publicDeck, deckYdk: "#main\n1000001\n#extra\n!side\n" },
+      },
+    }),
+  );
+  await openOnlineDecks(page);
+  const entry = page.getByTestId("mdpro-online-deck").first();
+  await expect(entry).toContainText(publicDeck.deckName);
+  await expect(entry.locator("img")).toHaveAttribute(
+    "src",
+    /DeckCase0001_L\.png$/,
+  );
+  await entry.press("Enter");
+  await expect(
+    page.getByTestId("deck-editor-header").getByRole("textbox"),
+  ).toHaveValue(publicDeck.deckName);
+  await expect(
+    page.locator('[data-deck-zone="main"]').getByRole("heading"),
+  ).toHaveText(/主卡组\s*01/);
+});

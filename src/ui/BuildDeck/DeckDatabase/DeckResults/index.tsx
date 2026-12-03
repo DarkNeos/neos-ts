@@ -1,3 +1,8 @@
+import {
+  ArrowRightOutlined,
+  MoreOutlined,
+  UserOutlined,
+} from "@ant-design/icons";
 import { App, Dropdown, Pagination } from "antd";
 import React, { memo, useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
@@ -43,13 +48,14 @@ export const DeckResults: React.FC = memo(() => {
                 />
               ))}
             </div>
-            <div style={{ textAlign: "center", padding: "0.625rem 0 1.25rem" }}>
+            <div className={styles.pager}>
               <Pagination
                 current={snap.page}
                 onChange={onChangePage}
                 total={snap.total}
                 pageSize={mdproDeckStore.pageSize}
                 showLessItems
+                showSizeChanger={false}
                 hideOnSinglePage
               />
             </div>
@@ -75,6 +81,8 @@ const MdproDeckBlock: React.FC<{
 }> = ({ deck, onlyMine }) => {
   const { message, modal } = App.useApp();
   const deleting = useRef(false);
+  const { t } = useTranslation("BuildDeck");
+  const fallback = `${assetsPath}/deck-cases/DeckCase0001_L.png`;
 
   const onDelete = async (ownerId: number | undefined) => {
     if (deleting.current) return;
@@ -127,56 +135,79 @@ const MdproDeckBlock: React.FC<{
       menu={{
         items,
       }}
+      disabled={!onlyMine}
       trigger={["contextMenu"]}
     >
-      <div
-        data-testid="mdpro-online-deck"
-        data-deck-id={deck.deckId}
-        className={styles["mdpro-deck"]}
-        onClick={() => {
-          const select = async (discard = false) => {
-            try {
-              const result = await deckDraftStore.preview(deck.deckId, discard);
-              if (result === "confirm")
-                modal.confirm({
-                  title: "当前卡组有未保存的修改",
-                  content: "打开另一套卡组会放弃这些修改。",
-                  okText: "放弃修改并打开",
-                  cancelText: "继续编辑",
-                  onOk: () => select(true),
-                });
-            } catch (error) {
-              message.error(
-                error instanceof Error ? error.message : "加载卡组失败，请重试",
-              );
-            }
-          };
-          void select();
-        }}
-      >
-        <img
-          src={`${assetsPath}/deck-cases/DeckCase${
-            deck.deckCase === 0 ? "0001" : deck.deckCase.toString().slice(-4)
-          }_L.png`}
-        />
-        <div className={styles.text}>
-          <div>{truncateString(deck.deckName, 8)}</div>
-          <div>{`By ${truncateString(deck.deckContributor, 6)}`}</div>
-        </div>
+      <div className={styles.resultRow}>
+        <button
+          type="button"
+          data-testid="mdpro-online-deck"
+          data-deck-id={deck.deckId}
+          className={styles["mdpro-deck"]}
+          onClick={() => {
+            const select = async (discard = false) => {
+              try {
+                const result = await deckDraftStore.preview(
+                  deck.deckId,
+                  discard,
+                );
+                if (result === "confirm")
+                  modal.confirm({
+                    title: "当前卡组有未保存的修改",
+                    content: "打开另一套卡组会放弃这些修改。",
+                    okText: "放弃修改并打开",
+                    cancelText: "继续编辑",
+                    onOk: () => select(true),
+                  });
+              } catch (error) {
+                message.error(
+                  error instanceof Error
+                    ? error.message
+                    : "加载卡组失败，请重试",
+                );
+              }
+            };
+            void select();
+          }}
+        >
+          <span className={styles.caseArt}>
+            <img
+              alt=""
+              loading="lazy"
+              src={
+                deck.deckCase
+                  ? `${assetsPath}/deck-cases/DeckCase${String(deck.deckCase)
+                      .slice(-4)
+                      .padStart(4, "0")}_L.png`
+                  : fallback
+              }
+              onError={(event) => {
+                if (event.currentTarget.getAttribute("src") !== fallback)
+                  event.currentTarget.src = fallback;
+              }}
+            />
+          </span>
+          <span className={styles.text}>
+            <strong title={deck.deckName}>{deck.deckName}</strong>
+            <small title={deck.deckContributor}>
+              <UserOutlined aria-hidden />
+              {deck.deckContributor}
+            </small>
+          </span>
+          <ArrowRightOutlined className={styles.openArrow} aria-hidden />
+        </button>
+        {onlyMine && (
+          <Dropdown menu={{ items }} trigger={["click"]}>
+            <button
+              type="button"
+              className={styles.more}
+              aria-label={t("DeckActions")}
+            >
+              <MoreOutlined />
+            </button>
+          </Dropdown>
+        )}
       </div>
     </Dropdown>
   );
 };
-
-function truncateString(str: string, maxLen: number): string {
-  const length = Array.from(str).length;
-
-  if (length <= maxLen) {
-    return str;
-  }
-
-  const start = Array.from(str).slice(0, 3).join("");
-  const end = Array.from(str).slice(-3).join("");
-
-  return `${start}...${end}`;
-}

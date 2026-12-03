@@ -1,5 +1,8 @@
 {
   "Header": {
+    "CompactNavigation": "コンパクトナビ",
+    "AccountMenu": "アカウントメニュー",
+    "Navigation": "ナビゲーションメニュー",
     "HomePage": "ホームページ",
     "Match": "マッチ",
     "DeckBuilding": "デッキ構築",
@@ -12,13 +15,17 @@
     "SystemSettings": "システム設定"
   },
   "Start": {
-    "Title": "遊戯王ウェブベースのバトルプラットフォーム",
-    "Keywords": "オープンソース、無料、軽量",
-    "Details": "Neosはオープンソースの遊戯王ウェブベースのバトルプラットフォームです。Neosでは、デッキを組み、部屋を作成し、友達を招待して対戦することができます。現在、Neosでは、YGOpro、YGOpro2、YGOmobile、KoishiProなどのプラットフォームからのプレイヤーとの対戦機能が実装されており、今後はさらに多くのクライアントがサポートされる予定です。",
+    "Title": "遊戯王オンライン対戦",
+    "Details": "デッキを組み、ルームを作成したり、MyCard のランク戦で他のデュエリストに挑んだりできます。",
+    "CompatibleClients": "対応クライアント",
     "StartGame": "ゲームを開始する",
     "LoginToGame": "ゲームにログインする"
   },
   "Match": {
+    "SelectedDeck": "選択中のデッキ",
+    "LobbyTitle": "デュエルロビー",
+    "AppearanceTitle": "外観",
+    "AppearanceDesc": "両プレイヤーのメインデッキとエクストラデッキのスリーブを選択します。",
     "AIOpponent": "AI 対戦相手",
     "RandomAI": "ランダム AI",
     "RandomAIHint": "サーバーが対戦相手を選びます。AI を選択するとデッキを確認できます。",
@@ -47,9 +54,27 @@
     "ReplayTitle": "リプレイ",
     "ReplayDesc": "過去のデュエルを自由に見て、それらのエキサイティングな逆転の瞬間を振り返りましょう。",
     "WIPTitle": "開発中...",
-    "WIPDesc": "他の機能をお楽しみに。"
+    "WIPDesc": "他の機能をお楽しみに。",
+    "SleeveTitle": "外観 · スリーブ",
+    "Done": "完了",
+    "SleeveDescription": "デッキの位置を選んでからスリーブを選択してください。設定はこの端末に自動保存されます。",
+    "Sleeve_meMain": "自分のメインデッキ",
+    "Sleeve_meExtra": "自分のEXデッキ",
+    "Sleeve_opMain": "相手のメインデッキ",
+    "Sleeve_opExtra": "相手のEXデッキ",
+    "SleeveSearch": "名前・番号でスリーブを検索",
+    "SleeveCount": "スリーブ {{count}} 件"
   },
   "BuildDeck": {
+    "MainZone": "メインデッキ",
+    "ExtraZone": "エクストラデッキ",
+    "SideZone": "サイドデッキ",
+    "Source": "検索対象",
+    "Search": "検索",
+    "ResultCount": "全 {{count}} 件",
+    "DeckActions": "デッキ操作",
+    "StudioTitle": "デッキ編集",
+    "CurrentDeck": "編集中のデッキ",
     "Banlist": "禁止・制限リスト",
     "NoBanlist": "リストなし",
     "SearchNameOnly": "カード名のみ検索",
@@ -122,9 +147,26 @@
     "PendulumScale": "ペンデュラムスケール",
     "MonsterEffect": "モンスター効果",
     "PendulumEffect": "ペンデュラム効果",
-    "CardEffect": "カード効果"
+    "CardEffect": "カード効果",
+    "CloseDetails": "カード詳細を閉じる"
   },
   "WaitRoom": {
+    "RoomTitle": "デュエル準備室",
+    "Duelists": "デュエル席",
+    "Self": "自分",
+    "Opponent": "対戦相手",
+    "Seat": "席 {{number}}",
+    "Ready": "準備完了",
+    "NotReady": "準備中",
+    "EmptySeat": "入室待ち",
+    "Chat": "ルームチャット",
+    "ChatEmpty": "メッセージはまだありません",
+    "Send": "送信",
+    "Disconnected": "ロビーからルームに入室してください。",
+    "ReturnLobby": "ロビーに戻る",
+    "ServerMenuHint": "サーバー入口です。対戦ルームを選ぶと相手が表示されます。",
+    "ChooseRoom": "ルームを選択",
+    "SelectDeck": "デッキを選択してください",
     "Deck": "デッキ",
     "JoinDuelist": "デュエリストとして参加",
     "JoinSpectator": "観戦者として参加",
@@ -168,7 +210,8 @@
     "40MinutesAutomaticOvertime": "40分自動延長",
     "EnterYourFriendsPrivateRoomPassword": "友達のプライベートルームのパスワードをここに入力してください。",
     "CreatePrivateRoom": "プライベートルームを作成",
-    "JoinPrivateRoom": "プライベートルームに参加"
+    "JoinPrivateRoom": "プライベートルームに参加",
+    "CopyRoomCode": "ルームパスワードをコピー"
   },
   "WatchContent": {
     "SearchRoomByPlayerUsername": "プレイヤーのユーザー名でルームを検索",
@@ -176,6 +219,14 @@
     "Versus": "対"
   },
   "DeckSelect": {
+    "Choose": "デッキを選択",
+    "CloudGroup": "マイクラウドデッキ",
+    "LocalGroup": "ローカルデッキ",
+    "CloudHint": "クラウドデッキで対戦できます",
+    "RefreshCloud": "クラウドデッキを更新",
+    "Refresh": "更新",
+    "Cached": "{{error}}。保存済みのデッキは使用できます。",
+    "LoadFailed": "デッキを読み込めませんでした",
     "CopySuccessful": "コピー成功",
     "CopyFailed.": "コピー失敗",
     "CreateNewDeck": "新しいデッキを作成",
@@ -207,7 +258,8 @@
     "ClickOrDragFilesHereToUpload": "ここをクリックまたはファイルをドラッグしてアップロード",
     "SupportsReplayExtensions": ".yrp3d、.yrp、.yrp2 のリプレイファイルに対応しています。",
     "StartReplay": "リプレイを開始",
-    "PleaseUploadReplayFile": "まずリプレイファイルをアップロードしてください。"
+    "PleaseUploadReplayFile": "まずリプレイファイルをアップロードしてください。",
+    "ExtractDecks": "デッキを抽出"
   },
   "Popover": {
     "First": "先行",
@@ -235,7 +287,17 @@
     "LanguageSettings": "言語",
     "AnimationSettings": "アニメーション",
     "EnableAnimations": "アニメーションを有効にする",
-    "AnimationSpeed": "アニメーション速度"
+    "AnimationSpeed": "アニメーション速度",
+    "DuelSettings": "デュエル設定",
+    "MusicVolume": "音楽の音量",
+    "EffectsVolume": "効果音の音量",
+    "InitialChain": "開始時のチェーン設定",
+    "ChainSmart": "スマート：重要なタイミングで確認",
+    "ChainAll": "すべて：すべてのタイミングで確認",
+    "ChainAvailable": "発動可能時：効果が発動できる時に確認",
+    "ChainIgnore": "無視：任意のチェーン確認をスキップ",
+    "ChainHint": "デュエル開始時に適用されます。対戦中も切り替えられます。",
+    "FieldArtwork": "フィールドのイラストを表示"
   },
   "DeckResults": {
     "NoDeckGroupFound": "対応するカードデッキが見つかりません"

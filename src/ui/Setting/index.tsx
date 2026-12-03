@@ -1,81 +1,129 @@
 import {
-  AudioFilled,
+  ApartmentOutlined,
   PlayCircleOutlined,
+  SoundOutlined,
   TranslationOutlined,
 } from "@ant-design/icons";
-import { Modal, Tabs, TabsProps } from "antd";
-import React from "react";
-import { render, unmountComponentAtNode } from "react-dom";
+import { Grid, Tabs } from "antd";
+import { useState } from "react";
+import { createRoot } from "react-dom/client";
 import { useTranslation } from "react-i18next";
 
-import { I18NSelector } from "../I18N";
+import { LobbyDialog } from "@/ui/Shared/LobbyDialog";
+
+import { I18NProvider, I18NSelector } from "../I18N";
 import { NeosConfigProvider } from "../NeosConfigProvider";
 import { AnimationSetting } from "./Animation";
 import { AudioSetting } from "./Audio";
 import { DuelSetting } from "./Duel";
+import styles from "./index.module.scss";
 
-/** 设置面板属性 */
 export interface SettingProps {
-  /** 默认设置页 */
   defaultKey?: "audio" | "other" | "language" | "animation" | "duel";
 }
 
-export const Setting = (props: SettingProps) => {
-  const { defaultKey = "audio" } = props;
-  const { t: i18n } = useTranslation("SystemSettings");
-
-  const items: TabsProps["items"] = [
-    { key: "duel", label: "对战设置", children: <DuelSetting /> },
+export const Setting = ({ defaultKey = "audio" }: SettingProps) => {
+  const { t } = useTranslation("SystemSettings");
+  const { sm } = Grid.useBreakpoint();
+  const items = [
+    {
+      key: "duel",
+      label: t("DuelSettings"),
+      icon: <ApartmentOutlined />,
+      children: <DuelSetting />,
+    },
     {
       key: "audio",
-      label: (
-        <>
-          {i18n("AudioSettings")} <AudioFilled />
-        </>
-      ),
+      label: t("AudioSettings"),
+      icon: <SoundOutlined />,
       children: <AudioSetting />,
     },
     {
       key: "language",
-      label: (
-        <>
-          {i18n("LanguageSettings")} <TranslationOutlined />
-        </>
-      ),
+      label: t("LanguageSettings"),
+      icon: <TranslationOutlined />,
       children: <I18NSelector />,
     },
     {
       key: "animation",
-      label: (
-        <>
-          {i18n("AnimationSettings")} <PlayCircleOutlined />
-        </>
-      ),
+      label: t("AnimationSettings"),
+      icon: <PlayCircleOutlined />,
       children: <AnimationSetting />,
     },
   ];
-
-  return <Tabs defaultActiveKey={defaultKey} items={items} />;
+  return (
+    <Tabs
+      className={styles.tabs}
+      tabPosition={sm ? "left" : "top"}
+      defaultActiveKey={defaultKey === "other" ? "audio" : defaultKey}
+      items={items.map(({ icon, label, ...item }) => ({
+        ...item,
+        label: (
+          <>
+            <span aria-hidden="true">{icon}</span>
+            {label}
+          </>
+        ),
+      }))}
+    />
+  );
 };
 
-/**
- * 打开设置面板，允许在非组件内通过此 API 打开设置面板
- */
+type DialogProps = SettingProps & {
+  open: boolean;
+  onClose: () => void;
+  afterClose?: () => void;
+};
+
+export function SettingDialog({
+  open,
+  onClose,
+  afterClose,
+  defaultKey,
+}: DialogProps) {
+  const { t } = useTranslation("Header");
+  return (
+    <LobbyDialog
+      open={open}
+      onCancel={onClose}
+      afterClose={afterClose}
+      destroyOnClose
+      width={700}
+      flush
+      footer={null}
+      title={t("SystemSettings")}
+    >
+      <Setting defaultKey={defaultKey} />
+    </LobbyDialog>
+  );
+}
+
+/** Used by callers outside of the application tree. */
 export function openSettingPanel(props: SettingProps) {
-  const div = document.createElement("div");
-  document.body.appendChild(div);
-  const destroy = () => {
-    const result = unmountComponentAtNode(div);
-    if (result && div.parentNode) {
-      div.parentNode.removeChild(div);
-    }
+  const host = document.createElement("div");
+  document.body.appendChild(host);
+  const root = createRoot(host);
+  const StandaloneDialog = () => {
+    const [open, setOpen] = useState(true);
+    return (
+      <SettingDialog
+        {...props}
+        open={open}
+        onClose={() => setOpen(false)}
+        afterClose={() => {
+          queueMicrotask(() => {
+            root.unmount();
+            host.remove();
+          });
+        }}
+      />
+    );
   };
-  render(
-    <NeosConfigProvider>
-      <Modal open centered footer={null} onCancel={destroy} closeIcon={null}>
-        <Setting {...props} />
-      </Modal>
-    </NeosConfigProvider>,
-    div,
+  root.render(
+    <I18NProvider>
+      <NeosConfigProvider>
+        <StandaloneDialog />
+      </NeosConfigProvider>
+    </I18NProvider>,
   );
 }

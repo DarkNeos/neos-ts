@@ -25,13 +25,14 @@ export const MoraPopover: React.FC<
   // 需要在mora的service之中，emit一个事件，让这个组件监听到，然后打开popover
   useEffect(() => {
     // 这里不能用`once`，因为如果双方猜拳结果一样的话会重新猜拳
-    eventbus.on(Task.Mora, () => {
-      setOpen(true);
-    });
+    const show = () => setOpen(true);
+    eventbus.on(Task.Mora, show);
+    return () => {
+      eventbus.off(Task.Mora, show);
+    };
   }, []);
 
   const onClick = (result: Mora) => {
-    result; // 这里send猜拳的结果给服务器
     onSelect?.(result);
     setOpen(false);
   };
@@ -80,9 +81,11 @@ export const TpPopover: React.FC<
   const { t: i18n } = useTranslation("Popover");
   // 需要在mora的service之中，emit一个事件，让这个组件监听到，然后打开popover
   useEffect(() => {
-    eventbus.once(Task.Tp, () => {
-      setOpen(true);
-    });
+    const show = () => setOpen(true);
+    eventbus.once(Task.Tp, show);
+    return () => {
+      eventbus.off(Task.Tp, show);
+    };
   }, []);
 
   const onClick = (result: Tp) => {

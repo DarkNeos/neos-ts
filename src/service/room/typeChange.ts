@@ -13,34 +13,17 @@ export default function handleTypeChange(
   context.roomStore.isHost = assertHost;
   context.roomStore.selfType = selfType;
 
-  switch (selfType) {
-    case SelfType.UNKNOWN: {
-      console.warn("<HandleTypeChange>selfType is UNKNOWN");
-      break;
-    }
-    case SelfType.OBSERVER: {
-      context.roomStore.players.forEach((player) => {
-        if (player) {
-          player.isMe = false;
-        }
-      });
-      break;
-    }
-    default: {
-      const player = context.roomStore.players[selfType - 1];
-      const state = ygopro.StocHsPlayerChange.State.NO_READY;
-      if (player) {
-        player.state = state;
-        player.isMe = true;
-      } else {
-        context.roomStore.players[selfType - 1] = {
-          name: "?",
-          state,
-          isMe: true,
-        };
-      }
-      break;
-    }
+  const room = context.roomStore;
+  const seat = room.localSeat;
+  room.players.forEach((player, index) => {
+    if (player) player.isMe = index === seat;
+  });
+  if (seat !== undefined && !room.players[seat]) {
+    room.players[seat] = {
+      name: "",
+      state: ygopro.StocHsPlayerChange.State.NO_READY,
+      isMe: true,
+    };
   }
 
   // 确认入房且取得玩家席位后，只上传一次编辑中卡组并自动准备。

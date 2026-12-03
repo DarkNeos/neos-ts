@@ -8,7 +8,15 @@ import {
   SwapOutlined,
   UndoOutlined,
 } from "@ant-design/icons";
-import { App, Button, Input, message, Tooltip } from "antd";
+import {
+  App,
+  Button,
+  ConfigProvider,
+  Input,
+  message,
+  theme,
+  Tooltip,
+} from "antd";
 import { HTML5toTouch } from "rdndmb-html5-to-touch";
 import { useEffect, useMemo, useState } from "react";
 import { DndProvider } from "react-dnd-multi-backend";
@@ -32,7 +40,6 @@ import { deckDraftStore } from "@/stores/deckDraftStore";
 import { deckLibraryStore, localDeckId } from "@/stores/deckLibraryStore";
 import { disconnectSession } from "@/ui/Match/util";
 import {
-  Background,
   DeckCardMouseUpEvent,
   DeckZone,
   Loading,
@@ -87,7 +94,33 @@ export const selectedCard = proxy({
   open: false,
 });
 
-export const Component: React.FC = () => {
+export const Component: React.FC = () => (
+  <DndProvider options={HTML5toTouch}>
+    <ConfigProvider
+      theme={{
+        inherit: false,
+        algorithm: theme.defaultAlgorithm,
+        token: {
+          colorPrimary: "#235962",
+          colorLink: "#255e67",
+          colorText: "#1b2529",
+          colorTextSecondary: "#4e5d61",
+          colorBorder: "#b8c2c0",
+          borderRadius: 2,
+          fontFamily: "system-ui, sans-serif",
+          controlHeightSM: 28,
+        },
+      }}
+    >
+      <App component={false}>
+        <Workbench />
+      </App>
+    </ConfigProvider>
+  </DndProvider>
+);
+Component.displayName = "Build";
+
+const Workbench = () => {
   // 从浏览器历史返回编辑器时也结束训练，防止旧连接继续更新对局状态。
   useEffect(() => {
     if (trainingStore.session) {
@@ -169,9 +202,15 @@ export const Component: React.FC = () => {
   };
 
   return (
-    <DndProvider options={HTML5toTouch}>
-      <Background />
-      <div className={styles.layout} style={{ width: "100%" }}>
+    <section className={styles.studio}>
+      <header className={styles.masthead}>
+        <h1>{i18n("StudioTitle")}</h1>
+        <div className={styles.draftSummary}>
+          <span>{i18n("CurrentDeck")}</span>
+          <strong>{snapSelectedDeck.deckName || "—"}</strong>
+        </div>
+      </header>
+      <div className={styles.layout}>
         <div className={styles.sider}>
           <DeckSelect
             decks={snapDecks.decks as IDeck[]}
@@ -230,10 +269,9 @@ export const Component: React.FC = () => {
           )}
         </div>
       </div>
-    </DndProvider>
+    </section>
   );
 };
-Component.displayName = "Build";
 
 /** 正在编辑的卡组 */
 export const DeckEditor: React.FC<{
@@ -332,58 +370,43 @@ export const DeckEditor: React.FC<{
   return (
     <div className={styles.container}>
       <header className={styles.editorHeader} data-testid="deck-editor-header">
-        <div className={styles.editorTitle}>
-          <Input
-            className={styles.deckName}
-            placeholder={i18n("EnterTheDeckName")}
-            variant="borderless"
-            size="small"
-            disabled={loading}
-            prefix={<EditOutlined />}
-            onChange={(e) => {
-              editDeckStore.deckName = e.target.value;
-              editDeckStore.edited = true;
-            }}
-            value={snapEditDeck.deckName}
-          />
-          <div className={styles.editorActions}>
-            {[
-              {
-                label: i18n("Shuffle"),
-                icon: <SwapOutlined />,
-                onClick: onShuffle,
-              },
-              {
-                label: i18n("Sort"),
-                icon: <RetweetOutlined />,
-                onClick: onSort,
-              },
-              {
-                label: i18n("Clear"),
-                icon: <DeleteOutlined />,
-                onClick: onClear,
-              },
-              {
-                label: i18n("Reset"),
-                icon: <UndoOutlined />,
-                onClick: onReset,
-              },
-            ].map(({ label, ...props }) => (
-              <Tooltip key={label} title={label}>
-                <Button
-                  type="text"
-                  size="small"
-                  disabled={loading}
-                  aria-label={label}
-                  {...props}
-                >
-                  {label}
-                </Button>
-              </Tooltip>
-            ))}
+        <div className={styles.draftBar}>
+          <div className={styles.draftIdentity}>
+            <Input
+              className={styles.deckName}
+              placeholder={i18n("EnterTheDeckName")}
+              aria-label={i18n("EnterTheDeckName")}
+              variant="borderless"
+              size="small"
+              disabled={loading}
+              prefix={<EditOutlined />}
+              onChange={(e) => {
+                editDeckStore.deckName = e.target.value;
+                editDeckStore.edited = true;
+              }}
+              value={snapEditDeck.deckName}
+            />
+            <div
+              className={styles.saveStatus}
+              role="status"
+              data-testid="deck-save-status"
+              data-error={!!saveError}
+            >
+              {saving
+                ? "正在保存…"
+                : saveError
+                ? `${saveError}，修改已保留，可重试`
+                : snapEditDeck.edited
+                ? "未保存的修改"
+                : cloud
+                ? "云端卡组 · 已保存"
+                : "本地卡组"}
+            </div>
+          </div>
+          <div className={styles.saveActions}>
             <Button
               className={styles.editorSave}
-              type={snapEditDeck.edited ? "primary" : "text"}
+              type="primary"
               size="small"
               icon={<CheckOutlined />}
               loading={saving}
@@ -404,31 +427,51 @@ export const DeckEditor: React.FC<{
                 另存为本地
               </Button>
             )}
-            <Tooltip title={i18n("QuestionCircleTooltip")}>
+          </div>
+        </div>
+        <div className={styles.editorActions}>
+          {[
+            {
+              label: i18n("Shuffle"),
+              icon: <SwapOutlined />,
+              onClick: onShuffle,
+            },
+            {
+              label: i18n("Sort"),
+              icon: <RetweetOutlined />,
+              onClick: onSort,
+            },
+            {
+              label: i18n("Clear"),
+              icon: <DeleteOutlined />,
+              onClick: onClear,
+            },
+            {
+              label: i18n("Reset"),
+              icon: <UndoOutlined />,
+              onClick: onReset,
+            },
+          ].map(({ label, ...props }) => (
+            <Tooltip key={label} title={label}>
               <Button
                 type="text"
                 size="small"
-                aria-label={i18n("QuestionCircleTooltip")}
-                icon={<QuestionCircleOutlined />}
-              />
+                disabled={loading}
+                aria-label={label}
+                {...props}
+              >
+                {label}
+              </Button>
             </Tooltip>
-          </div>
-        </div>
-        <div
-          className={styles.saveStatus}
-          role="status"
-          data-testid="deck-save-status"
-          data-error={!!saveError}
-        >
-          {saving
-            ? "正在保存…"
-            : saveError
-            ? `${saveError}，修改已保留，可重试`
-            : snapEditDeck.edited
-            ? "未保存的修改"
-            : cloud
-            ? "云端卡组 · 已保存"
-            : "本地卡组"}
+          ))}
+          <Tooltip title={i18n("QuestionCircleTooltip")}>
+            <Button
+              type="text"
+              size="small"
+              aria-label={i18n("QuestionCircleTooltip")}
+              icon={<QuestionCircleOutlined />}
+            />
+          </Tooltip>
         </div>
         <div className={styles.editorSettings}>
           <div className={styles.editorFilters}>
@@ -485,6 +528,9 @@ export const DeckEditor: React.FC<{
           <DeckZone
             key={type}
             type={type}
+            heading={i18n(
+              { main: "MainZone", extra: "ExtraZone", side: "SideZone" }[type],
+            )}
             cards={[...snapEditDeck[type]]}
             canAdd={editDeckStore.canAdd}
             onChange={(card, source, destination, sourceIndex) => {

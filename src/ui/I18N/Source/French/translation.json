@@ -1,5 +1,8 @@
 {
   "Header": {
+    "CompactNavigation": "Navigation compacte",
+    "AccountMenu": "Menu du compte",
+    "Navigation": "Menu de navigation",
     "HomePage": "Page d'accueil",
     "Match": "Correspondance",
     "DeckBuilding": "Construction de Deck",
@@ -12,13 +15,17 @@
     "SystemSettings": "Paramètres du système"
   },
   "Start": {
-    "Title": "Plateforme de combat Yu-gi-oh basée sur le Web",
-    "Keywords": "Open-source, gratuit, léger",
-    "Details": "Neos est une plateforme de combat Yu-gi-oh basée sur le Web open-source. Sur Neos, vous pouvez construire des decks, créer des salles, inviter des amis à se battre. Actuellement, Neos a mis en œuvre la fonctionnalité de combattre les joueurs des plateformes telles que YGOpro, YGOpro2, YGOmobile et KoishiPro, et plus de clients seront pris en charge à l'avenir.",
+    "Title": "Duels Yu-Gi-Oh! en ligne",
+    "Details": "Construisez un Deck, créez un salon ou affrontez d’autres duellistes dans le classement MyCard.",
+    "CompatibleClients": "Clients compatibles",
     "StartGame": "Commencer le jeu",
     "LoginToGame": "Se connecter au jeu"
   },
   "Match": {
+    "SelectedDeck": "Deck sélectionné",
+    "LobbyTitle": "Salon de duel",
+    "AppearanceTitle": "Apparence",
+    "AppearanceDesc": "Choisissez les protège-cartes des Main Decks et des Extra Decks des deux joueurs.",
     "AIOpponent": "Adversaire IA",
     "RandomAI": "IA aléatoire",
     "RandomAIHint": "Le serveur choisit un adversaire. Sélectionnez une IA pour voir son deck.",
@@ -47,9 +54,27 @@
     "ReplayTitle": "Replay",
     "ReplayDesc": "Regardez librement les duels passés et revivez ces moments passionnants de retournement.",
     "WIPTitle": "En développement...",
-    "WIPDesc": "D'autres fonctionnalités à venir."
+    "WIPDesc": "D'autres fonctionnalités à venir.",
+    "SleeveTitle": "Apparence · Protège-cartes",
+    "Done": "Terminé",
+    "SleeveDescription": "Sélectionnez un emplacement puis un protège-carte. Votre choix est enregistré sur cet appareil.",
+    "Sleeve_meMain": "Mon Deck Principal",
+    "Sleeve_meExtra": "Mon Extra Deck",
+    "Sleeve_opMain": "Deck Principal adverse",
+    "Sleeve_opExtra": "Extra Deck adverse",
+    "SleeveSearch": "Rechercher un nom ou un numéro",
+    "SleeveCount": "Protège-cartes : {{count}}"
   },
   "BuildDeck": {
+    "MainZone": "Main Deck",
+    "ExtraZone": "Extra Deck",
+    "SideZone": "Side Deck",
+    "Source": "Source de recherche",
+    "Search": "Rechercher",
+    "ResultCount": "Decks · {{count}}",
+    "DeckActions": "Actions du deck",
+    "StudioTitle": "Éditeur de deck",
+    "CurrentDeck": "Deck actuel",
     "Environment": "Format",
     "Banlist": "Liste de restrictions",
     "NoBanlist": "Aucune liste disponible",
@@ -122,9 +147,26 @@
     "PendulumScale": "Échelle Pendule",
     "MonsterEffect": "Effet Monstre",
     "PendulumEffect": "Effet Pendule",
-    "CardEffect": "Effet de Carte"
+    "CardEffect": "Effet de Carte",
+    "CloseDetails": "Fermer la fiche de carte"
   },
   "WaitRoom": {
+    "RoomTitle": "Salon de préparation",
+    "Duelists": "Places de duel",
+    "Self": "Vous",
+    "Opponent": "Adversaire",
+    "Seat": "Place {{number}}",
+    "Ready": "Prêt",
+    "NotReady": "En préparation",
+    "EmptySeat": "Place libre",
+    "Chat": "Discussion du salon",
+    "ChatEmpty": "Aucun message",
+    "Send": "Envoyer",
+    "Disconnected": "Rejoignez une salle depuis le salon des duels.",
+    "ReturnLobby": "Retour au salon",
+    "ServerMenuHint": "Choisissez une salle de duel pour voir votre adversaire.",
+    "ChooseRoom": "Choisir une salle",
+    "SelectDeck": "Sélectionnez d’abord un deck",
     "Deck": "Deck",
     "JoinDuelist": "Rejoindre le duelliste",
     "JoinSpectator": "Rejoindre en tant que spectateur",
@@ -168,7 +210,8 @@
     "40MinutesAutomaticOvertime": "40 minutes de prolongation automatique",
     "EnterYourFriendsPrivateRoomPassword": "Entrez le mot de passe de la salle privée de votre ami ici.",
     "CreatePrivateRoom": "Créer une salle privée",
-    "JoinPrivateRoom": "Rejoindre une salle privée"
+    "JoinPrivateRoom": "Rejoindre une salle privée",
+    "CopyRoomCode": "Copier le code du salon"
   },
   "WatchContent": {
     "SearchRoomByPlayerUsername": "Rechercher une salle par le nom d'utilisateur du joueur",
@@ -176,6 +219,14 @@
     "Versus": "vs"
   },
   "DeckSelect": {
+    "Choose": "Choisir un deck",
+    "CloudGroup": "Mes decks en ligne",
+    "LocalGroup": "Decks locaux",
+    "CloudHint": "Les decks en ligne sont jouables",
+    "RefreshCloud": "Actualiser les decks en ligne",
+    "Refresh": "Actualiser",
+    "Cached": "{{error}}. Les decks en cache restent disponibles.",
+    "LoadFailed": "Impossible de charger le deck",
     "CopySuccessful": "Copie réussie",
     "CopyFailed.": "Échec de la copie",
     "CreateNewDeck": "Créer un nouveau deck",
@@ -206,7 +257,8 @@
     "ClickOrDragFilesHereToUpload": "Cliquez ou faites glisser les fichiers ici pour les télécharger",
     "SupportsReplayExtensions": "Les fichiers de replay .yrp3d, .yrp et .yrp2 sont pris en charge.",
     "StartReplay": "Démarrer le replay",
-    "PleaseUploadReplayFile": "Veuillez d'abord télécharger le fichier de replay."
+    "PleaseUploadReplayFile": "Veuillez d'abord télécharger le fichier de replay.",
+    "ExtractDecks": "Extraire les decks"
   },
   "Popover": {
     "First": "Premier",
@@ -234,7 +286,17 @@
     "LanguageSettings": "Langue",
     "AnimationSettings": "Animation",
     "EnableAnimations": "Activer les animations",
-    "AnimationSpeed": "Vitesse d'animation"
+    "AnimationSpeed": "Vitesse d'animation",
+    "DuelSettings": "Duel",
+    "MusicVolume": "Volume de la musique",
+    "EffectsVolume": "Volume des effets",
+    "InitialChain": "Mode de chaîne initial",
+    "ChainSmart": "Intelligent ・ aux moments clés",
+    "ChainAll": "Tous ・ à chaque occasion",
+    "ChainAvailable": "Disponible ・ si un effet est activable",
+    "ChainIgnore": "Ignorer ・ passer les chaînes facultatives",
+    "ChainHint": "Appliqué au début de chaque duel. Ce mode peut être modifié en jeu.",
+    "FieldArtwork": "Afficher les illustrations de terrain"
   },
   "DeckResults": {
     "NoDeckGroupFound": "Impossible de trouver le jeu de cartes correspondant"

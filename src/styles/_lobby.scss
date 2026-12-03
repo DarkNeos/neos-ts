@@ -1,0 +1,14 @@
+@mixin page {
+  position: absolute;
+  inset: 0 0 0 var(--lobby-rail);
+  overflow: auto;
+  color: #15191c;
+  @media (max-width: 767px) {
+    top: var(--header-height);
+  }
+}
+
+@mixin focus {
+  outline: 3px solid #087bb5;
+  outline-offset: 3px;
+}

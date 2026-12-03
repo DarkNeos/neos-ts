@@ -1,14 +1,14 @@
-import { App, Button, Input, Modal } from "antd";
+import { App, Button, Input, Select } from "antd";
 import React, { ChangeEvent, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { proxy, useSnapshot } from "valtio";
 
 import { sendChat } from "@/api";
 import { useConfig } from "@/config";
 import { normalizeWebSocketAddress, WebSocketStream } from "@/infra";
 import { accountStore, roomStore } from "@/stores";
-import { Select } from "@/ui/Shared";
+import { LobbyDialog } from "@/ui/Shared/LobbyDialog";
 
 import { connectSrvpro, disconnectSession } from "../util";
 import styles from "./index.module.scss";
@@ -42,7 +42,11 @@ export const MatchModal: React.FC = ({}) => {
   const { open } = useSnapshot(matchStore);
   const { user } = useSnapshot(accountStore);
   const { joined, errorMsg } = useSnapshot(roomStore);
-  const [player, setPlayer] = useState(user?.name ?? defaultPlayer);
+  const location = useLocation();
+  const [nickname, setPlayer] = useState<string | undefined>(
+    location.state?.roomNickname,
+  );
+  const player = nickname ?? (user?.username || defaultPlayer || "Guest");
   const [passwd, setPasswd] = useState(defaultPassword);
   const [serverId, setServerId] = useState(0);
   const [customAddress, setCustomAddress] = useState(() => {
@@ -72,7 +76,7 @@ export const MatchModal: React.FC = ({}) => {
   const handlePlayerChange = (event: ChangeEvent<HTMLInputElement>) => {
     setPlayer(event.target.value);
   };
-  const handleServerChange = (value: any) => {
+  const handleServerChange = (value: number) => {
     setServerId(value);
     setAddressError("");
   };
@@ -104,7 +108,7 @@ export const MatchModal: React.FC = ({}) => {
     setConfirmLoading(true);
     try {
       await connectSrvpro({
-        player,
+        player: player.trim() || accountStore.user?.username || "Guest",
         ip: address,
         passWd: passwd,
         customOnConnected: serverId === ENV_408 ? send408Hint : undefined,
@@ -128,6 +132,7 @@ export const MatchModal: React.FC = ({}) => {
   useEffect(() => {
     // 如果一切顺利的话，后端传来已加入房间的信号，这时候跳转到房间页面
     if (joined) {
+      matchStore.open = false;
       navigate(`/waitroom`);
     }
   }, [joined]);
@@ -142,7 +147,7 @@ export const MatchModal: React.FC = ({}) => {
   }, [errorMsg]);
 
   return (
-    <Modal
+    <LobbyDialog
       open={open}
       title={i18n("PleaseEnterCustomRoomInformation")}
       onCancel={() => {
@@ -152,6 +157,7 @@ export const MatchModal: React.FC = ({}) => {
       }}
       footer={
         <Button
+          type="primary"
           data-testid="match-modal-join"
           onClick={handleSubmit}
           loading={confirmLoading}
@@ -163,33 +169,35 @@ export const MatchModal: React.FC = ({}) => {
       centered
     >
       <div className={styles["inputs-container"]}>
-        <Select
-          className={styles.select}
-          data-testid="match-modal-server"
-          title={i18n("Server")}
-          aria-label={i18n("Server")}
-          disabled={confirmLoading}
-          value={serverId}
-          options={[
-            {
-              value: KOISHI_INDEX,
-              label: i18n("KoishiServer"),
-            },
-            {
-              value: PRERELEASE_INDEX,
-              label: i18n("UltraPreemptiveServer"),
-            },
-            {
-              value: ENV_408,
-              label: i18n("408"),
-            },
-            {
-              value: CUSTOM_SERVER,
-              label: i18n("CustomServer"),
-            },
-          ]}
-          onChange={handleServerChange}
-        />
+        <div className={styles.field}>
+          <label htmlFor="match-server">{i18n("Server")}</label>
+          <Select
+            id="match-server"
+            data-testid="match-modal-server"
+            aria-label={i18n("Server")}
+            disabled={confirmLoading}
+            value={serverId}
+            options={[
+              {
+                value: KOISHI_INDEX,
+                label: i18n("KoishiServer"),
+              },
+              {
+                value: PRERELEASE_INDEX,
+                label: i18n("UltraPreemptiveServer"),
+              },
+              {
+                value: ENV_408,
+                label: i18n("408"),
+              },
+              {
+                value: CUSTOM_SERVER,
+                label: i18n("CustomServer"),
+              },
+            ]}
+            onChange={handleServerChange}
+          />
+        </div>
         <div className={styles["server-address"]}>
           <label htmlFor="match-server-address">{i18n("ServerAddress")}</label>
           <Input
@@ -233,26 +241,32 @@ export const MatchModal: React.FC = ({}) => {
             </div>
           ) : null}
         </div>
-        <Input
-          className={styles.input}
-          data-testid="match-modal-player"
-          type="text"
-          placeholder={i18n("PlayerNickname")}
-          value={player}
-          onChange={handlePlayerChange}
-          required
-        />
-        <Input
-          className={styles.input}
-          data-testid="match-modal-password"
-          type="text"
-          autoCorrect="off"
-          placeholder={i18n("RoomPasswordOptional")}
-          value={passwd}
-          onChange={handlePasswdChange}
-        />
+        <div className={styles.field}>
+          <label htmlFor="match-player">{i18n("PlayerNickname")}</label>
+          <Input
+            id="match-player"
+            data-testid="match-modal-player"
+            type="text"
+            placeholder={i18n("PlayerNickname")}
+            value={player}
+            onChange={handlePlayerChange}
+            required
+          />
+        </div>
+        <div className={styles.field}>
+          <label htmlFor="match-password">{i18n("RoomPasswordOptional")}</label>
+          <Input
+            id="match-password"
+            data-testid="match-modal-password"
+            type="text"
+            autoCorrect="off"
+            placeholder={i18n("RoomPasswordOptional")}
+            value={passwd}
+            onChange={handlePasswdChange}
+          />
+        </div>
       </div>
-    </Modal>
+    </LobbyDialog>
   );
 };
 

@@ -1,5 +1,8 @@
 {
   "Header": {
+    "CompactNavigation": "Navegación compacta",
+    "AccountMenu": "Menú de cuenta",
+    "Navigation": "Menú de navegación",
     "HomePage": " Página Principal",
     "Match": "Emparejamiento",
     "DeckBuilding": "Construcción de Mazo",
@@ -12,13 +15,17 @@
     "SystemSettings": "Configuración del sistema"
   },
   "Start": {
-    "Title": "Plataforma de batalla basada en la web de Yu-gi-oh",
-    "Keywords": "Código abierto, gratuito, ligero",
-    "Details": "Neos es una plataforma de batalla Yu-gi-oh basada en la web de código abierto. En Neos, puedes construir mazos, crear salas, invitar a amigos a batallas. Actualmente, Neos ha implementado la funcionalidad de batallar contra jugadores de plataformas como YGOpro, YGOpro2, YGOmobile y KoishiPro, y más clientes serán compatibles en el futuro.",
+    "Title": "Duelos de Yu-Gi-Oh! en línea",
+    "Details": "Construye un Deck, crea una sala o enfréntate a otros duelistas en la clasificación de MyCard.",
+    "CompatibleClients": "Clientes compatibles",
     "StartGame": "Comenzar juego",
     "LoginToGame": "Iniciar sesión en el juego"
   },
   "Match": {
+    "SelectedDeck": "Mazo seleccionado",
+    "LobbyTitle": "Sala de duelos",
+    "AppearanceTitle": "Apariencia",
+    "AppearanceDesc": "Elige fundas para los Decks Principales y Extra Decks de ambos jugadores.",
     "AIOpponent": "Oponente IA",
     "RandomAI": "IA aleatoria",
     "RandomAIHint": "El servidor elige un oponente. Selecciona una IA para ver su deck.",
@@ -47,9 +54,27 @@
     "ReplayTitle": "Repetición",
     "ReplayDesc": "Mira libremente duelos pasados y revive esos emocionantes momentos de reversión.",
     "WIPTitle": "En desarrollo...",
-    "WIPDesc": "Espere por otras funciones."
+    "WIPDesc": "Espere por otras funciones.",
+    "SleeveTitle": "Apariencia · Fundas",
+    "Done": "Listo",
+    "SleeveDescription": "Selecciona un mazo y después una funda. La selección se guarda en este dispositivo.",
+    "Sleeve_meMain": "Mi Deck Principal",
+    "Sleeve_meExtra": "Mi Deck Extra",
+    "Sleeve_opMain": "Deck Principal rival",
+    "Sleeve_opExtra": "Deck Extra rival",
+    "SleeveSearch": "Buscar funda por nombre o número",
+    "SleeveCount": "Fundas: {{count}}"
   },
   "BuildDeck": {
+    "MainZone": "Deck Principal",
+    "ExtraZone": "Deck Extra",
+    "SideZone": "Side Deck",
+    "Source": "Fuente de búsqueda",
+    "Search": "Buscar",
+    "ResultCount": "Mazos · {{count}}",
+    "DeckActions": "Acciones del mazo",
+    "StudioTitle": "Editor de mazos",
+    "CurrentDeck": "Mazo actual",
     "Environment": "Formato",
     "Banlist": "Lista de restricciones",
     "NoBanlist": "No hay listas disponibles",
@@ -122,9 +147,26 @@
     "PendulumScale": "Escala de péndulo",
     "MonsterEffect": "Efecto de Monstruo",
     "PendulumEffect": "Efecto de Péndulo",
-    "CardEffect": "Efecto de Carta"
+    "CardEffect": "Efecto de Carta",
+    "CloseDetails": "Cerrar detalles de la carta"
   },
   "WaitRoom": {
+    "RoomTitle": "Sala de preparación",
+    "Duelists": "Puestos de duelo",
+    "Self": "Tú",
+    "Opponent": "Rival",
+    "Seat": "Puesto {{number}}",
+    "Ready": "Listo",
+    "NotReady": "Sin preparar",
+    "EmptySeat": "Esperando jugador",
+    "Chat": "Chat de la sala",
+    "ChatEmpty": "Aún no hay mensajes",
+    "Send": "Enviar",
+    "Disconnected": "Únete a una sala desde el vestíbulo de duelos.",
+    "ReturnLobby": "Volver al vestíbulo",
+    "ServerMenuHint": "Elige una sala de duelo para ver a tu rival.",
+    "ChooseRoom": "Elegir sala",
+    "SelectDeck": "Selecciona un deck primero",
     "Deck": "Mazo",
     "JoinDuelist": "Unirse como Duelista",
     "JoinSpectator": "Unirse como Espectador",
@@ -168,7 +210,8 @@
     "40MinutesAutomaticOvertime": "40 Minutos de Tiempo Extra Automático",
     "EnterYourFriendsPrivateRoomPassword": "Ingresa la contraseña de la sala privada de tu amigo aquí.",
     "CreatePrivateRoom": "Crear Sala Privada",
-    "JoinPrivateRoom": "Unirse a Sala Privada"
+    "JoinPrivateRoom": "Unirse a Sala Privada",
+    "CopyRoomCode": "Copiar código de sala"
   },
   "WatchContent": {
     "SearchRoomByPlayerUsername": "Buscar Sala por Nombre de Usuario del Jugador",
@@ -176,6 +219,14 @@
     "Versus": "vs"
   },
   "DeckSelect": {
+    "Choose": "Elegir deck",
+    "CloudGroup": "Mis decks en la nube",
+    "LocalGroup": "Decks locales",
+    "CloudHint": "Puedes jugar con tus decks en la nube",
+    "RefreshCloud": "Actualizar decks en la nube",
+    "Refresh": "Actualizar",
+    "Cached": "{{error}}. Los decks guardados siguen disponibles.",
+    "LoadFailed": "No se pudo cargar el deck",
     "CopySuccessful": "Copia exitosa",
     "CopyFailed.": "Copia fallida",
     "CreateNewDeck": "Crear nuevo mazo",
@@ -206,7 +257,8 @@
     "ClickOrDragFilesHereToUpload": "Haz clic o arrastra archivos aquí para subir",
     "SupportsReplayExtensions": "Se admiten archivos de repetición .yrp3d, .yrp y .yrp2.",
     "StartReplay": "Iniciar Repetición",
-    "PleaseUploadReplayFile": "Por favor, sube primero el archivo de repetición."
+    "PleaseUploadReplayFile": "Por favor, sube primero el archivo de repetición.",
+    "ExtractDecks": "Extraer mazos"
   },
   "Popover": {
     "First": "Primero",
@@ -234,7 +286,17 @@
     "LanguageSettings": "Idioma",
     "AnimationSettings": "animación",
     "EnableAnimations": "Activar animaciones",
-    "AnimationSpeed": "Velocidad de animación"
+    "AnimationSpeed": "Velocidad de animación",
+    "DuelSettings": "Duelo",
+    "MusicVolume": "Volumen de la música",
+    "EffectsVolume": "Volumen de los efectos",
+    "InitialChain": "Modo de cadena inicial",
+    "ChainSmart": "Inteligente · preguntar en momentos clave",
+    "ChainAll": "Todos · preguntar en cada ocasión",
+    "ChainAvailable": "Disponible · preguntar si se puede activar un efecto",
+    "ChainIgnore": "Ignorar · omitir cadenas opcionales",
+    "ChainHint": "Se aplica al inicio de cada duelo. Puedes cambiarlo durante la partida.",
+    "FieldArtwork": "Mostrar ilustraciones del campo"
   },
   "DeckResults": {
     "NoDeckGroupFound": "No se puede encontrar el mazo de cartas correspondiente"

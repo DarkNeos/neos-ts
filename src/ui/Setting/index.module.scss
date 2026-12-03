@@ -1,0 +1,222 @@
+.tabs {
+  min-height: 320px;
+  :global(.ant-tabs-nav) {
+    margin: 0 !important;
+    background: #e9ede6;
+  }
+  :global(.ant-tabs-tab) {
+    margin: 0 !important;
+    padding: 15px 16px !important;
+    color: #455458;
+    font:
+      650 13px/1.35 system-ui,
+      sans-serif;
+    border-bottom: 1px solid #cbd4cd;
+  }
+  :global(.ant-tabs-tab-btn) {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    white-space: normal;
+    text-align: left;
+  }
+  :global(.ant-tabs-tab-btn .anticon) {
+    margin: 0;
+    font-size: 16px;
+  }
+  :global(.ant-tabs-tab-active) {
+    background: #263940;
+  }
+  :global(.ant-tabs-tab-active .ant-tabs-tab-btn) {
+    color: #fafcf5 !important;
+    text-shadow: none;
+  }
+  :global(.ant-tabs-tab-active .anticon) {
+    color: #e0eb55;
+  }
+  :global(.ant-tabs-ink-bar) {
+    background: #d9e74c;
+  }
+  &:global(.ant-tabs-left) > :global(.ant-tabs-nav) {
+    flex: 0 0 155px;
+    border-right: 1px solid #bcc8c2;
+    :global(.ant-tabs-ink-bar) {
+      left: 0;
+      right: auto;
+      width: 3px;
+    }
+  }
+  &:global(.ant-tabs-left) > :global(.ant-tabs-content-holder) {
+    border: none;
+  }
+  :global(.ant-tabs-content-holder .ant-tabs-tabpane) {
+    padding: 16px;
+  }
+}
+.controls {
+  display: grid;
+  gap: 9px;
+}
+.row {
+  padding: 13px 15px;
+  background: #fff;
+  border: 1px solid #c8d2cb;
+  :global(.ant-select) {
+    width: 100%;
+  }
+}
+.toggle {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  cursor: pointer;
+  color: #243337;
+  font:
+    700 14px/1.4 system-ui,
+    sans-serif;
+  input {
+    appearance: none;
+    position: relative;
+    width: 38px;
+    height: 22px;
+    min-width: 38px;
+    margin: 0 0 0 auto;
+    border: 1px solid #84928d;
+    border-radius: 2px;
+    cursor: pointer;
+    background: #e4e9e3;
+    &::before {
+      content: "";
+      position: absolute;
+      top: 3px;
+      left: 3px;
+      width: 14px;
+      height: 14px;
+      background: #697976;
+      transition: transform 0.16s ease;
+    }
+    &:checked {
+      border-color: #2b4146;
+      background: #293f45;
+    }
+    &:checked::before {
+      background: #e2ec57;
+      transform: translateX(16px);
+    }
+    &:focus-visible {
+      outline: 2px solid #277480;
+      outline-offset: 3px;
+    }
+  }
+}
+.controlIcon {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  background: #edf1ea;
+  color: #35565b;
+}
+.level {
+  margin: 10px 0 0 33px;
+  --track: #365e66;
+  &[data-muted] {
+    --track: #869b96;
+  }
+  input {
+    display: block;
+    width: 100%;
+    height: 20px;
+    margin: 0;
+    cursor: pointer;
+    appearance: none;
+    background: linear-gradient(
+        to right,
+        var(--track) var(--fill),
+        #d5dfd7 var(--fill)
+      )
+      center / 100% 4px no-repeat;
+    &::-webkit-slider-thumb {
+      appearance: none;
+      width: 12px;
+      height: 12px;
+      background: #fff;
+      border: 2px solid var(--track);
+      border-radius: 1px;
+    }
+    &::-moz-range-thumb {
+      width: 9px;
+      height: 9px;
+      background: #fff;
+      border: 2px solid var(--track);
+      border-radius: 1px;
+    }
+    &:focus-visible {
+      outline: 2px solid #277480;
+      outline-offset: 2px;
+    }
+    &:disabled {
+      opacity: 0.55;
+      cursor: default;
+    }
+  }
+}
+.levelLabel {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  color: #52635e;
+  font:
+    550 12px/1.4 system-ui,
+    sans-serif;
+  output {
+    color: #334e53;
+    font:
+      700 12px/1.3 ui-monospace,
+      monospace;
+  }
+}
+.fieldLabel {
+  display: block;
+  margin-bottom: 9px;
+  color: #223438;
+  font:
+    700 14px/1.4 system-ui,
+    sans-serif;
+}
+.hint {
+  margin: 8px 0 0;
+  color: #53655f;
+  font-size: 12px;
+  line-height: 1.55;
+}
+@media (max-width: 575px) {
+  .tabs {
+    min-height: 0;
+    :global(.ant-tabs-nav-list) {
+      min-width: 100%;
+    }
+    :global(.ant-tabs-tab) {
+      flex: 1 0 auto;
+      justify-content: center;
+      padding: 10px 7px !important;
+    }
+    :global(.ant-tabs-tab-btn) {
+      gap: 4px;
+    }
+    :global(.ant-tabs-tab-btn .anticon) {
+      font-size: 13px;
+    }
+    :global(.ant-tabs-content-holder .ant-tabs-tabpane) {
+      padding: 10px;
+    }
+  }
+  .row {
+    padding: 12px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .toggle input::before {
+    transition: none;
+  }
+}

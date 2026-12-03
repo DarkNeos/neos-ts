@@ -47,7 +47,7 @@ export function adaptStoc(packet: YgoProPacket): ygopro.YgoStocMsg {
       return new ygopro.YgoStocMsg({
         stoc_hs_player_enter: new ygopro.StocHsPlayerEnter({
           name: m.name,
-          pos: m.pos & 3,
+          pos: m.pos,
         }),
       });
     }
@@ -60,9 +60,9 @@ export function adaptStoc(packet: YgoProPacket): ygopro.YgoStocMsg {
         stoc_hs_player_change: new ygopro.StocHsPlayerChange({
           pos,
           state:
-            pos >= 4
+            pos >= 6
               ? S.UNKNOWN
-              : state < 8
+              : state < 6
               ? S.MOVE
               : (
                   {
@@ -72,7 +72,7 @@ export function adaptStoc(packet: YgoProPacket): ygopro.YgoStocMsg {
                     11: S.LEAVE,
                   } as Record<number, ygopro.StocHsPlayerChange.State>
                 )[state] ?? S.UNKNOWN,
-          moved_pos: pos < 4 && state < 8 ? state : undefined,
+          moved_pos: pos < 6 && state < 6 ? state : undefined,
         }),
       });
     }

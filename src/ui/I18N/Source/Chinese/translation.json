@@ -1,5 +1,8 @@
 {
   "Header": {
+    "CompactNavigation": "紧凑导航",
+    "AccountMenu": "账号菜单",
+    "Navigation": "导航菜单",
     "HomePage": "主页",
     "Match": "匹配",
     "DeckBuilding": "组卡",
@@ -12,13 +15,17 @@
     "SystemSettings": "系统设置"
   },
   "Start": {
-    "Title": "游戏王网页端对战平台",
-    "Keywords": "开源、免费、轻量级",
-    "Details": "Neos是一个开源的游戏王网页端对战平台。在Neos中，你可以组建卡组，创建房间，邀请好友进行对战。目前，Neos已经实现了与来自YGOpro、YGOpro2、YGOmobile和KoishiPro等平台的玩家进行对战的功能，而今后更多客户端也将得到支持。",
+    "Title": "游戏王在线对战",
+    "Details": "组建卡组，创建房间，或在萌卡天梯与其他决斗者交手。",
+    "CompatibleClients": "兼容客户端",
     "StartGame": "开始游戏",
     "LoginToGame": "登录游戏"
   },
   "Match": {
+    "SelectedDeck": "当前出战卡组",
+    "LobbyTitle": "决斗大厅",
+    "AppearanceTitle": "外观",
+    "AppearanceDesc": "为双方的主卡组和额外卡组选择卡套。",
     "AIOpponent": "AI 对手",
     "RandomAI": "随机 AI",
     "RandomAIHint": "由服务器随机选择对手。选择指定 AI 可预览卡组。",
@@ -49,9 +56,27 @@
     "WIPTitle": "开发中...",
     "WIPDesc": "其他功能敬请期待。",
     "EnterSpectatorMode": "进入观战",
-    "PleaseSelectTheRoomToSpectate": "请选择观战的房间"
+    "PleaseSelectTheRoomToSpectate": "请选择观战的房间",
+    "SleeveTitle": "外观 · 卡套",
+    "Done": "完成",
+    "SleeveDescription": "选择要更换的卡组位置，再点选卡套。选择会自动保存在本机。",
+    "Sleeve_meMain": "我方主卡组",
+    "Sleeve_meExtra": "我方额外卡组",
+    "Sleeve_opMain": "对方主卡组",
+    "Sleeve_opExtra": "对方额外卡组",
+    "SleeveSearch": "搜索卡套名称或编号",
+    "SleeveCount": "{{count}} 款卡套"
   },
   "BuildDeck": {
+    "MainZone": "主卡组",
+    "ExtraZone": "额外卡组",
+    "SideZone": "副卡组",
+    "Source": "搜索范围",
+    "Search": "搜索",
+    "ResultCount": "共 {{count}} 套",
+    "DeckActions": "卡组操作",
+    "StudioTitle": "卡组编辑",
+    "CurrentDeck": "当前卡组",
     "Banlist": "禁限表",
     "NoBanlist": "暂无禁限表",
     "SearchNameOnly": "仅搜索卡名",
@@ -124,9 +149,26 @@
     "PendulumScale": "灵摆刻度",
     "MonsterEffect": "怪兽效果",
     "PendulumEffect": "灵摆效果",
-    "CardEffect": "卡片效果"
+    "CardEffect": "卡片效果",
+    "CloseDetails": "关闭卡片详情"
   },
   "WaitRoom": {
+    "RoomTitle": "决斗准备室",
+    "Duelists": "决斗席位",
+    "Self": "自己",
+    "Opponent": "对手",
+    "Seat": "席位 {{number}}",
+    "Ready": "已就位",
+    "NotReady": "未就位",
+    "EmptySeat": "等待入座",
+    "Chat": "房间聊天",
+    "ChatEmpty": "暂无聊天消息",
+    "Send": "发送消息",
+    "Disconnected": "尚未加入房间。请从决斗大厅进入对局。",
+    "ReturnLobby": "返回大厅",
+    "ServerMenuHint": "已进入服务器入口，选择对战房间后即可看到对手。",
+    "ChooseRoom": "选择房间",
+    "SelectDeck": "请先选择卡组",
     "Deck": "卡组",
     "JoinDuelist": "加入决斗者",
     "JoinSpectator": "加入观战",
@@ -170,7 +212,8 @@
     "40MinutesAutomaticOvertime": "40分自动加时",
     "EnterYourFriendsPrivateRoomPassword": "在这输入你朋友的私密房间密码",
     "CreatePrivateRoom": "创建私密房间",
-    "JoinPrivateRoom": "加入私密房间"
+    "JoinPrivateRoom": "加入私密房间",
+    "CopyRoomCode": "复制房间密码"
   },
   "WatchContent": {
     "SearchRoomByPlayerUsername": "通过玩家用户名搜索房间",
@@ -178,6 +221,14 @@
     "Versus": "与"
   },
   "DeckSelect": {
+    "Choose": "选择卡组",
+    "CloudGroup": "我的云卡组",
+    "LocalGroup": "本地卡组",
+    "CloudHint": "云卡组可直接用于对战",
+    "RefreshCloud": "刷新云卡组",
+    "Refresh": "刷新",
+    "Cached": "{{error}}，已缓存的卡组仍可使用",
+    "LoadFailed": "加载卡组失败，请重试",
     "CopySuccessful": "复制成功",
     "CopyFailed": "复制失败",
     "CreateNewDeck": "新建卡组",
@@ -209,7 +260,8 @@
     "ClickOrDragFilesHereToUpload": "单击或拖动文件到此区域进行上传",
     "SupportsReplayExtensions": "支持 .yrp3d、.yrp 和 .yrp2 录像。",
     "StartReplay": "开始回放",
-    "PleaseUploadReplayFile": "请先上传录像文件"
+    "PleaseUploadReplayFile": "请先上传录像文件",
+    "ExtractDecks": "提取卡组"
   },
   "Popover": {
     "First": "先手",
@@ -239,7 +291,17 @@
     "AnimationSettings": "动画",
     "EnableAnimations": "启用动画",
     "AnimationSpeed": "动画速度",
-    "RecoverDefault": "恢复默认设置"
+    "RecoverDefault": "恢复默认设置",
+    "DuelSettings": "对战设置",
+    "MusicVolume": "音乐音量",
+    "EffectsVolume": "音效音量",
+    "InitialChain": "入场连锁模式",
+    "ChainSmart": "智能连锁：询问关键时点",
+    "ChainAll": "全部连锁：询问全部时点",
+    "ChainAvailable": "可用连锁：有可发动效果时询问",
+    "ChainIgnore": "不连锁：跳过可选连锁询问",
+    "ChainHint": "进入每一局对战时生效，对战中仍可临时切换。",
+    "FieldArtwork": "显示场地立绘"
   },
   "DeckResults": {
     "NoDeckGroupFound": "找不到相应卡组"

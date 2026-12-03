@@ -12,7 +12,7 @@ export interface AudioConfig {
   enableMusicSwitchByEnv?: boolean;
 }
 
-export const defaultAudioConfig: AudioConfig = {
+export const defaultAudioConfig: Required<AudioConfig> = {
   enableMusic: false,
   enableSoundEffects: false,
   musicVolume: 0.7,
