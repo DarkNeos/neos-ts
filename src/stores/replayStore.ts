@@ -10,6 +10,7 @@ import { YgoProPacket } from "@/api/ocgcore/ocgAdapter/packet";
 import {
   MSG_SIBYL_NAME,
   MSG_START,
+  MSG_TAG_SWAP,
   STOC_GAME_MSG,
   STOC_HS_PLAYER_CHANGE,
   STOC_HS_PLAYER_ENTER,
@@ -17,6 +18,7 @@ import {
   STOC_REPLAY,
   STOC_TYPE_CHANGE,
 } from "@/api/ocgcore/ocgAdapter/protoDecl";
+import { encodeReplayNames } from "@/api/ocgcore/replayNames";
 import type { ReplayDeck } from "@/api/ocgcore/replayDecks";
 import { replayPresentation } from "@/infra/replayPresentation";
 import { sleep } from "@/infra/sleep";
@@ -47,6 +49,8 @@ class ReplayStore implements NeosStore {
   private recordingPlayers: (string | undefined)[] = [];
   private recordingSeat?: number;
   private recordingTag = false;
+  private recordingTeams?: string[][];
+  private recordingActive = [false, true];
   recordedCount = 0;
   recordedGames = 0;
   serverReplays = 0;
@@ -207,28 +211,44 @@ class ReplayStore implements NeosStore {
     });
     if (ygoPacket.proto === STOC_GAME_MSG && ygoPacket.exData[0] === MSG_START)
       this.recordPlayerNames(ygoPacket.exData[1]);
+    else if (
+      ygoPacket.proto === STOC_GAME_MSG &&
+      ygoPacket.exData[0] === MSG_TAG_SWAP &&
+      this.recordingTag
+    ) {
+      const side = ygoPacket.exData[1];
+      if (side === 0 || side === 1) {
+        this.recordingActive[side] = !this.recordingActive[side];
+        this.appendPlayerNames();
+      }
+    }
   }
 
   private recordPlayerNames(playerType: number) {
     // 名称记录按先后攻排列；观战开局的低位表示首个席位的先后攻。
+    this.recordingTeams = undefined;
+    this.recordingActive = [false, true];
     const seat = playerType & 0xf0 ? 0 : this.recordingSeat;
     const size = this.recordingTag ? 2 : 1;
     if (seat === undefined || seat >= 2 * size) return;
     const first = Math.floor(seat / size) ^ (playerType & 1);
-    const names = [first, 1 - first].flatMap((team, i) => {
-      const main = this.recordingPlayers[team * size] ?? "";
-      const partner =
-        size === 2 ? this.recordingPlayers[team * size + 1] ?? "" : "";
-      // TagDuel starts with players[0] and players[3] after turn-order assignment.
-      return [main, partner, (i === 1 && partner) || main];
-    });
-    if (!names[0] || !names[3]) return;
-    const payload = new Uint8Array(600);
-    const view = new DataView(payload.buffer);
-    names.forEach((name, index) => {
-      for (let i = 0; i < Math.min(name.length, 49); i++)
-        view.setUint16(index * 100 + i * 2, name.charCodeAt(i), true);
-    });
+    const teams = [first, 1 - first].map((team) =>
+      Array.from(
+        { length: size },
+        (_, i) => this.recordingPlayers[team * size + i] ?? "",
+      ),
+    );
+    if (!teams[0][0] || !teams[1][0]) return;
+    this.recordingTeams = teams;
+    this.appendPlayerNames();
+  }
+
+  private appendPlayerNames() {
+    if (!this.recordingTeams) return;
+    const payload = encodeReplayNames(
+      this.recordingTeams,
+      this.recordingActive,
+    );
     this.inner.push({
       packet: { func: MSG_SIBYL_NAME, extraData: payload.buffer },
     });
@@ -279,6 +299,7 @@ class ReplayStore implements NeosStore {
     this.recordingPlayers = [];
     this.recordingSeat = undefined;
     this.recordingTag = false;
+    this.recordingTeams = undefined;
     this.inner.splice(0);
     this.isReplay = false;
     this.playbackReady = false;

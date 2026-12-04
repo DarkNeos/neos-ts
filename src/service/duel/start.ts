@@ -59,7 +59,9 @@ export default async (
       (deck) => deck.game === replayStore.game,
     );
     context.roomStore.players = [0, 1].map((player) => ({
-      name: decks[player]?.player ?? `玩家 ${player + 1}`,
+      name:
+        decks[decks.length === 4 && player === 1 ? 3 : player]?.player ??
+        `玩家 ${player + 1}`,
       isMe: context.matStore.isMe(player),
       state: ygopro.StocHsPlayerChange.State.READY,
     }));

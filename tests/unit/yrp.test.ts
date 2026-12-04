@@ -26,6 +26,10 @@ test("keeps tag players in file order and marks unknown cards without inventing 
     decks.map((deck) => deck.player),
     ["Alice", "Alice tag", "Bob tag", "Bob"],
   );
+  assert.deepEqual(
+    decks.map((d) => d.main),
+    [[89631139], [89631139], [46986414, 46986414], [46986414]],
+  );
   assert.equal(decks[0].game, 3);
   assert.equal(decks[0].complete, false);
   assert.equal(decks[0].expectedMain, 2);

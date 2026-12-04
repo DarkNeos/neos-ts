@@ -138,8 +138,15 @@ test("plays a TAG replay through partner swaps and retains all four decks", asyn
   await pauseReplay(page);
   const state = await page.evaluate(async () => {
     const { replayStore, roomStore } = await import("/src/stores/index.ts");
+    await replayStore.seek(2);
+    const opening = [
+      roomStore.getMePlayer()?.name,
+      roomStore.getOpPlayer()?.name,
+    ];
     await replayStore.seek(replayStore.total - 1);
     return {
+      opening,
+      decks: replayStore.decks.map((d) => d.main),
       activePlayers: [
         roomStore.getMePlayer()?.name,
         roomStore.getOpPlayer()?.name,
@@ -148,7 +155,14 @@ test("plays a TAG replay through partner swaps and retains all four decks", asyn
       ended: replayStore.ended,
     };
   });
-  expect(state.activePlayers).toEqual(["Alice tag", "Bob"]);
+  expect(state.opening).toEqual(["Alice", "Bob"]);
+  expect(state.activePlayers).toEqual(["Alice tag", "Bob tag"]);
+  expect(state.decks).toEqual([
+    [89631139, 89631139],
+    [89631139],
+    [46986414, 46986414],
+    [46986414],
+  ]);
   expect(state.players).toEqual(["Alice", "Alice tag", "Bob tag", "Bob"]);
   expect(state.ended).toBe(true);
 });

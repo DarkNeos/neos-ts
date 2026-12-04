@@ -259,3 +259,90 @@ function concatUint8Arrays(arrays: Uint8Array[]) {
 
   return data;
 }
+
+test("shuffle-set swaps hosts while keeping each material stack attached", async ({
+  page,
+}, testInfo) => {
+  const records = [buildReplayRecord(MSG_START, buildStartData())];
+  for (const [slot, code, material] of [
+    [0, MYSTICAL_ELF, DARK_MAGICIAN],
+    [1, BLUE_EYES_WHITE_DRAGON, MYSTICAL_ELF],
+  ]) {
+    records.push(
+      buildReplayRecord(
+        MSG_MOVE,
+        buildMoveData({
+          code,
+          from: cardLocation(0, 0, 0, 0),
+          to: cardLocation(0, 4, slot, 8),
+          reason: 0,
+        }),
+      ),
+    );
+    // QUERY_OVERLAY_CARD publishes one material on this host.
+    const query = Uint8Array.of(
+      0,
+      4,
+      slot,
+      16,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+    );
+    new DataView(query.buffer).setUint32(15, material, true);
+    records.push(buildReplayRecord(MSG_UPDATE_CARD, query));
+  }
+  records.push(
+    buildReplayRecord(
+      36,
+      Uint8Array.of(4, 2, 0, 4, 0, 8, 0, 4, 1, 8, 0, 4, 1, 8, 0, 4, 0, 8),
+    ),
+    buildReplayRecord(MSG_WIN, Uint8Array.of(0, 0)),
+  );
+  await uploadReplay(
+    page,
+    await writeReplayFixture(
+      testInfo,
+      "shuffle-materials.yrp3d",
+      concatUint8Arrays(records),
+    ),
+  );
+  await pauseReplay(page);
+  await advanceReplayTo(page, ReplayAdvanceFlag.UPDATE_DATA);
+  await advanceReplayTo(page, ReplayAdvanceFlag.UPDATE_DATA);
+  const hosts = page.locator(
+    '[data-card-zone="MZONE"][data-card-is-overlay="false"]',
+  );
+  const first = await hosts
+    .locator('xpath=self::*[@data-card-sequence="0"]')
+    .getAttribute("data-card-uuid");
+  const second = await hosts
+    .locator('xpath=self::*[@data-card-sequence="1"]')
+    .getAttribute("data-card-uuid");
+  await advanceReplayTo(page, ReplayAdvanceFlag.SHUFFLE_SET_CARD);
+  for (const [id, material, pos] of [
+    [first, DARK_MAGICIAN, 1],
+    [second, MYSTICAL_ELF, 0],
+  ] as const) {
+    const host = page.locator(`[data-card-uuid="${id}"]`);
+    await expect(host).toHaveAttribute("data-card-sequence", String(pos));
+    await expect(host).toHaveAttribute("data-card-code", "0");
+    await expect(
+      page.locator(
+        `[data-card-is-overlay="true"][data-card-code="${material}"]`,
+      ),
+    ).toHaveAttribute("data-card-sequence", String(pos));
+  }
+});

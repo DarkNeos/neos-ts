@@ -18,32 +18,9 @@ import {
 import { CardSources } from "./cardSources";
 import { requiresCoreResponse, splitCoreMessages } from "./coreMessages";
 import { createPreReleaseScriptReader } from "./preReleaseScripts";
+import { encodeReplayNames } from "./replayNames";
 import { yrp1DuelSeed } from "./replaySeed";
 import type { ReplayResources } from "./replayWorker";
-
-function namesPacket(yrp: YGOProYrp, activeTag = [false, false]): Uint8Array {
-  const host = activeTag[0] ? yrp.tagHostName ?? yrp.hostName : yrp.hostName;
-  const client = yrp.isTag
-    ? activeTag[1]
-      ? yrp.clientName
-      : yrp.tagClientName ?? yrp.clientName
-    : yrp.clientName;
-  const names = [
-    host,
-    yrp.tagHostName ?? "",
-    host,
-    client,
-    yrp.clientName,
-    client,
-  ];
-  const bytes = new Uint8Array(600);
-  const view = new DataView(bytes.buffer);
-  names.forEach((name, index) => {
-    for (let i = 0; i < Math.min(name.length, 49); i++)
-      view.setUint16(index * 100 + i * 2, name.charCodeAt(i), true);
-  });
-  return bytes;
-}
 
 /** 每个 process 批次结束后刷新场地，避免在批次中提前显示最终状态。 */
 export async function renderYrp(
@@ -157,9 +134,15 @@ async function renderWithScripts(
         extraCount: duel.queryFieldCount({ player: 1, location: 64 }),
       };
       append(start.toPayload());
-      records.push({ type: 235, payload: namesPacket(yrp) });
+      const teams = yrp.isTag
+        ? [
+            [yrp.hostName, yrp.tagHostName ?? ""],
+            [yrp.tagClientName ?? "", yrp.clientName],
+          ]
+        : [[yrp.hostName], [yrp.clientName]];
+      const activeTag = [false, true];
+      records.push({ type: 235, payload: encodeReplayNames(teams, activeTag) });
       const snapshots = new Map<string, Uint8Array>();
-      const activeTag = [false, false];
       const refresh = () => {
         for (const player of [0, 1])
           for (const location of [1, 2, 4, 8, 16, 32, 64]) {
@@ -208,7 +191,10 @@ async function renderWithScripts(
             if (message[0] === 161)
               activeTag[message[1]] = !activeTag[message[1]];
           append(duel.queryFieldInfo({ noParse: true }).raw);
-          records.push({ type: 235, payload: namesPacket(yrp, activeTag) });
+          records.push({
+            type: 235,
+            payload: encodeReplayNames(teams, activeTag),
+          });
           snapshots.clear();
         }
         refresh();

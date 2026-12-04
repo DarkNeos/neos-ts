@@ -105,10 +105,14 @@ export function yrpDecks(yrp: YGOProYrp, game: number): ReplayDeck[] {
     ...(yrp.isTag
       ? [
           { name: yrp.tagHostName, deck: yrp.tagHostDeck },
-          { name: yrp.tagClientName, deck: yrp.tagClientDeck },
+          // Names are stored A,B,C,D while TagDuel writes decks A,B,D,C.
+          { name: yrp.tagClientName, deck: yrp.clientDeck },
         ]
       : []),
-    { name: yrp.clientName, deck: yrp.clientDeck },
+    {
+      name: yrp.clientName,
+      deck: yrp.isTag ? yrp.tagClientDeck : yrp.clientDeck,
+    },
   ];
   return players.flatMap(({ name, deck }, index) => {
     if (!deck) return [];

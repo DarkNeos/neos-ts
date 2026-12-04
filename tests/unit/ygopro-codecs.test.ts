@@ -556,6 +556,22 @@ test("records both tag teams and their active partners in engine order", () => {
     ],
     ["C", "D", "C", "A", "B", "B"],
   );
+  const swap = Uint8Array.of(161, 1, 0, 0, 0, 0, 0, 0, 0, 0);
+  replayStore.record(new YgoProPacket(11, 1, swap));
+  const tail = readYrp3dPackets(new Uint8Array(replayStore.encode()[0])).at(
+    -1,
+  )!;
+  const switched = game(Uint8Array.of(tail.type, ...tail.payload)).sibyl_name;
+  assert.deepEqual(
+    [
+      switched.name_0,
+      switched.name_0_c,
+      switched.name_1,
+      switched.name_1_tag,
+      switched.name_1_c,
+    ],
+    ["C", "C", "A", "B", "A"],
+  );
   replayStore.reset();
 });
 test("saved replay snapshots names per game and clears them between rooms", () => {
