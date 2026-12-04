@@ -1450,8 +1450,14 @@ test.describe("landscape touch dialogs", () => {
       const box = (await scroll.boundingBox())!;
       const x = box.x + box.width / 4;
       const y = box.y + box.height / 2;
-      await expect.poll(() => scroll.evaluate((el, {x,y}) =>
-        el.contains(document.elementFromPoint(x,y)), {x,y})).toBe(true);
+      await expect
+        .poll(() =>
+          scroll.evaluate(
+            (el, { x, y }) => el.contains(document.elementFromPoint(x, y)),
+            { x, y },
+          ),
+        )
+        .toBe(true);
       await session.send("Input.dispatchTouchEvent", {
         type: "touchStart",
         touchPoints: [{ x, y }],
@@ -1476,7 +1482,11 @@ test.describe("landscape touch dialogs", () => {
       .poll(() => scroll.evaluate((el) => el.scrollTop))
       .toBeGreaterThan(0);
     await options.getByTestId("duel-option-item").last().tap();
-    await page.screenshot({ path: info.outputPath("last-effect.png") });
+    await expect(page.getByTestId("duel-option-submit")).toBeEnabled();
+    await page.screenshot({
+      path: info.outputPath("last-effect.png"),
+      animations: "disabled",
+    });
     await page.getByTestId("duel-option-submit").tap();
     expect(await page.evaluate(() => window.__sent.at(-1).slice(3))).toEqual([
       39, 0, 0, 0,

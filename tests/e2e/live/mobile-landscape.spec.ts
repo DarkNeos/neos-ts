@@ -52,9 +52,13 @@ for (const entry of ["landscape", "rotate"] as const) {
       await expect(
         duelCard(page, { code: 15025844, zone: "MZONE", sequence: 2 }),
       ).toBeVisible();
+      const turn = page.getByTestId("duel-phase-turn");
+      const currentTurn = Number((await turn.innerText()).replace("TURN ", ""));
       await page.getByTestId("duel-phase-select").tap();
       await page.getByTestId("duel-phase-end").tap();
-      await expect(page.getByTestId("duel-phase-turn")).toContainText("2");
+      await expect(turn).toHaveText(`TURN ${currentTurn + 1}`, {
+        timeout: 30000,
+      });
     } finally {
       await surrenderAndClosePage(page);
     }
