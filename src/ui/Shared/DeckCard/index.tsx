@@ -33,7 +33,7 @@ export const DeckCard: React.FC<{
   index?: number;
   onReorder?: (from: number, before: number) => void;
   onMouseUp?: (event: DeckCardMouseUpEvent) => void;
-  onMouseEnter?: () => void;
+  onClick?: (card: CardMeta) => void;
   onDoubleClick?: (card: CardMeta) => void;
   is408?: boolean;
   banlistHash?: number | null;
@@ -44,7 +44,7 @@ export const DeckCard: React.FC<{
     index,
     onReorder,
     onMouseUp,
-    onMouseEnter,
+    onClick,
     onDoubleClick,
     is408,
     banlistHash,
@@ -150,7 +150,9 @@ export const DeckCard: React.FC<{
             index,
           });
         }}
-        onMouseEnter={onMouseEnter}
+        onClick={() => {
+          if (!dragged.current && !isDragging) onClick?.(value);
+        }}
         onDoubleClick={() => onDoubleClick?.(value)}
         onContextMenu={(e) => {
           e.preventDefault();

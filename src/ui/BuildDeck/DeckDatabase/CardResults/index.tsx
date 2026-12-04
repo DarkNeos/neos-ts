@@ -54,14 +54,10 @@ export const CardResults: React.FC<{
     }
   };
 
-  /** safari 不支持 onAuxClick，所以使用 mousedown 模拟 */
+  /** 中键和右键的加卡快捷操作通过 mouseup 处理，以兼容 Safari。 */
   const handleMouseUp = (payload: DeckCardMouseUpEvent) => {
     const { event, card } = payload;
     switch (event.button) {
-      // 左键
-      case 0:
-        showSelectedCard(card);
-        break;
       // 中键
       case 1:
         handleAddCardToSide(card);
@@ -86,8 +82,8 @@ export const CardResults: React.FC<{
                 key={card.id}
                 source="search"
                 is408={environment === "408"}
+                onClick={showSelectedCard}
                 onMouseUp={handleMouseUp}
-                onMouseEnter={() => showSelectedCard(card)}
               />
             ))}
           </div>

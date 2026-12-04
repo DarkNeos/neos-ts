@@ -100,6 +100,41 @@ async function setup(page: Page, language = "cn") {
 const result = (page: Page, code: number) =>
   page.locator(`[data-card-source="search"][data-card-code="${code}"]`);
 
+test("opens and switches search result details only on click", async ({
+  page,
+}) => {
+  await setup(page);
+  const first = result(page, 1000001);
+  const second = result(page, 1000002);
+  const detail = page.getByTestId("deck-card-detail");
+  const name = detail.getByTestId("deck-card-detail-name");
+
+  await expect(first).toBeVisible();
+  const bounds = (await first.boundingBox())!;
+  await page.mouse.move(bounds.x - 2, bounds.y + bounds.height / 2);
+  await first.hover();
+  // 停留后再检查，覆盖浏览搜索结果时的悬停行为。
+  await page.waitForTimeout(600);
+  await expect(detail).toBeHidden();
+  // 从卡片外按下并移入后松开，也不构成对这张卡的点击。
+  await page.mouse.move(bounds.x - 2, bounds.y + bounds.height / 2);
+  await page.mouse.down();
+  await first.hover();
+  await page.mouse.up();
+  await expect(detail).toBeHidden();
+  await first.click();
+  await expect(name).toBeVisible();
+  await expect(name).toHaveText("训练龙");
+  await expect(detail).toContainText("原始效果文本");
+
+  await second.hover();
+  await page.waitForTimeout(600);
+  await expect(name).toHaveText("训练龙");
+  await second.click();
+  await expect(name).toHaveText("普通骑士");
+  await expect(detail).toContainText("训练龙的相关效果");
+});
+
 for (const language of ["cn", "en"]) {
   test(`uses original text and ${language} images with prerelease JPG despite saved extension settings`, async ({
     page,
@@ -125,7 +160,7 @@ for (const language of ["cn", "en"]) {
         .poll(() => img.evaluate((node: HTMLImageElement) => node.naturalWidth))
         .toBe(240);
     }
-    await result(page, 1000001).hover();
+    await result(page, 1000001).click();
     await expect(page.getByTestId("deck-card-detail-name")).toHaveText(
       "训练龙",
     );
@@ -168,7 +203,7 @@ test("keeps original name-only search and labels a lone pendulum monster effect 
   await expect(result(page, 1000001)).toBeVisible();
   await page.getByTestId("deck-search-input").fill("灵摆测试卡");
   await page.getByTestId("deck-search-input").press("Enter");
-  await result(page, 1000003).hover();
+  await result(page, 1000003).click();
   const detail = page.getByTestId("deck-card-detail");
   await expect(detail).toContainText("只有怪兽效果。");
   await expect(detail).toContainText("怪兽效果");
