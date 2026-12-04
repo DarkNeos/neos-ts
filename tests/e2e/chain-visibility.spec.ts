@@ -12,14 +12,14 @@ test.beforeAll(async () => {
   db.run(
     "CREATE TABLE datas (id INTEGER, type INTEGER); CREATE TABLE texts (id INTEGER, name TEXT, desc TEXT);",
   );
-  for (let i = 1; i <= 5; i++) {
+  for (let i = 1; i <= 6; i++) {
     db.run("INSERT INTO datas VALUES (?, ?)", [
       1000000 + i,
       i === 5 ? 0x4001 : 1,
     ]);
     db.run("INSERT INTO texts VALUES (?, ?, ?)", [
       1000000 + i,
-      `连锁卡片 ${i}`,
+      i === 6 ? "黑龙之艾克莉西娅" : `连锁卡片 ${i}`,
       `效果说明 ${i}`,
     ]);
   }
@@ -43,7 +43,7 @@ async function setup(page: Page, animations = false) {
   await page.route(/\/test-release-v2\.json(?:\?.*)?$/, (route) =>
     route.fulfill({ json: [] }),
   );
-  await page.route(/\/100000[1-5]\.(webp|jpg)(\?.*)?$/, (route) =>
+  await page.route(/\/100000[1-6]\.(webp|jpg)(\?.*)?$/, (route) =>
     route.fulfill({
       contentType: "image/svg+xml",
       body: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 146"><rect width="100" height="146" fill="#a48152"/><text x="8" y="75" fill="white">CHAIN</text></svg>',
@@ -1561,6 +1561,69 @@ test("long chains remain scrollable and readable in a short viewport", async ({
   expect(box!.y + box!.height).toBeLessThanOrEqual(390);
   expect(box!.x + box!.width).toBeLessThanOrEqual(844);
   await page.screenshot({ path: info.outputPath("chain-cards-mobile.png") });
+});
+
+test.describe("landscape touch chain typography", () => {
+  test.use({ hasTouch: true, isMobile: true });
+
+  test("keeps a long card name readable and its link tappable as the viewport changes", async ({
+    page,
+  }, info) => {
+    await setup(page);
+    await activate(page, 1000006, 16);
+    await activate(page, 1000003, 32);
+    const entry = page.getByTestId("duel-chain-card").first();
+    const name = entry.getByText("黑龙之艾克莉西娅", { exact: true });
+    const fontSizes: number[] = [];
+    for (const [width, height] of [
+      [568, 240],
+      [844, 330],
+      [1080, 810],
+    ]) {
+      await page.setViewportSize({ width, height });
+      await expect(page.locator("html")).toHaveAttribute(
+        "data-duel-landscape",
+        "",
+      );
+      await expect
+        .poll(() =>
+          page.evaluate(() =>
+            parseFloat(
+              document.documentElement.style.getPropertyValue(
+                "--duel-visible-width",
+              ),
+            ),
+          ),
+        )
+        .toBe(width);
+      const layout = await name.evaluate((node) => {
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        return {
+          lines: range.getClientRects().length,
+          fontSize: parseFloat(getComputedStyle(node).fontSize),
+        };
+      });
+      expect(layout.lines).toBeLessThanOrEqual(width === 568 ? 2 : 1);
+      fontSizes.push(layout.fontSize);
+      expect((await entry.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      await expect(entry).toHaveAccessibleName(
+        /连锁 1：黑龙之艾克莉西娅，待处理/,
+      );
+      if (width === 844) {
+        await page.screenshot({
+          path: info.outputPath("landscape-chain.png"),
+          animations: "disabled",
+        });
+      }
+    }
+    expect(fontSizes[0]).toBeLessThan(fontSizes[2]);
+    await page.setViewportSize({ width: 568, height: 240 });
+    await entry.tap();
+    await expect(page.getByTestId("duel-card-name")).toContainText(
+      "黑龙之艾克莉西娅",
+    );
+  });
 });
 
 for (const zone of [2, 4, 16, 32]) {

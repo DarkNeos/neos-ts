@@ -131,3 +131,7 @@
     padding: 10px 12px;
   }
 }
+
+:global(html[data-duel-landscape]) .banner {
+  font-size: calc(var(--duel-ui-text) + 2px);
+}

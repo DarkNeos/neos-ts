@@ -23,20 +23,21 @@ export const NeosModal: React.FC<
   const moveBy = (x: number, y: number) => {
     const rect = surface.current?.getBoundingClientRect();
     if (!rect) return;
+    const bounds = document.body.getBoundingClientRect();
     const margin = 8;
     // 弹窗超过窗口高度时，仍保持标题区域可见。
     const dx = Math.max(
-      margin - rect.left,
-      Math.min(x, window.innerWidth - margin - rect.right),
+      bounds.left + margin - rect.left,
+      Math.min(x, bounds.right - margin - rect.right),
     );
     const dy = Math.max(
-      margin - rect.top,
+      bounds.top + margin - rect.top,
       Math.min(
         y,
-        window.innerHeight -
+        bounds.bottom -
           margin -
           rect.top -
-          Math.min(rect.height, window.innerHeight - margin * 2),
+          Math.min(rect.height, bounds.height - margin * 2),
       ),
     );
     setOffset((current) => ({ x: current.x + dx, y: current.y + dy }));
@@ -54,7 +55,11 @@ export const NeosModal: React.FC<
       drag.current = null;
     };
     window.addEventListener("resize", resetPosition);
-    return () => window.removeEventListener("resize", resetPosition);
+    window.visualViewport?.addEventListener("resize", resetPosition);
+    return () => {
+      window.removeEventListener("resize", resetPosition);
+      window.visualViewport?.removeEventListener("resize", resetPosition);
+    };
   }, []);
 
   return (

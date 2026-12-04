@@ -1435,6 +1435,170 @@ test("replacing an idle request closes a pending zone-card choice without respon
   ]);
 });
 
+test.describe("landscape touch dialogs", () => {
+  test.use({
+    hasTouch: true,
+    isMobile: true,
+    viewport: { width: 844, height: 295 },
+  });
+
+  test("reads the last effect, submits a sort and dismisses a long yes/no prompt", async ({
+    page,
+    browserName,
+  }, info) => {
+    await setup(page);
+    await page.evaluate(async () => {
+      const { displayOptionModal } = await import(
+        "/src/ui/Duel/Message/index.ts"
+      );
+      void displayOptionModal(
+        "请选择本次连锁要发动的效果",
+        Array.from({ length: 40 }, (_, response) => ({
+          info: `选项 ${response + 1} · 将所选卡片加入手牌`,
+          response,
+        })),
+        1,
+      );
+    });
+    const options = page.getByTestId("duel-option-modal");
+    const scroll = options.locator("[data-overlayscrollbars-viewport]");
+    if (browserName === "chromium") {
+      const session = await page.context().newCDPSession(page);
+      await expect(scroll).toBeVisible();
+      const box = (await scroll.boundingBox())!;
+      const x = box.x + box.width / 4;
+      const y = box.y + box.height / 2;
+      await expect
+        .poll(() =>
+          scroll.evaluate(
+            (el, { x, y }) => el.contains(document.elementFromPoint(x, y)),
+            { x, y },
+          ),
+        )
+        .toBe(true);
+      await session.send("Input.dispatchTouchEvent", {
+        type: "touchStart",
+        touchPoints: [{ x, y }],
+      });
+      for (const distance of [10, 22, 35, 50]) {
+        await session.send("Input.dispatchTouchEvent", {
+          type: "touchMove",
+          touchPoints: [{ x, y: y - distance }],
+        });
+      }
+      await session.send("Input.dispatchTouchEvent", {
+        type: "touchEnd",
+        touchPoints: [],
+      });
+      await session.detach();
+      await expect
+        .poll(() => scroll.evaluate((el) => el.scrollTop))
+        .toBeGreaterThan(0);
+    }
+    await scroll.evaluate((el) => el.scrollTo(0, el.scrollHeight));
+    await expect
+      .poll(() => scroll.evaluate((el) => el.scrollTop))
+      .toBeGreaterThan(0);
+    await options.getByTestId("duel-option-item").last().tap();
+    await expect(page.getByTestId("duel-option-submit")).toBeEnabled();
+    await page.screenshot({
+      path: info.outputPath("last-effect.png"),
+      animations: "disabled",
+    });
+    await page.getByTestId("duel-option-submit").tap();
+    expect(await page.evaluate(() => window.__sent.at(-1).slice(3))).toEqual([
+      39, 0, 0, 0,
+    ]);
+    await page.evaluate(async () => {
+      const { default: sort } = await import("/src/service/duel/sortCard.ts");
+      void sort({
+        options: Array.from({ length: 12 }, (_, response) => ({
+          code: 1000001 + response,
+          response,
+        })),
+      });
+    });
+    const cards = page.getByTestId("duel-sort-card-option");
+    await cards.last().tap();
+    await expect(cards.last()).toHaveAttribute("data-card-order", "1");
+    await page.getByTestId("duel-sort-card-quick-select").tap();
+    expect(await page.evaluate(() => window.__sent.at(-1).slice(3))).toEqual([
+      1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 0,
+    ]);
+    for (const answer of ["no", "yes"]) {
+      await page.evaluate(async () => {
+        const { displayYesNoModal } = await import(
+          "/src/ui/Duel/Message/index.ts"
+        );
+        void displayYesNoModal("是否发动效果？".repeat(50), false, 1000001);
+      });
+      await page.getByTestId(`duel-yesno-${answer}`).tap();
+      await expect(page.getByTestId("duel-yesno-modal")).not.toBeVisible();
+      expect(await page.evaluate(() => window.__sent.at(-1).slice(3))).toEqual([
+        Number(answer === "yes"),
+        0,
+        0,
+        0,
+      ]);
+    }
+    expect(await page.evaluate(() => [window.scrollX, window.scrollY])).toEqual(
+      [0, 0],
+    );
+  });
+
+  test("submits and cancels a long card list, then closes the duel result", async ({
+    page,
+  }) => {
+    await setup(page);
+    for (const action of ["submit", "cancel"]) {
+      await page.evaluate(async () => {
+        const { default: selectCard } = await import(
+          "/src/service/duel/selectCard.ts"
+        );
+        const { getUIContainer } = await import("/src/container/compat.ts");
+        const { ygopro } = await import("/src/api/index.ts");
+        void selectCard(getUIContainer(), {
+          cancelable: true,
+          min: 2,
+          max: 2,
+          cards: Array.from({ length: 24 }, (_, response) => ({
+            code: 1000001 + (response % 12),
+            response,
+            location: new ygopro.CardLocation({
+              zone: ygopro.CardZone.GRAVE,
+              controller: 0,
+              sequence: response,
+            }),
+          })),
+        });
+      });
+      const options = page.getByTestId("duel-select-card-option");
+      await expect(options).toHaveCount(24);
+      await options.first().tap();
+      await options.last().tap();
+      await page.getByTestId(`duel-select-card-${action}`).tap();
+      expect(await page.evaluate(() => window.__sent.at(-1).slice(3))).toEqual(
+        action === "submit" ? [2, 0, 23] : [255, 255, 255, 255],
+      );
+      await expect(
+        page.getByTestId("duel-select-cards-modal"),
+      ).not.toBeVisible();
+    }
+    await page.evaluate(async () => {
+      const { displayEndModal } = await import("/src/ui/Duel/Message/index.ts");
+      void displayEndModal(true, "结算说明。".repeat(180));
+    });
+    const result = page
+      .getByRole("dialog")
+      .filter({ has: page.getByTestId("duel-end-result") });
+    await result
+      .locator(".ant-modal-body")
+      .evaluate((el) => el.scrollTo(0, el.scrollHeight));
+    await result.getByRole("button", { name: "不保存" }).tap();
+    await expect(result).not.toBeVisible();
+  });
+});
+
 async function dispatchSelectionMessage(page: Page, payload: number[]) {
   await page.evaluate(async (payload) => {
     const { default: handleSocketMessage } = await import(

@@ -24,7 +24,7 @@
     overflow: auto;
     color: #1e2b30;
     font:
-      14px/1.55 system-ui,
+      var(--duel-ui-text, 14px)/1.55 system-ui,
       sans-serif;
     white-space: pre-wrap;
   }
@@ -63,7 +63,7 @@
   gap: 8px;
   min-width: 0;
   font:
-    14px/1.3 system-ui,
+    var(--duel-ui-text, 14px)/1.3 system-ui,
     sans-serif;
   :global(.anticon) {
     display: grid;
@@ -78,5 +78,43 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+}
+
+:global(html[data-duel-landscape]) .notices {
+  min-height: 0;
+  max-height: 30%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+
+  :global(.ant-message), :global(.ant-notification) {
+    position: static;
+    transform: none;
+    width: 100%;
+    margin: 0;
+  }
+  :global(.ant-notification-notice-wrapper) {
+    margin: 0;
+  }
+  :global(.ant-notification-notice),
+  :global(.ant-message-notice-content) {
+    width: 100%;
+    padding: 4px 6px;
+    font-size: var(--duel-ui-text);
+    overflow-wrap: anywhere;
+  }
+  :global(.ant-notification-notice-icon) { display: none; }
+  :global(.ant-notification-notice-message),
+  :global(.ant-notification-notice-description) {
+    font-size: var(--duel-ui-text);
+    line-height: 1.35;
+    margin: 0;
+  }
+  :global(.ant-notification-notice-message) { padding-right: 24px; }
+  :global(.ant-notification-notice-close) {
+    top: 2px;
+    right: 2px;
+    width: 28px;
+    height: 28px;
   }
 }

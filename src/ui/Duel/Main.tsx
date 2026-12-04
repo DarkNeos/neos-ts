@@ -1,4 +1,5 @@
 import React, { useEffect } from "react";
+import { createPortal } from "react-dom";
 import { LoaderFunction, useNavigate, useSearchParams } from "react-router-dom";
 import { useSnapshot } from "valtio";
 
@@ -92,17 +93,22 @@ export const Component: React.FC = () => {
       <Underlying />
       <SelectActionsModal />
       <Alert />
-      <Menu />
+      {createPortal(
+        <div className="duel-right-rail">
+          <FieldSelection />
+          <HintNotification />
+          <ChainCards />
+          <Menu />
+        </div>,
+        document.body,
+      )}
       <LifeBar />
       <Mat />
-      <ChainCards />
       <LifeChange />
       <PhaseBanner />
-      <FieldSelection />
       <CardModal />
       <CardListModal />
       <ConfirmCardsModal />
-      <HintNotification />
       <YesNoModal />
       <PositionModal />
       <OptionModal />

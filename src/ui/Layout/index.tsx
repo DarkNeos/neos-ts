@@ -31,6 +31,7 @@ import {
 } from "@/api";
 import { useConfig } from "@/config";
 import { useAdaptiveViewportScale } from "@/hook";
+import { DUEL_DESIGN_HEIGHT } from "@/hook/viewportScale";
 import { accountStore } from "@/stores";
 import { deckLibraryStore } from "@/stores/deckLibraryStore";
 import { mdproDeckStore } from "@/stores/mdproDeckStore";
@@ -44,7 +45,11 @@ import { getLoginStatus, handleSSOLogin, initializeApp } from "./utils";
 
 const NeosConfig = useConfig();
 const DEFAULT_VIEWPORT_SCALE = { designWidth: 1000, designHeight: 620 };
-const DUEL_VIEWPORT_SCALE = { designWidth: 1000, designHeight: 920 };
+const DUEL_VIEWPORT_SCALE = {
+  designWidth: 1000,
+  designHeight: DUEL_DESIGN_HEIGHT,
+  duel: true,
+};
 
 export const loader: LoaderFunction = async () => {
   getLoginStatus();
@@ -126,9 +131,9 @@ export const Component = () => {
     return () => window.clearTimeout(timeout);
   }, [entrance]);
   useAdaptiveViewportScale(
-    pathname === "/duel" ? DUEL_VIEWPORT_SCALE : DEFAULT_VIEWPORT_SCALE,
+    /^\/duel\/?$/.test(pathname) ? DUEL_VIEWPORT_SCALE : DEFAULT_VIEWPORT_SCALE,
   );
-  const pathnamesHideHeader = ["/waitroom", "/duel", "/side"];
+  const pathnamesHideHeader = ["/waitroom", "/duel", "/duel/", "/side"];
   const [settingsOpen, setSettingsOpen] = useState(false);
   const callbackUrl = `${location.origin}/match/`;
   const onLogin = () => location.replace(getSSOSignInUrl(callbackUrl));

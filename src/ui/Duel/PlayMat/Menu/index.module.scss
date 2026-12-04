@@ -100,3 +100,29 @@
     }
   }
 }
+
+:global(html[data-duel-landscape]) {
+  .menu-container {
+    position: static;
+    margin-top: auto;
+    width: 100%;
+    max-width: none;
+    max-height: 45%;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    flex-shrink: 0;
+    padding: 2px;
+    gap: 2px;
+    justify-content: center;
+  }
+  .chain-control {
+    left: calc(50% - 2 * (var(--block-width) + var(--col-gap)));
+    top: 50%;
+    transform: translate(-50%, -50%) translateZ(1px);
+    .chain-button {
+      width: max(48px, calc(32px / var(--neos-adaptive-scale)));
+      height: max(48px, calc(32px / var(--neos-adaptive-scale)));
+      font-size: max(22px, calc(14px / var(--neos-adaptive-scale)));
+    }
+  }
+}

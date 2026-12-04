@@ -24,7 +24,6 @@ import {
   Tooltip,
 } from "antd";
 import { cloneElement, useEffect, useRef } from "react";
-import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { useSnapshot } from "valtio";
@@ -171,7 +170,7 @@ export const Menu = () => {
     },
   ].map((item, i) => ({ key: i, ...item }));
 
-  return createPortal(
+  return (
     <div
       ref={toolbarRef}
       data-testid="duel-toolbar"
@@ -243,8 +242,7 @@ export const Menu = () => {
           ></Button>
         </DropdownWithTitle>
       )}
-    </div>,
-    document.body,
+    </div>
   );
 };
 
