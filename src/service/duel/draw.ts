@@ -24,15 +24,16 @@ export default async (
   ).length;
   const newHands = context.cardStore
     .at(ygopro.CardZone.DECK, draw.player)
-    .sort((a, b) => a.location.sequence - b.location.sequence)
-    .slice(-drawLength);
+    .sort((a, b) => b.location.sequence - a.location.sequence)
+    .slice(0, drawLength);
 
   for (const idx in newHands) {
     const card = newHands[Number(idx)];
     const code = draw.cards[idx];
-    const meta = fetchCard(code);
-    card.code = code;
-    card.meta = meta;
+    if (!context.matStore.deckReserved || code) {
+      card.code = code & 0x7fffffff;
+      card.meta = fetchCard(card.code);
+    }
     card.location.zone = ygopro.CardZone.HAND;
     card.location.sequence = Number(idx) + handsLength;
   }

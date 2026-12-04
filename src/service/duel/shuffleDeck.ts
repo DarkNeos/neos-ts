@@ -1,5 +1,4 @@
 import { fetchCard, ygopro } from "@/api";
-import type { DeckMessage } from "@/api/ocgcore/ocgAdapter/stoc/stocGameMsg/deck";
 import { Container } from "@/container";
 import { AudioActionType, playEffect } from "@/infra/audio";
 import { registerDuelDialogReset } from "@/stores/duelDialogs";
@@ -7,7 +6,10 @@ import { callCardMove, callCardShuffle } from "@/ui/Duel/PlayMat/Card";
 
 import confirmCards from "./confirmCards";
 
-export default async (container: Container, shuffleDeck: DeckMessage) => {
+export default async (
+  container: Container,
+  shuffleDeck: ygopro.StocGameMessage.MsgShuffleDeck,
+) => {
   if (container.conn.cancelled) return;
   const context = container.context;
   const operation = shuffleDeck.deckOperation;
@@ -44,20 +46,17 @@ export default async (container: Container, shuffleDeck: DeckMessage) => {
       : ygopro.CardPosition.FACEDOWN_DEFENSE;
     await callCardMove(card.uuid);
     if (operation.code > 0)
-      await confirmCards(
-        container,
-        new ygopro.StocGameMessage.MsgConfirmCards({
-          player,
-          cards: [
-            new ygopro.CardInfo({
-              code: operation.code,
-              controller: player,
-              location: ygopro.CardZone.DECK,
-              sequence: card.location.sequence,
-            }),
-          ],
-        }),
-      );
+      await confirmCards(container, {
+        player,
+        cards: [
+          {
+            code: operation.code,
+            controller: player,
+            location: ygopro.CardZone.DECK,
+            sequence: card.location.sequence,
+          },
+        ],
+      });
     return;
   }
   playEffect(AudioActionType.SOUND_SHUFFLE);

@@ -14,7 +14,7 @@ import styles from "./index.module.scss";
 
 interface EndProps {
   isOpen: boolean;
-  isWin: boolean;
+  isWin: boolean | null;
   reason?: string;
 }
 
@@ -93,10 +93,10 @@ export const EndModal: React.FC = () => {
       <div
         className={styles["end-container"]}
         data-testid="duel-end-modal"
-        data-duel-result={isWin ? "win" : "defeated"}
+        data-duel-result={isWin === null ? "draw" : isWin ? "win" : "defeated"}
       >
         <p className={styles.result} data-testid="duel-end-result">
-          {isWin ? "Win" : "Defeated"}
+          {isWin === null ? "Draw" : isWin ? "Win" : "Defeated"}
         </p>
         <p className={styles.reason}>{reason}</p>
         {isReplay ? <></> : <p>{fetchStrings(Region.System, 1340)}</p>}
@@ -116,7 +116,10 @@ const dialog = createDuelDialog(
 );
 const rs = dialog.finish;
 
-export const displayEndModal = async (isWin: boolean, reason?: string) => {
+export const displayEndModal = async (
+  isWin: boolean | null,
+  reason?: string,
+) => {
   endModalStore.isWin = isWin;
   endModalStore.reason = reason;
   endModalStore.isOpen = true;

@@ -1,4 +1,4 @@
-import { ygopro } from "../idl/ocgcore";
+import { ygopro } from "../protocol";
 
 // YGOPro 协议使用 1=剪刀、2=石头、3=布，内部枚举的前两项相反。
 export const decodeHand = (value: number): ygopro.HandType => {

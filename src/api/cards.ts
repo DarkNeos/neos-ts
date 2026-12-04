@@ -17,6 +17,8 @@ export interface CardData {
   alias?: number;
   ot?: number;
   setcode?: number;
+  setcodeExact?: string;
+  artworkBaseAlias?: number;
   type?: number;
   atk?: number;
   def?: number;

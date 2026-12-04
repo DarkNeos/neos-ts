@@ -13,8 +13,9 @@ export default async (container: Container, win: MsgWin) => {
   context.matStore.stopClock();
   const { win_player, reason } = win;
 
-  const isWin = context.matStore.isMe(win_player);
-  changeScene(isWin ? AudioActionType.BGM_WIN : AudioActionType.BGM_LOSE);
+  const isWin = win_player === 2 ? null : context.matStore.isMe(win_player);
+  if (isWin !== null)
+    changeScene(isWin ? AudioActionType.BGM_WIN : AudioActionType.BGM_LOSE);
   resetDuelDialogs();
   if (context.trainingStore.savingReplay) return;
   if (replayStore.isReplay) {

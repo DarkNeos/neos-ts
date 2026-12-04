@@ -1,6 +1,6 @@
 import { BufferWriter } from "@/infra";
 
-import { ygopro } from "../../../idl/ocgcore";
+import { ygopro } from "../../../protocol";
 import { cardZoneToNumber } from "../../util";
 
 export default (response: ygopro.CtosGameMsgResponse.SelectPlaceResponse) => {
@@ -9,11 +9,11 @@ export default (response: ygopro.CtosGameMsgResponse.SelectPlaceResponse) => {
     response.places.length > 0
       ? response.places
       : [
-          new ygopro.CtosGameMsgResponse.SelectPlaceResponse.Place({
+          {
             player: response.player,
             zone: response.zone,
             sequence: response.sequence,
-          }),
+          },
         ];
 
   for (const place of places) {

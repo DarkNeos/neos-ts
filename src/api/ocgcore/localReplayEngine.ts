@@ -8,12 +8,7 @@ import {
 } from "koishipro-core.js";
 import ocgcoreWasmUrl from "koishipro-core-assets/libocgcore.wasm?url";
 import initSqlJs, { type SqlJsStatic } from "sql.js";
-import {
-  YGOProMsgResponseBase,
-  YGOProMsgStart,
-  YGOProMsgTagSwap,
-  YGOProMsgUpdateData,
-} from "ygopro-msg-encode";
+import { YGOProMsgStart, YGOProMsgUpdateData } from "ygopro-msg-encode";
 import { ReplayHeader, YGOProYrp } from "ygopro-yrp-encode";
 import {
   writeYrp3dPackets,
@@ -21,33 +16,11 @@ import {
 } from "ygopro-yrp3d-encode";
 
 import { CardSources } from "./cardSources";
+import { requiresCoreResponse, splitCoreMessages } from "./coreMessages";
 import { createPreReleaseScriptReader } from "./preReleaseScripts";
+import { encodeReplayNames } from "./replayNames";
 import { yrp1DuelSeed } from "./replaySeed";
 import type { ReplayResources } from "./replayWorker";
-
-function namesPacket(yrp: YGOProYrp, activeTag = [false, false]): Uint8Array {
-  const host = activeTag[0] ? yrp.tagHostName ?? yrp.hostName : yrp.hostName;
-  const client = yrp.isTag
-    ? activeTag[1]
-      ? yrp.clientName
-      : yrp.tagClientName ?? yrp.clientName
-    : yrp.clientName;
-  const names = [
-    host,
-    yrp.tagHostName ?? "",
-    host,
-    client,
-    yrp.clientName,
-    client,
-  ];
-  const bytes = new Uint8Array(600);
-  const view = new DataView(bytes.buffer);
-  names.forEach((name, index) => {
-    for (let i = 0; i < Math.min(name.length, 49); i++)
-      view.setUint16(index * 100 + i * 2, name.charCodeAt(i), true);
-  });
-  return bytes;
-}
 
 /** 每个 process 批次结束后刷新场地，避免在批次中提前显示最终状态。 */
 export async function renderYrp(
@@ -161,9 +134,15 @@ async function renderWithScripts(
         extraCount: duel.queryFieldCount({ player: 1, location: 64 }),
       };
       append(start.toPayload());
-      records.push({ type: 235, payload: namesPacket(yrp) });
+      const teams = yrp.isTag
+        ? [
+            [yrp.hostName, yrp.tagHostName ?? ""],
+            [yrp.tagClientName ?? "", yrp.clientName],
+          ]
+        : [[yrp.hostName], [yrp.clientName]];
+      const activeTag = [false, true];
+      records.push({ type: 235, payload: encodeReplayNames(teams, activeTag) });
       const snapshots = new Map<string, Uint8Array>();
-      const activeTag = [false, false];
       const refresh = () => {
         for (const player of [0, 1])
           for (const location of [1, 2, 4, 8, 16, 32, 64]) {
@@ -197,35 +176,31 @@ async function renderWithScripts(
       let response = 0;
       let complete = false;
       playback: for (let batch = 0; batch < 100_000; batch++) {
-        const result = duel.process();
+        const result = duel.process({ noParse: true });
         assertScriptsReady();
-        const messages = result.messages ?? [];
-        if (
-          messages.reduce(
-            (size, message) => size + message.toPayload().length,
-            0,
-          ) !== result.raw.length
-        )
-          throw new Error("内核生成了无法完整解析的录像消息");
+        const messages = splitCoreMessages(result.raw);
         for (const message of messages) {
-          if (message.identifier === 1)
+          if (message[0] === 1)
             throw new Error("录像操作与当前内核或脚本不匹配，无法重演");
-          append(message.toPayload());
+          append(message);
         }
         if (scriptError)
           throw new Error(`录像脚本执行失败：${scriptError.slice(0, 240)}`);
-        if (messages.some((message) => message.identifier === 161)) {
+        if (messages.some((message) => message[0] === 161)) {
           for (const message of messages)
-            if (message instanceof YGOProMsgTagSwap)
-              activeTag[message.player] = !activeTag[message.player];
-          append(duel.queryFieldInfo().field.toPayload());
-          records.push({ type: 235, payload: namesPacket(yrp, activeTag) });
+            if (message[0] === 161)
+              activeTag[message[1]] = !activeTag[message[1]];
+          append(duel.queryFieldInfo({ noParse: true }).raw);
+          records.push({
+            type: 235,
+            payload: encodeReplayNames(teams, activeTag),
+          });
           snapshots.clear();
         }
         refresh();
         if (
           result.status === 2 ||
-          messages.some((message) => message.identifier === 5)
+          messages.some((message) => message[0] === 5)
         ) {
           if (response < yrp.responses.length)
             throw new Error("录像提前结束，操作记录与当前内核或脚本不匹配");
@@ -233,7 +208,7 @@ async function renderWithScripts(
           break;
         }
         for (const message of messages)
-          if (message instanceof YGOProMsgResponseBase) {
+          if (requiresCoreResponse(message[0])) {
             const value = yrp.responses[response];
             // 投降或断开时没有内核胜负消息，与原客户端一样在操作记录末尾结束。
             if (!value) {

@@ -1,6 +1,3 @@
-[submodule "neos-protobuf"]
-	path = neos-protobuf
-  url = https://code.mycard.moe/mycard/neos-protobuf.git
 [submodule "neos-filed"]
 	path = neos-filed
 	url = https://github.com/DarkNeos/neos-field.git

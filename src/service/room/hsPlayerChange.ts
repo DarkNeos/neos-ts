@@ -3,9 +3,9 @@ import { Container } from "@/container";
 
 export default function handleHsPlayerChange(
   container: Container,
-  pb: ygopro.YgoStocMsg,
+  message: Extract<ygopro.YgoStocMsg, { msg: "stoc_hs_player_change" }>,
 ) {
-  const { pos, state, moved_pos: target } = pb.stoc_hs_player_change;
+  const { pos, state, moved_pos: target } = message.stoc_hs_player_change;
   const room = container.context.roomStore;
   const State = ygopro.StocHsPlayerChange.State;
   if (pos < 0 || pos > 5) return;

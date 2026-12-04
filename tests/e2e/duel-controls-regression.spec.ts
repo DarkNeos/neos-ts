@@ -144,16 +144,16 @@ test("rock, scissors and paper use the server's wire values and display each pla
     expect((await packets(page)).at(-1)!.slice(2)).toEqual([3, wire]);
     await page.evaluate(
       async ({ wire, other }) => {
-        const { default: Adapter } = await import(
-          "/src/api/ocgcore/ocgAdapter/stoc/stocHandResult.ts"
+        const { adaptStoc } = await import(
+          "/src/api/ocgcore/ocgAdapter/adapter.ts"
         );
         const { default: handleResult } = await import(
           "/src/service/room/handResult.ts"
         );
         const { getUIContainer } = await import("/src/container/compat.ts");
-        const msg = new Adapter({
+        const msg = adaptStoc({proto: 5,
           exData: new Uint8Array([wire, other]),
-        }).upcast();
+        });
         handleResult(getUIContainer(), msg);
       },
       { wire, other: { scissors: 1, rock: 2, paper: 3 }[opponent] },
@@ -341,12 +341,12 @@ test("card-effect rock-paper-scissors uses the same protocol mapping", async ({
     .dblclick();
   expect((await packets(page)).at(-1)!.slice(2)).toEqual([1, 2, 0, 0, 0]);
   await page.evaluate(async () => {
-    const { default: decode } = await import(
-      "/src/api/ocgcore/ocgAdapter/stoc/stocGameMsg/handResult.ts"
+    const { decodeGame } = await import(
+      "/src/api/ocgcore/ocgAdapter/decodeGame.ts"
     );
     const { default: handle } = await import("/src/service/duel/handResult.ts");
     const { getUIContainer } = await import("/src/container/compat.ts");
-    handle(getUIContainer(), decode(new Uint8Array([2 | (1 << 2)])));
+    handle(getUIContainer(), decodeGame(new Uint8Array([133, 2 | (1 << 2)])).hand_res);
   });
   await expect(page.getByText(/我方出示拳头，对方出示剪刀/)).toBeVisible();
 });
@@ -422,8 +422,7 @@ test("phase commands expire on other choices, card responses, turn changes and d
   await page.evaluate(async () => {
     const { default: gameMsg } = await import("/src/service/duel/gameMsg.ts");
     const { getUIContainer } = await import("/src/container/compat.ts");
-    const { ygopro } = await import("/src/api/index.ts");
-    void gameMsg(getUIContainer(), new ygopro.YgoStocMsg({stoc_game_msg: new ygopro.StocGameMessage({select_yes_no: new ygopro.StocGameMessage.MsgSelectYesNo({player: 0, effect_description: 0})})}));
+    void gameMsg(getUIContainer(), {msg: "stoc_game_msg",stoc_game_msg: {gameMsg: "select_yes_no",select_yes_no: {player: 0, effect_description: 0}}});
   });
   await expect(button).toBeDisabled();
   await expect(page.getByTestId("duel-phase-picker")).not.toBeVisible();

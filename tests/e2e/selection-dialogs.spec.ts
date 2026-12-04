@@ -139,9 +139,11 @@ for (const command of ["idle", "battle"] as const) {
         ...u32(code * 16 + 1),
       ]);
       if (command === "idle") {
-        const { default: parse } = await import(
-          "/src/api/ocgcore/ocgAdapter/stoc/stocGameMsg/selectIdleCmd.ts"
+        const { decodeGame } = await import(
+          "/src/api/ocgcore/ocgAdapter/decodeGame.ts"
         );
+        const parse = (bytes: Uint8Array) =>
+          decodeGame(Uint8Array.of(11, ...bytes)).select_idle_cmd;
         const { default: handle } = await import(
           "/src/service/duel/selectIdleCmd.ts"
         );
@@ -150,9 +152,11 @@ for (const command of ["idle", "battle"] as const) {
           parse(new Uint8Array([0, 0, 0, 0, 0, 0, 2, ...effects, 0, 1, 0])),
         );
       } else {
-        const { default: parse } = await import(
-          "/src/api/ocgcore/ocgAdapter/stoc/stocGameMsg/selectBattleCmd.ts"
+        const { decodeGame } = await import(
+          "/src/api/ocgcore/ocgAdapter/decodeGame.ts"
         );
+        const parse = (bytes: Uint8Array) =>
+          decodeGame(Uint8Array.of(10, ...bytes)).select_battle_cmd;
         const { default: handle } = await import(
           "/src/service/duel/selectBattleCmd.ts"
         );
@@ -186,9 +190,11 @@ test("chain choices describe granted effects while retaining the activating card
   await page.evaluate(async () => {
     const { matStore, ChainSetting } = await import("/src/stores/index.ts");
     const { getUIContainer } = await import("/src/container/compat.ts");
-    const { default: parse } = await import(
-      "/src/api/ocgcore/ocgAdapter/stoc/stocGameMsg/selectChain.ts"
+    const { decodeGame } = await import(
+      "/src/api/ocgcore/ocgAdapter/decodeGame.ts"
     );
+    const parse = (bytes: Uint8Array) =>
+      decodeGame(Uint8Array.of(16, ...bytes)).select_chain;
     const { default: handle } = await import(
       "/src/service/duel/selectChain.ts"
     );
@@ -575,10 +581,12 @@ for (const [zone, source, command] of [
           }),
         );
         const data = {
-          card_info: new ygopro.CardInfo({
+          card_info: {
+            code: 0,
+            controller: 0,
             location: ygopro.CardZone[zone],
             sequence: 0,
-          }),
+          },
           effect_description: command === "activate" ? 68831625 * 16 + 1 : 0,
           response: source === "battle" ? 0 : command === "sp_summon" ? 1 : 5,
         };
@@ -586,34 +594,37 @@ for (const [zone, source, command] of [
           const G = ygopro.StocGameMessage.MsgSelectIdleCmd;
           openActiveActions(getUIContainer(), {
             source,
-            message: new G({
+            message: {
+              enable_bp: false,
+              enable_shuffle: false,
               player: 0,
               enable_ep: true,
               idle_cmds: [
-                new G.IdleCmd({
+                {
                   idle_type:
                     command === "sp_summon"
                       ? G.IdleCmd.IdleType.SPSUMMON
                       : G.IdleCmd.IdleType.ACTIVATE,
-                  idle_datas: [new G.IdleCmd.IdleData(data)],
-                }),
+                  idle_datas: [data],
+                },
               ],
-            }),
+            },
           });
         } else {
           const G = ygopro.StocGameMessage.MsgSelectBattleCmd;
           openActiveActions(getUIContainer(), {
             source,
-            message: new G({
+            message: {
+              enable_m2: false,
               player: 0,
               enable_ep: true,
               battle_cmds: [
-                new G.BattleCmd({
+                {
                   battle_type: G.BattleCmd.BattleType.ACTIVATE,
-                  battle_datas: [new G.BattleCmd.BattleData(data)],
-                }),
+                  battle_datas: [data],
+                },
               ],
-            }),
+            },
           });
         }
       },
@@ -623,7 +634,10 @@ for (const [zone, source, command] of [
     await pile.click();
     const menu = page.getByTestId(`duel-action-${command}`).last();
     await expect(menu).toBeVisible();
-    await expect(menu.locator("xpath=ancestor::ul[1]")).toHaveCSS("background-color", "rgb(246, 248, 242)");
+    await expect(menu.locator("xpath=ancestor::ul[1]")).toHaveCSS(
+      "background-color",
+      "rgb(246, 248, 242)",
+    );
     await menu.click();
     const modal = page.locator(
       '[data-testid="duel-select-cards-modal"]:visible',
@@ -1303,9 +1317,11 @@ async function openActivePrompt(
       ]);
       window.__activePrompt = async () => {
         if (source === "idle") {
-          const { default: parse } = await import(
-            "/src/api/ocgcore/ocgAdapter/stoc/stocGameMsg/selectIdleCmd.ts"
+          const { decodeGame } = await import(
+            "/src/api/ocgcore/ocgAdapter/decodeGame.ts"
           );
+          const parse = (bytes: Uint8Array) =>
+            decodeGame(Uint8Array.of(11, ...bytes)).select_idle_cmd;
           const { default: handle } = await import(
             "/src/service/duel/selectIdleCmd.ts"
           );
@@ -1327,9 +1343,11 @@ async function openActivePrompt(
               ];
           await handle(getUIContainer(), parse(new Uint8Array(bytes)));
         } else {
-          const { default: parse } = await import(
-            "/src/api/ocgcore/ocgAdapter/stoc/stocGameMsg/selectBattleCmd.ts"
+          const { decodeGame } = await import(
+            "/src/api/ocgcore/ocgAdapter/decodeGame.ts"
           );
+          const parse = (bytes: Uint8Array) =>
+            decodeGame(Uint8Array.of(10, ...bytes)).select_battle_cmd;
           const { default: handle } = await import(
             "/src/service/duel/selectBattleCmd.ts"
           );

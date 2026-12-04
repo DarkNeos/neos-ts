@@ -62,6 +62,16 @@ export const SortCardModal = () => {
       footer={
         <>
           <Button
+            onClick={() => {
+              if (localStore.isOpen) {
+                sendSortCardResponse(container.conn, [255]);
+                rs();
+              }
+            }}
+          >
+            保持原顺序
+          </Button>
+          <Button
             data-testid="duel-sort-card-reset"
             disabled={selecteds.length === 0}
             onClick={() => setSelecteds([])}

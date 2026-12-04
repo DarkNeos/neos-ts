@@ -102,8 +102,10 @@ const BgExtraRow: React.FC<{
           }
           className={styles.extra}
           onClick={() => {
-            onBlockClick(container, meSnap[i].interactivity);
-            onBlockClick(container, opSnap[1 - i].interactivity);
+            onBlockClick(
+              container,
+              meSnap[i].interactivity ?? opSnap[1 - i].interactivity,
+            );
           }}
           disabled={meSnap[i].disabled || opSnap[1 - i].disabled}
           highlight={!!meSnap[i].interactivity || !!opSnap[1 - i].interactivity}
@@ -232,12 +234,29 @@ export const Bg: React.FC = () => {
   const linked = linkedZoneKeys(
     inner.find((card) => card.uuid === inspected) as CardType | undefined,
   );
-  const snap = useSnapshot(placeStore.inner);
+  const { cancelPlacePlayer, inner: snap } = useSnapshot(placeStore);
   return (
     <HintedZones.Provider value={hinted}>
       <LinkedZones.Provider value={linked}>
         <div className={styles["mat-bg"]}>
           <FieldArtwork />
+          {cancelPlacePlayer !== null && (
+            <button
+              type="button"
+              style={{ position: "absolute", zIndex: 5 }}
+              onClick={() => {
+                sendSelectPlaceResponse(getUIContainer().conn, {
+                  controller: cancelPlacePlayer,
+                  zone: ygopro.CardZone.EMPTY,
+                  sequence: 0,
+                });
+                placeStore.clearAllInteractivity();
+                placeStore.startPlaceSelection(1);
+              }}
+            >
+              取消选区
+            </button>
+          )}
           <BgRow snap={snap[SZONE].op} szone opponent />
           <BgRow snap={snap[MZONE].op} opponent />
           <BgExtraRow

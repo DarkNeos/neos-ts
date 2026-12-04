@@ -17,9 +17,8 @@ export default async (
   });
 
   const attacker = context.cardStore.find(attack.attacker_location);
-  const target = attack.direct_attack
-    ? undefined
-    : context.cardStore.find(attack.target_location);
+  const target =
+    attack.target_location && context.cardStore.find(attack.target_location);
   if (!attacker || (!attack.direct_attack && !target)) return;
   context.matStore.attackDeclaration = {
     attackerUuid: attacker.uuid,

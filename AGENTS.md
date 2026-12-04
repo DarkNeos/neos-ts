@@ -29,7 +29,7 @@ npm run dev
 
 - `fields:init` checks out the pinned field artwork in `neos-filed`. Use `npm run fields:update` when intentionally advancing that submodule.
 - When adding a configuration field, update both `neos.config.json` and `neos.config.prod.json`. The [environment selector](src/config/env.ts) checks that their shapes match.
-- Protocol bindings are checked in at `src/api/ocgcore/idl/ocgcore.ts`. For a schema change, initialize the `neos-protobuf` submodule and regenerate from `idl/ocgcore.proto` using [sync_proto.sh](sync_proto.sh). Review the diff because the script also runs ESLint fixes across `src`.
+- Define room, duel and response messages in `src/api/ocgcore/protocol.ts`. Update their wire conversions in `ocgAdapter` and verify both the live and replay paths.
 
 Choose checks that exercise the changed behavior. The [GitHub Actions workflow](.github/workflows/ci.yml) runs the type check, lint, and production build. Run relevant unit or browser scenarios locally.
 
@@ -47,7 +47,7 @@ Choose checks that exercise the changed behavior. The [GitHub Actions workflow](
 ## Code style
 
 - Use strict TypeScript. Use `interface` for object shapes and `type` for unions. Use the `@/` alias for cross-directory imports within the app. In modules run directly by Node, follow the existing relative imports with explicit `.ts` extensions. See [tsconfig.json](tsconfig.json).
-- Follow the repository's Prettier defaults and ESLint import and export ordering. Use strict equality and prefix intentionally unused parameters with `_`. Generated protocol bindings are excluded from lint. See the [ESLint rules](.eslintrc.json) and [Prettier configuration](.prettierrc.json).
+- Follow the repository's Prettier defaults and ESLint import and export ordering. Use strict equality and prefix intentionally unused parameters with `_`. See the [ESLint rules](.eslintrc.json) and [Prettier configuration](.prettierrc.json).
 - In React components, read reactive state with `useSnapshot` and apply changes through the store's methods or writable proxy. Keep wire-format conversion in the protocol adapter so components can work with typed game data.
 - Keep formatting changes scoped to the files being edited. `npm run lint` checks `src`, while `npm run fmt` type-checks and applies ESLint fixes across `src`.
 
@@ -58,4 +58,4 @@ Open pull requests against `main` in [DarkNeos/neos-ts](https://github.com/DarkN
 - **Title.** Name the observable change. Recent commit subjects use prefixes such as `fix:`, `feat:`, and `docs:`. For example, `fix: ignore clicks from a closed duel prompt`.
 - **Description.** Explain what triggers the problem, what happens after the change, and how a reviewer can verify it. Link the issue when available. For shared duel handlers, identify the affected live and replay paths.
 - **Evidence.** List the checks you ran and their results. If a relevant live scenario could not run, state why. For a visible UI change, include a screenshot or short recording when it helps the reviewer verify the behavior.
-- **Diff review.** Explain intentional changes to replay expectations, generated bindings, or submodule revisions. Keep unrelated formatting and generated files out of the request.
+- **Diff review.** Explain intentional changes to replay expectations, protocol fields or submodule revisions. Keep unrelated formatting and generated files out of the request.

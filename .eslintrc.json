@@ -31,8 +31,5 @@
       "node": true,
       "typescript": true
     }
-  },
-  "ignorePatterns": [
-    "src/api/ocgcore/idl/ocgcore.ts"
-  ]
+  }
 }

@@ -1,4 +1,4 @@
-import { ygopro } from "@/api/ocgcore/idl/ocgcore";
+import { ygopro } from "@/api/ocgcore/protocol";
 import PhaseType = ygopro.StocGameMessage.MsgNewPhase.PhaseType;
 import type { CardMeta } from "@/api/cards";
 //! 一些Neos中基础的数据结构
@@ -310,8 +310,12 @@ const OPCODE_ISTYPE = 0x40000102;
 const OPCODE_ISRACE = 0x40000103;
 const OPCODE_ISATTRIBUTE = 0x40000104;
 
-const CARD_MARINE_DOLPHIN = 78734254;
-const CARD_TWINKLE_MOSS = 13857930;
+// Fluorohydride card_data.h second_code and DataManager::extra_setcode.
+const doubleNames = new Set([78734254, 13857930, 1784686, 11082056, 46232525]);
+const extraSetcodes = new Set([8512558, 55088578]);
+function ruleName(code: number, alias: number) {
+  return alias && (code === 5405695 || Math.abs(code - alias) >= 20);
+}
 
 /*
  * 判断一张卡是否能被宣言
@@ -326,7 +330,7 @@ export function isDeclarable(card: CardMeta, opcodes: number[]): boolean {
         if (stack.length >= 2) {
           const rhs = stack.pop()!;
           const lhs = stack.pop()!;
-          stack.push(lhs + rhs);
+          stack.push((lhs + rhs) | 0);
         }
         break;
       }
@@ -334,7 +338,7 @@ export function isDeclarable(card: CardMeta, opcodes: number[]): boolean {
         if (stack.length >= 2) {
           const rhs = stack.pop()!;
           const lhs = stack.pop()!;
-          stack.push(lhs - rhs);
+          stack.push((lhs - rhs) | 0);
         }
         break;
       }
@@ -342,7 +346,7 @@ export function isDeclarable(card: CardMeta, opcodes: number[]): boolean {
         if (stack.length >= 2) {
           const rhs = stack.pop()!;
           const lhs = stack.pop()!;
-          stack.push(lhs * rhs);
+          stack.push(Math.imul(lhs, rhs));
         }
         break;
       }
@@ -350,7 +354,7 @@ export function isDeclarable(card: CardMeta, opcodes: number[]): boolean {
         if (stack.length >= 2) {
           const rhs = stack.pop()!;
           const lhs = stack.pop()!;
-          stack.push(lhs / rhs);
+          stack.push(rhs ? (lhs / rhs) | 0 : 0);
         }
         break;
       }
@@ -377,7 +381,7 @@ export function isDeclarable(card: CardMeta, opcodes: number[]): boolean {
       case OPCODE_NEG: {
         if (stack.length >= 1) {
           const rhs = stack.pop()!;
-          stack.push(-rhs);
+          stack.push(-rhs | 0);
         }
         break;
       }
@@ -398,33 +402,41 @@ export function isDeclarable(card: CardMeta, opcodes: number[]): boolean {
       case OPCODE_ISSETCARD: {
         if (stack.length >= 1) {
           const setCode = stack.pop()!;
-          stack.push(Number(ifSetCard(setCode, card.data.setcode ?? 0)));
+          stack.push(
+            Number(
+              (extraSetcodes.has(card.id) && setCode === 0x13a) ||
+                ifSetCard(
+                  setCode,
+                  card.data.setcodeExact ?? card.data.setcode ?? 0,
+                ),
+            ),
+          );
         }
         break;
       }
       case OPCODE_ISTYPE: {
         if (stack.length >= 1) {
           const type_ = stack.pop()!;
-          stack.push(Number((type_ & (card.data.type ?? 0)) > 0));
+          stack.push(type_ & (card.data.type ?? 0));
         }
         break;
       }
       case OPCODE_ISRACE: {
         if (stack.length >= 1) {
           const race_ = stack.pop()!;
-          stack.push(Number((race_ & (card.data.race ?? 0)) > 0));
+          stack.push(race_ & (card.data.race ?? 0));
         }
         break;
       }
       case OPCODE_ISATTRIBUTE: {
         if (stack.length >= 1) {
           const attribute_ = stack.pop()!;
-          stack.push(Number((attribute_ & (card.data.attribute ?? 0)) > 0));
+          stack.push(attribute_ & (card.data.attribute ?? 0));
         }
         break;
       }
       default: {
-        stack.push(opcode);
+        stack.push(opcode | 0);
         break;
       }
     }
@@ -432,28 +444,30 @@ export function isDeclarable(card: CardMeta, opcodes: number[]): boolean {
 
   if (stack.length !== 1 || stack.pop() === 0) return false;
 
+  const alias = card.data.alias ?? 0;
   return (
-    card.id === CARD_MARINE_DOLPHIN ||
-    card.id === CARD_TWINKLE_MOSS ||
-    (!(card.data.alias !== 0) &&
-      (card.data.type ?? 0 & (TYPE_MONSTER + TYPE_TOKEN)) !==
-        TYPE_MONSTER + TYPE_TOKEN)
+    doubleNames.has(card.id) ||
+    (!((card.data.type ?? 0) & TYPE_TOKEN) &&
+      !ruleName(card.id, alias) &&
+      !ruleName(alias, card.data.artworkBaseAlias ?? 0))
   );
 }
 
-function ifSetCard(setCodeToAnalyse: number, setCodeFromCard: number): boolean {
-  let res = false;
-  const settype = setCodeToAnalyse & 0xfff;
-  const setsubtype = setCodeToAnalyse & 0xf000;
-  let sc = setCodeFromCard;
-
-  while (sc !== 0) {
-    if ((sc & 0xfff) === settype && (sc & 0xf000 & setsubtype) === setsubtype)
-      res = true;
-    sc = sc >> 16;
+function ifSetCard(
+  setCodeToAnalyse: number,
+  setCodeFromCard: number | string,
+): boolean {
+  const packed = BigInt.asUintN(64, BigInt(setCodeFromCard));
+  for (let shift = 0n; shift < 64n; shift += 16n) {
+    const entry = Number((packed >> shift) & 0xffffn);
+    if (
+      entry &&
+      (entry & 0xfff) === (setCodeToAnalyse & 0xfff) &&
+      (entry & setCodeToAnalyse & 0xf000) === (setCodeToAnalyse & 0xf000)
+    )
+      return true;
   }
-
-  return res;
+  return false;
 }
 
 export const STATUS_DISABLED = 0x0001;
