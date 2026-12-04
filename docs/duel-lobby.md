@@ -30,6 +30,8 @@ The library and search browser use separate off-white panels around a dark card 
 
 Card and MDPro searches are two persistent source buttons. Source-specific controls appear below the search field. Online results show a case thumbnail, full deck name and contributor in a responsive list. Case artwork falls back to a bundled case, and keyboard activation uses the same preview and unsaved-draft checks as a click. Verify switching sources, pagination, keyboard preview, missing case artwork, the save flow and all three drop targets.
 
+Clicking a card search result sets the editor's selected card and opens its detail panel. The result handles the primary click after the shared card's drag check. Middle and right mouse buttons keep their deck-add shortcuts. To verify, move the pointer into the first result from the left with the panel closed, then click it. The panel should open with that card's name and effect. Hover over a second result and check that the first card stays visible until the second result is clicked.
+
 ### Settings and overlapping panels
 
 The system settings dialog shares a dark title strip and four selectable sections across all entry points. Desktop uses a vertical section menu and phones use horizontal tabs. Each audio channel has a labeled toggle and an independently adjustable level with its current percentage. Disabling animation also disables its speed control. Language choices show their native names and current selection. The editor creates its own stacking context so the expanded navigation stays above card details. Side decking keeps the persistent detail panel next to the field.
