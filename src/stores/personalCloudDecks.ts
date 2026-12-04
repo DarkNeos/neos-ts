@@ -92,6 +92,7 @@ export class PersonalCloudDecks {
   private ready?: Promise<void>;
   private reading?: Promise<void>;
   private details = new Map<string, Promise<IDeck>>();
+  private detailReads = new WeakMap<CloudDeckRecord, object>();
   private deletions = new Map<string, Promise<void>>();
   private saving = new Set<string>();
   private deleted = new Set<string>();
@@ -295,6 +296,20 @@ export class PersonalCloudDecks {
     const record = this.state.decks.find((deck) => deck.deckId === deckId);
     if (!owner || !record)
       return Promise.reject(new Error("卡组已不可用，请刷新列表"));
+    const session = this.session;
+    const revision = this.revision;
+    const pending = this.details.get(deckId);
+    if (pending) {
+      // 普通读取可以等待同一次详情。写前确认则排在它后面，重新从服务器取得独立响应。
+      if (!confirm) return pending;
+      return pending
+        .catch(() => undefined)
+        .then(() => {
+          if (session !== this.session || revision !== this.revision)
+            throw new Error("卡组列表已更新，请重新选择");
+          return this.readDetail(deckId, confirm);
+        });
+    }
     if (confirm) {
       // 整副写回前再取独立详情。列表即便含有所有卡，也可能落后于改名、分组或外观修改。
       record.verifyAgainst ??= writeFields(record);
@@ -302,10 +317,9 @@ export class PersonalCloudDecks {
     }
     if (record.content && !record.needsRefresh)
       return Promise.resolve(record.content);
-    const pending = this.details.get(deckId);
-    if (pending && !confirm) return pending;
-    const session = this.session;
-    const revision = this.revision;
+    const expected = record.verifyAgainst && { ...record.verifyAgainst };
+    const token = {};
+    this.detailReads.set(record, token);
     const operation = (async () => {
       const response = await this.dependencies.detail(owner, deckId);
       if (session !== this.session)
@@ -350,22 +364,20 @@ export class PersonalCloudDecks {
       if (
         (!newer &&
           (detail.deckName !== current.deckName ||
-            (current.verifyAgainst &&
-              differs(current.verifyAgainst, detail)))) ||
+            (expected && differs(expected, detail)))) ||
         (knownDate !== undefined && detail.deckUpdateDate === undefined) ||
         (confirm &&
           writeKeys.some(
             (key) => current[key] !== undefined && detail[key] === undefined,
           )) ||
-        (current.verifyAgainst &&
+        (expected &&
           writeKeys.some(
-            (key) =>
-              current.verifyAgainst?.[key] !== undefined &&
-              detail[key] === undefined,
+            (key) => expected[key] !== undefined && detail[key] === undefined,
           ))
       ) {
         // 名称也可能是唯一冲突。下一份同版本的完整列表仍须与详情核对。
         current.verifyAgainst ??= writeFields(current);
+        current.needsRefresh = true;
         // 允许展示同名的候选内容。保留核对原文，下一次摘要或重试仍不能把它当作已确认版本。
         if (!current.content || detail.deckName === current.deckName) {
           // 手动保存沿用所展示详情的分组与外观。列表的名称、版本及核对原文仍保持不变。
@@ -389,6 +401,7 @@ export class PersonalCloudDecks {
       const isCurrent = () =>
         session === this.session &&
         revision === this.revision &&
+        this.detailReads.get(current) === token &&
         this.state.decks.find((deck) => deck.deckId === deckId) === current &&
         current.content === baseline &&
         this.hasConfirmedContent(current);
@@ -420,7 +433,7 @@ export class PersonalCloudDecks {
       .finally(() => {
         if (this.details.get(deckId) === operation) this.details.delete(deckId);
       });
-    if (!confirm) this.details.set(deckId, operation);
+    this.details.set(deckId, operation);
     return operation;
   }
 
@@ -447,6 +460,8 @@ export class PersonalCloudDecks {
     try {
       const response = await this.dependencies.save(owner, {
         ...record,
+        // 自动换号保留详情中缺席的可选字段，避免发送清空分组的指令。
+        deckType: original ? original.deckType : record.deckType ?? "",
         deckName: deck.deckName,
         deckYdk,
         deckUpdateDate: timestamp,

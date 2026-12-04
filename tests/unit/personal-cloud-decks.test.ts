@@ -390,6 +390,58 @@ test("an old cached group cannot supply a field omitted by both current response
   await assert.rejects(cloud.confirmForWrite("one"), /无法确认/);
 });
 
+test("ordinary and automatic detail reads share or queue in either arrival order", async () => {
+  const { cloud, dependencies } = setup();
+  const full = { ...record(), deckUpdateDate: 200 };
+  dependencies.list = async () => ({ code: 0, message: "", data: [full] });
+  await cloud.setAccount(account);
+  let reads = 0;
+  let next = deferred<MdproResp<MdproDeck>>();
+  dependencies.detail = () => {
+    reads++;
+    return next.promise;
+  };
+  const first = cloud.confirmForWrite("one");
+  const viewer = cloud.resolve("one");
+  assert.equal(reads, 1);
+  next.resolve({ code: 0, message: "", data: full });
+  const approved = await first;
+  assert.ok(approved);
+  await viewer;
+
+  next = deferred<MdproResp<MdproDeck>>();
+  const recheck = cloud.confirmForWrite("one");
+  await assert.rejects(approved.saveUpgrade(approved.deck), /已变化/);
+  next.resolve({ code: 0, message: "", data: full });
+  await recheck;
+
+  dependencies.list = async () => ({
+    code: 0,
+    message: "",
+    data: [{ ...full, deckYdk: undefined }],
+  });
+  await cloud.refresh();
+  next = deferred<MdproResp<MdproDeck>>();
+  const ordinary = cloud.resolve("one");
+  const queued = cloud.confirmForWrite("one");
+  assert.equal(reads, 3);
+  next.resolve({ code: 0, message: "", data: full });
+  next = deferred<MdproResp<MdproDeck>>();
+  await ordinary;
+  next.resolve({
+    code: 0,
+    message: "",
+    data: {
+      ...full,
+      deckType: "different",
+      deckYdk: ydk.replace("100", "101"),
+    },
+  });
+  await assert.rejects(queued, /无法确认/);
+  assert.equal(reads, 4);
+  assert.equal(cloud.hasConfirmedContent(cloud.state.decks[0]), false);
+});
+
 test("detail loads coalesce and save preserves remote metadata and raw YDK", async () => {
   const { cloud, dependencies } = setup();
   dependencies.list = async () => ({

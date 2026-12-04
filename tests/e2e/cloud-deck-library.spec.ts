@@ -419,6 +419,8 @@ test("automatic card replacement takes the name and cards from the same cloud de
     deckUpdateDate: 200,
   };
   delete (summary as Partial<typeof summary>).deckYdk;
+  delete (summary as Partial<typeof summary>).deckType;
+  delete (detail as Partial<typeof detail>).deckType;
   state.decks.push(summary);
   await page.route("**/deck/summary", (route) =>
     route.fulfill({ json: { code: 0, data: detail } }),
@@ -432,6 +434,7 @@ test("automatic card replacement takes the name and cards from the same cloud de
     deckName: detail.deckName,
     deckYdk: detail.deckYdk.replace(String(legacyTrap), String(releasedTrap)),
   });
+  expect(state.writes[0].body.deck).not.toHaveProperty("deckType");
   await expect(nameInput(page)).toHaveValue(detail.deckName);
 });
 
