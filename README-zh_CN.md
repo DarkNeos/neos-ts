@@ -43,10 +43,11 @@ NEOS现在开启公测啦，详情请移步[萌卡社区帖子](https://ygobbs.c
 ## 📦快速开始
 请移步[玩家向导](https://doc.neos.moe/docs/category/%E7%8E%A9%E5%AE%B6%E6%8C%87%E5%8D%97)
 
-## 截图
-<p align="center">
-  <img alt="" src="./screenshots/duel.png" width="512">
-</p>
+https://github.com/user-attachments/assets/4b6c6036-b7ed-4155-a542-abd5c773e4e7
+
+![双方场区全景，上方后场正中有一张盖放的卡](./screenshots/duel-set.webp)
+
+![「青眼白龙」出现在召唤光环中，左侧显示卡名、卡图和攻守数值](./screenshots/duel-summon.webp)
 
 ## 文档
 请移步[Neos文档](https://doc.neos.moe)。

@@ -43,10 +43,11 @@ NEOS has launched its public beta! For more details, please visit the [post](htt
 ## 📦Quick Start
 See the [player guide](https://doc.neos.moe/docs/category/%E7%8E%A9%E5%AE%B6%E6%8C%87%E5%8D%97) for details.
 
-## Screenshot
-<p align="center">
-  <img alt="" src="./screenshots/duel.png" width="512">
-</p>
+https://github.com/user-attachments/assets/4b6c6036-b7ed-4155-a542-abd5c773e4e7
+
+![Both players’ fields with one face-down card in the center of the upper back row](./screenshots/duel-set.webp)
+
+![Blue-Eyes White Dragon appearing inside the summon ring beside its open card details](./screenshots/duel-summon.webp)
 
 ## Document
 See the [Document for Neos](https://doc.neos.moe).
