@@ -13,7 +13,7 @@
 
 ## 协议适配
 
-UI 和服务层继续使用原有 protobuf 业务对象，由 `ocgAdapter` 转换库对象。
+`ocgAdapter` 将网络包转换为 `src/api/ocgcore/protocol.ts` 的 TypeScript 消息，供 UI、实时对局与回放使用。
 选择操作的响应值保留现有语义，CTOS 外层由库编码。网络分包不变。
 
 历史 MSG_START 缺少 duelRule 时补齐后解析；MSG_SHUFFLE_SET_CARD 的服务器

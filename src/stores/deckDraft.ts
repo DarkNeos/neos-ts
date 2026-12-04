@@ -18,6 +18,11 @@ interface DraftDependencies<T> {
   };
   current(): { accountId?: number; entry?: DraftSource; deleted: boolean };
   upgrade(deck: IDeck): Promise<IDeck>;
+  confirmCloud(
+    id: string,
+  ): Promise<
+    (DraftSource & { saveUpgrade(deck: IDeck): Promise<void> }) | undefined
+  >;
   select(id: string): Promise<IDeck | undefined>;
   preview(id: string): Promise<DraftSource>;
   save(source: DraftSource, deck: IDeck): Promise<DraftSource>;
@@ -139,10 +144,23 @@ export class DeckDraft<T> {
     before: string,
   ): Promise<boolean> {
     const entry = this.dependencies.current().entry;
-    const source = entry?.id === id ? entry : undefined;
+    let source = entry?.id === id ? entry : undefined;
+    let saveUpgrade: ((deck: IDeck) => Promise<void>) | undefined;
     // 只自动回写自己的卡组，云端的缓存必须先与服务器核对。
-    const upgraded =
+    let upgraded =
       source && !source.cached ? await this.dependencies.upgrade(deck) : deck;
+    if (upgraded !== deck && id.startsWith("cloud:")) {
+      // 查号成功只说明可能要换号。写回整副云卡组前，必须用服务器最新的名称和卡序重新换号。
+      const confirmed = await this.dependencies.confirmCloud(id);
+      if (confirmed) {
+        source = confirmed;
+        saveUpgrade = confirmed.saveUpgrade;
+        deck = confirmed.deck;
+        upgraded = await this.dependencies.upgrade(deck);
+      } else {
+        upgraded = deck;
+      }
+    }
     const prepared = await this.dependencies.editor.prepare(upgraded);
     if (
       generation !== this.generation ||
@@ -181,7 +199,7 @@ export class DeckDraft<T> {
     if (upgraded !== deck) {
       this.dependencies.editor.edited = true;
       // 保存失败也保留可编辑的新卡号和原基准，沿用手动保存的重试入口。
-      await this.save().catch(() => undefined);
+      await this.persist(false, saveUpgrade).catch(() => undefined);
     }
     return true;
   }
@@ -198,7 +216,10 @@ export class DeckDraft<T> {
     return this.persist(true);
   }
 
-  private async persist(localCopy: boolean): Promise<DraftSource | undefined> {
+  private async persist(
+    localCopy: boolean,
+    saveUpgrade?: (value: IDeck) => Promise<void>,
+  ): Promise<DraftSource | undefined> {
     if (this.state.saving || this.state.loading) return;
     const deck = copy(this.dependencies.editor.read());
     if (!deck.deckName.trim()) throw new Error("请填写卡组名称");
@@ -207,7 +228,9 @@ export class DeckDraft<T> {
     this.state.saving = true;
     this.state.error = "";
     try {
-      const saved = await (localCopy
+      const saved = await (saveUpgrade
+        ? saveUpgrade(deck).then(() => ({ id: source.id, deck }))
+        : localCopy
         ? this.dependencies.copy(deck)
         : this.dependencies.save(source, deck));
       if (generation !== this.generation) return;

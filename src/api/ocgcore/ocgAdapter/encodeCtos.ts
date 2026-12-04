@@ -1,60 +1,91 @@
 import YGOProDeck from "ygopro-deck-encode";
 import * as wire from "ygopro-msg-encode";
 
-import { ygopro } from "../idl/ocgcore";
-import GameMsgResponse from "./ctos/ctosGameMsgResponse/mod";
+import { ygopro } from "../protocol";
+import encodeResponse from "./ctos/ctosGameMsgResponse/mod";
 
 /** 业务对象只在此转换，网络长度、字符串和协议包体交给编码库。 */
-export function encodeCtos(pb: ygopro.YgoCtosMsg): Uint8Array<ArrayBuffer> {
+export function encodeCtos(
+  command: ygopro.YgoCtosMsg,
+): Uint8Array<ArrayBuffer> {
   let message: wire.YGOProCtosBase;
-  switch (pb.msg) {
+  switch (command.msg) {
+    case "ctos_create_game":
+      message = new wire.YGOProCtosCreateGame().fromPartial({
+        info: {
+          ...command.info,
+          no_check_deck: Number(command.info.no_check_deck),
+          no_shuffle_deck: Number(command.info.no_shuffle_deck),
+        },
+        name: command.name.slice(0, 19),
+        pass: command.pass.slice(0, 19),
+      });
+      break;
+    case "ctos_leave_game":
+      message = new wire.YGOProCtosLeaveGame();
+      break;
+    case "ctos_request_field":
+      message = new wire.YGOProCtosRequestField();
+      break;
+    case "ctos_hs_kick":
+      message = new wire.YGOProCtosKick().fromPartial({ pos: command.pos });
+      break;
+    case "ctos_external_address":
+      message = new wire.YGOProCtosExternalAddress().fromPartial({
+        real_ip: command.ip,
+        hostname: command.hostname.slice(0, 255),
+      });
+      break;
     case "ctos_player_info":
       message = new wire.YGOProCtosPlayerInfo().fromPartial({
-        name: pb.ctos_player_info.name,
+        name: command.ctos_player_info.name.slice(0, 19),
       });
       break;
     case "ctos_join_game":
       message = new wire.YGOProCtosJoinGame().fromPartial({
-        version: pb.ctos_join_game.version,
-        gameid: pb.ctos_join_game.gameid,
-        pass: pb.ctos_join_game.passwd,
+        version: command.ctos_join_game.version,
+        gameid: command.ctos_join_game.gameid,
+        pass: command.ctos_join_game.passwd.slice(0, 19),
       });
       break;
     case "ctos_update_deck":
       message = new wire.YGOProCtosUpdateDeck().fromPartial({
         deck: new YGOProDeck({
-          main: pb.ctos_update_deck.main,
-          extra: pb.ctos_update_deck.extra,
-          side: pb.ctos_update_deck.side,
+          main: command.ctos_update_deck.main,
+          extra: command.ctos_update_deck.extra,
+          side: command.ctos_update_deck.side,
         }),
       });
       break;
     case "ctos_response":
       // 选择值沿用现有 UI 语义，外层 CTOS 编码统一交给库。
       message = new wire.YGOProCtosResponse().fromPartial({
-        response: new GameMsgResponse(pb).exData,
+        response: encodeResponse(command.ctos_response),
       });
       break;
     case "ctos_chat":
       message = new wire.YGOProCtosChat().fromPartial({
-        msg: pb.ctos_chat.message,
+        msg: command.ctos_chat.message.split("\0", 1)[0].slice(0, 255),
       });
       break;
     case "ctos_hand_result":
       message = new wire.YGOProCtosHandResult().fromPartial({
         // 服务器使用 1=剪刀、2=石头、3=布，不能直接传内部 HandType 枚举。
-        res: (pb.ctos_hand_result.hand === ygopro.HandType.SCISSORS
+        res: (command.ctos_hand_result.hand === ygopro.HandType.SCISSORS
           ? 1
-          : pb.ctos_hand_result.hand === ygopro.HandType.ROCK
+          : command.ctos_hand_result.hand === ygopro.HandType.ROCK
           ? 2
-          : pb.ctos_hand_result.hand === ygopro.HandType.PAPER
+          : command.ctos_hand_result.hand === ygopro.HandType.PAPER
           ? 3
           : 0) as wire.HandResult,
       });
       break;
     case "ctos_tp_result":
       message = new wire.YGOProCtosTpResult().fromPartial({
-        res: pb.ctos_tp_result.tp === ygopro.CtosTpResult.TpType.FIRST ? 1 : 0,
+        res:
+          command.ctos_tp_result.tp === ygopro.CtosTpResult.TpType.FIRST
+            ? 1
+            : 0,
       });
       break;
     case "ctos_hs_ready":
@@ -79,8 +110,9 @@ export function encodeCtos(pb: ygopro.YgoCtosMsg): Uint8Array<ArrayBuffer> {
       message = new wire.YGOProCtosTimeConfirm();
       break;
     default:
-      throw new Error(`无法编码 CTOS 消息：${pb.msg}`);
+      throw new Error("无法编码 CTOS 消息");
   }
-  // 编码库的声明允许共享缓冲区；复制有效字节，确保浏览器 WebSocket 可以发送。
-  return new Uint8Array(message.toFullPayload());
+  const frame = message.toFullPayload();
+  if (frame.length - 2 > 0xffff) throw new RangeError("CTOS 消息超过最大帧长");
+  return new Uint8Array(frame);
 }

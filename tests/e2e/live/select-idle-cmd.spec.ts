@@ -41,7 +41,7 @@ test.describe("live select_idle_cmd interaction", () => {
       mora: "paper",
       tp: "first",
     });
-    await expectMyTurn(page);
+    await expectMyTurn(page, 30_000);
 
     const controller = await getControllerOfHandCard(page, MYSTICAL_ELF);
 

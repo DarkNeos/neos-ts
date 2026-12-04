@@ -56,6 +56,7 @@ test("search images load near the viewport without changing card geometry or mou
           .match(/\/(\d+)\.webp$/)![1],
       ),
     );
+    if (route.request().url().endsWith("/1000002.webp")) return route.abort();
     await route.fulfill({ contentType: "image/svg+xml", body: image });
   });
   await page.goto("/build");
@@ -66,6 +67,17 @@ test("search images load near the viewport without changing card geometry or mou
   await expect
     .poll(() => first.evaluate((node: HTMLImageElement) => node.naturalWidth))
     .toBe(400);
+  const fallback = page
+    .getByTestId("deck-card")
+    .filter({ hasText: "测试卡1000002" })
+    .first();
+  await expect(fallback.getByText("测试卡1000002")).toHaveCSS(
+    "color",
+    "rgb(246, 248, 242)",
+  );
+  await expect(page.getByTestId("site-entrance")).toBeHidden();
+  await expect(fallback).toBeInViewport({ ratio: 1 });
+  await page.screenshot({ path: info.outputPath("card-fallback.png") });
   expect(requested.has(lastCode)).toBe(false);
   const before = requested.size;
   await first.evaluate((node) => {

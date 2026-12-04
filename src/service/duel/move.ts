@@ -251,7 +251,18 @@ export default async (container: Container, move: MsgMove) => {
     to.zone === MZONE && from.zone !== MZONE && attachedMaterials.length > 0;
   const targetMove = fromEmpty
     ? Promise.resolve()
-    : callCardMove(target.uuid, { fromZone: from.zone, overlayAnimation });
+    : callCardMove(target.uuid, {
+        fromZone: from.zone,
+        overlayAnimation,
+        destruction:
+          (reason & REASON_DESTROY) !== 0 &&
+          !from.is_overlay &&
+          !to.is_overlay &&
+          [MZONE, SZONE, HAND].includes(from.zone) &&
+          ![MZONE, SZONE, HAND].includes(to.zone)
+            ? { position: from.position }
+            : undefined,
+      });
   const moveMaterials = () =>
     Promise.all(
       attachedMaterials.map((material) =>

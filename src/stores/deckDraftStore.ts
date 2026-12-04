@@ -54,6 +54,25 @@ export const deckDraftStore: DeckDraft<EditingDeck> = new DeckDraft({
     };
   },
   upgrade: upgradeReleasedCards,
+  confirmCloud: async (id) => {
+    if (deckLibraryStore.selectedEntry?.id !== id) return;
+    try {
+      await personalCloudDeckStore.refresh();
+      if (deckLibraryStore.selectedEntry?.id !== id) return;
+      const record = deckLibraryStore.cloudDecks.find(
+        (deck) => cloudDeckId(deckLibraryStore.accountId!, deck.deckId) === id,
+      );
+      if (!record) return;
+      const confirmed = await personalCloudDeckStore.confirmForWrite(
+        record.deckId,
+      );
+      if (confirmed && deckLibraryStore.selectedEntry?.id === id)
+        return { id, cached: false, ...confirmed };
+    } catch {
+      // 离线或读取期间状态已变时，不能用展示缓存取得自动保存权限。
+      return;
+    }
+  },
   select: (id) => deckLibraryStore.select(id),
   preview: async (id) => {
     const record = deckLibraryStore.cloudDecks.find(

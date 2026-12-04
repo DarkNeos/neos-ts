@@ -2,12 +2,11 @@
  * Adapter模块的抽象层。
  *
  * */
-import { ygopro } from "../idl/ocgcore";
 
 const littleEndian: boolean = true;
 const PACKET_MIN_LEN = 3;
 
-// Ref: https://www.icode9.com/content-1-1341344.html
+// gframe/network.h: 16-bit frame length includes one opcode byte.
 export class YgoProPacket {
   packetLen: number; // 数据包长度
   proto: number; // ygopro协议标识
@@ -25,6 +24,8 @@ export class YgoProPacket {
    *
    * */
   serialize(): Uint8Array {
+    if (this.packetLen !== this.exData.length + 1 || this.packetLen > 0xffff)
+      throw new RangeError("协议帧长度超出范围");
     const array = new Uint8Array(this.packetLen + 2);
     const dataView = new DataView(array.buffer);
 
@@ -62,14 +63,4 @@ export class YgoProPacket {
 
     return packets;
   }
-}
-
-export interface StocAdapter {
-  upcast(): ygopro.YgoStocMsg;
-}
-
-export interface CtosAdapter {
-  readonly protobuf: ygopro.YgoCtosMsg;
-
-  downcast(): YgoProPacket;
 }

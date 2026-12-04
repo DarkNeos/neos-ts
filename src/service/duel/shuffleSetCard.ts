@@ -1,67 +1,47 @@
 import { ygopro } from "@/api";
-import { callCardMove } from "@/ui/Duel/PlayMat/Card";
-import MsgShuffleSetCard = ygopro.StocGameMessage.MsgShuffleSetCard;
-import { Container } from "@/container";
+import type { Container } from "@/container";
 import { AudioActionType, playEffect } from "@/infra/audio";
+import { callCardMove } from "@/ui/Duel/PlayMat/Card";
 
-// 后端传过来的`from_locations`的列表是切洗前场上卡的location，它们在列表里面按照切洗后的顺序排列
 export default async (
-  container: Container,
-  shuffleSetCard: MsgShuffleSetCard,
+  { context }: Container,
+  {
+    from_locations,
+    overlay_locations,
+  }: ygopro.StocGameMessage.MsgShuffleSetCard,
 ) => {
   playEffect(AudioActionType.SOUND_SHUFFLE);
-  const context = container.context;
-  const from_locations = shuffleSetCard.from_locations;
-  const overlay_locations = shuffleSetCard.overlay_locations;
-  if (from_locations.length === 0) {
-    console.error("<ShuffleSetCard>from_locations is empty");
-    return;
+  const store = context.cardStore;
+  // Snapshot identities and attachments before the first slot changes.
+  const groups = from_locations.map(({ zone, controller, sequence }) => ({
+    host: store.at(zone, controller, sequence),
+    materials: store.findOverlay(zone, controller, sequence),
+  }));
+  for (const { host } of groups) {
+    if (!host) continue;
+    context.matStore.clearChainBindings([host.uuid]);
+    store.resetFieldState(host);
+    host.descriptionHints = {};
+    host.code = 0;
+    host.meta = { id: 0, data: {}, text: {} };
+    host.originalData = undefined;
   }
-  if (from_locations.length !== overlay_locations.length) {
-    console.error(
-      "<ShuffleSetCard>length of from_locations and overlay_locations not matched",
-    );
+  // The core publishes a destination only for a host with materials.
+  // The host client swaps each known card with the current occupant of its destination.
+  for (const [i, { host }] of groups.entries()) {
+    const dest = overlay_locations[i];
+    if (!host || !dest || dest.zone === ygopro.CardZone.EMPTY) continue;
+    const displaced = store.at(dest.zone, dest.controller, dest.sequence);
+    if (!displaced || displaced === host) continue;
+    displaced.location.sequence = host.location.sequence;
+    host.location.sequence = dest.sequence;
   }
-
-  const count = from_locations.length;
-
   await Promise.all(
-    Array.from({ length: count }).map(async (_, i) => {
-      const from = from_locations[i];
-      const target = context.cardStore.at(
-        from.zone,
-        from.controller,
-        from.sequence,
-      );
-      if (target) {
-        // 盖卡洗切后不再对应原位置，解除编号绑定，避免连锁标识暴露卡片身份。
-        context.matStore.clearChainBindings([target.uuid]);
-        context.cardStore.resetFieldState(target);
-        target.descriptionHints = {};
-        // 设置code为0，洗切后的code会由`UpdateData`指定
-        target.code = 0;
-        target.meta = { id: 0, data: {}, text: {} };
-        target.originalData = undefined;
-      } else {
-        console.warn(`<ShuffleSetCard>target from ${from} is null`);
-      }
-
-      // 处理超量
-      const overlay_location = overlay_locations[i];
-      if (overlay_location.zone > 0) {
-        // 如果没有超量素材，后端会全传0
-        for (const overlay of context.cardStore.findOverlay(
-          from.zone,
-          from.controller,
-          from.sequence,
-        )) {
-          // 更新sequence
-          overlay.location.sequence = overlay_location.sequence;
-          // 渲染动画
-          await callCardMove(overlay.uuid);
-          // 这里其实有个疑惑，如果超量素材也跟着洗切的话，洗切的意义好像就没有了，感觉算是个k社没想好的设计？
-        }
-      }
+    groups.flatMap(({ host, materials }) => {
+      if (!host) return [];
+      for (const material of materials)
+        material.location.sequence = host.location.sequence;
+      return [host, ...materials].map((card) => callCardMove(card.uuid));
     }),
   );
 };

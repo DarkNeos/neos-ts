@@ -9,12 +9,24 @@
   height: fit-content;
 }
 
-.mini {
+.modal.mini {
   top: auto !important;
   bottom: 0 !important;
+  margin: 0 auto;
+
   :global(.ant-modal-body),
   :global(.ant-modal-footer) {
     display: none;
+  }
+
+  :global(.ant-modal-header) {
+    margin-bottom: 0;
+  }
+
+  .prompt {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 }
 .movable:global(.ant-modal) :global(.ant-modal-content) {

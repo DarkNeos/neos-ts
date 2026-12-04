@@ -1,5 +1,5 @@
 import { ygopro } from "@/api";
-import type { DuelEvent } from "@/api/ocgcore/ocgAdapter/duelEvent";
+import type { DuelEvent } from "@/api/ocgcore/protocol";
 import type { Container } from "@/container";
 import { AudioActionType, playEffect } from "@/infra/audio";
 import { duelAnimation } from "@/infra/duelAnimation";

@@ -1,5 +1,7 @@
 # YGOPro MSG 协议清单
 
+当前 CTOS、STOC 和 GAME 的逐条核验、固定源码链接与兼容边界见[上游协议审查](../docs/protocol-audit.md)。
+
 本文档整理 `STOC_GAME_MSG` 内层 `MSG_*` 协议。字段来源对齐了三个实现：
 
 - `ygopro/gframe/duelclient.cpp`：官方客户端的字节读取顺序和 UI 处理。
@@ -58,12 +60,12 @@ u8 msg_id | bytes msg_payload
 | `MSG_SELECT_TRIBUTE` | `u8 count, u8[count] indices` 或 `i32 -1` | 返回解放候选卡下标列表。 |
 | `MSG_SELECT_COUNTER` | `u16[count] selected_counts` | 对每张候选卡返回要取/放的指示物数量。 |
 | `MSG_SELECT_SUM` | `u8 count, u8[count] indices` | `count` 包含必须选择的卡和额外选择卡；下标来自候选列表。 |
-| `MSG_SORT_CARD` | `u8[count] indices` | 返回排序后的候选下标。 |
+| `MSG_SORT_CARD` | `u8[count] ranks` | 按原候选顺序返回各自的新次序，保留原顺序可返回单字节 `ff`。 |
 | `MSG_ANNOUNCE_RACE` | `i32 race_mask` | 返回选中的种族位图，数量由 `count` 限制。 |
 | `MSG_ANNOUNCE_ATTRIB` | `i32 attribute_mask` | 返回选中的属性位图，数量由 `count` 限制。 |
 | `MSG_ANNOUNCE_CARD` | `i32 card_code` | 返回宣言卡号。 |
 | `MSG_ANNOUNCE_NUMBER` | `i32 index` | 返回 `numbers` 数组中的下标。 |
-| `MSG_ROCK_PAPER_SCISSORS` | `u8 result` | `1=ROCK`, `2=SCISSORS`, `3=PAPER`。 |
+| `MSG_ROCK_PAPER_SCISSORS` | `i32 result` | `1=SCISSORS`, `2=ROCK`, `3=PAPER`。 |
 
 ## MSG 完整清单
 
@@ -90,7 +92,7 @@ u8 msg_id | bytes msg_payload
 | 22 | `MSG_SELECT_COUNTER` | `u8 player, u16 counterType, u16 counterCount, u8 count, CounterInfo[count]` | 选择指示物数量。`CounterInfo=i32 code,u8 controller,u8 location,u8 sequence,u16 counterCount`。 | 展示每张卡可选数量，累计到 `counterCount`；响应每张候选卡选择的 `u16` 数组。 |
 | 23 | `MSG_SELECT_SUM` | `u8 mode, u8 player, i32 sumVal, u8 min, u8 max, u8 mustSelectCount, SumInfo[mustSelectCount], u8 count, SumInfo[count]` | 选择卡片使等级/数值满足总和。`SumInfo=i32 code,u8 controller,u8 location,u8 sequence,i32 opParam`。 | 必选卡先加入选择，展示其余候选；响应 `u8 count + indices`。 |
 | 24 | `MSG_SELECT_DISFIELD` | `u8 player, u8 count, u32 flag` | 选择要禁用的区域，编码同 `MSG_SELECT_PLACE`。 | 高亮可禁用区域；响应位置三元组。 |
-| 25 | `MSG_SORT_CARD` | `u8 player, u8 count, SimpleCardInfo[count]` | 对候选卡排序。 | 展示排序 UI；响应排序后的下标数组。 |
+| 25 | `MSG_SORT_CARD` | `u8 player, u8 count, SimpleCardInfo[count]` | 对候选卡排序。 | 展示排序 UI；响应各候选的新次序。 |
 | 26 | `MSG_SELECT_UNSELECT_CARD` | `u8 player, u8 finishable, u8 cancelable, u8 min, u8 max, u8 selectableCount, CardInfo[selectableCount], u8 unselectableCount, CardInfo[unselectableCount]` | 增量式选/取消选卡。 | 每次点击发送 `u8 1,u8 index`；完成或取消时发送 `i32 -1`。 |
 | 30 | `MSG_CONFIRM_DECKTOP` | `u8 player, u8 count, SimpleCardInfo[count]` | 展示卡组顶若干张，候选项实际只使用 `code`，其余 3 字节通常跳过。 | 更新卡组顶卡号，播放公开动画/日志；不响应。 |
 | 31 | `MSG_CONFIRM_CARDS` | `u8 player, u8 skipPanel, u8 count, SimpleCardInfo[count]` | 公开指定卡片列表。 | 更新卡号，场上卡翻开高亮，手牌/卡组多张可走面板展示；不响应。 |
@@ -148,14 +150,14 @@ u8 msg_id | bytes msg_payload
 | 123 | `MSG_RELEASE_RELATION` | 未在当前客户端实现 | 旧版/保留：释放关系。 | 当前 `ygopro` 和 Neos 未处理，建议忽略或记录。 |
 | 130 | `MSG_TOSS_COIN` | `u8 player, u8 count, u8[count] results` | 投硬币结果。 | 展示硬币结果动画/日志。 |
 | 131 | `MSG_TOSS_DICE` | `u8 player, u8 count, u8[count] results` | 掷骰结果。 | 展示骰子结果动画/日志。 |
-| 132 | `MSG_ROCK_PAPER_SCISSORS` | `u8 player` | 请求玩家猜拳。 | 打开猜拳选择 UI；响应 `u8 1/2/3`。 |
-| 133 | `MSG_HAND_RES` | `u8 result` | 猜拳双方结果，低 2 位是玩家 1，高 2 位是玩家 2。 | 展示双方猜拳结果；原版映射为 `1=ROCK,2=SCISSORS,3=PAPER`。 |
+| 132 | `MSG_ROCK_PAPER_SCISSORS` | `u8 player` | 请求玩家猜拳。 | 打开猜拳选择 UI；响应 `i32 1/2/3`。 |
+| 133 | `MSG_HAND_RES` | `u8 result` | 猜拳双方结果，低 2 位是玩家 1，高 2 位是玩家 2。 | 展示双方猜拳结果；原版映射为 `1=SCISSORS,2=ROCK,3=PAPER`。 |
 | 140 | `MSG_ANNOUNCE_RACE` | `u8 player, u8 count, u32 availableRaces` | 宣言种族，需从可用位图中选 `count` 个。 | 展示种族多选 UI；响应种族位图。 |
 | 141 | `MSG_ANNOUNCE_ATTRIB` | `u8 player, u8 count, u32 availableAttributes` | 宣言属性，需从可用位图中选 `count` 个。 | 展示属性多选 UI；响应属性位图。 |
 | 142 | `MSG_ANNOUNCE_CARD` | `u8 player, u8 count, i32[count] opcodes` | 宣言卡名，`opcodes` 是过滤表达式。 | 打开卡名输入/搜索，并按 opcode 校验；响应卡号。 |
 | 143 | `MSG_ANNOUNCE_NUMBER` | `u8 player, u8 count, i32[count] numbers` | 宣言数字候选。 | 展示数字选项；响应候选下标。 |
 | 160 | `MSG_CARD_HINT` | `CardLocation card, u8 type, i32 value` | 卡片提示，例如效果标记、描述值。 | 更新卡片提示标记/浮层。 |
-| 161 | `MSG_TAG_SWAP` | `u8 player, u8 mzoneCount, u8 extraCount, u8 pzoneCount, u8 handCount, i32 topCode, i32[handCount] handCards, i32[extraCount] extraCards` | TAG 决斗切换玩家后的区域数量和可见卡号。 | 调整卡组、手牌、额外卡组数量，更新 top card 和可见卡号，播放切换动画。 |
+| 161 | `MSG_TAG_SWAP` | `u8 player, u8 deckCount, u8 extraCount, u8 pzoneCount, u8 handCount, i32 topCode, i32[handCount] handCards, i32[extraCount] extraCards` | TAG 决斗切换玩家后的区域数量和可见卡号。 | 调整卡组、手牌、额外卡组数量，更新 top card 和可见卡号，播放切换动画。 |
 | 162 | `MSG_RELOAD_FIELD` | `u8 duelRule`，然后两个玩家的 `i32 lp, MZONE[7], SZONE[8], u8 deckCount, u8 handCount, u8 graveCount, u8 removedCount, u8 extraCount, u8 extraPCount`，最后 `u8 chainCount, ReloadChainInfo[chainCount]` | 完整场地重载。MZONE 槽：`u8 occupied`，占用时再读 `u8 position,u8 overlayCount`；SZONE 槽：`u8 occupied`，占用时再读 `u8 position`；`ReloadChainInfo=i32 code,u8 chainCardController,u8 chainCardLocation,u8 chainCardSequence,u8 chainCardSubsequence,u8 triggerController,u8 triggerLocation,u8 triggerSequence,i32 desc`。 | 清空并重建整个场地、LP、区域占位、额外 P 数、当前连锁列表，然后刷新全部卡片。 |
 | 163 | `MSG_AI_NAME` | `u16 byteLength, utf8[byteLength], u8 nul` | 单机/回放 AI 名称。 | 单机客户端更新对手/AI 名称；普通联机前端可忽略。 |
 | 164 | `MSG_SHOW_HINT` | `u16 byteLength, utf8[byteLength], u8 nul` | 单机/回放提示文本。 | 显示提示弹窗；普通联机前端可忽略。 |
@@ -163,7 +165,7 @@ u8 msg_id | bytes msg_payload
 | 170 | `MSG_MATCH_KILL` | `i32 code` | Match Kill 卡号。 | 记录胜利卡，用于后续 `MSG_WIN` 文案。 |
 | 180 | `MSG_CUSTOM_MSG` | 实现自定义 | 扩展消息。 | 需要按服务端约定处理；默认记录并跳过。 |
 | 221 | `MSG_RESET_TIME` | `i8 player, i16 time` | 重置玩家剩余时间。 | 更新倒计时显示。 |
-| 235 | `MSG_SIBYL_NAME` | `utf16le[100] * 6` | Neos 扩展/回放用双方昵称：`name_0,name_0_tag,name_0_c,name_1,name_1_tag,name_1_c`。 | Neos 用于回放模式填充双方昵称；非 Neos 协议可视为扩展消息。 |
+| 235 | `MSG_SIBYL_NAME` | `6 组各 100 字节 UTF-16LE` | Neos 扩展/回放用双方昵称：`name_0,name_0_tag,name_0_c,name_1,name_1_tag,name_1_c`。 | Neos 用于回放模式填充双方昵称；非 Neos 协议可视为扩展消息。 |
 
 ## 视角和隐藏规则
 
@@ -176,19 +178,11 @@ u8 msg_id | bytes msg_payload
 
 ## Neos 处理路径
 
-Neos 的网络入口是 `src/service/onSocketMessage.ts`，先用 `YgoProPacket.deserialize` 按 `[u16 length][u8 proto]` 拆包，再由 `adaptStoc` 分发。`STOC_GAME_MSG` 在 `stocGameMsg/mod.ts` 读取第一个字节作为 `MSG`，剩余字节交给具体 adapter。业务层在 `src/service/duel/gameMsg.ts` 根据 protobuf oneof 更新 store、场地、动画，并在交互类 MSG 上发送 `CTOS_RESPONSE`。
+Neos 的网络入口是 `src/service/onSocketMessage.ts`，先用 `YgoProPacket.deserialize` 按 `[u16 length][u8 proto]` 拆包，再由 `adaptStoc` 分发。`STOC_GAME_MSG` 在 `decodeGame.ts` 读取第一个字节作为 `MSG`，剩余字节交给具体 adapter。业务层在 `src/service/duel/gameMsg.ts` 根据 TypeScript 消息的 gameMsg 字段 更新 store、场地、动画，并在交互类 MSG 上发送 `CTOS_RESPONSE`。
 
 当前 Neos 只显式处理一部分 MSG。未处理的会进入 `unimplemented`，业务层只记录/忽略。补齐前端时建议按上表逐项增加 adapter 和 handler。
 
-## 已发现的实现差异
-
-| 位置 | 差异 | 建议 |
-| --- | --- | --- |
-| `ygopro-msg-encode/src/protos/msg/proto/random-selected.ts` | 当前实现把 `MSG_RANDOM_SELECTED` 的数组写成 `i32[count]`。`ygopro` C++ 和 Neos 都按 `CardLocation[count]` 读取。 | 按 `CardLocation` 修正，否则 overlay/位置高亮会错。 |
-| `ygopro-msg-encode/src/protos/msg/proto/become-target.ts` | 当前实现把 `MSG_BECOME_TARGET` 的目标写成 `i32[count]`。`ygopro` C++ 和 Neos 都按 `CardLocation[count]` 读取。 | 按 `CardLocation` 修正。 |
-| `Neos/src/api/ocgcore/ocgAdapter/stoc/stocGameMsg/penetrate.json` | `MSG_MOVE.reason` 被声明为 `uint8`，但 C++ 和 `ygopro-msg-encode` 都是 `i32`。 | 改为 4 字节整数，避免后续字段或粘包解析错位。 |
-| `Neos/src/api/ocgcore/ocgAdapter/protoDecl.ts` | `MSG_CONFIRM_DECKTOP` 与 `MSG_CONFIRM_CARDS` 的 ID 和 ocgcore 常量相反。当前二者共用 handler，所以影响有限。 | 常量名应修正为 `30=CONFIRM_DECKTOP`, `31=CONFIRM_CARDS`。 |
-| Neos 猜拳显示 | 原版和 `ygopro-msg-encode` 使用 `1=ROCK,2=SCISSORS,3=PAPER`。 | UI 枚举应和这个映射一致，否则双方结果展示可能错位。 |
+实现差异及已修复项见[上游协议审查](../docs/protocol-audit.md)。
 
 ## 主要源码索引
 
@@ -200,6 +194,6 @@ Neos 的网络入口是 `src/service/onSocketMessage.ts`，先用 `YgoProPacket.
 - `ygopro-msg-encode/src/protos/msg/base.ts`：内层 `MSG` 的 `msg_id + payload` 编码。
 - `ygopro-msg-encode/src/protos/msg/proto`：各 MSG 的 TypeScript 字段定义。
 - `Neos/src/api/ocgcore/ocgAdapter/packet.ts`：Neos 外层拆包/封包。
-- `Neos/src/api/ocgcore/ocgAdapter/stoc/stocGameMsg/mod.ts`：Neos 内层 MSG adapter。
+- `Neos/src/api/ocgcore/ocgAdapter/decodeGame.ts`：Neos 内层 MSG adapter。
 - `Neos/src/api/ocgcore/ocgAdapter/ctos/ctosGameMsgResponse`：Neos `CTOS_RESPONSE` 编码。
 - `Neos/src/service/duel/gameMsg.ts`：Neos 业务层处理。

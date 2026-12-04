@@ -204,6 +204,33 @@ const choose = (page: Page, kind: string, options: object) =>
 const modal = (page: Page) =>
   page.locator('[data-testid="duel-select-cards-modal"]:visible');
 
+test("long pendulum text stays above the monster effect in a short duel drawer", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 900, height: 540 });
+  await setup(page);
+  await page.evaluate(async () => {
+    const { cardStore } = await import("/src/stores/index.ts");
+    const { TYPE_MONSTER, TYPE_EFFECT, TYPE_PENDULUM } = await import(
+      "/src/common.ts"
+    );
+    const { meta } = cardStore.inner[0];
+    meta.data.type = TYPE_MONSTER | TYPE_EFFECT | TYPE_PENDULUM;
+    meta.text.desc = `【灵摆效果】①：${"自己场上有怪兽存在的场合才能发动。".repeat(8)}②：抽一张卡。\n【怪兽效果】①：回复生命值。`;
+  });
+  await card(page, "a").click();
+  const detail = page.getByTestId("duel-card-detail");
+  const lastPendulumLine = detail.getByText("抽一张卡。", { exact: true });
+  const monsterHeading = detail.getByText("怪兽效果", { exact: true });
+  const lastLine = await lastPendulumLine.boundingBox();
+  const heading = await monsterHeading.boundingBox();
+  expect(lastLine!.y + lastLine!.height).toBeLessThanOrEqual(heading!.y);
+
+  const lastMonsterLine = detail.getByText("回复生命值。", { exact: true });
+  await lastMonsterLine.scrollIntoViewIfNeeded();
+  await expect(lastMonsterLine).toBeInViewport({ ratio: 1 });
+});
+
 /** 双方同密码卡与异画卡分别验证实时改名不会混淆卡片身份。 */
 async function setupNamedCards(page: Page) {
   await setup(page);
@@ -581,7 +608,7 @@ test("negation is displayed only on face-up field cards even when query status i
 
 test("incomplete summon hints appear only before detail text and update with query status", async ({
   page,
-}) => {
+}, info) => {
   await setup(page);
   const results = await page.evaluate(async () => {
     const { cardStore, hasIncompleteSummon } = await import(
@@ -641,7 +668,15 @@ test("incomplete summon hints appear only before detail text and update with que
   for (const result of results) expect(result.actual).toBe(result.expected);
   const list = page.getByTestId("duel-card-list-drawer");
   await expect(page.getByTestId("card-summon-incomplete")).toHaveCount(0);
-  await list.locator("img").locator("..").click();
+  const entry = list.getByTestId("duel-card-list-entry").first();
+  await page.keyboard.press("Tab");
+  await entry.focus();
+  await expect(entry).toHaveCSS("outline-color", "rgb(49, 95, 100)");
+  await expect(entry).toBeInViewport({ ratio: 1 });
+  await entry.hover(); // Wait for the drawer to settle and the card to receive pointer events.
+  await expect(entry).toBeFocused();
+  await page.screenshot({ path: info.outputPath("zone-focus.png") });
+  await entry.press("Enter");
   const detail = page.getByTestId("duel-card-detail");
   const hint = detail.getByTestId("card-summon-incomplete");
   await expect(hint).toHaveText("未正规登场");
@@ -1644,7 +1679,7 @@ test("xyz materials stay attached to their own host without temporary field flig
       controller = 0,
     ) => {
       const target = cardStore.inner.find((c) => c.uuid === id);
-      const message = new ygopro.StocGameMessage.MsgMove({
+      const message = {
         code: target.code,
         from: new ygopro.CardLocation({
           zone: target.location.zone,
@@ -1663,7 +1698,7 @@ test("xyz materials stay attached to their own host without temporary field flig
           position: ygopro.CardPosition.FACEUP_ATTACK,
         }),
         reason: overlayIndex === null ? 0 : REASON_MATERIAL | 0x200000,
-      });
+      };
       await move(getUIContainer(), message);
       return {
         zone: ygopro.CardZone[message.to.zone],
@@ -1805,15 +1840,12 @@ test("overlay transfer during an xyz upgrade preserves source addresses until ea
     const b = cardStore.inner.find((c) => c.uuid === "b");
     b.location = loc(MZONE, 0, 0);
     const send = (from, to) =>
-      move(
-        getUIContainer(),
-        new ygopro.StocGameMessage.MsgMove({
-          code: a.code,
-          from,
-          to,
-          reason: REASON_MATERIAL | 0x200000,
-        }),
-      );
+      move(getUIContainer(), {
+        code: a.code,
+        from,
+        to,
+        reason: REASON_MATERIAL | 0x200000,
+      });
     await send(loc(MZONE, 0), loc(EXTRA, 8, 0));
     const oldMaterialLocation = {
       zone: b.location.zone,

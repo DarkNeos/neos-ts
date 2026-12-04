@@ -42,9 +42,9 @@ export class HistoryStore implements NeosStore {
     this.historys.push({
       card,
       opponent: !context.matStore.isMe(from.controller),
-      currentLocation: new ygopro.CardLocation(from.toObject()),
+      currentLocation: { ...from },
       operation: HistoryOp.MOVE,
-      target: new ygopro.CardLocation(to.toObject()),
+      target: { ...to },
     });
   }
 
@@ -121,7 +121,7 @@ export class HistoryStore implements NeosStore {
       opponent: !context.matStore.isMe(location.controller),
       operation: HistoryOp.SET,
       // 保存盖放当时的位置，后续移位、洗切或翻开不会改写历史。
-      target: new ygopro.CardLocation(location.toObject()),
+      target: { ...location },
     });
   }
 

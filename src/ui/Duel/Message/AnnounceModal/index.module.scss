@@ -11,3 +11,45 @@
   width: 6.25rem;
   flex-shrink: 0;
 }
+
+.summary {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin: 0.75rem 0;
+  overflow-wrap: anywhere;
+}
+
+.row {
+  padding: 0 !important;
+}
+
+.option {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  padding: 0.75rem 0.25rem;
+
+  > span:last-child {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    min-width: 0;
+  }
+
+  &:focus-within {
+    outline: 2px solid #a8e0ff;
+    outline-offset: -2px;
+  }
+}
+
+.description {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  overflow-wrap: anywhere;
+}
+
+.pagination {
+  margin-top: 0.75rem;
+}

@@ -10,7 +10,14 @@ export default async (container: Container, selectPlace: MsgSelectPlace) => {
   context.placeStore.clearAllInteractivity();
   context.placeStore.startPlaceSelection(selectPlace.count);
 
-  if (selectPlace.count === 1 && selectPlace.places.length === 1) {
+  context.placeStore.cancelPlacePlayer = selectPlace.cancelable
+    ? selectPlace.player
+    : null;
+  if (
+    !selectPlace.cancelable &&
+    selectPlace.count === 1 &&
+    selectPlace.places.length === 1
+  ) {
     const place = selectPlace.places[0];
     sendSelectPlaceResponse(conn, {
       controller: place.controller,

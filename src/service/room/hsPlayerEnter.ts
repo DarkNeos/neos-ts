@@ -4,9 +4,9 @@ import { AudioActionType, playEffect } from "@/infra/audio";
 
 export default function handleHsPlayerEnter(
   container: Container,
-  pb: ygopro.YgoStocMsg,
+  message: Extract<ygopro.YgoStocMsg, { msg: "stoc_hs_player_enter" }>,
 ) {
-  const { name, pos } = pb.stoc_hs_player_enter;
+  const { name, pos } = message.stoc_hs_player_enter;
   if (pos < 0 || pos > 5) return;
   playEffect(AudioActionType.SOUND_PLAYER_ENTER);
   const room = container.context.roomStore;

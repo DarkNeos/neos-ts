@@ -33,6 +33,7 @@ import { displayCardListModal } from "../../Message";
 import { interactTypeToIcon, interactTypeToString } from "../../utils";
 import { CardChainMarkers } from "../ChainCards";
 import { matConfig } from "../css";
+import { useDestructionEffect } from "./DestructionEffect";
 import { FieldCardInfo } from "./FieldCardInfo";
 import { LinkArrows } from "./FieldSigns";
 import styles from "./index.module.scss";
@@ -81,6 +82,9 @@ export const Card: React.FC<CardProps> = React.memo((props) => {
       ? "Extra"
       : "Main";
   const backSrc = sleeveUrl(appearance[`${sleeveSide}${sleeveDeck}`]);
+  const backSrcRef = useRef(backSrc);
+  backSrcRef.current = backSrc;
+  const destruction = useDestructionEffect();
   const selecting = useSnapshot(fieldSelection).active;
   const [presenting, setPresenting] = useState(false);
   const [attacking, setAttacking] = useState(false);
@@ -181,7 +185,9 @@ export const Card: React.FC<CardProps> = React.memo((props) => {
         await addToAnimation(async () => {
           setOverlayAnimation(options?.overlayAnimation);
           try {
-            await move({ card, api, options });
+            await destruction.play(card, api, options, backSrcRef.current, () =>
+              move({ card, api, options }),
+            );
           } finally {
             setOverlayAnimation(undefined);
           }
@@ -424,210 +430,209 @@ export const Card: React.FC<CardProps> = React.memo((props) => {
       !(showStack && location.zone === DECK && mat.deckReserved));
 
   return (
-    <animated.div
-      data-testid="duel-card"
-      data-card-uuid={snap.uuid}
-      data-card-code={snap.code}
-      data-card-controller={location.controller}
-      data-card-zone={ygopro.CardZone[location.zone]}
-      data-card-zone-value={location.zone}
-      data-card-sequence={location.sequence}
-      data-card-position={ygopro.CardPosition[location.position]}
-      data-card-position-value={location.position}
-      data-card-is-overlay={location.is_overlay}
-      data-card-overlay-animation={overlayAnimation ?? "none"}
-      data-card-confirming={confirming}
-      data-card-focusing={classFocus}
-      data-card-shuffling={shuffling}
-      data-card-attacking={attacking}
-      data-card-details-visible={showDetails}
-      data-card-overlay-sequence={location.overlay_sequence}
-      data-card-is-token={snap.isToken}
-      data-card-status={snap.status}
-      data-card-selectable={snap.selectInfo.selectable}
-      data-card-selected={snap.selectInfo.selected}
-      data-card-targeted={snap.targeted}
-      data-card-disabled={disabled}
-      data-relation-active={relationActive}
-      data-card-idle-actions={idleActions}
-      data-card-idle-responses={idleActionResponses}
-      data-card-idle-response-sources={idleActionSources}
-      data-card-attack-directable={attackInteractivity?.directAttackAble}
-      className={classnames(styles["mat-card"], {
-        /* 有可操作选项或者已被选中*/
-        [styles.glowing]: glowing || snap.selectInfo.selected,
-        [styles.shining]: snap.selectInfo.selectable, // 可以被选中
-        [styles["confirm-opponent-hand"]]:
-          (confirming || classFocus || knownHand) &&
-          location.zone === HAND &&
-          !container.context.matStore.isMe(location.controller),
-      })}
-      style={
-        {
-          transform: to(
-            [
-              spring.x,
-              spring.y,
-              spring.rx,
-              spring.rz,
-              spring.height,
-              hitSpring.x,
-              hitSpring.y,
-            ],
-            (x, y, rx, rz, height, hitX, hitY) =>
-              `translate(${x + hitX}px, ${
-                y + hitY
-              }px) rotateX(${rx}deg) rotateZ(${rz}deg) scale(${
-                height / CARD_HEIGHT
-              })`,
-          ),
-          zIndex: spring.zIndex,
-          opacity: spring.opacity,
-          visibility:
-            (!showDetails && !showStack) ||
-            (location.is_overlay && !overlayAnimation)
-              ? "hidden"
-              : "visible",
-          pointerEvents: showStack || location.is_overlay ? "none" : undefined,
-        } as any as CSSProperties
-      }
-      onClick={onClick}
-      onMouseEnter={() => {
-        fieldInspection.hovered = card.uuid;
-      }}
-      onMouseLeave={() => {
-        if (fieldInspection.hovered === card.uuid)
-          fieldInspection.hovered = null;
-      }}
-    >
-      {showStack && (
-        <animated.img
-          data-testid="duel-stack-surface"
-          className={styles["stack-surface"]}
-          src={stackShowsBack ? backSrc : getCardImgUrl(stackCode)}
-          alt=""
-          aria-hidden
-          draggable={false}
-          decoding="async"
-          style={{
+    <>
+      <animated.div
+        data-testid="duel-card"
+        data-card-uuid={snap.uuid}
+        data-card-code={snap.code}
+        data-card-controller={location.controller}
+        data-card-zone={ygopro.CardZone[location.zone]}
+        data-card-zone-value={location.zone}
+        data-card-sequence={location.sequence}
+        data-card-position={ygopro.CardPosition[location.position]}
+        data-card-position-value={location.position}
+        data-card-is-overlay={location.is_overlay}
+        data-card-overlay-animation={overlayAnimation ?? "none"}
+        data-card-confirming={confirming}
+        data-card-focusing={classFocus}
+        data-card-shuffling={shuffling}
+        data-card-attacking={attacking}
+        data-card-details-visible={showDetails}
+        data-card-overlay-sequence={location.overlay_sequence}
+        data-card-is-token={snap.isToken}
+        data-card-status={snap.status}
+        data-card-selectable={snap.selectInfo.selectable}
+        data-card-selected={snap.selectInfo.selected}
+        data-card-targeted={snap.targeted}
+        data-card-disabled={disabled}
+        data-relation-active={relationActive}
+        data-card-idle-actions={idleActions}
+        data-card-idle-responses={idleActionResponses}
+        data-card-idle-response-sources={idleActionSources}
+        data-card-attack-directable={attackInteractivity?.directAttackAble}
+        className={classnames(styles["mat-card"], {
+          /* 有可操作选项或者已被选中*/
+          [styles.glowing]: glowing || snap.selectInfo.selected,
+          [styles.shining]: snap.selectInfo.selectable, // 可以被选中
+          [styles["confirm-opponent-hand"]]:
+            (confirming || classFocus || knownHand) &&
+            location.zone === HAND &&
+            !container.context.matStore.isMe(location.controller),
+        })}
+        style={
+          {
             transform: to(
-              [spring.z, spring.subZ],
-              (z, subZ) =>
-                `translateZ(${z + Math.min(subZ, 100 - subZ) * 4 + 0.1}px)`,
+              [
+                spring.x,
+                spring.y,
+                spring.rx,
+                spring.rz,
+                spring.height,
+                hitSpring.x,
+                hitSpring.y,
+              ],
+              (x, y, rx, rz, height, hitX, hitY) =>
+                `translate(${x + hitX}px, ${
+                  y + hitY
+                }px) rotateX(${rx}deg) rotateZ(${rz}deg) scale(${
+                  height / CARD_HEIGHT
+                })`,
             ),
-            objectFit: stackShowsBack ? "fill" : "contain",
-          }}
-          onError={(event) => {
-            const defaultBack = getCardImgUrl(0, true);
-            if (
-              backSrc !== defaultBack &&
-              event.currentTarget.getAttribute("src") === backSrc
-            )
-              event.currentTarget.src = defaultBack;
-          }}
-        />
-      )}
-      {showDetails && (
-        <>
-          <animated.div
-            className={styles.focus}
+            zIndex: spring.zIndex,
+            opacity: spring.opacity,
+            visibility:
+              destruction.hidden ||
+              (!showDetails && !showStack) ||
+              (location.is_overlay && !overlayAnimation)
+                ? "hidden"
+                : "visible",
+            pointerEvents:
+              showStack || location.is_overlay ? "none" : undefined,
+          } as any as CSSProperties
+        }
+        onClick={onClick}
+        onMouseEnter={() => {
+          fieldInspection.hovered = card.uuid;
+        }}
+        onMouseLeave={() => {
+          if (fieldInspection.hovered === card.uuid)
+            fieldInspection.hovered = null;
+        }}
+      >
+        {showStack && (
+          <animated.img
+            data-testid="duel-stack-surface"
+            className={styles["stack-surface"]}
+            src={stackShowsBack ? backSrc : getCardImgUrl(stackCode)}
+            alt=""
+            aria-hidden
+            draggable={false}
+            decoding="async"
             style={{
-              transform: spring.focusScale.to((scale) => `scale(${scale})`),
-              display: spring.focusDisplay,
-              opacity: spring.focusOpacity,
+              transform: to(
+                [spring.z, spring.subZ],
+                (z, subZ) =>
+                  `translateZ(${z + Math.min(subZ, 100 - subZ) * 4 + 0.1}px)`,
+              ),
+              objectFit: stackShowsBack ? "fill" : "contain",
+            }}
+            onError={(event) => {
+              const defaultBack = getCardImgUrl(0, true);
+              if (
+                backSrc !== defaultBack &&
+                event.currentTarget.getAttribute("src") === backSrc
+              )
+                event.currentTarget.src = defaultBack;
             }}
           />
-          <animated.div
-            className={styles.shadow}
-            style={{
-              transform: spring.z.to((z) => `translateZ(${z + 0.1}px)`),
-            }}
-          />
-          <Dropdown
-            disabled={selecting}
-            menu={dropdownMenu}
-            placement="top"
-            overlayClassName={classnames(styles.dropdown, {
-              [styles["dropdown-disabled"]]: dropdownMenuDisabled,
-            })}
-            arrow
-            trigger={["click"]}
-          >
+        )}
+        {showDetails && (
+          <>
             <animated.div
-              className={classnames(styles["img-wrap"], {
-                [styles.focusing]: classFocus,
-              })}
+              className={styles.focus}
               style={{
-                ...({
-                  "--focus-duration": `${presentationDuration(
-                    duelAnimation.reveal.enter +
-                      duelAnimation.reveal.hold +
-                      duelAnimation.reveal.leave,
-                  )}ms`,
-                } as CSSProperties),
+                transform: spring.focusScale.to((scale) => `scale(${scale})`),
+                display: spring.focusDisplay,
+                opacity: spring.focusOpacity,
+              }}
+            />
+            <Dropdown
+              disabled={selecting}
+              menu={dropdownMenu}
+              placement="top"
+              overlayClassName={classnames(styles.dropdown, {
+                [styles["dropdown-disabled"]]: dropdownMenuDisabled,
+              })}
+              arrow
+              trigger={["click"]}
+            >
+              <animated.div
+                className={classnames(styles["img-wrap"], {
+                  [styles.focusing]: classFocus,
+                })}
+                style={{
+                  ...({
+                    "--focus-duration": `${presentationDuration(
+                      duelAnimation.reveal.enter +
+                        duelAnimation.reveal.hold +
+                        duelAnimation.reveal.leave,
+                    )}ms`,
+                  } as CSSProperties),
+                  transform: to(
+                    [spring.z, spring.subZ, spring.ry],
+                    (z, subZ, ry) =>
+                      `translateZ(${
+                        z + Math.min(subZ, 100 - subZ) * 4 + 0.1
+                      }px) rotateY(${
+                        knownHand && !confirming && !classFocus ? 0 : ry
+                      }deg)`,
+                  ),
+                }}
+              >
+                <YgoCard
+                  className={styles.cover}
+                  code={snap.code === 0 ? snap.meta.id : snap.code}
+                  disabled={disabled}
+                  backSrc={backSrc}
+                />
+                <YgoCard className={styles.back} isBack backSrc={backSrc} />
+                {previewSetCard && (
+                  <div
+                    className={styles["set-preview"]}
+                    data-testid="duel-set-card-preview"
+                    data-card-code={snap.code}
+                    aria-hidden
+                  >
+                    <YgoCard code={snap.code} />
+                  </div>
+                )}
+              </animated.div>
+            </Dropdown>
+            <animated.div
+              className={styles["chain-markers"]}
+              style={{
                 transform: to(
-                  [spring.z, spring.subZ, spring.ry],
-                  (z, subZ, ry) =>
-                    `translateZ(${
-                      z + Math.min(subZ, 100 - subZ) * 4 + 0.1
-                    }px) rotateY(${
-                      knownHand && !confirming && !classFocus ? 0 : ry
-                    }deg)`,
+                  [spring.rz, spring.z, spring.subZ],
+                  (rz, z, subZ) =>
+                    `translate(-50%, -50%) translateZ(${
+                      z + Math.min(subZ, 100 - subZ) * 4 + 4
+                    }px) rotateZ(${-rz}deg)`,
                 ),
               }}
             >
-              <YgoCard
-                className={styles.cover}
-                code={snap.code === 0 ? snap.meta.id : snap.code}
-                disabled={disabled}
-                backSrc={backSrc}
-              />
-              <YgoCard className={styles.back} isBack backSrc={backSrc} />
-              {previewSetCard && (
-                <div
-                  className={styles["set-preview"]}
-                  data-testid="duel-set-card-preview"
-                  data-card-code={snap.code}
-                  aria-hidden
-                >
-                  <YgoCard code={snap.code} />
-                </div>
-              )}
+              <CardChainMarkers card={snap as CardType} focusing={classFocus} />
             </animated.div>
-          </Dropdown>
-          <animated.div
-            className={styles["chain-markers"]}
-            style={{
-              transform: to(
-                [spring.rz, spring.z, spring.subZ],
-                (rz, z, subZ) =>
-                  `translate(-50%, -50%) translateZ(${
-                    z + Math.min(subZ, 100 - subZ) * 4 + 4
-                  }px) rotateZ(${-rz}deg)`,
-              ),
-            }}
-          >
-            <CardChainMarkers card={snap as CardType} focusing={classFocus} />
-          </animated.div>
-          <LinkArrows card={snap as CardType} />
-          <animated.div
-            className={styles["field-info-anchor"]}
-            style={{
-              transform: to(
-                [spring.rz, spring.height],
-                (rz, height) =>
-                  `translate(-50%, -50%) rotateZ(${-rz}deg) scale(${
-                    CARD_HEIGHT / Math.max(height, 1)
-                  }) translateZ(2px)`,
-              ),
-            }}
-          >
-            <FieldCardInfo card={snap as CardType} />
-          </animated.div>
-          {snap.targeted ? <div className={styles.streamer} /> : <></>}
-        </>
-      )}
-    </animated.div>
+            <LinkArrows card={snap as CardType} />
+            <animated.div
+              className={styles["field-info-anchor"]}
+              style={{
+                transform: to(
+                  [spring.rz, spring.height],
+                  (rz, height) =>
+                    `translate(-50%, -50%) rotateZ(${-rz}deg) scale(${
+                      CARD_HEIGHT / Math.max(height, 1)
+                    }) translateZ(2px)`,
+                ),
+              }}
+            >
+              <FieldCardInfo card={snap as CardType} />
+            </animated.div>
+            {snap.targeted ? <div className={styles.streamer} /> : <></>}
+          </>
+        )}
+      </animated.div>
+      {destruction.effect}
+    </>
   );
 });
 

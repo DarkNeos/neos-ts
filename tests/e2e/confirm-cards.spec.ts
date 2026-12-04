@@ -51,6 +51,9 @@ async function setup(page: Page) {
     );
     const { matStore, cardStore } = await import("/src/stores/index.ts");
     const { ygopro } = await import("/src/api/index.ts");
+    const { default: handleMessage } = await import(
+      "/src/service/onSocketMessage.ts"
+    );
     window.__sent = [];
     window.__closed = false;
     initUIContainer({
@@ -90,14 +93,18 @@ async function setup(page: Page) {
       make(`hand-${i}`, i, 1, ygopro.CardZone.HAND),
       make(`deck-${i}`, i, 0, ygopro.CardZone.DECK),
     ]).flat();
-    window.__startConfirm = (count: number, deckTop = false) => {
+    window.__startConfirm = (
+      count: number,
+      deckTop = false,
+      fromDeck = false,
+    ) => {
       const payload = new Uint8Array((deckTop ? 3 : 4) + count * 7);
       payload.set(deckTop ? [30, 0, count] : [31, 1, 0, count]);
       const view = new DataView(payload.buffer);
       for (let i = 0; i < count; i++) {
         const offset = (deckTop ? 3 : 4) + i * 7;
         view.setUint32(offset, 1000001 + i, true);
-        payload.set(deckTop ? [0, 1, i] : [1, 2, i], offset + 4);
+        payload.set(deckTop || fromDeck ? [0, 1, i] : [1, 2, i], offset + 4);
       }
       const wire = new Uint8Array(payload.length + 3);
       new DataView(wire.buffer).setUint16(0, payload.length + 1, true);
@@ -105,18 +112,13 @@ async function setup(page: Page) {
       wire.set(payload, 3);
       window.__confirmDone = false;
       window.__confirmStartedAt = performance.now();
-      void import("/src/service/onSocketMessage.ts")
-        .then(({ default: handle }) =>
-          handle(
-            getUIContainer(),
-            new MessageEvent("message", { data: wire.buffer }),
-          ),
-        )
-        .then(() => {
-          window.__confirmElapsed =
-            performance.now() - window.__confirmStartedAt;
-          window.__confirmDone = true;
-        });
+      void handleMessage(
+        getUIContainer(),
+        new MessageEvent("message", { data: wire.buffer }),
+      ).then(() => {
+        window.__confirmElapsed = performance.now() - window.__confirmStartedAt;
+        window.__confirmDone = true;
+      });
     };
     history.pushState({}, "", "/duel");
     dispatchEvent(new PopStateEvent("popstate"));
@@ -129,7 +131,7 @@ const card = (page: Page, uuid: string) =>
   page.locator(`[data-testid="duel-card"][data-card-uuid="${uuid}"]`);
 const done = (page: Page) => page.evaluate(() => window.__confirmDone);
 
-test("enabled animations ignore system reduced motion and stagger overlapping hand reveals", async ({
+test("enabled animations ignore system reduced motion and reveal hands sequentially", async ({
   page,
 }, info) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
@@ -146,6 +148,7 @@ test("enabled animations ignore system reduced motion and stagger overlapping ha
   await page.waitForTimeout(250);
   await expect(first).toHaveAttribute("data-card-confirming", "true");
   await expectCardFace(first, true);
+  await expect(second).toHaveAttribute("data-card-confirming", "false");
   await expect(first.locator('[class*="focus_"]')).toHaveCSS("display", "none");
   await first.evaluate((element) => {
     window.__returnAngles = [];
@@ -191,9 +194,9 @@ test("enabled animations ignore system reduced motion and stagger overlapping ha
   await expect.poll(() => done(page)).toBe(true);
   await expectCardFace(second, true);
   expect(await page.evaluate(() => window.__confirmElapsed)).toBeGreaterThan(
-    600,
+    1900,
   );
-  expect(await page.evaluate(() => window.__confirmElapsed)).toBeLessThan(1100);
+  expect(await page.evaluate(() => window.__confirmElapsed)).toBeLessThan(3000);
   expect(await page.evaluate(() => window.__sent)).toEqual([]);
 });
 
@@ -207,8 +210,12 @@ test("four cards wait for local confirmation without sending a response", async 
   await expect(page.getByTestId("duel-confirm-card")).toHaveCount(4);
   await page.waitForTimeout(1200);
   expect(await done(page)).toBe(false);
+  const first = page.getByTestId("duel-confirm-card").first();
+  await page.keyboard.press("Tab");
+  await first.focus();
+  await expect(first).toHaveCSS("outline-color", "rgb(49, 95, 100)");
   await page.screenshot({ path: info.outputPath("confirm-cards.png") });
-  await page.getByTestId("duel-confirm-card").first().click();
+  await first.press("Enter");
   await expect(page.getByTestId("duel-card-detail")).toBeVisible();
   await page.getByTestId("duel-confirm-cards-finish").click();
   await expect(modal).not.toBeVisible();
@@ -238,10 +245,10 @@ for (const mode of ["watch", "replay"]) {
     ).not.toBeVisible();
     await expect.poll(() => done(page)).toBe(true);
     expect(await page.evaluate(() => window.__confirmElapsed)).toBeGreaterThan(
-      800,
+      3800,
     );
     expect(await page.evaluate(() => window.__confirmElapsed)).toBeLessThan(
-      1400,
+      5500,
     );
     expect(await page.evaluate(() => window.__sent)).toEqual([]);
   });
@@ -397,4 +404,118 @@ test("confirming a set monster preserves its position while showing its face", a
   );
   await expect.poll(() => done(page)).toBe(true);
   await expect(target).toHaveAttribute("style", initial!);
+});
+
+test("56187077 confirms three deck cards one at a time with reading time", async ({
+  page,
+}) => {
+  await page.clock.install({ time: new Date("2026-10-23T00:00:00Z") });
+  await setup(page);
+  await page.clock.pauseAt(new Date("2026-10-23T00:01:00Z"));
+  // 灵摆②发送普通 CONFIRM_CARDS，候选来自同一个卡组。
+  await page.evaluate(() => window.__startConfirm(3, false, true));
+  // 从首张卡开始展示时推进动画时间，不把模块加载或消息分发算进入场时间。
+  await expect(card(page, "deck-0")).toHaveAttribute(
+    "data-card-confirming",
+    "true",
+  );
+  await page.clock.runFor(300);
+  await expectCardFace(card(page, "deck-0"), true);
+  await expect(card(page, "deck-0")).toHaveAttribute(
+    "data-card-confirming",
+    "true",
+  );
+  await expect(card(page, "deck-1")).toHaveAttribute(
+    "data-card-confirming",
+    "false",
+  );
+  await expect(card(page, "deck-2")).toHaveAttribute(
+    "data-card-confirming",
+    "false",
+  );
+  await page.clock.runFor(500);
+  await expect(card(page, "deck-0")).toHaveAttribute(
+    "data-card-confirming",
+    "true",
+  );
+  await page.clock.runFor(400);
+  await expect(card(page, "deck-0")).toHaveAttribute(
+    "data-card-confirming",
+    "false",
+  );
+  await expect(card(page, "deck-1")).toHaveAttribute(
+    "data-card-confirming",
+    "true",
+  );
+  await expectCardFace(card(page, "deck-1"), true);
+  await expect(card(page, "deck-2")).toHaveAttribute(
+    "data-card-confirming",
+    "false",
+  );
+  await page.clock.runFor(1000);
+  await expect(card(page, "deck-1")).toHaveAttribute(
+    "data-card-confirming",
+    "false",
+  );
+  await expect(card(page, "deck-2")).toHaveAttribute(
+    "data-card-confirming",
+    "true",
+  );
+  await expectCardFace(card(page, "deck-2"), true);
+  expect(await done(page)).toBe(false);
+  await page.clock.runFor(1100);
+  expect(await done(page)).toBe(true);
+  const elapsed = await page.evaluate(() => window.__confirmElapsed);
+  expect(elapsed).toBeGreaterThanOrEqual(3000);
+  expect(elapsed).toBeLessThan(3300);
+  expect(await page.evaluate(() => window.__sent)).toEqual([]);
+});
+
+for (const { speed, replaySpeed, min, max } of [
+  { speed: 1, replaySpeed: 1, min: 900, max: 1000 },
+  { speed: 0, replaySpeed: 1, min: 1200, max: 1350 },
+  { speed: 1, replaySpeed: 2, min: 450, max: 550 },
+]) {
+  test(`confirmation reading time at animation speed ${speed} and replay speed ${replaySpeed}`, async ({
+    page,
+  }) => {
+    await page.clock.install({ time: new Date("2026-10-23T00:00:00Z") });
+    await setup(page);
+    await page.evaluate(
+      async ({ speed, replaySpeed }) => {
+        const { settingStore } = await import(
+          "/src/stores/settingStore/index.ts"
+        );
+        const { replayPresentation } = await import(
+          "/src/infra/replayPresentation.ts"
+        );
+        const { replayStore } = await import("/src/stores/index.ts");
+        settingStore.saveAnimationConfig({ enabled: true, speed });
+        replayPresentation.speed = replaySpeed;
+        replayStore.isReplay = replaySpeed !== 1;
+      },
+      { speed, replaySpeed },
+    );
+    await page.clock.pauseAt(new Date("2026-10-23T00:01:00Z"));
+    await page.evaluate(() => window.__startConfirm(1));
+    await page.clock.runFor(1500);
+    expect(await done(page)).toBe(true);
+    const elapsed = await page.evaluate(() => window.__confirmElapsed);
+    expect(elapsed).toBeGreaterThanOrEqual(min);
+    expect(elapsed).toBeLessThan(max);
+  });
+}
+
+test("replay seeking skips all sequential confirmations", async ({ page }) => {
+  await setup(page);
+  await page.evaluate(async () => {
+    const { replayPresentation } = await import(
+      "/src/infra/replayPresentation.ts"
+    );
+    replayPresentation.seeking = true;
+    window.__startConfirm(3, false, true);
+  });
+  await expect.poll(() => done(page)).toBe(true);
+  expect(await page.evaluate(() => window.__confirmElapsed)).toBeLessThan(500);
+  await expect(page.locator('[data-card-confirming="true"]')).toHaveCount(0);
 });

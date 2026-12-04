@@ -128,6 +128,30 @@ const activate = (page: Page, code: number, zone: number) =>
 const source = (page: Page, uuid: string) =>
   page.locator(`[data-testid="duel-card"][data-card-uuid="${uuid}"]`);
 
+test("minimized chain prompt stays reachable after resizing the window", async ({
+  page,
+}) => {
+  await setup(page);
+  const effect = [0, 0, ...u32(1000002), 1, 16, 0, 0, ...u32(0)];
+  await send(page, [16, 0, 1, 1, ...u32(0), ...u32(0), ...effect]);
+  const dialog = page.getByRole("dialog").filter({ hasText: "是否要进行连锁" });
+  const toggle = dialog.locator(".ant-modal-close");
+  await expect(dialog).toBeVisible();
+  await page.setViewportSize({ width: 640, height: 450 });
+  await toggle.click();
+  const cancel = dialog.getByTestId("duel-select-card-cancel");
+  await expect(cancel).toBeHidden();
+  await expect(toggle).toBeInViewport({ ratio: 1 });
+  await page.setViewportSize({ width: 390, height: 540 });
+  await expect(toggle).toBeInViewport({ ratio: 1 });
+  await toggle.click();
+  await cancel.click();
+  await expect(dialog).toBeHidden();
+  expect(
+    await page.evaluate(() => window.__sent.map((msg) => msg.slice(-4))),
+  ).toEqual([[255, 255, 255, 255]]);
+});
+
 for (const forced of [false, true]) {
   test(`phase-change response window retains timing hints for ${
     forced ? "forced" : "optional"
@@ -2017,3 +2041,280 @@ for (const [command, results] of [
     ]);
   });
 }
+
+const destroyAttacker = (destination = 16, reason = 0x21) => [
+  ...attackerToGrave().slice(0, 10),
+  destination,
+  1,
+  1,
+  ...u32(reason),
+];
+
+async function setupDestruction(page: Page) {
+  await page.clock.install({ time: new Date("2026-10-23T00:00:00Z") });
+  await setupBattle(page);
+}
+
+async function freezeDestructionClock(page: Page) {
+  await expect(
+    page.locator('[data-testid="duel-player-life-value"][data-player="me"]'),
+  ).toHaveText("8000");
+  await page.clock.pauseAt(new Date("2026-10-23T00:00:30Z"));
+}
+
+for (const destination of [16, 32]) {
+  test(`destruction shatters at the source and travels to ${
+    destination === 16 ? "grave" : "banishment"
+  } before the next message`, async ({ page }, info) => {
+    await setupDestruction(page);
+    await freezeDestructionClock(page);
+    const attacker = source(page, "hand");
+    const before = (await attacker.boundingBox())!;
+    await queueBattle(page, [
+      destroyAttacker(destination),
+      [94, 0, ...u32(7200)],
+    ]);
+    const effect = page.getByTestId("duel-destruction");
+    await expect(effect).toHaveAttribute("data-stage", "break");
+    await expect(effect).toHaveAttribute(
+      "data-destination",
+      destination === 16 ? "grave" : "removed",
+    );
+    await expect(attacker).toHaveCSS("visibility", "hidden");
+    const burst = (await effect.locator('[class*="burst"]').boundingBox())!;
+    expect(
+      Math.abs(burst.x + burst.width / 2 - before.x - before.width / 2),
+    ).toBeLessThan(2);
+    expect(
+      Math.abs(burst.y + burst.height / 2 - before.y - before.height / 2),
+    ).toBeLessThan(2);
+    await page.clock.runFor(95);
+    await page.screenshot({ path: info.outputPath("destruction-shards.png") });
+    await page.clock.runFor(180);
+    await expect(effect).toHaveAttribute("data-stage", "travel");
+    await page.clock.runFor(160);
+    await expect(attacker).toHaveCSS("visibility", "hidden");
+    await expect(
+      page.locator('[data-testid="duel-player-life-value"][data-player="me"]'),
+    ).toHaveText("8000");
+    await page.screenshot({ path: info.outputPath("destruction-trail.png") });
+    await page.clock.runFor(280);
+    await expect(effect).toHaveAttribute("data-stage", "land");
+    await expect(attacker).toBeVisible();
+    await page.clock.runFor(650);
+    await expect(effect).toHaveCount(0);
+    await expect(attacker).toHaveAttribute(
+      "data-card-zone",
+      destination === 16 ? "GRAVE" : "REMOVED",
+    );
+    await expect(
+      page.locator('[data-testid="duel-player-life-value"][data-player="me"]'),
+    ).toHaveText("7200");
+    await expect
+      .poll(() => page.evaluate(() => window.__battleDone))
+      .toBe(true);
+  });
+}
+
+for (const mode of ["ordinary", "disabled", "seeking", "extra", "facedown"]) {
+  test(`destruction handles ${mode} movement without stale effects`, async ({
+    page,
+  }) => {
+    await setupDestruction(page);
+    if (mode === "facedown")
+      await send(page, [53, ...u32(1000001), 1, 4, 0, 1, 8]);
+    await page.evaluate(async (mode) => {
+      if (mode === "disabled") {
+        const { settingStore } = await import(
+          "/src/stores/settingStore/index.ts"
+        );
+        settingStore.animation.enabled = false;
+      }
+      if (mode === "seeking") {
+        const { replayPresentation } = await import(
+          "/src/infra/replayPresentation.ts"
+        );
+        replayPresentation.seeking = true;
+      }
+      window.__destructionStages = [];
+      window.__destructionObserver = new MutationObserver(() => {
+        const effect = document.querySelector(
+          '[data-testid="duel-destruction"]',
+        );
+        if (effect)
+          window.__destructionStages.push(effect.getAttribute("data-stage"));
+      });
+      window.__destructionObserver.observe(document.body, {
+        subtree: true,
+        attributes: true,
+        childList: true,
+      });
+    }, mode);
+    if (mode === "facedown") {
+      await freezeDestructionClock(page);
+      const message = destroyAttacker();
+      message[8] = 8;
+      await queueBattle(page, [message]);
+      const effect = page.getByTestId("duel-destruction");
+      await expect(effect).toHaveAttribute("data-stage", "break");
+      const back = await source(page, "hand")
+        .locator('[class*="back"] img')
+        .first()
+        .getAttribute("src");
+      expect(
+        await effect
+          .locator("img")
+          .evaluateAll((images) =>
+            images.every(
+              (image) =>
+                image.getAttribute("src") === images[0].getAttribute("src"),
+            ),
+          ),
+      ).toBe(true);
+      await expect(effect.locator("img").first()).toHaveAttribute("src", back!);
+      await page.clock.runFor(1200);
+    } else {
+      await queueBattle(page, [
+        destroyAttacker(
+          mode === "extra" ? 64 : 16,
+          mode === "ordinary" ? 0x40 : 0x41,
+        ),
+      ]);
+    }
+    await expect
+      .poll(() => page.evaluate(() => window.__battleDone))
+      .toBe(true);
+    await expect(page.getByTestId("duel-destruction")).toHaveCount(0);
+    await expect(source(page, "hand")).toBeVisible();
+    await expect(source(page, "hand")).toHaveAttribute(
+      "data-card-zone",
+      mode === "extra" ? "EXTRA" : "GRAVE",
+    );
+    const stages = await page.evaluate(() => {
+      window.__destructionObserver.disconnect();
+      return window.__destructionStages;
+    });
+    if (["ordinary", "disabled", "seeking"].includes(mode))
+      expect(stages).toEqual([]);
+    else expect(stages).toContain("break");
+  });
+}
+
+for (const skip of ["disabled", "background", "reset"]) {
+  test(`destruction releases its wait when ${skip} interrupts travel`, async ({
+    page,
+  }) => {
+    await setupDestruction(page);
+    await freezeDestructionClock(page);
+    await queueBattle(page, [destroyAttacker(), [94, 0, ...u32(7300)]]);
+    await expect(page.getByTestId("duel-destruction")).toHaveAttribute(
+      "data-stage",
+      "break",
+    );
+    await page.clock.runFor(300);
+    await expect(page.getByTestId("duel-destruction")).toHaveAttribute(
+      "data-stage",
+      "travel",
+    );
+    await page.evaluate(async (skip) => {
+      if (skip === "disabled") {
+        const { settingStore } = await import(
+          "/src/stores/settingStore/index.ts"
+        );
+        settingStore.animation.enabled = false;
+      } else if (skip === "background") {
+        Object.defineProperty(document, "hidden", {
+          configurable: true,
+          value: true,
+        });
+        document.dispatchEvent(new Event("visibilitychange"));
+      } else {
+        const { resetDuelDialogs } = await import("/src/stores/duelDialogs.ts");
+        resetDuelDialogs();
+      }
+    }, skip);
+    await page.clock.runFor(700);
+    await expect
+      .poll(() => page.evaluate(() => window.__battleDone))
+      .toBe(true);
+    await expect(page.getByTestId("duel-destruction")).toHaveCount(0);
+    await expect(source(page, "hand")).toBeVisible();
+    await expect(
+      page.locator('[data-testid="duel-player-life-value"][data-player="me"]'),
+    ).toHaveText("7300");
+  });
+}
+
+test("battle destruction starts after the attack returns and consecutive destroyed cards both land", async ({
+  page,
+}) => {
+  await setupDestruction(page);
+  await queueBattle(page, [
+    battleMessage(),
+    destroyAttacker(),
+    [50, ...u32(1000002), 0, 4, 1, 1, 0, 16, 0, 1, ...u32(0x21)],
+  ]);
+  await expect(source(page, "hand")).toHaveAttribute(
+    "data-card-attacking",
+    "true",
+  );
+  await expect(page.getByTestId("duel-destruction")).toHaveCount(0);
+  await expect(page.getByTestId("duel-destruction")).toHaveAttribute(
+    "data-stage",
+    "break",
+  );
+  await expect(source(page, "hand")).toHaveAttribute(
+    "data-card-attacking",
+    "false",
+  );
+  await expect.poll(() => page.evaluate(() => window.__battleDone)).toBe(true);
+  await expect(page.getByTestId("duel-destruction")).toHaveCount(0);
+  await expect(
+    page.locator('[data-card-zone="GRAVE"][data-card-controller="0"]'),
+  ).toHaveCount(1);
+  await expect(
+    page.locator('[data-card-zone="GRAVE"][data-card-controller="1"]'),
+  ).toHaveCount(2);
+});
+
+test("destruction follows replay speed and token destruction never flies to a grave", async ({
+  page,
+}) => {
+  await setupDestruction(page);
+  await page.evaluate(async () => {
+    const { replayPresentation } = await import(
+      "/src/infra/replayPresentation.ts"
+    );
+    replayPresentation.speed = 8;
+    window.__destroyStarted = performance.now();
+  });
+  await send(page, destroyAttacker());
+  expect(
+    await page.evaluate(() => performance.now() - window.__destroyStarted),
+  ).toBeLessThan(550);
+  await send(page, [50, ...u32(1000005), 0, 0, 0, 0, 0, 4, 3, 1, ...u32(0)]);
+  await page.evaluate(async () => {
+    const { replayPresentation } = await import(
+      "/src/infra/replayPresentation.ts"
+    );
+    replayPresentation.speed = 1;
+  });
+  await freezeDestructionClock(page);
+  await queueBattle(page, [
+    [50, ...u32(1000005), 0, 4, 3, 1, 0, 1, 0, 1, ...u32(0x41)],
+  ]);
+  await expect(page.getByTestId("duel-destruction")).toHaveAttribute(
+    "data-destination",
+    "other",
+  );
+  await page.clock.runFor(800);
+  await expect.poll(() => page.evaluate(() => window.__battleDone)).toBe(true);
+  await expect(page.getByTestId("duel-destruction")).toHaveCount(0);
+  await expect(page.locator('[data-card-code="1000005"]')).toHaveAttribute(
+    "data-card-zone",
+    "TZONE",
+  );
+  await expect(
+    page.locator('[data-card-zone="GRAVE"][data-card-controller="0"]'),
+  ).toHaveCount(0);
+});

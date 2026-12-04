@@ -45,7 +45,7 @@ Neos 是一个 **Web 版游戏王对战平台**，目标是让玩家无需下载
 - **UI 组件**: Ant Design 5
 - **构建工具**: Vite
 - **数据库**: sql.js (WebAssembly 版 SQLite，用于卡片数据)
-- **协议**: Google Protobuf (与服务器通信)
+- **协议**: YGOPro 二进制协议与 TypeScript 消息
 - **动画**: React Spring
 
 ## 目录结构

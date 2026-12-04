@@ -22,9 +22,11 @@ const getWhom = (controller: number): "me" | "op" =>
  * 根据自己的先后手判断是否是自己
  * 原本名字叫judgeSelf
  */
-export const isMe = (controller: number): boolean => {
-  // FIXME: all of the `matStore` need to access with container
-  switch (matStore.selfType) {
+export const isMe = (
+  controller: number,
+  view: Pick<MatStore, "selfType" | "observerSide"> = matStore,
+): boolean => {
+  switch (view.selfType) {
     case 1:
       // 自己是先攻
       return controller === 0;
@@ -33,8 +35,7 @@ export const isMe = (controller: number): boolean => {
       return controller === 1;
     default:
       // 自己是观战者
-      // 这里假设偶数方的玩家是自己
-      return controller % 2 === 0;
+      return controller % 2 === view.observerSide;
   }
 };
 
@@ -128,6 +129,7 @@ export class MatStore implements MatState, NeosStore {
   deckReserved = initialState.deckReserved;
   timeLimits = initialState.timeLimits;
   initInfo = initialState.initInfo;
+  observerSide = 0;
   selfType = initialState.selfType;
   hint = initialState.hint;
   currentPlayer = initialState.currentPlayer;
@@ -175,6 +177,7 @@ export class MatStore implements MatState, NeosStore {
     this.timeLimits.limit = 0;
     this.initInfo.me = defaultInitInfo;
     this.initInfo.op = defaultInitInfo;
+    this.observerSide = 0;
     this.selfType = ygopro.StocTypeChange.SelfType.UNKNOWN;
     this.hint = { code: -1 };
     this.currentPlayer = -1;

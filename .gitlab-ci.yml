@@ -6,7 +6,7 @@ stages:
   - deploy
 
 variables:
-  # 生成的 protobuf 已包含在源码中；构建只需初始化固定版本的场地图子模块。
+  # 构建使用固定版本的场地图子模块。
   GIT_SUBMODULE_STRATEGY: normal
   GIT_SUBMODULE_PATHS: neos-filed
   GIT_SUBMODULE_DEPTH: "1"

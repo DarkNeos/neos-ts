@@ -1,6 +1,6 @@
 import { BufferWriter } from "@/infra";
 
-import { ygopro } from "../../../idl/ocgcore";
+import { ygopro } from "../../../protocol";
 
 export default (response: ygopro.CtosGameMsgResponse.SelectIdleCmdResponse) => {
   const writer = new BufferWriter();

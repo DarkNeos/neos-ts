@@ -17,10 +17,7 @@ const {
 
 const { REMOVED } = ygopro.CardZone;
 
-export const moveToOutside: MoveFunc = async (props) => {
-  const { card, api } = props;
-  const { zone, controller, position, sequence } = card.location;
-
+export function outsidePoint({ zone, controller }: ygopro.CardLocation) {
   let x =
       BLOCK_WIDTH * 2.5 +
       COL_GAP * 2 +
@@ -32,9 +29,14 @@ export const moveToOutside: MoveFunc = async (props) => {
     x = -x;
     y = -y;
   }
+  return { x, y };
+}
+
+export const moveToOutside: MoveFunc = async (props) => {
+  const { card, api } = props;
+  const { controller, position, sequence } = card.location;
   await asyncStart(api)({
-    x,
-    y,
+    ...outsidePoint(card.location),
     z: 0,
     height: CARD_HEIGHT_O,
     rz: isMe(controller) ? 0 : 180,

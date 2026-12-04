@@ -91,7 +91,7 @@ export const PhaseControl = () => {
     setOpen(false);
   }, [phase.command, phase.currentPhase, active, turnCount]);
 
-  const choose = (id: PhaseId) => {
+  const choose = (id: PhaseId | "shuffle") => {
     if (id === phaseIds[matStore.phase.currentPhase]) {
       setOpen(false);
       return;
@@ -190,6 +190,9 @@ export const PhaseControl = () => {
               );
             })}
           </div>
+          {available.includes("shuffle") && (
+            <Button onClick={() => choose("shuffle")}>洗切手牌</Button>
+          )}
           <Button className={styles.cancel} onClick={() => setOpen(false)}>
             取消
           </Button>

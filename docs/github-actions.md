@@ -4,7 +4,7 @@ Opening or updating a pull request against `main` starts the **CI** workflow. A 
 
 ## Build inputs
 
-One Ubuntu job checks out the event revision, initializes the pinned `neos-filed` submodule with `npm run fields:init`, and installs dependencies with Node.js 24 and `npm ci`. The protobuf bindings are already tracked. The job runs TypeScript and ESLint, copies `neos.config.prod.json` over `neos.config.json` in the runner checkout, and runs `npm run build:prod` with the existing CDN base.
+One Ubuntu job checks out the event revision, initializes the pinned `neos-filed` submodule with `npm run fields:init`, and installs dependencies with Node.js 24 and `npm ci`. The job runs TypeScript and ESLint, copies `neos.config.prod.json` over `neos.config.json` in the runner checkout, and runs `npm run build:prod` with the existing CDN base.
 
 ## Inspect the result
 

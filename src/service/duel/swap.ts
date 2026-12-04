@@ -11,7 +11,7 @@ export default async (
   fetchEsHintMeta({ context: container.context, originMsg: 1602 });
 
   const { code1, code2, location1, location2 } = swap;
-  if (!swap.has_location1 || !swap.has_location2) return;
+  if (!location1 || !location2) return;
 
   const context = container.context;
   const card1 = context.cardStore.find(location1);

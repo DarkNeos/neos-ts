@@ -11,7 +11,7 @@ test.beforeAll(async () => {
   const SQL = await initSqlJs();
   const db = new SQL.Database();
   db.run(
-    "CREATE TABLE datas (id INTEGER, type INTEGER, alias INTEGER DEFAULT 0); CREATE TABLE texts (id INTEGER, name TEXT, desc TEXT);",
+    "CREATE TABLE datas (id INTEGER, type INTEGER, alias INTEGER DEFAULT 0, setcode INTEGER DEFAULT 0); CREATE TABLE texts (id INTEGER, name TEXT, desc TEXT);",
   );
   preReleaseDatabase = Buffer.from(db.export());
   for (const code of Array.from(
@@ -59,7 +59,7 @@ async function setup(page: Page) {
   );
   await page.route("**/*.conf", (route) =>
     route.fulfill({
-      body: "!system 212 已选择的卡\n!system 1211 确认\n!system 1295 取消\n!system 1004 墓地",
+      body: "!system 212 已选择的卡\n!system 501 请选择要丢弃的手卡\n!system 506 请选择要加入手卡的卡\n!system 1211 确认\n!system 1295 取消\n!system 1004 墓地",
     }),
   );
   await page.route(/\/test-release-v2\.json(?:\?.*)?$/, (route) =>
@@ -139,9 +139,11 @@ for (const command of ["idle", "battle"] as const) {
         ...u32(code * 16 + 1),
       ]);
       if (command === "idle") {
-        const { default: parse } = await import(
-          "/src/api/ocgcore/ocgAdapter/stoc/stocGameMsg/selectIdleCmd.ts"
+        const { decodeGame } = await import(
+          "/src/api/ocgcore/ocgAdapter/decodeGame.ts"
         );
+        const parse = (bytes: Uint8Array) =>
+          decodeGame(Uint8Array.of(11, ...bytes)).select_idle_cmd;
         const { default: handle } = await import(
           "/src/service/duel/selectIdleCmd.ts"
         );
@@ -150,9 +152,11 @@ for (const command of ["idle", "battle"] as const) {
           parse(new Uint8Array([0, 0, 0, 0, 0, 0, 2, ...effects, 0, 1, 0])),
         );
       } else {
-        const { default: parse } = await import(
-          "/src/api/ocgcore/ocgAdapter/stoc/stocGameMsg/selectBattleCmd.ts"
+        const { decodeGame } = await import(
+          "/src/api/ocgcore/ocgAdapter/decodeGame.ts"
         );
+        const parse = (bytes: Uint8Array) =>
+          decodeGame(Uint8Array.of(10, ...bytes)).select_battle_cmd;
         const { default: handle } = await import(
           "/src/service/duel/selectBattleCmd.ts"
         );
@@ -186,9 +190,11 @@ test("chain choices describe granted effects while retaining the activating card
   await page.evaluate(async () => {
     const { matStore, ChainSetting } = await import("/src/stores/index.ts");
     const { getUIContainer } = await import("/src/container/compat.ts");
-    const { default: parse } = await import(
-      "/src/api/ocgcore/ocgAdapter/stoc/stocGameMsg/selectChain.ts"
+    const { decodeGame } = await import(
+      "/src/api/ocgcore/ocgAdapter/decodeGame.ts"
     );
+    const parse = (bytes: Uint8Array) =>
+      decodeGame(Uint8Array.of(16, ...bytes)).select_chain;
     const { default: handle } = await import(
       "/src/service/duel/selectChain.ts"
     );
@@ -575,10 +581,12 @@ for (const [zone, source, command] of [
           }),
         );
         const data = {
-          card_info: new ygopro.CardInfo({
+          card_info: {
+            code: 0,
+            controller: 0,
             location: ygopro.CardZone[zone],
             sequence: 0,
-          }),
+          },
           effect_description: command === "activate" ? 68831625 * 16 + 1 : 0,
           response: source === "battle" ? 0 : command === "sp_summon" ? 1 : 5,
         };
@@ -586,34 +594,37 @@ for (const [zone, source, command] of [
           const G = ygopro.StocGameMessage.MsgSelectIdleCmd;
           openActiveActions(getUIContainer(), {
             source,
-            message: new G({
+            message: {
+              enable_bp: false,
+              enable_shuffle: false,
               player: 0,
               enable_ep: true,
               idle_cmds: [
-                new G.IdleCmd({
+                {
                   idle_type:
                     command === "sp_summon"
                       ? G.IdleCmd.IdleType.SPSUMMON
                       : G.IdleCmd.IdleType.ACTIVATE,
-                  idle_datas: [new G.IdleCmd.IdleData(data)],
-                }),
+                  idle_datas: [data],
+                },
               ],
-            }),
+            },
           });
         } else {
           const G = ygopro.StocGameMessage.MsgSelectBattleCmd;
           openActiveActions(getUIContainer(), {
             source,
-            message: new G({
+            message: {
+              enable_m2: false,
               player: 0,
               enable_ep: true,
               battle_cmds: [
-                new G.BattleCmd({
+                {
                   battle_type: G.BattleCmd.BattleType.ACTIVATE,
-                  battle_datas: [new G.BattleCmd.BattleData(data)],
-                }),
+                  battle_datas: [data],
+                },
               ],
-            }),
+            },
           });
         }
       },
@@ -623,7 +634,10 @@ for (const [zone, source, command] of [
     await pile.click();
     const menu = page.getByTestId(`duel-action-${command}`).last();
     await expect(menu).toBeVisible();
-    await expect(menu.locator("xpath=ancestor::ul[1]")).toHaveCSS("background-color", "rgb(246, 248, 242)");
+    await expect(menu.locator("xpath=ancestor::ul[1]")).toHaveCSS(
+      "background-color",
+      "rgb(246, 248, 242)",
+    );
     await menu.click();
     const modal = page.locator(
       '[data-testid="duel-select-cards-modal"]:visible',
@@ -1303,9 +1317,11 @@ async function openActivePrompt(
       ]);
       window.__activePrompt = async () => {
         if (source === "idle") {
-          const { default: parse } = await import(
-            "/src/api/ocgcore/ocgAdapter/stoc/stocGameMsg/selectIdleCmd.ts"
+          const { decodeGame } = await import(
+            "/src/api/ocgcore/ocgAdapter/decodeGame.ts"
           );
+          const parse = (bytes: Uint8Array) =>
+            decodeGame(Uint8Array.of(11, ...bytes)).select_idle_cmd;
           const { default: handle } = await import(
             "/src/service/duel/selectIdleCmd.ts"
           );
@@ -1327,9 +1343,11 @@ async function openActivePrompt(
               ];
           await handle(getUIContainer(), parse(new Uint8Array(bytes)));
         } else {
-          const { default: parse } = await import(
-            "/src/api/ocgcore/ocgAdapter/stoc/stocGameMsg/selectBattleCmd.ts"
+          const { decodeGame } = await import(
+            "/src/api/ocgcore/ocgAdapter/decodeGame.ts"
           );
+          const parse = (bytes: Uint8Array) =>
+            decodeGame(Uint8Array.of(10, ...bytes)).select_battle_cmd;
           const { default: handle } = await import(
             "/src/service/duel/selectBattleCmd.ts"
           );
@@ -1580,3 +1598,87 @@ test.describe("landscape touch dialogs", () => {
     await expect(result).not.toBeVisible();
   });
 });
+
+async function dispatchSelectionMessage(page: Page, payload: number[]) {
+  await page.evaluate(async (payload) => {
+    const { default: handleSocketMessage } = await import(
+      "/src/service/onSocketMessage.ts"
+    );
+    const { getUIContainer } = await import("/src/container/compat.ts");
+    const packet = new Uint8Array([0, 0, 1, ...payload]);
+    new DataView(packet.buffer).setUint16(0, payload.length + 1, true);
+    void handleSocketMessage(
+      getUIContainer(),
+      new MessageEvent("message", { data: packet.buffer }),
+    );
+  }, payload);
+}
+
+for (const mode of [
+  "single candidate",
+  "identical copies",
+  "manual choice",
+  "a new discard hint",
+] as const) {
+  test(`discard selection clears the search hint after ${mode}`, async ({
+    page,
+  }) => {
+    await setup(page);
+    const u32 = (value: number) => {
+      const bytes = new Uint8Array(4);
+      new DataView(bytes.buffer).setUint32(0, value, true);
+      return [...bytes];
+    };
+    const select = (zone: number, codes: number[]) => [
+      15,
+      0,
+      0,
+      1,
+      1,
+      codes.length,
+      ...codes.flatMap((code, sequence) => [
+        ...u32(code),
+        0,
+        zone,
+        sequence,
+        1,
+      ]),
+    ];
+    // c23856331：检索前发送 HINTMSG_ATOHAND，之后从手卡选弃牌，没有新的提示。
+    await dispatchSelectionMessage(page, [2, 3, 0, ...u32(506)]);
+    const codes =
+      mode === "single candidate"
+        ? [1000001]
+        : mode === "manual choice"
+        ? [1000001, 1000002]
+        : [1000001, 1000001];
+    await dispatchSelectionMessage(page, select(1, codes));
+    if (mode === "manual choice") {
+      await expect(
+        page.getByRole("dialog").locator(".ant-modal-title"),
+      ).toContainText("请选择要加入手卡的卡");
+      await page.getByTestId("duel-select-card-option").first().dblclick();
+    }
+    await expect.poll(() => page.evaluate(() => window.__sent.length)).toBe(1);
+    if (mode === "a new discard hint")
+      await dispatchSelectionMessage(page, [2, 3, 0, ...u32(501)]);
+    await dispatchSelectionMessage(page, select(2, [1000001, 1000002]));
+    const dialog = page
+      .getByRole("dialog")
+      .filter({ has: page.getByTestId("duel-select-cards-modal") });
+    await expect(dialog).toBeVisible();
+    await expect(dialog.locator(".ant-modal-title")).not.toContainText(
+      "加入手卡",
+      { timeout: 2000 },
+    );
+    await expect(dialog.locator(".ant-modal-title")).toContainText(
+      mode === "a new discard hint" ? "请选择要丢弃的手卡" : "请选择卡片",
+    );
+    await expect(dialog.getByTestId("duel-select-card-option")).toHaveCount(2);
+    await expect(
+      dialog.getByTestId("duel-select-card-option").first(),
+    ).toHaveAttribute("data-card-zone", "HAND");
+    await dialog.getByTestId("duel-select-card-option").last().dblclick();
+    await expect.poll(() => page.evaluate(() => window.__sent.length)).toBe(2);
+  });
+}

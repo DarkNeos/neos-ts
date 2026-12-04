@@ -47,7 +47,8 @@ export function invokeFts(db: Database, params: FtsParams): CardMeta[] {
     ? "COALESCE(texts.name, '')"
     : "(COALESCE(texts.name, '') || COALESCE(texts.desc, ''))";
   const stmt = db.prepare(`
-    SELECT datas.*, texts.*
+    SELECT datas.*, texts.*, CAST(datas.setcode AS TEXT) AS setcodeExact,
+      (SELECT base.alias FROM datas AS base WHERE base.id = datas.alias) AS artworkBaseAlias
     FROM datas
     INNER JOIN texts ON datas.id = texts.id
     WHERE (${original} LIKE $query)

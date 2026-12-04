@@ -3,8 +3,8 @@ export * from "./cookies";
 export * from "./forbiddens";
 export * from "./mdproDeck";
 export * from "./mycard";
-export * from "./ocgcore/idl/ocgcore";
 export * from "./ocgcore/ocgHelper";
+export * from "./ocgcore/protocol";
 export * from "./strings";
 export * from "./superPreRelease";
 

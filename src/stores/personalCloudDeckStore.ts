@@ -23,7 +23,7 @@ export const personalCloudDeckStore = new PersonalCloudDecks({
         deck: {
           deckId: deck.deckId,
           deckName: deck.deckName,
-          deckType: deck.deckType ?? "",
+          deckType: deck.deckType,
           deckYdk: deck.deckYdk!,
           deckCase: deck.deckCase,
           deckProtector: deck.deckProtector,

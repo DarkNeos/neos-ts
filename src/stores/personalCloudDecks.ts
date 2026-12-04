@@ -6,10 +6,44 @@ import { updateCloudDeckYdk } from "../api/mdproDeck/ydk.ts";
 import type { IDeck } from "./deckStore";
 import type { DeckAccount } from "./onlineDecks";
 
+// sync/single 会回写这些字段。列表摘要可以省略其中一部分，省略不等于已清空。
+const writeKeys = [
+  "deckName",
+  "deckYdk",
+  "deckType",
+  "deckCase",
+  "deckProtector",
+  "deckCoverCard1",
+  "deckCoverCard2",
+  "deckCoverCard3",
+] as const;
+type WriteFields = Partial<Pick<MdproDeck, (typeof writeKeys)[number]>>;
+function writeFields(deck: MdproDeck): WriteFields {
+  return Object.fromEntries(
+    writeKeys
+      .filter((key) => deck[key] !== undefined)
+      .map((key) => [key, deck[key]]),
+  );
+}
+function differs(expected: WriteFields, actual: MdproDeck) {
+  return writeKeys.some(
+    (key) => expected[key] !== undefined && expected[key] !== actual[key],
+  );
+}
+
 export interface CloudDeckRecord extends MdproDeck {
   content?: IDeck;
   /** true 需要拉取详情，false 已核实；未设置时可先展示缓存，等待列表刷新。 */
   needsRefresh?: boolean;
+  /** 列表可以省略日期，仍保留已读到的最高版本用于核对下一份详情。 */
+  knownUpdateDate?: number;
+  /** 详情需要核对的写入字段。后续摘要省略卡表或外观时，仍保留已知值。 */
+  verifyAgainst?: WriteFields;
+}
+
+export interface ConfirmedCloudDeck {
+  deck: IDeck;
+  saveUpgrade(deck: IDeck): Promise<void>;
 }
 
 export interface PersonalCloudDeckDependencies {
@@ -57,10 +91,16 @@ export class PersonalCloudDecks {
   private revision = 0;
   private ready?: Promise<void>;
   private reading?: Promise<void>;
-  private details = new Map<string, Promise<IDeck>>();
+  private details = new Map<
+    string,
+    { result: Promise<IDeck>; forWrite: boolean }
+  >();
+  private detailReads = new WeakMap<CloudDeckRecord, object>();
   private deletions = new Map<string, Promise<void>>();
   private saving = new Set<string>();
   private deleted = new Set<string>();
+  // 列表暂时漏项不代表卡组降版。只在本次登录内保留核对依据，缺席的卡组不会展示。
+  private knownDecks = new Map<string, CloudDeckRecord>();
 
   private dependencies: PersonalCloudDeckDependencies;
 
@@ -95,6 +135,7 @@ export class PersonalCloudDecks {
     this.account = next ? { ...next } : undefined;
     this.reading = undefined;
     this.details.clear();
+    this.knownDecks.clear();
     Object.assign(this.state, {
       accountId: next?.id,
       decks: [],
@@ -142,24 +183,79 @@ export class PersonalCloudDecks {
         throw new Error(
           response.message?.trim() || "刷新云卡组失败，请稍后重试",
         );
-      const previous = this.state.decks;
+      for (const deck of this.state.decks)
+        this.knownDecks.set(deck.deckId, deck);
+      for (const deck of response.data) {
+        if (deck.userId !== owner.id || !deck.isDelete) continue;
+        const cached = this.knownDecks.get(deck.deckId);
+        const knownDate = cached?.knownUpdateDate ?? cached?.deckUpdateDate;
+        if (
+          deck.deckUpdateDate === undefined ||
+          knownDate === undefined ||
+          deck.deckUpdateDate >= knownDate
+        )
+          this.deleted.add(`${owner.id}:${deck.deckId}`);
+      }
       this.state.decks = response.data
         .filter(
-          (deck) => !deck.isDelete && !this.isDeleted(deck.deckId, owner.id),
+          (deck) =>
+            deck.userId === owner.id && !this.isDeleted(deck.deckId, owner.id),
         )
         .map((deck) => {
-          const cached = previous.find((item) => item.deckId === deck.deckId);
+          const cached = this.knownDecks.get(deck.deckId);
+          const knownDate = cached?.knownUpdateDate ?? cached?.deckUpdateDate;
+          // 列表和详情可能不同步。已见过新版时，旧列表即使包含完整卡组也不能授权写回。
+          if (
+            cached &&
+            knownDate !== undefined &&
+            deck.deckUpdateDate !== undefined &&
+            deck.deckUpdateDate < knownDate
+          )
+            return {
+              ...cached,
+              needsRefresh: true,
+              verifyAgainst: cached.verifyAgainst ?? writeFields(cached),
+            };
           const content = parseDeck(deck);
+          const unordered =
+            knownDate === undefined ||
+            deck.deckUpdateDate === undefined ||
+            deck.deckUpdateDate === knownDate;
+          let verifyAgainst: WriteFields | undefined;
+          if (!content) {
+            const prior =
+              cached && unordered
+                ? cached.verifyAgainst ??
+                  (cached.needsRefresh !== true
+                    ? writeFields(cached)
+                    : undefined)
+                : undefined;
+            verifyAgainst = { ...prior, ...writeFields(deck) };
+          } else if (
+            cached &&
+            unordered &&
+            (cached.verifyAgainst ||
+              differs(writeFields(cached), deck) ||
+              differs(writeFields(deck), cached))
+          ) {
+            verifyAgainst = writeFields(deck);
+          }
           return {
             ...cached,
             ...deck,
+            deckUpdateDate: deck.deckUpdateDate,
+            knownUpdateDate: deck.deckUpdateDate ?? knownDate,
+            verifyAgainst,
             deckYdk: deck.deckYdk ?? cached?.deckYdk,
             content:
               content ??
               (cached?.content
                 ? { ...cached.content, deckName: deck.deckName }
                 : undefined),
-            needsRefresh: !content,
+            needsRefresh:
+              !content ||
+              verifyAgainst !== undefined ||
+              (knownDate !== undefined && deck.deckUpdateDate === undefined),
           };
         });
       await this.persist(owner.id);
@@ -182,40 +278,170 @@ export class PersonalCloudDecks {
   }
 
   resolve(deckId: string): Promise<IDeck> {
+    return this.readDetail(deckId);
+  }
+
+  async confirmForWrite(
+    deckId: string,
+  ): Promise<ConfirmedCloudDeck | undefined> {
+    let verified: ConfirmedCloudDeck | undefined;
+    await this.readDetail(deckId, (result) => {
+      verified = result;
+    });
+    return verified;
+  }
+
+  private readDetail(
+    deckId: string,
+    confirm?: (result: ConfirmedCloudDeck) => void,
+  ): Promise<IDeck> {
     const owner = this.account;
     const record = this.state.decks.find((deck) => deck.deckId === deckId);
     if (!owner || !record)
       return Promise.reject(new Error("卡组已不可用，请刷新列表"));
-    if (record.content && !record.needsRefresh)
-      return Promise.resolve(record.content);
-    const pending = this.details.get(deckId);
-    if (pending) return pending;
     const session = this.session;
     const revision = this.revision;
+    const pending = this.details.get(deckId);
+    if (pending) {
+      // 普通读取可以等待同一次详情。写前确认则排在它后面，重新从服务器取得独立响应。
+      if (!confirm) {
+        if (!pending.forWrite) return pending.result;
+        // 写前核对必须拒绝失败，单纯查看仍可使用同一账号下当前记录的缓存。
+        return pending.result.catch((error) => {
+          const current = this.state.decks.find(
+            (deck) => deck.deckId === deckId,
+          );
+          if (session === this.session && current?.content)
+            return current.content;
+          throw error;
+        });
+      }
+      return pending.result
+        .catch(() => undefined)
+        .then(() => {
+          if (session !== this.session || revision !== this.revision)
+            throw new Error("卡组列表已更新，请重新选择");
+          return this.readDetail(deckId, confirm);
+        });
+    }
+    if (confirm) {
+      // 整副写回前再取独立详情。列表即便含有所有卡，也可能落后于改名、分组或外观修改。
+      record.verifyAgainst ??= writeFields(record);
+      record.needsRefresh = true;
+    }
+    if (record.content && !record.needsRefresh)
+      return Promise.resolve(record.content);
+    const expected = record.verifyAgainst && { ...record.verifyAgainst };
+    const token = {};
+    this.detailReads.set(record, token);
     const operation = (async () => {
       const response = await this.dependencies.detail(owner, deckId);
       if (session !== this.session)
         throw new Error("账号已切换，请重新选择卡组");
       const current = this.state.decks.find((deck) => deck.deckId === deckId);
       if (!current) throw new Error("卡组已不可用，请刷新列表");
-      if (revision !== this.revision) {
-        if (current.content) return current.content;
+      // 详情也可能在一次列表刷新开始后、列表替换记录前发出。版本号相同仍须核对原记录。
+      if (revision !== this.revision || current !== record) {
+        if (!confirm && current.content) return current.content;
         throw new Error("卡组列表已更新，请重新选择");
       }
       if (response.code !== 0 || !response.data)
         throw new Error(response.message?.trim() || "加载卡组失败，请重试");
-      const content = parseDeck({
-        ...response.data,
-        deckName: current.deckName,
-      });
+      const detail = response.data;
+      if (detail.userId !== owner.id || detail.deckId !== deckId)
+        throw new Error("卡组已不可用，请刷新列表");
+      const knownDate = current.knownUpdateDate ?? current.deckUpdateDate;
+      if (
+        detail.deckUpdateDate !== undefined &&
+        knownDate !== undefined &&
+        detail.deckUpdateDate < knownDate
+      )
+        throw new Error("卡组详情早于已知版本，请刷新后重试");
+      // 即使缺少可比较的摘要日期，已观察到的详情版本仍是后续读取的下限。
+      if (detail.deckUpdateDate !== undefined)
+        current.knownUpdateDate = detail.deckUpdateDate;
+      if (detail.isDelete) {
+        // 详情已确认删除，不能让随后返回的旧列表把卡组重新加入本次会话。
+        this.deleted.add(`${owner.id}:${deckId}`);
+        this.state.decks = this.state.decks.filter(
+          (deck) => deck.deckId !== deckId,
+        );
+        await this.persist(owner.id);
+        throw new Error("卡组已不可用，请刷新列表");
+      }
+      const content = parseDeck(detail);
       if (!content) throw new Error("云端未返回卡组内容，请重试");
-      Object.assign(current, response.data, {
-        deckName: current.deckName,
+      // 名称冲突时只有明确较新的详情可以改名。不确定的内容允许查看，但不能自动保存。
+      const newer =
+        detail.deckUpdateDate !== undefined &&
+        current.deckUpdateDate !== undefined &&
+        detail.deckUpdateDate > (knownDate ?? current.deckUpdateDate);
+      if (
+        (!newer &&
+          (detail.deckName !== current.deckName ||
+            (expected && differs(expected, detail)))) ||
+        (knownDate !== undefined && detail.deckUpdateDate === undefined) ||
+        (confirm &&
+          writeKeys.some(
+            (key) => current[key] !== undefined && detail[key] === undefined,
+          )) ||
+        (expected &&
+          writeKeys.some(
+            (key) => expected[key] !== undefined && detail[key] === undefined,
+          ))
+      ) {
+        // 名称也可能是唯一冲突。下一份同版本的完整列表仍须与详情核对。
+        current.verifyAgainst ??= writeFields(current);
+        current.needsRefresh = true;
+        // 允许展示同名的候选内容。保留核对原文，下一次摘要或重试仍不能把它当作已确认版本。
+        if (!current.content || detail.deckName === current.deckName) {
+          // 手动保存沿用所展示详情的分组与外观。列表的名称、版本及核对原文仍保持不变。
+          const { deckName, deckUpdateDate } = current;
+          Object.assign(current, detail, {
+            deckName,
+            deckUpdateDate,
+            content: { ...content, deckName },
+          });
+        }
+        throw new Error("无法确认云卡组版本，请刷新后重试");
+      }
+      Object.assign(current, detail, {
         content,
+        knownUpdateDate: detail.deckUpdateDate ?? knownDate,
+        verifyAgainst: undefined,
         needsRefresh: false,
       });
+      const baseline = current.content!;
+      const original = { ...detail };
+      const isCurrent = () =>
+        session === this.session &&
+        revision === this.revision &&
+        this.detailReads.get(current) === token &&
+        this.state.decks.find((deck) => deck.deckId === deckId) === current &&
+        current.content === baseline &&
+        this.hasConfirmedContent(current);
       await this.persist(owner.id);
-      return content;
+      if (session !== this.session)
+        throw new Error("账号已切换，请重新选择卡组");
+      if (revision !== this.revision || !this.state.decks.includes(current)) {
+        const selected = this.state.decks.find(
+          (deck) => deck.deckId === deckId,
+        );
+        if (!confirm && selected?.content) return selected.content;
+        throw new Error("卡组列表已更新，请重新选择");
+      }
+      if (confirm && isCurrent()) {
+        // 授权仅属于本次详情读取。真正写入时再次检查，并只使用该响应的字段，不拼接展示缓存。
+        confirm({
+          deck: baseline,
+          saveUpgrade: (updated) => {
+            if (!isCurrent())
+              return Promise.reject(new Error("卡组已变化，请刷新后重试"));
+            return this.saveRecord(deckId, updated, original);
+          },
+        });
+      }
+      return baseline;
     })()
       .catch((error) => {
         const current = this.state.decks.find((deck) => deck.deckId === deckId);
@@ -224,25 +450,31 @@ export class PersonalCloudDecks {
             error instanceof Error
               ? `更新卡组内容失败：${error.message}`
               : "更新卡组内容失败，请稍后重试";
-          return current.content;
+          if (!confirm) return current.content;
         }
         throw error;
       })
       .finally(() => {
-        if (this.details.get(deckId) === operation) this.details.delete(deckId);
+        if (this.details.get(deckId)?.result === operation)
+          this.details.delete(deckId);
       });
-    this.details.set(deckId, operation);
+    this.details.set(deckId, { result: operation, forWrite: !!confirm });
     return operation;
   }
 
-  async save(deckId: string, deck: IDeck) {
+  save(deckId: string, deck: IDeck) {
+    return this.saveRecord(deckId, deck);
+  }
+
+  private async saveRecord(deckId: string, deck: IDeck, original?: MdproDeck) {
     const owner = this.account;
     if (!owner) throw new Error("请先登录萌卡账号");
     const key = `${owner.id}:${deckId}`;
     if (this.saving.has(key)) throw new Error("请等待保存完成");
     if (this.deletions.has(key))
       throw new Error("正在删除卡组，请等待删除结果");
-    const record = this.state.decks.find((item) => item.deckId === deckId);
+    const record =
+      original ?? this.state.decks.find((item) => item.deckId === deckId);
     if (!record) throw new Error("云卡组已不可用，请刷新列表");
     if (record.deckYdk === undefined)
       throw new Error("未取得云卡组原始数据，请刷新后再保存");
@@ -253,6 +485,8 @@ export class PersonalCloudDecks {
     try {
       const response = await this.dependencies.save(owner, {
         ...record,
+        // 自动换号保留详情中缺席的可选字段，避免发送清空分组的指令。
+        deckType: original ? original.deckType : record.deckType ?? "",
         deckName: deck.deckName,
         deckYdk,
         deckUpdateDate: timestamp,
@@ -270,6 +504,11 @@ export class PersonalCloudDecks {
           content: deck,
           needsRefresh: false,
           deckUpdateDate: timestamp,
+          knownUpdateDate: Math.max(
+            timestamp,
+            current.knownUpdateDate ?? current.deckUpdateDate ?? timestamp,
+          ),
+          verifyAgainst: undefined,
         });
       await this.persist(owner.id);
     } finally {
