@@ -293,8 +293,13 @@ export class PersonalCloudDecks {
       ) {
         // 允许展示同名的候选内容。保留核对原文，下一次摘要或重试仍不能把它当作已确认版本。
         if (!current.content || detail.deckName === current.deckName) {
-          current.content = { ...content, deckName: current.deckName };
-          current.deckYdk = detail.deckYdk;
+          // 手动保存沿用所展示详情的分组与外观。列表的名称、版本及核对原文仍保持不变。
+          const { deckName, deckUpdateDate } = current;
+          Object.assign(current, detail, {
+            deckName,
+            deckUpdateDate,
+            content: { ...content, deckName },
+          });
         }
         throw new Error("无法确认云卡组版本，请刷新后重试");
       }
