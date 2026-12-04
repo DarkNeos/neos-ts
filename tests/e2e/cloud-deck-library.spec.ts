@@ -43,7 +43,7 @@ test.beforeAll(async () => {
   const SQL = await initSqlJs();
   const db = new SQL.Database();
   db.run(
-    "CREATE TABLE datas (id INTEGER, type INTEGER, alias INTEGER DEFAULT 0); CREATE TABLE texts (id INTEGER, name TEXT, desc TEXT);",
+    "CREATE TABLE datas (id INTEGER, type INTEGER, alias INTEGER DEFAULT 0, setcode INTEGER DEFAULT 0); CREATE TABLE texts (id INTEGER, name TEXT, desc TEXT);",
   );
   for (const [id, type] of [
     [1000001, 1],
@@ -151,9 +151,56 @@ async function setup(page: Page, local = localDeck, alphaYdk = ydk) {
     { user, local },
   );
   await expect(entry(page, "cloud:12345:alpha")).toBeVisible();
-  await expect(nameInput(page)).toBeVisible();
+  await expect(page.getByTestId("deck-save-status")).toBeVisible();
   return state;
 }
+
+test("localizes deck library and save controls in Brazilian Portuguese", async ({
+  page,
+}) => {
+  await page.addInitScript(() => localStorage.setItem("language", "br"));
+  await setup(page);
+  const sidebar = page.getByTestId("deck-library-sidebar");
+  await expect(sidebar.getByText("Meus decks", { exact: true })).toBeVisible();
+  await expect(
+    sidebar.getByRole("textbox", { name: "Buscar meus decks" }),
+  ).toBeVisible();
+  await expect(
+    sidebar.getByRole("button", { name: /Decks locais/i }),
+  ).toBeVisible();
+  await expect(
+    sidebar.getByRole("button", { name: /Meus decks na nuvem/ }),
+  ).toBeVisible();
+  await expect(page.getByTestId("deck-save-status")).toHaveText("Deck local");
+  await expect(
+    page.getByRole("button", { name: "Salvar localmente", exact: true }),
+  ).toBeVisible();
+  const cloudDeck = entry(page, "cloud:12345:alpha");
+  await cloudDeck.getByRole("button", { name: "Ações do deck" }).click();
+  await expect(
+    page.getByRole("menuitem", { name: "Exportar YDK" }),
+  ).toBeVisible();
+  await page.getByRole("menuitem", { name: "Excluir deck da nuvem" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(
+    dialog.getByRole("button", { name: "Excluir deck da nuvem" }),
+  ).toBeVisible();
+  await expect(dialog).toContainText("será excluído da nuvem");
+  await dialog.getByRole("button", { name: "Cancelar" }).click();
+  await cloudDeck
+    .getByRole("button", { name: localDeck.deckName, exact: true })
+    .click();
+  await expect(
+    page.getByRole("button", { name: "Salvar na nuvem", exact: true }),
+  ).toBeVisible();
+  await page.getByTestId("deck-start-training").click();
+  const training = page.getByRole("dialog", {
+    name: "Configurações de treino",
+  });
+  await expect(
+    training.getByRole("button", { name: "Cancelar", exact: true }),
+  ).toBeVisible();
+});
 
 for (const source of ["local", "cloud"]) {
   test(`opening a ${source} deck replaces released cards and keeps their order after reload`, async ({

@@ -7,13 +7,16 @@
   border: 0;
   color: #243438;
   label {
+    --surface: #fff;
+    isolation: isolate;
     min-height: 43px;
     display: flex;
     align-items: center;
-    gap: 8px;
     padding: 8px 10px;
+    // Keep the label at the same offset as the original icon and gap.
+    padding-inline-start: 38px;
     border: 1px solid #c6d1c9;
-    background: white;
+    background: var(--surface);
     font:
       600 13px/1.3 system-ui,
       sans-serif;
@@ -22,7 +25,10 @@
     &:has(input:checked) {
       border-color: #304e54;
       box-shadow: inset 3px 0 #dce94e;
-      background: #e5ede6;
+      --surface: #e5ede6;
+      .art {
+        inset-inline-start: 3px;
+      }
     }
     &:has(input:focus-visible) {
       outline: 2px solid #287482;
@@ -34,11 +40,36 @@
       width: 1px;
       height: 1px;
     }
-    svg {
-      flex: none;
-    }
   }
 }
+.art {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  overflow: hidden;
+  img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center 32%;
+    opacity: 0.48;
+  }
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+        90deg,
+        var(--surface) 2%,
+        #ffffffb8 40%,
+        transparent 76%
+      ),
+      radial-gradient(ellipse at 66% 50%, transparent 21%, var(--surface) 87%);
+  }
+}
+
 @media (max-width: 350px) {
   .languages {
     grid-template-columns: 1fr;

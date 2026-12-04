@@ -1,5 +1,6 @@
 import { App } from "antd";
 import React, { useState } from "react";
+import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { proxy, useSnapshot } from "valtio";
 
@@ -26,6 +27,7 @@ const defaultProps: EndProps = {
 export const endModalStore = proxy({ ...defaultProps });
 
 export const EndModal: React.FC = () => {
+  const { t } = useTranslation("ReplayModal");
   const container = getUIContainer();
   const { message } = App.useApp();
   const { isOpen, isWin, reason } = useSnapshot(endModalStore);
@@ -56,7 +58,7 @@ export const EndModal: React.FC = () => {
     rs();
 
     if (container.conn.isClosed()) {
-      message.info("服务器关闭了连接，返回匹配页。");
+      message.info(t("ServerClosed"));
 
       navigate("/match");
     }
@@ -67,8 +69,8 @@ export const EndModal: React.FC = () => {
       title={fetchStrings(Region.System, 1500)}
       open={isOpen}
       zIndex={3100}
-      okText={isReplay ? "继续查看" : "保存录像"}
-      cancelText={isReplay ? "关闭" : "不保存"}
+      okText={isReplay ? t("ContinueWatching") : t("SaveReplay")}
+      cancelText={isReplay ? t("Close") : t("SkipSaving")}
       confirmLoading={saving}
       onOk={async () => {
         setSaving(true);
@@ -78,8 +80,7 @@ export const EndModal: React.FC = () => {
               ? replayStore.serverReplays >= replayStore.recordedGames
               : await replayStore.waitForServerReplay();
             if (!endModalStore.isOpen) return;
-            if (!complete)
-              message.info("服务器尚未提供完整卡组，已保存对局过程录像");
+            if (!complete) message.info(t("SavedWithoutDecks"));
             replayStore.download();
           }
           onReturn();

@@ -2,6 +2,7 @@ import { fetchCard, fetchStrings, Region, ygopro } from "@/api";
 import ErrorType = ygopro.StocErrorMsg.ErrorType;
 import { Container } from "@/container";
 import { AudioActionType, playEffect } from "@/infra/audio";
+import { getLanguage, type Language } from "@/infra/language";
 
 // TODO: 是时候需要一个统一管理国际化文案的模块了
 
@@ -14,9 +15,6 @@ const DECKERROR_MAINCOUNT = 0x6;
 const DECKERROR_EXTRACOUNT = 0x7;
 const DECKERROR_SIDECOUNT = 0x8;
 const DECKERROR_NOTAVAIL = 0x9;
-
-// Define the possible language codes (I18N)
-type Language = "en" | "br" | "pt" | "fr" | "ja" | "ko" | "es" | "cn";
 
 // Define the structure for the messages (I18N)
 const messages: Record<
@@ -31,31 +29,6 @@ const messages: Record<
     mainDeckWarning:
       "O número de cartas no Deck Principal deve ser entre 40-60",
     extraDeckWarning: "O número de cartas no Deck Extra deve ser entre 0-15",
-  },
-  pt: {
-    mainDeckWarning:
-      "O número de cartas no Deck Principal deve ser entre 40-60",
-    extraDeckWarning: "O número de cartas no Deck Extra deve ser entre 0-15",
-  },
-  fr: {
-    mainDeckWarning:
-      "Le nombre de cartes dans le Deck Principal doit être entre 40 et 60",
-    extraDeckWarning:
-      "Le nombre de cartes dans le Deck Extra doit être entre 0 et 15",
-  },
-  ja: {
-    mainDeckWarning: "メインデッキの枚数は40～60枚でなければなりません",
-    extraDeckWarning: "エクストラデッキの枚数は0～15枚でなければなりません",
-  },
-  ko: {
-    mainDeckWarning: "메인 덱의 카드 수는 40-60장이어야 합니다",
-    extraDeckWarning: "엑스트라 덱의 카드 수는 0-15장이어야 합니다",
-  },
-  es: {
-    mainDeckWarning:
-      "El número de cartas en el Mazo Principal debe ser entre 40-60",
-    extraDeckWarning:
-      "El número de cartas en el Mazo Extra debe ser entre 0-15",
   },
   cn: {
     mainDeckWarning: "主卡组数量应为40-60张",
@@ -73,8 +46,7 @@ export default async function handleErrorMsg(
 
   const roomStore = container.context.roomStore;
 
-  // Get the language from localStorage or default to 'cn' (I18N)
-  const language = (localStorage.getItem("language") || "cn") as Language;
+  const language = getLanguage();
   const mainDeckWarning = messages[language].mainDeckWarning;
   //const extraDeckWarning = messages[language].extraDeckWarning;
 

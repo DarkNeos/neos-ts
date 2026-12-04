@@ -1,3 +1,5 @@
+import i18next from "i18next";
+
 export type SocketState = "open" | "closed" | "error";
 
 /** 允许域名、端口和路径，默认使用 WSS，与 HTTPS 页面要求保持一致。 */
@@ -76,8 +78,9 @@ export class WebSocketStream {
       }
     };
     const timeout = setTimeout(() => {
-      failOpen("连接超时，请检查网络后重试");
-      onState?.("error", "连接超时，请检查网络后重试");
+      const message = i18next.t("Match:ConnectionTimeout");
+      failOpen(message);
+      onState?.("error", message);
       this.close();
     }, 15_000);
     this.stream = new ReadableStream<MessageEvent>({
@@ -95,7 +98,9 @@ export class WebSocketStream {
             onState?.("open");
           } catch (error) {
             const message =
-              error instanceof Error ? error.message : "加入房间失败";
+              error instanceof Error
+                ? error.message
+                : i18next.t("Match:JoiningFailed");
             failOpen(message);
             onState?.("error", message);
             this.close();
@@ -110,24 +115,26 @@ export class WebSocketStream {
           } catch (error) {
             onState?.(
               "error",
-              error instanceof Error ? error.message : "对局数据接收失败",
+              error instanceof Error
+                ? error.message
+                : i18next.t("Match:ReceiveFailed"),
             );
             this.close();
           }
         };
         ws.onerror = () => {
           clearTimeout(timeout);
-          const message = "无法连接服务器，请检查网络或稍后重试";
+          const message = i18next.t("Match:CannotReachServer");
           failOpen(message);
           if (!this.deliberateClose) onState?.("error", message);
           this.close();
         };
         ws.onclose = () => {
           clearTimeout(timeout);
-          failOpen("连接已关闭");
+          failOpen(i18next.t("Match:ConnectionClosed"));
           controller.close();
           if (!this.deliberateClose)
-            onState?.("closed", "连接已断开，当前对局无法继续发送操作");
+            onState?.("closed", i18next.t("Match:ConnectionLost"));
         };
       },
     });

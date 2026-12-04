@@ -1,4 +1,5 @@
 import { App, Button, Space, Tag } from "antd";
+import { useTranslation } from "react-i18next";
 import { proxy, useSnapshot } from "valtio";
 
 import { deckStore, replayStore } from "@/stores";
@@ -15,10 +16,11 @@ export const openReplayDecks = () => {
 export const ReplayDecks = ({ rightClickCancelable = false }) => {
   const { open } = useSnapshot(state);
   const { decks, deckError } = useSnapshot(replayStore);
+  const { t } = useTranslation("ReplayModal");
   const { message } = App.useApp();
   return (
     <LobbyDialog
-      title="提取录像卡组"
+      title={t("ReplayDecksTitle")}
       open={open}
       onCancel={() => {
         state.open = false;
@@ -36,17 +38,9 @@ export const ReplayDecks = ({ rightClickCancelable = false }) => {
       width={600}
       centered
     >
-      <p>
-        从录像内保存的服务器数据提取双方主卡组和额外卡组，可导出 YDK
-        或保存到本地卡组。服务器录像不包含副卡组。
-      </p>
+      <p>{t("ReplayDecksDescription")}</p>
       {deckError && <p role="alert">{deckError}</p>}
-      {!decks.length && (
-        <p>
-          这份录像未保存服务器完整卡组数据，无法提取。旧版 NEOS
-          录像需要重新获取服务器原始录像。
-        </p>
-      )}
+      {!decks.length && <p>{t("ReplayDecksUnavailable")}</p>}
       {decks.map((deck, index) => (
         <div
           key={index}
@@ -54,14 +48,20 @@ export const ReplayDecks = ({ rightClickCancelable = false }) => {
           style={{ padding: "12px 0", borderTop: "1px solid #82928b55" }}
         >
           <strong>
-            第 {deck.game} 局 · {deck.player}
+            {t("ReplayDeckGame", { game: deck.game, player: deck.player })}
           </strong>{" "}
           <Tag color={deck.complete ? "green" : "orange"}>
-            {deck.complete ? "主卡组和额外卡组完整" : "服务器卡组数据不完整"}
+            {deck.complete
+              ? t("ReplayDeckComplete")
+              : t("ReplayDeckIncomplete")}
           </Tag>
           <p>
-            主卡组 {deck.main.length} / {deck.expectedMain} · 额外卡组{" "}
-            {deck.extra.length} / {deck.expectedExtra}
+            {t("ReplayDeckCounts", {
+              main: deck.main.length,
+              expectedMain: deck.expectedMain,
+              extra: deck.extra.length,
+              expectedExtra: deck.expectedExtra,
+            })}
           </p>
           <Space wrap>
             <Button
@@ -70,7 +70,7 @@ export const ReplayDecks = ({ rightClickCancelable = false }) => {
               }
               onClick={() => downloadDeckAsYDK(replayStore.decks[index])}
             >
-              导出 YDK
+              {t("DeckSelect:ExportYdk")}
             </Button>
             <Button
               disabled={
@@ -88,11 +88,11 @@ export const ReplayDecks = ({ rightClickCancelable = false }) => {
                   side: [],
                   deckName: name,
                 });
-                if (saved) message.success(`已保存：${name}`);
-                else message.error("卡组保存失败，请重试");
+                if (saved) message.success(t("ReplayDeckSaved", { name }));
+                else message.error(t("ReplayDeckSaveFailed"));
               }}
             >
-              保存到本地卡组
+              {t("ReplayDeckSaveLocally")}
             </Button>
           </Space>
         </div>

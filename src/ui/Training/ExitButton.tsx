@@ -40,11 +40,11 @@ export const TrainingExitButton = () => {
       // 浏览器返回或新会话已替换本次训练时，不再下载或跳转。
       if (trainingStore.session !== session) return;
       replayStore.download();
-      if (!complete) message.info("服务器尚未提供完整卡组，已保存训练过程录像");
+      if (!complete) message.info(t("ReplayModal:TrainingSavedWithoutDecks"));
       leave();
     } catch {
       if (trainingStore.session === session)
-        message.error("录像保存失败，请重试或直接退出");
+        message.error(t("TrainingSaveFailed"));
     } finally {
       if (trainingStore.session === session) trainingStore.savingReplay = false;
     }
@@ -61,7 +61,7 @@ export const TrainingExitButton = () => {
         {t("TrainingReturnToEditor")}
       </Button>
       <LobbyDialog
-        title="退出训练"
+        title={t("TrainingExit")}
         open={open}
         centered
         zIndex={3200}
@@ -80,7 +80,7 @@ export const TrainingExitButton = () => {
             disabled={savingReplay}
             onClick={() => setOpen(false)}
           >
-            继续训练
+            {t("TrainingContinue")}
           </Button>,
           <Button
             key="leave"
@@ -88,7 +88,7 @@ export const TrainingExitButton = () => {
             disabled={savingReplay}
             onClick={leave}
           >
-            直接退出
+            {t("TrainingExitWithoutSaving")}
           </Button>,
           <Button
             key="save"
@@ -97,15 +97,11 @@ export const TrainingExitButton = () => {
             loading={savingReplay}
             onClick={() => void saveAndLeave()}
           >
-            保存录像并退出
+            {t("TrainingSaveAndExit")}
           </Button>,
         ]}
       >
-        <p>
-          {savingReplay
-            ? "正在结束训练并保存录像…"
-            : "可将本次训练录像保存到本机，再返回卡组编辑器。"}
-        </p>
+        <p>{savingReplay ? t("TrainingEnding") : t("TrainingExitHint")}</p>
       </LobbyDialog>
     </>
   );

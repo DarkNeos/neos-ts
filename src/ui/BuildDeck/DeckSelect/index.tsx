@@ -80,7 +80,7 @@ export const DeckSelect: React.FC<{
           }}
         />
       ),
-      okText: "上传",
+      okText: i18n("Upload"),
       maskClosable: true,
       onOk: async () => {
         const results = await Promise.all(
@@ -89,8 +89,8 @@ export const DeckSelect: React.FC<{
         newDeck.current = [];
         if (results.length)
           results.every(Boolean)
-            ? message.success("上传成功")
-            : message.error("部分文件上传失败");
+            ? message.success(i18n("UploadSuccessful"))
+            : message.error(i18n("SomeUploadsFailed"));
       },
     });
 
@@ -115,21 +115,21 @@ export const DeckSelect: React.FC<{
               })
               .then((result) => {
                 if (result) {
-                  message.success(`导入成功，卡组名为：${deckName}`);
+                  message.success(i18n("ImportSuccessful", { name: deckName }));
                   onSelect(deckName);
                 } else {
-                  message.error(`解析失败，请检查格式是否正确。`);
+                  message.error(i18n("InvalidDeckFormat"));
                 }
               });
           } else {
-            message.error(`解析失败，请检查格式是否正确。`);
+            message.error(i18n("InvalidDeckFormat"));
           }
         })
-        .catch((err) => {
-          message.error("无法读取剪贴板内容:", err);
+        .catch(() => {
+          message.error(i18n("UnableToReadClipboardContent"));
         });
     } else {
-      message.error("浏览器不支持 Clipboard API");
+      message.error(i18n("ClipboardUnsupported"));
     }
   };
 
@@ -168,10 +168,10 @@ export const DeckSelect: React.FC<{
       if (resp.code !== 0) {
         message.error(resp.message);
       } else {
-        message.success(`上传在线卡组<${deck.deckName}>成功!`);
+        message.success(i18n("PublishSuccess", { name: deck.deckName }));
       }
     } else {
-      message.error("需要先登录萌卡账号才能上传在线卡组！");
+      message.error(i18n("SignInToPublish"));
     }
   };
 
@@ -180,7 +180,7 @@ export const DeckSelect: React.FC<{
       await action();
     } catch (error) {
       message.error(
-        error instanceof Error ? error.message : "操作失败，请重试",
+        error instanceof Error ? error.message : i18n("ActionFailed"),
       );
     }
   };
@@ -192,13 +192,13 @@ export const DeckSelect: React.FC<{
   return (
     <div className={styles["deck-select"]} data-testid="deck-library-sidebar">
       <div className={styles.libraryHeader}>
-        <strong>我的卡组</strong>
+        <strong>{i18n("MyDecks")}</strong>
         <div className={styles.libraryActions}>
           <Button
             type="text"
             size="small"
-            aria-label="刷新云卡组"
-            title="刷新云卡组"
+            aria-label={i18n("RefreshCloud")}
+            title={i18n("RefreshCloud")}
             icon={<ReloadOutlined />}
             loading={library.loading || library.restoring}
             disabled={library.accountId === undefined}
@@ -213,8 +213,8 @@ export const DeckSelect: React.FC<{
               icon={<PlusOutlined />}
               type="text"
               size="small"
-              aria-label="新建或导入卡组"
-              title="新建或导入卡组"
+              aria-label={i18n("AddOrImport")}
+              title={i18n("AddOrImport")}
               data-testid="deck-library-add"
             />
           </Dropdown>
@@ -223,8 +223,8 @@ export const DeckSelect: React.FC<{
       <Input
         className={styles.search}
         prefix={<SearchOutlined />}
-        placeholder="搜索我的卡组"
-        aria-label="搜索我的卡组"
+        placeholder={i18n("SearchMyDecks")}
+        aria-label={i18n("SearchMyDecks")}
         allowClear
         value={library.query}
         onChange={(event) => deckLibraryStore.search(event.target.value)}
@@ -244,22 +244,24 @@ export const DeckSelect: React.FC<{
                 >
                   <DownOutlined rotate={open ? 0 : -90} />
                   {source === "cloud" ? <CloudOutlined /> : <FolderOutlined />}
-                  <span>{source === "cloud" ? "我的云卡组" : "本地卡组"}</span>
+                  <span>
+                    {source === "cloud"
+                      ? i18n("CloudGroup")
+                      : i18n("LocalGroup")}
+                  </span>
                   <small>{group.length}</small>
                 </button>
                 {open && (
                   <>
                     {source === "cloud" && library.accountId === undefined && (
-                      <p className={styles.status}>
-                        登录萌卡后自动加载个人云卡组
-                      </p>
+                      <p className={styles.status}>{i18n("SignInForCloud")}</p>
                     )}
                     {source === "cloud" && library.error && (
                       <p role="status" className={styles.status}>
-                        {library.error}。
-                        {group.length
-                          ? "当前显示缓存，可继续使用。"
-                          : "请点击上方刷新按钮重试。"}
+                        {i18n(
+                          group.length ? "LibraryCached" : "CloudLoadRetry",
+                          { error: library.error },
+                        )}
                       </p>
                     )}
                     {!group.length &&
@@ -268,12 +270,12 @@ export const DeckSelect: React.FC<{
                         <p className={styles.status}>
                           {library.restoring ||
                           (library.loading && source === "cloud")
-                            ? "正在加载…"
+                            ? i18n("Loading")
                             : query
-                            ? "没有匹配的卡组"
+                            ? i18n("NoMatches")
                             : source === "cloud"
-                            ? "还没有个人云卡组"
-                            : "还没有本地卡组"}
+                            ? i18n("NoCloudDecks")
+                            : i18n("NoLocalDecks")}
                         </p>
                       )}
                     {group.map((entry) => {
@@ -286,7 +288,7 @@ export const DeckSelect: React.FC<{
                         ? [
                             {
                               key: "copy-local",
-                              label: "另存为本地",
+                              label: i18n("SaveLocalCopy"),
                               icon: <DownloadOutlined />,
                               onClick: () =>
                                 void run(async () => {
@@ -296,12 +298,12 @@ export const DeckSelect: React.FC<{
                                   const copy =
                                     await deckLibraryStore.saveLocalCopy(deck);
                                   onSelect(copy.deckName);
-                                  message.success("已另存为本地卡组");
+                                  message.success(i18n("LocalCopySaved"));
                                 }),
                             },
                             {
                               key: "download",
-                              label: "导出 YDK",
+                              label: i18n("ExportYdk"),
                               icon: <DownloadOutlined />,
                               onClick: () =>
                                 void run(async () =>
@@ -312,7 +314,7 @@ export const DeckSelect: React.FC<{
                             },
                             {
                               key: "copy",
-                              label: "复制到剪贴板",
+                              label: i18n("CopyToClipboard"),
                               icon: <CopyOutlined />,
                               onClick: () =>
                                 void run(async () => {
@@ -320,40 +322,42 @@ export const DeckSelect: React.FC<{
                                     await deckLibraryStore.resolve(entry.id),
                                   );
                                   message[ok ? "success" : "error"](
-                                    ok ? "复制成功" : "复制失败",
+                                    ok
+                                      ? i18n("CopySuccessful")
+                                      : i18n("CopyFailed"),
                                   );
                                 }),
                             },
                             {
                               key: "delete-cloud",
-                              label: "删除云卡组",
+                              label: i18n("DeleteCloud"),
                               danger: true,
                               icon: <DeleteOutlined />,
                               onClick: () =>
                                 modal.confirm({
-                                  title: "删除云卡组",
+                                  title: i18n("DeleteCloud"),
                                   content: (
                                     <>
                                       <p>
-                                        将删除云端保存的卡组：{entry.deckName}。
+                                        {i18n("DeleteCloudNamed", {
+                                          name: entry.deckName,
+                                        })}
                                       </p>
-                                      <p>
-                                        删除会同步到其他设备，无法撤销。该卡组未保存的修改也会被放弃，已另存的本地副本不受影响。
-                                      </p>
+                                      <p>{i18n("DeleteCloudWarning")}</p>
                                     </>
                                   ),
-                                  okText: "删除云端卡组",
-                                  cancelText: "取消",
+                                  okText: i18n("ConfirmDeleteCloud"),
+                                  cancelText: i18n("Cancel"),
                                   okButtonProps: { danger: true },
                                   onOk: async () => {
                                     try {
                                       await onDeleteCloud(entry.id);
-                                      message.success("已删除云端卡组");
+                                      message.success(i18n("CloudDeleted"));
                                     } catch (error) {
                                       message.error(
                                         error instanceof Error
                                           ? error.message
-                                          : "删除失败，请重试",
+                                          : i18n("DeleteFailed"),
                                       );
                                       throw error;
                                     }
@@ -364,7 +368,7 @@ export const DeckSelect: React.FC<{
                         : [
                             {
                               key: "copy",
-                              label: "复制到剪贴板",
+                              label: i18n("CopyToClipboard"),
                               icon: <CopyOutlined />,
                               onClick: () =>
                                 void run(async () => {
@@ -378,13 +382,13 @@ export const DeckSelect: React.FC<{
                             },
                             {
                               key: "download",
-                              label: "导出 YDK",
+                              label: i18n("ExportYdk"),
                               icon: <DownloadOutlined />,
                               onClick: () => onDownload(entry.deckName),
                             },
                             {
                               key: "upload",
-                              label: "发布为公开云卡组",
+                              label: i18n("PublishCloud"),
                               icon: <UploadOutlined />,
                               onClick: () =>
                                 void run(async () => {
@@ -399,7 +403,7 @@ export const DeckSelect: React.FC<{
                             },
                             {
                               key: "delete",
-                              label: "删除本地卡组",
+                              label: i18n("DeleteLocal"),
                               danger: true,
                               icon: <DeleteOutlined />,
                               onClick: () =>
@@ -431,15 +435,19 @@ export const DeckSelect: React.FC<{
                             }
                           >
                             {library.selectingId === entry.id
-                              ? "加载中…"
+                              ? i18n("LoadingDeck")
                               : entry.deckName}
                           </button>
                           <div className={styles.btns}>
                             <Button
                               type="text"
                               size="small"
-                              aria-label={pinned ? "取消置顶" : "置顶卡组"}
-                              title={pinned ? "取消置顶" : "置顶卡组"}
+                              aria-label={
+                                pinned ? i18n("UnpinDeck") : i18n("PinDeck")
+                              }
+                              title={
+                                pinned ? i18n("UnpinDeck") : i18n("PinDeck")
+                              }
                               className={pinned ? styles.pinned : undefined}
                               icon={pinned ? <StarFilled /> : <StarOutlined />}
                               onClick={() =>
@@ -453,7 +461,7 @@ export const DeckSelect: React.FC<{
                               <Button
                                 type="text"
                                 size="small"
-                                aria-label="卡组操作"
+                                aria-label={i18n("BuildDeck:DeckActions")}
                                 icon={<MoreOutlined />}
                               />
                             </Dropdown>
@@ -499,7 +507,7 @@ const DeckUploader: React.FC<{ onLoaded: (deck: IDeck) => void }> = ({
           // YDK解析成功
           onLoaded({ deckName: file.name.replace(/\.ydk/g, ""), ...deck });
         } else {
-          message.error(`${file.name}解析失败，请检查格式是否正确。`);
+          message.error(i18n("InvalidDeckFile", { file: file.name }));
           setUploadState("ERROR");
         }
       };

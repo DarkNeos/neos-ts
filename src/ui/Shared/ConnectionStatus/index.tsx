@@ -15,10 +15,10 @@ import { SaveReplayButton } from "../SaveReplayButton";
 import styles from "./index.module.scss";
 
 const labels = {
-  matching: "正在等待匹配结果",
-  initializing: "正在准备对局资源",
-  connecting: "正在连接服务器",
-  joining: "已连接，等待服务器确认房间",
+  matching: "WaitingForMatch",
+  initializing: "PreparingDuel",
+  connecting: "Connecting",
+  joining: "WaitingForRoom",
 };
 
 export const ConnectionStatus = () => {
@@ -116,14 +116,14 @@ export const ConnectionStatus = () => {
           type={failed || state.offline || init.error ? "warning" : "info"}
           message={
             state.offline
-              ? "网络不可用，请检查网络连接"
+              ? t("Match:NetworkUnavailable")
               : init.error
-              ? `资源初始化失败：${init.error}`
+              ? t("Match:ResourceInitFailed", { error: init.error })
               : busy
-              ? labels[state.phase as keyof typeof labels]
+              ? t("Match:" + labels[state.phase as keyof typeof labels])
               : failed
               ? state.message
-              : "已返回对局，请查看当前操作提示和剩余时间"
+              : t("Match:BackInDuel")
           }
           action={
             <Space wrap>
@@ -139,7 +139,7 @@ export const ConnectionStatus = () => {
                       .catch(() => undefined)
                   }
                 >
-                  重新加载资源
+                  {t("Match:ReloadResources")}
                 </Button>
               )}
               {(busy || failed || (inSession && state.offline)) && (
@@ -147,10 +147,10 @@ export const ConnectionStatus = () => {
                   {training
                     ? t("TrainingReturnToEditor")
                     : busy
-                    ? "取消连接"
+                    ? t("Match:CancelConnection")
                     : inSession
-                    ? "返回大厅"
-                    : "返回重试"}
+                    ? t("WaitRoom:ReturnLobby")
+                    : t("Match:BackToRetry")}
                 </Button>
               )}
               {!busy && !failed && !state.offline && !init.error && (
@@ -160,7 +160,7 @@ export const ConnectionStatus = () => {
                     connectionStore.returnedFromBackground = false;
                   }}
                 >
-                  知道了
+                  {t("Match:Dismiss")}
                 </Button>
               )}
             </Space>

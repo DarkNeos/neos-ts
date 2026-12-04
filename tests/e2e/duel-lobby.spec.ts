@@ -96,13 +96,13 @@ test("sign-in returns to the lobby and both home actions work after reload", asy
   await expect(page.getByRole("dialog")).toBeHidden();
 });
 
-test("shows the full French deck label on hover and keyboard focus", async ({
+test("shows the full Brazilian Portuguese deck label on hover and keyboard focus", async ({
   page,
 }) => {
-  await page.addInitScript(() => localStorage.setItem("language", "fr"));
+  await page.addInitScript(() => localStorage.setItem("language", "br"));
   await page.goto("/", { waitUntil: "domcontentloaded" });
   const rail = page.getByRole("navigation");
-  const label = rail.getByText("Construction de Deck", { exact: true });
+  const label = rail.getByText("Montagem de baralho", { exact: true });
   const rightInset = () =>
     label.evaluate((element) => {
       const text = document.createRange();
@@ -121,11 +121,11 @@ test("shows the full French deck label on hover and keyboard focus", async ({
   await expect(rail.getByRole("link", { name: "NEOS" })).toBeFocused();
   await expect(label).toHaveCSS("opacity", "1");
   await expect.poll(rightInset).toBeGreaterThan(0);
-  await rail.getByRole("link", { name: "Page d'accueil" }).click();
+  await rail.getByRole("link", { name: "Página Inicial" }).click();
   await page.mouse.move(620, 280);
   await expect(label).toHaveCSS("opacity", "0");
   await rail.hover();
-  const compact = rail.getByRole("button", { name: "Navigation compacte" });
+  const compact = rail.getByRole("button", { name: "Navegação compacta" });
   await compact.click();
   await expect(compact).toHaveAttribute("aria-pressed", "true");
   await expect(label).toHaveCSS("opacity", "0");
@@ -134,6 +134,41 @@ test("shows the full French deck label on hover and keyboard focus", async ({
   await expect(compact).toHaveAttribute("aria-pressed", "false");
   await expect(label).toHaveCSS("opacity", "1");
   await expect.poll(rightInset).toBeGreaterThan(0);
+});
+
+test("falls back for a removed language and offers the three supported choices", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    if (localStorage.getItem("language") === null) {
+      localStorage.setItem("language", "pt");
+    }
+  });
+  await page.goto("/", { waitUntil: "domcontentloaded" });
+  const rail = page.getByRole("navigation");
+  await expect(page.locator("html")).toHaveAttribute("lang", "zh-CN");
+  await expect(rail.getByRole("link", { name: "主页" })).toBeAttached();
+  await page.evaluate(async () => {
+    const { openSettingPanel } = await import("/src/ui/Setting/index.tsx");
+    openSettingPanel({ defaultKey: "language" });
+  });
+  const choices = page.getByRole("dialog").getByRole("radio");
+  await expect(choices).toHaveCount(3);
+  await expect(choices.nth(0)).toHaveAccessibleName(/简体中文$/);
+  await expect(choices.nth(1)).toHaveAccessibleName(/English$/);
+  await expect(choices.nth(2)).toHaveAccessibleName(/Português do Brasil$/);
+  await expect(choices.nth(0)).toBeChecked();
+  await expect
+    .poll(() => page.evaluate(() => localStorage.getItem("language")))
+    .toBe("cn");
+  await page
+    .getByRole("dialog")
+    .getByText("Português do Brasil", { exact: true })
+    .click();
+  await expect(
+    rail.getByRole("link", { name: "Página Inicial" }),
+  ).toBeAttached();
+  await expect(page.locator("html")).toHaveAttribute("lang", "pt-BR");
 });
 
 test.describe("phone layout", () => {
@@ -146,7 +181,7 @@ test.describe("phone layout", () => {
   test("keeps long mode labels and the deck controls inside the viewport", async ({
     page,
   }) => {
-    await page.addInitScript(() => localStorage.setItem("language", "fr"));
+    await page.addInitScript(() => localStorage.setItem("language", "br"));
     await page.goto("/match/", { waitUntil: "domcontentloaded" });
     const replay = page.getByTestId("match-mode-replay");
     await expect(replay).toBeVisible();
@@ -167,8 +202,8 @@ test.describe("phone layout", () => {
       .getByRole("button", { name: "Close" })
       .click();
     await expect(page.getByRole("dialog")).toBeHidden();
-    await page.getByRole("button", { name: "Menu de navigation" }).click();
-    await page.getByRole("menuitem", { name: "Page d'accueil" }).click();
+    await page.getByRole("button", { name: "Menu de navegação" }).click();
+    await page.getByRole("menuitem", { name: "Página Inicial" }).click();
     await expect(page).toHaveURL(/\/$/);
   });
 });

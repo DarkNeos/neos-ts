@@ -227,7 +227,7 @@ export const Menu = () => {
           icon={<CloseCircleFilled />}
           type="text"
         >
-          {isReplay ? "退出回放" : "退出观战"}
+          {isReplay ? i18n("LeaveReplay") : i18n("LeaveSpectating")}
         </Button>
       ) : (
         <DropdownWithTitle
