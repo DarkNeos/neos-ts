@@ -30,7 +30,7 @@
     max-width: none;
     gap: 4px;
     padding: 6px;
-    font-size: 13px;
+    font-size: var(--duel-ui-text);
     > span:first-child {
       width: 100%;
       max-width: none;

@@ -80,6 +80,6 @@
 }
 
 :global(html[data-duel-landscape]) .container :global(.ant-pro-checkcard-description) {
-  font-size: 14px;
+  font-size: var(--duel-ui-text);
   line-height: 1.4;
 }

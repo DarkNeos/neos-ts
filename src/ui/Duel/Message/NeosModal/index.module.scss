@@ -61,3 +61,7 @@
 .wrap {
   pointer-events: none;
 }
+
+:global(html[data-duel-landscape]) .drag-handle {
+  font-size: calc(var(--duel-ui-text) + 1px);
+}

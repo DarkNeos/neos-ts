@@ -110,6 +110,12 @@
 }
 
 :global(html[data-duel-landscape]) {
+  .life-bar {
+    padding: 4px 6px;
+    gap: 3px;
+    .name { font-size: var(--duel-ui-caption); }
+    .life { font-size: calc(var(--duel-ui-text) * 1.45); }
+  }
   .container {
     inset: 0 auto 0 0;
     padding: 0;

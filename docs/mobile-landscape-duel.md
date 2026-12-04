@@ -8,6 +8,8 @@ A landscape touch player enters through the lobby and waiting room, taps a hand 
 
 The duel route sizes the fixed body to the visible viewport on landscape touch devices. The browser retains its default viewport fitting on other routes. Safe-area insets and a small margin bound the duel surface, including body portals. The viewport hook tracks rotation, toolbar changes and the visual viewport. The board keeps its existing design coordinates and spring transforms. The scale leaves space on both sides for the two player panels, card detail and field prompts. Large touch hands use a bounded fan so the end cards stay within the board. Landscape sizing includes the height of that fan. Touch controls outside the board keep their CSS pixel sizes.
 
+Landscape overlay type follows the usable side rail width and visible height. On a short phone screen, the chain number stays on the thumbnail and the card name uses the rest of the row. Ownership and resolution state wrap underneath. Wider tablets have room for larger text. Buttons keep their touch targets as the labels resize. Check a two-link chain with the Safari toolbar visible, tap a link to inspect its card, and compare the same layout after hiding the toolbar.
+
 Field selections, card actions and phase commands continue to use the existing stores, response callbacks and session identity. The layout must preserve an open prompt across rotation. Ant Design portals use the same available rectangle as the board. Dialog headers and footers stay reachable while the content scrolls. The compact field selection panel and card inspector occupy opposite sides of the board.
 
 ## Verification

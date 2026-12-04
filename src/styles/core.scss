@@ -170,6 +170,11 @@ html[data-duel-landscape] {
   --duel-surface-height: calc(min(100dvh, var(--duel-visible-height)) - var(--duel-safe-top) - var(--duel-safe-bottom));
   --duel-surface-width: calc(var(--duel-visible-width) - var(--duel-safe-left) - var(--duel-safe-right));
 
+  --duel-ui-text: clamp(11px, min(calc(var(--duel-rail) / 12), calc(var(--duel-surface-height) / 26)), 14px);
+  --duel-ui-caption: clamp(10px, calc(var(--duel-ui-text) - 1px), 12px);
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+
   body {
     inset: auto;
     left: calc(var(--duel-offset-x) + var(--duel-safe-left));
@@ -192,6 +197,13 @@ html[data-duel-landscape] {
     > * {
       pointer-events: auto;
     }
+  }
+
+  .duel-right-rail .ant-btn,
+  .duel-right-rail .ant-select,
+  .ant-modal-body,
+  .ant-modal-footer .ant-btn {
+    font-size: var(--duel-ui-text);
   }
 
   .ant-modal {

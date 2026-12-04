@@ -22,13 +22,14 @@
   :global(.ant-notification-notice),
   :global(.ant-message-notice-content) {
     width: 100%;
-    padding: 6px 8px;
+    padding: 4px 6px;
+    font-size: var(--duel-ui-text);
     overflow-wrap: anywhere;
   }
   :global(.ant-notification-notice-icon) { display: none; }
   :global(.ant-notification-notice-message),
   :global(.ant-notification-notice-description) {
-    font-size: 13px;
+    font-size: var(--duel-ui-text);
     line-height: 1.35;
     margin: 0;
   }
