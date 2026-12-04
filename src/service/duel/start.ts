@@ -42,8 +42,13 @@ export default async (
   context.matStore.playerHints = {};
   context.matStore.hint.zones = [];
   // 先初始化`matStore`
+  context.matStore.observerSide =
+    (start.observerSide ?? 0) ^
+    Number(replayStore.isReplay && replayStore.swapped);
   context.matStore.selfType =
-    replayStore.isReplay && replayStore.swapped
+    replayStore.isReplay &&
+    replayStore.swapped &&
+    start.observerSide === undefined
       ? start.playerType ===
         ygopro.StocGameMessage.MsgStart.PlayerType.SecondStrike
         ? ygopro.StocGameMessage.MsgStart.PlayerType.FirstStrike

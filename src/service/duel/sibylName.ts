@@ -7,10 +7,12 @@ export default (container: Container, sibylName: MsgSibylName) => {
   const me = context.roomStore.getMePlayer();
   const op = context.roomStore.getOpPlayer();
   const firstIsMe = context.matStore.isMe(0);
+  const first = sibylName.name_0_c || sibylName.name_0;
+  const second = sibylName.name_1_c || sibylName.name_1;
   if (me) {
-    me.name = firstIsMe ? sibylName.name_0 : sibylName.name_1;
+    me.name = firstIsMe ? first : second;
   }
   if (op) {
-    op.name = firstIsMe ? sibylName.name_1 : sibylName.name_0;
+    op.name = firstIsMe ? second : first;
   }
 };

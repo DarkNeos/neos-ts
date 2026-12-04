@@ -78165,11 +78165,11 @@
       "lifePoints": [
         {
           "player": "op",
-          "life": 4000
+          "life": 8000
         },
         {
           "player": "me",
-          "life": 8000
+          "life": 4000
         }
       ],
       "chainMarkers": [
@@ -78823,11 +78823,11 @@
       "lifePoints": [
         {
           "player": "op",
-          "life": 4000
+          "life": 8000
         },
         {
           "player": "me",
-          "life": 8000
+          "life": 4000
         }
       ],
       "chainMarkers": []
@@ -79474,11 +79474,11 @@
       "lifePoints": [
         {
           "player": "op",
-          "life": 4000
+          "life": 8000
         },
         {
           "player": "me",
-          "life": 8000
+          "life": 4000
         }
       ],
       "chainMarkers": [
@@ -80132,11 +80132,11 @@
       "lifePoints": [
         {
           "player": "op",
-          "life": 0
+          "life": 8000
         },
         {
           "player": "me",
-          "life": 8000
+          "life": 0
         }
       ],
       "chainMarkers": [
@@ -80790,11 +80790,11 @@
       "lifePoints": [
         {
           "player": "op",
-          "life": 0
+          "life": 8000
         },
         {
           "player": "me",
-          "life": 8000
+          "life": 0
         }
       ],
       "chainMarkers": []

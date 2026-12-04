@@ -63,7 +63,7 @@ test.describe("managed replay fixtures", () => {
         maxSteps: REPLAY_FIXTURE_MAX_STEPS,
       });
 
-      await expect(page.getByText(/Win|Defeated/)).toBeVisible();
+      await expect(page.getByText(/^(Win|Defeated|Draw)$/)).toBeVisible();
     });
   }
 });
@@ -97,7 +97,7 @@ test("uploads an external yrp3d replay and collects snapshots", async ({
   await writeReplayExpected(testInfo.outputPath("expected.json"), actual);
 
   expect(actual.checkpoints.length).toBeGreaterThan(0);
-  await expect(page.getByText(/Win|Defeated/)).toBeVisible();
+  await expect(page.getByText(/^(Win|Defeated|Draw)$/)).toBeVisible();
 });
 
 function listReplayFixtureCases(root: string): ReplayFixtureCase[] {

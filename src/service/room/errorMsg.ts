@@ -84,7 +84,7 @@ export default async function handleErrorMsg(
       break;
     }
     case ErrorType.DECKERROR: {
-      const flag = error_code >> 28;
+      const flag = error_code >>> 28;
       const code = error_code & 0xfffffff;
       const card = fetchCard(code);
       const baseMsg = `卡组非法，请检查：${card.text.name}`;

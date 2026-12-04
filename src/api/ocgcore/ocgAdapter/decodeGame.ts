@@ -1,5 +1,6 @@
 import * as wire from "ygopro-msg-encode";
 
+import { validateGameFrame } from "../coreMessages";
 import { ygopro } from "../protocol";
 import decodeReplayNames from "./decodeReplayNames";
 import { decodeHand } from "./handType";
@@ -17,6 +18,7 @@ interface WireLocation {
   sequence: number;
   position?: number;
   subsequence?: number;
+  reveal?: boolean;
 }
 
 export function cardLocation(card: WireLocation): ygopro.CardLocation {
@@ -27,17 +29,24 @@ export function cardLocation(card: WireLocation): ygopro.CardLocation {
     sequence: card.sequence,
     is_overlay: overlay,
     overlay_sequence: overlay
-      ? card.subsequence ?? card.position ?? 0
+      ? (card.subsequence ?? card.position ?? 0) | (card.reveal ? 0x80 : 0)
       : undefined,
+    ...(!overlay &&
+    (card.reveal || (card.position ?? card.subsequence ?? 0) & 0x80)
+      ? { revealed: true }
+      : {}),
     position: overlay
       ? undefined
       : numberToCardPosition(card.position ?? card.subsequence ?? 0),
   });
 }
 
-function cardInfo(card: WireLocation & { code: number }): ygopro.CardInfo {
+function cardInfo(
+  card: WireLocation & { code: number; fieldOnly?: boolean },
+): ygopro.CardInfo {
   return {
     code: card.code,
+    ...(card.fieldOnly ? { fieldOnly: true } : {}),
     controller: card.controller,
     location: numberToCardZone(card.location) ?? ygopro.CardZone.DECK,
     sequence: card.sequence,
@@ -65,6 +74,7 @@ export function queryAction(card: wire.CardQuery): G.MsgUpdateData.Action {
             location: card.location ?? 0,
             sequence: card.sequence ?? 0,
             position: card.position,
+            reveal: card.reveal,
           }),
     alias: card.alias ?? -1,
     type_: card.type ?? -1,
@@ -129,6 +139,8 @@ function register<T extends { new (): wire.YGOProMsgBase; identifier: number }>(
 register(wire.YGOProMsgStart, (m) => ({
   gameMsg: "start",
   start: {
+    duelRule: m.duelRule,
+    observerSide: m.playerType & 0xf0 ? m.playerType & 1 : undefined,
     playerType:
       m.playerType & 0xf0
         ? G.MsgStart.PlayerType.Observer
@@ -210,7 +222,13 @@ register(wire.YGOProMsgFlipSummoned, () => ({
 }));
 register(wire.YGOProMsgChaining, (m) => ({
   gameMsg: "chaining",
-  chaining: { code: m.code, location: cardLocation(m) },
+  chaining: {
+    code: m.code,
+    location: cardLocation(m),
+    trigger: cardLocation(m.chainCardLocation),
+    description: m.desc,
+    index: m.chainCount,
+  },
 }));
 register(wire.YGOProMsgChained, (m) => ({
   gameMsg: "none",
@@ -400,7 +418,7 @@ register(wire.YGOProMsgSelectChain, (m) => ({
     chains: m.chains.map((chain, response) => ({
       forced: chain.forced > 0,
       flag: numberToChainFlag(chain.edesc),
-      code: chain.code % 1000000000,
+      code: chain.code >>> 0,
       location: cardLocation(chain),
       effect_description: chain.desc,
       response,
@@ -425,11 +443,15 @@ for (const Type of [wire.YGOProMsgSelectPlace, wire.YGOProMsgSelectDisField])
     select_place: {
       player: m.player,
       count: m.count || 1,
-      places: m.getSelectablePlaces().map((place) => ({
-        controller: place.player,
-        zone: numberToCardZone(place.location) ?? ygopro.CardZone.DECK,
-        sequence: place.sequence,
-      })),
+      cancelable: m.count === 0 || undefined,
+      places: m
+        .getSelectablePlaces()
+        .filter((p) => p.location !== 4 || p.sequence < 7)
+        .map((place) => ({
+          controller: place.player,
+          zone: numberToCardZone(place.location) ?? ygopro.CardZone.DECK,
+          sequence: place.sequence,
+        })),
     },
   }));
 register(wire.YGOProMsgSelectIdleCmd, (m) => {
@@ -459,7 +481,11 @@ register(wire.YGOProMsgSelectIdleCmd, (m) => {
       idle_cmds: groups.map((cards, type) => ({
         idle_type: types[type],
         idle_datas: cards.map((card, index) => ({
-          card_info: cardInfo(card),
+          card_info: cardInfo({
+            ...card,
+            code: card.code & 0x7fffffff,
+            fieldOnly: card.code < 0,
+          }),
           effect_description:
             "desc" in card && typeof card.desc === "number" ? card.desc : 0,
           response: (index << 16) + type,
@@ -479,7 +505,11 @@ register(wire.YGOProMsgSelectBattleCmd, (m) => ({
         battle_type: G.MsgSelectBattleCmd.BattleCmd.BattleType.ACTIVATE,
         battle_datas: m.activatableCards.map((card, index) => ({
           direct_attackable: false,
-          card_info: cardInfo(card),
+          card_info: cardInfo({
+            ...card,
+            code: card.code & 0x7fffffff,
+            fieldOnly: card.code < 0,
+          }),
           effect_description: card.desc,
           response: index << 16,
         })),
@@ -577,6 +607,29 @@ register(wire.YGOProMsgRecover, (m) => ({
 register(wire.YGOProMsgWin, (m) => ({
   gameMsg: "win",
   win: { win_player: m.player, reason: m.type },
+}));
+register(wire.YGOProMsgResetTime, (m) => ({
+  gameMsg: "reset_time",
+  player: m.player,
+  time: m.time,
+}));
+register(wire.YGOProMsgMissedEffect, (m) => ({
+  gameMsg: "missed_effect",
+  code: m.code,
+  location: cardLocation(m),
+}));
+register(wire.YGOProMsgMatchKill, (m) => ({
+  gameMsg: "match_kill",
+  code: m.code,
+}));
+register(wire.YGOProMsgTagSwap, (m) => ({
+  gameMsg: "tag_swap",
+  player: m.player,
+  deckCount: m.mzoneCount,
+  faceUpExtra: m.pzoneCount,
+  top: m.topCode,
+  hand: m.handCards,
+  extra: m.extraCards,
 }));
 register(wire.YGOProMsgWaiting, () => ({ gameMsg: "wait", wait: {} }));
 register(wire.YGOProMsgAttack, (m) => ({
@@ -680,20 +733,26 @@ register(wire.YGOProMsgShuffleSetCard, (m) => ({
     overlay_locations: m.cards.map((card) => cardLocation(card.newLocation)),
   },
 }));
-for (const Type of [wire.YGOProMsgConfirmCards, wire.YGOProMsgConfirmDeckTop])
+for (const Type of [
+  wire.YGOProMsgConfirmCards,
+  wire.YGOProMsgConfirmDeckTop,
+  wire.YGOProMsgConfirmExtraTop,
+])
   register(Type, (m) => ({
     gameMsg: "confirm_cards",
     confirm_cards: {
       player: m.player,
       cards: m.cards.map(cardInfo),
       is_decktop: m.identifier === 30 ? true : undefined,
+      extraTop: m.identifier === 42 || undefined,
+      skipPanel: ("skipPanel" in m && !!m.skipPanel) || undefined,
     },
   }));
 register(wire.YGOProMsgFieldDisabled, (m) => ({
   gameMsg: "field_disabled",
   field_disabled: {
     actions: [0, 1].flatMap((controller) => [
-      ...Array.from({ length: 5 }, (_, sequence) => ({
+      ...Array.from({ length: 7 }, (_, sequence) => ({
         controller,
         zone: ygopro.CardZone.MZONE,
         sequence,
@@ -808,7 +867,22 @@ register(wire.YGOProMsgReloadField, (m) => ({
                 : ygopro.CardPosition.FACEUP_ATTACK,
           });
       return {
-        chain_actions: [],
+        chain_actions: m.chains
+          .filter((ch) => ch.triggerController === index)
+          .map((ch) => ({
+            chain_code: ch.code,
+            index: m.chains.indexOf(ch) + 1,
+            location: cardLocation({
+              controller: ch.chainCardController,
+              location: ch.chainCardLocation,
+              sequence: ch.chainCardSequence,
+              subsequence: ch.chainCardSubsequence,
+            }),
+            triggering_controller: ch.triggerController,
+            triggering_location: ch.triggerLocation,
+            triggering_sequence: ch.triggerSequence,
+            effect_description: ch.desc,
+          })),
         player: index,
         lp: player.lp,
         zone_actions: zones,
@@ -820,16 +894,46 @@ register(wire.YGOProMsgReloadField, (m) => ({
 /** 单条解码，未知消息不会中断同一网络帧的后续包。 */
 export function decodeGame(data: Uint8Array): G {
   if (!data.length) throw new Error("对局消息为空");
+  validateGameFrame(data);
   const id = data[0];
+  if (
+    id === 7 &&
+    data.length >= 8 &&
+    new DataView(data.buffer, data.byteOffset, data.byteLength).getUint32(
+      4,
+      true,
+    ) !==
+      data.length - 4
+  )
+    throw new Error("单卡查询长度无效");
   if (id === 235)
     return {
       gameMsg: "sibyl_name",
       sibyl_name: decodeReplayNames(data.subarray(1)),
     };
-  if (id === 34) {
-    if (data.length < 2) throw new Error("刷新卡组消息缺少玩家编号");
-    return { gameMsg: "shuffle_deck", shuffle_deck: { player: data[1] } };
+  if (id === 1) return { gameMsg: "retry" };
+  if (id === 34) return { gameMsg: "refresh_deck", player: data[1] };
+  if (id === 163 || id === 164)
+    return {
+      gameMsg: id === 163 ? "ai_name" : "show_hint",
+      text: new TextDecoder().decode(data.subarray(3, -1)),
+    };
+  if (id === 80 || id === 81) {
+    const locations = Array.from({ length: data[2] }, (_, i) =>
+      cardLocation({
+        controller: data[3 + 4 * i],
+        location: data[4 + 4 * i],
+        sequence: data[5 + 4 * i],
+        position: data[6 + 4 * i],
+      }),
+    );
+    return {
+      gameMsg: id === 80 ? "card_selected" : "random_selected",
+      player: data[1],
+      locations,
+    };
   }
+
   // 历史 MSG_START 没有 duelRule；补齐后仍由库解码。
   if (id === 4 && data.length === 18) {
     const normalized = new Uint8Array(19);
@@ -841,7 +945,7 @@ export function decodeGame(data: Uint8Array): G {
   if (id === 36) {
     const count = data[2];
     if (data.length !== 3 + count * 8) throw new Error("盖卡洗混消息长度无效");
-    const normalized = data.slice();
+    const normalized = Uint8Array.from(data);
     for (let index = 0; index < count; index++) {
       normalized.set(
         data.subarray(3 + index * 4, 7 + index * 4),
@@ -857,7 +961,10 @@ export function decodeGame(data: Uint8Array): G {
   return (
     decoders.get(id)?.(data) ?? {
       gameMsg: "unimplemented",
-      unimplemented: { command: id },
+      unimplemented: {
+        command: id,
+        ...(data.length > 1 ? { payload: data.subarray(1) } : {}),
+      },
     }
   );
 }

@@ -11,3 +11,7 @@ The adapter owns byte conversions. The wire library reads and writes standard pa
 ## Verification
 
 Compare decoded fields for the managed replay samples and exact CTOS frames for handshake, deck, ready and selection examples against the previous adapter. Exercise a live AI duel through a summon and zone choice, and import a recorded duel in Chrome to compare board checkpoints. Install from the reviewed commit in a clean checkout with the pinned field artwork, then run TypeScript, ESLint, unit tests and Vite builds.
+
+## Upstream compatibility audit
+
+Use the Fluorohydride core writer and its host's TCP structs and packet dispatcher as independent references. Keep one inventory for each opcode namespace, including reserved constants, host-generated messages and Neos recording extensions. Check count fields with non-empty arrays and distinct values at adjacent offsets. Keep complete original bytes when replaying core batches. Test response bytes against the reading side of the core, including cancellation, mandatory sum cards, field selection and sorting. Apply compatibility fixes at the shared boundary and check both the live client and recorded games. An opcode without an upstream writer must not be assigned a guessed payload.

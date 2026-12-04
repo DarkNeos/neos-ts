@@ -38,5 +38,5 @@ export default (data: Uint8Array) => {
 
 function cutString(str: string): string {
   const end = str.indexOf("\0");
-  return str.substring(0, end);
+  return end === -1 ? str : str.substring(0, end);
 }

@@ -1,6 +1,7 @@
 import { v4 as v4uuid } from "uuid";
 
 import { ygopro } from "@/api";
+import { numberToCardZone } from "@/api/ocgcore/ocgAdapter/util";
 import { Container } from "@/container";
 
 import { genCard } from "../utils";
@@ -11,6 +12,10 @@ export default (container: Container, field: MsgReloadField) => {
   context.matStore.clearAttack();
   context.matStore.deckReserved = false;
   context.matStore.chainCards = [];
+  for (const loc of context.matStore.chains) {
+    const block = context.placeStore.of(context, loc);
+    if (block) block.chainIndex = [];
+  }
   context.matStore.chains = [];
   context.matStore.playerHints = {};
   context.matStore.hint.zones = [];
@@ -54,4 +59,23 @@ export default (container: Container, field: MsgReloadField) => {
       .flat();
     context.cardStore.inner.push(...cards);
   });
+  for (const chain of actions
+    .flatMap((a) => a.chain_actions)
+    .sort((a, b) => a.index - b.index)) {
+    const trigger = new ygopro.CardLocation({
+      controller: chain.triggering_controller,
+      zone: numberToCardZone(chain.triggering_location),
+      sequence: chain.triggering_sequence,
+    });
+    context.matStore.chains.push(trigger);
+    const card = context.cardStore.find(chain.location);
+    context.matStore.chainCards.push({
+      code: chain.chain_code,
+      controller: chain.triggering_controller,
+      solved: false,
+      cardUuid: card?.uuid,
+      targets: [],
+    });
+    context.placeStore.of(context, trigger)?.chainIndex.push(chain.index);
+  }
 };

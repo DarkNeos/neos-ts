@@ -59,6 +59,7 @@ const initialState = {
 };
 
 export class PlaceStore implements NeosStore {
+  cancelPlacePlayer: number | null = null;
   selectPlaceRequiredCount = 1;
   selectPlaceResponses: {
     controller: number;
@@ -94,6 +95,7 @@ export class PlaceStore implements NeosStore {
     });
   }
   startPlaceSelection(requiredCount: number) {
+    this.cancelPlacePlayer = null;
     this.selectPlaceRequiredCount = Math.max(requiredCount, 1);
     this.selectPlaceResponses = [];
   }
@@ -104,9 +106,15 @@ export class PlaceStore implements NeosStore {
   }) {
     const exists = this.selectPlaceResponses.some(
       (item) =>
-        item.controller === response.controller &&
-        item.zone === response.zone &&
-        item.sequence === response.sequence,
+        (item.controller === response.controller &&
+          item.zone === response.zone &&
+          item.sequence === response.sequence) ||
+        (item.zone === MZONE &&
+          response.zone === MZONE &&
+          item.controller !== response.controller &&
+          item.sequence >= 5 &&
+          response.sequence >= 5 &&
+          item.sequence + response.sequence === 11),
     );
     if (!exists) {
       this.selectPlaceResponses.push(response);

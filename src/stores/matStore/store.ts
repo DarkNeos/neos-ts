@@ -34,7 +34,7 @@ export const isMe = (controller: number): boolean => {
     default:
       // 自己是观战者
       // 这里假设偶数方的玩家是自己
-      return controller % 2 === 0;
+      return controller % 2 === matStore.observerSide;
   }
 };
 
@@ -128,6 +128,7 @@ export class MatStore implements MatState, NeosStore {
   deckReserved = initialState.deckReserved;
   timeLimits = initialState.timeLimits;
   initInfo = initialState.initInfo;
+  observerSide = 0;
   selfType = initialState.selfType;
   hint = initialState.hint;
   currentPlayer = initialState.currentPlayer;
@@ -175,6 +176,7 @@ export class MatStore implements MatState, NeosStore {
     this.timeLimits.limit = 0;
     this.initInfo.me = defaultInitInfo;
     this.initInfo.op = defaultInitInfo;
+    this.observerSide = 0;
     this.selfType = ygopro.StocTypeChange.SelfType.UNKNOWN;
     this.hint = { code: -1 };
     this.currentPlayer = -1;

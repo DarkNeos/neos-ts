@@ -51,6 +51,7 @@ import onMsgSummoned from "./summoned";
 import onMsgSummoning from "./summoning";
 import onMsgSwap from "./swap";
 import onMsgSwapGraveDeck from "./swapGraveDeck";
+import onTagSwap from "./tagSwap";
 import onMsgToss from "./toss";
 import onUnimplemented from "./unimplemented";
 import onMsgUpdateCounter from "./updateCounter";
@@ -78,11 +79,27 @@ const ActiveList = [
   "announce",
 ];
 
+const previousPrompt = new WeakMap<
+  Container["conn"],
+  Extract<ygopro.YgoStocMsg, { msg: "stoc_game_msg" }>
+>();
+
+const matchKill = new WeakMap<Container["conn"], number>();
+
 export default async function handleGameMsg(
   container: Container,
   message: Extract<ygopro.YgoStocMsg, { msg: "stoc_game_msg" }>,
 ): Promise<void> {
   const msg = message.stoc_game_msg;
+  if (msg.gameMsg === "retry") {
+    const prompt = previousPrompt.get(container.conn);
+    if (prompt && !container.conn.cancelled && !replayStore.isReplay)
+      await handleGameMsg(container, prompt);
+    return;
+  }
+  if (ActiveList.includes(msg.gameMsg))
+    previousPrompt.set(container.conn, message);
+  else previousPrompt.delete(container.conn);
   const mat = container.context.matStore;
   if (
     ["start", "reload_field", "win", "attack_disable", "new_turn"].includes(
@@ -134,7 +151,42 @@ export default async function handleGameMsg(
   }
 
   switch (msg.gameMsg) {
+    case "match_kill":
+      matchKill.set(container.conn, msg.code);
+      break;
+    case "reset_time":
+      mat.timeLimits.set(msg.player, msg.time);
+      break;
+    case "tag_swap":
+      onTagSwap(container, msg);
+      break;
+    case "show_hint":
+      container.context.historyStore.putHint(container.context, 0, msg.text);
+      break;
+    case "ai_name": {
+      const player = container.context.roomStore.getOpPlayer();
+      if (player) player.name = msg.text;
+      break;
+    }
+    case "missed_effect":
+      container.context.historyStore.putHint(
+        container.context,
+        msg.location.controller,
+        "错过发动时点",
+        msg.code,
+      );
+      break;
+    case "random_selected":
+      for (const loc of msg.locations)
+        container.context.historyStore.putHint(
+          container.context,
+          msg.player,
+          "随机选中",
+          container.context.cardStore.find(loc)?.code,
+        );
+      break;
     case "start": {
+      matchKill.delete(container.conn);
       await onMsgStart(container, msg.start);
 
       break;
@@ -229,6 +281,15 @@ export default async function handleGameMsg(
       break;
     }
     case "win": {
+      const code = matchKill.get(container.conn);
+      if (code && msg.win.win_player < 2)
+        container.context.historyStore.putHint(
+          container.context,
+          msg.win.win_player,
+          "赢得整场比赛",
+          code,
+        );
+      matchKill.delete(container.conn);
       await onMsgWin(container, msg.win);
 
       break;

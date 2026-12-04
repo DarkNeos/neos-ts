@@ -31,7 +31,7 @@ export function openActiveActions(
   const add = (
     interactType: InteractType | undefined,
     data: {
-      card_info: { location: number; sequence: number };
+      card_info: { controller: number; location: number; sequence: number };
       response: number;
       effect_description?: number;
       direct_attackable?: boolean;
@@ -40,7 +40,7 @@ export function openActiveActions(
     if (!interactType) return;
     const card = cardStore.at(
       data.card_info.location,
-      player,
+      data.card_info.controller,
       data.card_info.sequence,
     );
     if (!card) return;
@@ -72,6 +72,7 @@ export function openActiveActions(
       for (const data of cmd.idle_datas) add(types[cmd.idle_type], data);
     if (input.message.enable_bp) phases.battle = 6;
     if (input.message.enable_ep) phases.end = 7;
+    if (input.message.enable_shuffle) phases.shuffle = 8;
   } else {
     for (const cmd of input.message.battle_cmds)
       for (const data of cmd.battle_datas)

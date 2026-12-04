@@ -1,11 +1,18 @@
+import { v4 as uuid } from "uuid";
+
 import { fetchCard, ygopro } from "@/api";
 import { callCardMove } from "@/ui/Duel/PlayMat/Card";
+
+import { genCard } from "../utils";
 import MsgUpdateData = ygopro.StocGameMessage.MsgUpdateData;
 import {
   QUERY_ATTACK,
+  QUERY_BASE_ATTACK,
+  QUERY_BASE_DEFENSE,
   QUERY_COUNTERS,
   QUERY_DEFENSE,
   QUERY_EQUIP_CARD,
+  QUERY_OVERLAY_CARD,
   QUERY_TARGET_CARD,
   TYPE_TOKEN,
 } from "@/common";
@@ -43,11 +50,47 @@ export default async (container: Container, updateData: MsgUpdateData) => {
             }
             continue;
           }
-          if (action.clear) {
-            continue;
+          // ClientCard::ClearData clears query attributes but keeps the card in its slot.
+          // Only an explicit QUERY_CODE=0 also hides the identity.
+          if (action.clear || action.code === 0) {
+            if (!action.clear && action.code === 0) {
+              target.code = 0;
+              target.meta = { id: 0, data: {}, text: {} };
+              target.originalData = undefined;
+            }
+            target.meta.data = {};
+            target.counters = {};
+            target.status = 0;
+            target.isToken = false;
+            if (action.clear) continue;
           }
-
-          // code 为 0 仅表示本次查询未公开身份；是否隐藏已有卡片由移动和表示变更决定。
+          if ((action.queryFlags ?? 0) & QUERY_OVERLAY_CARD) {
+            action.overlay_cards.forEach((code, i) => {
+              const material = store.at(zone, controller, sequence, i);
+              if (material) material.code = code;
+              else
+                store.inner.push(
+                  genCard({
+                    uuid: uuid(),
+                    code,
+                    meta: fetchCard(code),
+                    location: new ygopro.CardLocation({
+                      controller,
+                      zone,
+                      sequence,
+                      is_overlay: true,
+                      overlay_sequence: i,
+                    }),
+                    counters: {},
+                    idleInteractivities: [],
+                    isToken: false,
+                    targeted: false,
+                    selectInfo: { selectable: false, selected: false },
+                    status: 0,
+                  }),
+                );
+            });
+          }
           if (
             action?.code > 0 &&
             (target.code !== action.code || target.meta.id === 0)
@@ -108,9 +151,15 @@ export default async (container: Container, updateData: MsgUpdateData) => {
                 return found ? [found.uuid] : [];
               },
             );
-          if (action?.base_attack >= 0)
+          if (
+            action.base_attack >= 0 ||
+            (action.queryFlags ?? 0) & QUERY_BASE_ATTACK
+          )
             target.originalData.atk = action.base_attack;
-          if (action?.base_defense >= 0)
+          if (
+            action.base_defense >= 0 ||
+            (action.queryFlags ?? 0) & QUERY_BASE_DEFENSE
+          )
             target.originalData.def = action.base_defense;
           if (action?.attribute >= 0) {
             meta.data.attribute = action.attribute;

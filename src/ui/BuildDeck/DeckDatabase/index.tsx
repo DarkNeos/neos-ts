@@ -53,7 +53,10 @@ export const DeckDatabase: React.FC = () => {
     setSortEdited(true);
   };
 
-  const genSort = (key: keyof CardMeta["data"], scale: 1 | -1 = 1) => {
+  const genSort = (
+    key: "atk" | "def" | "level" | "lscale",
+    scale: 1 | -1 = 1,
+  ) => {
     return () =>
       setSortRef(
         (a: CardMeta, b: CardMeta) =>

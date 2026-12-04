@@ -79,6 +79,16 @@ async function handlePacket(
   message: ReturnType<typeof adaptStoc>,
 ) {
   switch (message.msg) {
+    case "stoc_teammate_surrender":
+      container.context.historyStore.putHint(
+        container.context,
+        0,
+        "队友已请求投降",
+      );
+      break;
+    case "stoc_field_finish":
+    case "stoc_reserved":
+      break;
     case "stoc_join_game": {
       handleJoinGame(container, message);
       break;

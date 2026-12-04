@@ -86,7 +86,7 @@ export function numberToCardZone(
 
 // TODO: 需要考虑超量叠加情况下的位运算
 export function numberToCardPosition(position: number): ygopro.CardPosition {
-  switch (position) {
+  switch (position & 0x7f) {
     case 0x1: {
       return ygopro.CardPosition.FACEUP_ATTACK;
     }

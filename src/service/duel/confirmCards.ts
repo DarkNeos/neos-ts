@@ -14,11 +14,23 @@ export default async (
 ) => {
   if (container.conn.cancelled) return;
   const context = container.context;
-  const isDeckTop = confirmCards.is_decktop;
+  const isDeckTop = confirmCards.is_decktop || confirmCards.extraTop;
   // 顶部确认按牌堆最高序号起取卡，协议中的排列表示从顶端开始的顺序。
   const deck = isDeckTop
     ? context.cardStore
-        .at(ygopro.CardZone.DECK, confirmCards.player)
+        .at(
+          confirmCards.extraTop ? ygopro.CardZone.EXTRA : ygopro.CardZone.DECK,
+          confirmCards.player,
+        )
+        .filter(
+          (c) =>
+            !confirmCards.extraTop ||
+            [
+              ygopro.CardPosition.FACEDOWN_ATTACK,
+              ygopro.CardPosition.FACEDOWN_DEFENSE,
+              ygopro.CardPosition.FACEDOWN,
+            ].includes(c.location.position),
+        )
         .slice()
         .sort((a, b) => b.location.sequence - a.location.sequence)
     : [];
@@ -45,11 +57,18 @@ export default async (
   // 断线或退出时取消尚未结束的展示动画，释放当前消息的等待。
   const unregister = registerDuelDialogReset(() => controller.abort());
   try {
-    const { PLAYER1, PLAYER6 } = ygopro.StocTypeChange.SelfType;
+    const { FirstStrike, SecondStrike } =
+      ygopro.StocGameMessage.MsgStart.PlayerType;
     const isPlayer =
-      context.matStore.selfType >= PLAYER1 &&
-      context.matStore.selfType <= PLAYER6;
-    if (!isDeckTop && targets.length > 3 && isPlayer && !replayStore.isReplay) {
+      context.matStore.selfType === FirstStrike ||
+      context.matStore.selfType === SecondStrike;
+    if (
+      !isDeckTop &&
+      !confirmCards.skipPanel &&
+      targets.length > 3 &&
+      isPlayer &&
+      !replayStore.isReplay
+    ) {
       playEffect(AudioActionType.SOUND_REVEAL);
       // 只等待本地确认，不向服务器发送选卡响应。
       await displayConfirmCardsModal(targets);

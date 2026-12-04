@@ -7,6 +7,7 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
 import { build } from "esbuild";
+import * as wire from "ygopro-msg-encode";
 import { readYrp3dPackets } from "ygopro-yrp3d-encode";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
@@ -14,6 +15,8 @@ const root = fileURLToPath(new URL("../../", import.meta.url));
 const { outputFiles } = await build({
   stdin: {
     contents: `
+      export { splitCoreMessages,requiresCoreResponse } from "./src/api/ocgcore/coreMessages";
+      export { isDeclarable } from "./src/common";
       export { adaptStoc } from "./src/api/ocgcore/ocgAdapter/adapter";
       export { encodeCtos } from "./src/api/ocgcore/ocgAdapter/encodeCtos";
       export { YgoProPacket } from "./src/api/ocgcore/ocgAdapter/packet";
@@ -56,6 +59,9 @@ module.filename = filename;
 module.paths = Module._nodeModulePaths(root);
 module._compile(outputFiles![0].text, filename);
 const {
+  splitCoreMessages,
+  requiresCoreResponse,
+  isDeclarable,
   adaptStoc,
   encodeCtos,
   YgoProPacket,
@@ -163,35 +169,35 @@ test("decodes final battle positions, stats, direct attacks, damage steps and LP
   );
 });
 
-// 基线 d7eb250d 逐包读取字段、枚举与消息名称后按键排序所得摘要，覆盖所有真实录像消息与扩展字段。
+// 逐字段比较 d7eb250d 基线后更新摘要。仅 8 条 START 增加规则/视角，383 条 CHAINING 增加发动位置、描述和序号。
 const golden = {
   "1": [
     2909,
-    "bdbfe40ed5d7f3e250228fd37684031eb4beb0d75b20ddb490219236ba917104",
+    "8a6ebbe9b36d785ec0cb2c5b11be499293de87ef35f311a409b4304ccc5fd594",
   ],
   "2": [
     2036,
-    "3a5e23c958a04024173f1f5581e6fdb99f3b9edfde426a2abc4ecc39de6df630",
+    "0e6bbbc43eeb3aa88171949e2a7f5e6a37ae9732c1ba71df644edcaa3d55b38c",
   ],
   "3": [
     1357,
-    "9c4966fd5789c31861694e23c5964aab532dba11a634d7b89d90d04e49ec0955",
+    "8747d271c32b12dbfc3bec7cf7d1b1de2212b0346b94508d89b27ad9343bd7ef",
   ],
   "4": [
     2173,
-    "159b007dc6655772bd9bf9910a0e07aee35e5d951631067705ae5b474cbf931c",
+    "6c25d2811d8c8463e372280c21b1944d871d6b8bd58b220f496facffcd8f4fea",
   ],
   "5": [
     2946,
-    "290516a85452062452522c97c7b3ab2b95cedf6a66f074ecc9da8e547914a184",
+    "0e57e32cd3fc903c4cb7a684e5230bc3a486f9a5bd86759c5644693182e9a13a",
   ],
   "6": [
     3087,
-    "93af3ad481232de282ac80ef90cf6c2d189c08883a95b5c84af9dd41fc650f23",
+    "f9d78cdc66f7fb8c92e0988fa2bbbd68b4ab7e6055c8c242a55ed2300333a323",
   ],
   "minimal-duel": [
     2,
-    "c467ac17d8227409e8de0cca05c63cb7e58d9f84126414f4b8a34ed9639315f6",
+    "3265a3743d9f5e530d21c3663359e9947c5a75a9c56801b06aba0b915f6d5fbf",
   ],
 };
 for (const [name, [expectedCount, expectedHash]] of Object.entries(golden)) {
@@ -525,6 +531,33 @@ for (const [seat, playerType, expected] of [
   });
 }
 
+test("records both tag teams and their active partners in engine order", () => {
+  replayStore.reset();
+  const info = new Uint8Array(20);
+  info[5] = 2;
+  replayStore.record(new YgoProPacket(21, 18, info));
+  ["A", "B", "C", "D", "E", "F"].forEach((name, i) =>
+    recordRoomPlayer(i, name),
+  );
+  replayStore.record(new YgoProPacket(2, 19, Uint8Array.of(3)));
+  recordGameStart(0);
+  const packet = readYrp3dPackets(new Uint8Array(replayStore.encode()[0])).find(
+    (p) => p.type === 235,
+  )!;
+  const names = game(Uint8Array.of(235, ...packet.payload)).sibyl_name;
+  assert.deepEqual(
+    [
+      names.name_0,
+      names.name_0_tag,
+      names.name_0_c,
+      names.name_1,
+      names.name_1_tag,
+      names.name_1_c,
+    ],
+    ["C", "D", "C", "A", "B", "B"],
+  );
+  replayStore.reset();
+});
 test("saved replay snapshots names per game and clears them between rooms", () => {
   replayStore.reset();
   recordRoomPlayer(0, "甲");
@@ -628,4 +661,295 @@ test("does not fall back to another environment when its banlists are unavailabl
   assert.deepEqual(lists.itemsFor("tcg"), []);
   assert.equal(lists.selectedFor("tcg"), undefined);
   assert.equal(lists.get({ id: 100, data: {} }, undefined, "tcg"), undefined);
+});
+
+const auditRows: {
+  family: string;
+  id: number;
+  name: string;
+  layout: string;
+  hex: string;
+  fields?: Record<string, number | string>;
+}[] = JSON.parse(
+  readFileSync(path.join(root, "tests/fixtures/upstream-wire.json"), "utf8"),
+);
+const game = (bytes: Uint8Array) =>
+  adaptStoc(new YgoProPacket(bytes.length + 1, 1, bytes)).stoc_game_msg;
+for (const family of ["CTOS", "STOC", "MSG"]) {
+  test(
+    "pins the complete upstream " +
+      family +
+      " opcode inventory and payload boundaries",
+    () => {
+      const rows = auditRows.filter((r) => r.family === family);
+      assert.equal(rows.length, { CTOS: 19, STOC: 23, MSG: 93 }[family]);
+      assert.equal(new Set(rows.map((r) => r.id)).size, rows.length);
+      for (const { id, name, layout, hex, fields } of rows) {
+        const payload = Uint8Array.from(Buffer.from(hex, "hex"));
+        const bytes = Uint8Array.from([id, ...payload]);
+        const checkFields = (m: unknown) => {
+          for (const [path, value] of Object.entries(fields ?? {})) {
+            const actual = path.split(".").reduce((x: any, k) => x?.[k], m);
+            assert.equal(actual, value, name + "." + path);
+          }
+        };
+        if (family === "MSG") {
+          const decoded = game(bytes);
+          if (layout === "reserved") {
+            assert.equal(decoded.gameMsg, "unimplemented", name);
+            continue;
+          }
+          assert.notEqual(decoded.gameMsg, "unimplemented", name);
+          if (id !== 6 && id !== 7) {
+            // query packets are length-delimited by the host, never an engine batch
+            const next = Uint8Array.of(40, 1);
+            const stream = Uint8Array.from([...bytes, ...next]);
+            assert.deepEqual(splitCoreMessages(stream), [bytes, next], name);
+            if (payload.length)
+              assert.throws(
+                () => splitCoreMessages(bytes.slice(0, -1)),
+                undefined,
+                name,
+              );
+          }
+          const Type = wire.YGOProMessages.get(id);
+          if (Type) checkFields(new Type().fromPayload(bytes));
+          if (Type && ![6, 36].includes(id)) {
+            assert.deepEqual(
+              new Type().fromPayload(bytes).toPayload(),
+              bytes,
+              name,
+            );
+          }
+        } else {
+          const packet = new YgoProPacket(bytes.length, id, payload);
+          const frame = packet.serialize();
+          assert.equal(frame[0] + 256 * frame[1], bytes.length, name);
+          assert.deepEqual(
+            YgoProPacket.deserialize(frame.buffer)[0].exData,
+            payload,
+            name,
+          );
+          if (family === "STOC") {
+            assert.notEqual(adaptStoc(packet).msg, "none", name);
+            // Replay carries a complete file; the dedicated import tests decode the embedded game.
+            if (layout === "reserved" || id === 23) continue;
+          }
+          const Type = (
+            family === "STOC" ? wire.YGOProStoc : wire.YGOProCtos
+          ).get(id)!;
+          checkFields(new Type().fromPayload(payload));
+          assert.deepEqual(
+            new Type().fromPayload(payload).toFullPayload(),
+            frame,
+            name,
+          );
+        }
+      }
+    },
+  );
+}
+
+test("reads optional places, debug messages, tag counts, chain links and both extra monster zones", () => {
+  const decode = (hex: string) =>
+    game(Buffer.from(hex.replaceAll(" ", ""), "hex"));
+  assert.deepEqual(decode("12 01 00 fbffffff").select_place, {
+    player: 1,
+    count: 1,
+    cancelable: true,
+    places: [{ controller: 1, zone: ygopro.CardZone.MZONE, sequence: 2 }],
+  });
+  assert.equal(decode("a4 0300 e99baa00").text, "雪");
+  assert.throws(() => decode("a4 0300 e99baa01"));
+  const t = decode("a1 01 22 01 01 02 00000000 2a000000 2b000000 2c000080");
+  assert.deepEqual(
+    [t.deckCount, t.faceUpExtra, t.hand, t.extra],
+    [34, 1, [42, 43], [-2147483604]],
+  );
+  const f = decode("38 60006000").field_disabled.actions;
+  assert.deepEqual(
+    f
+      .filter((a: any) => a.disabled)
+      .map((a: any) => [a.controller, a.sequence]),
+    [
+      [0, 5],
+      [0, 6],
+      [1, 5],
+      [1, 6],
+    ],
+  );
+  const c = decode("46 2a000000 018402fe 000802 23010000 02").chaining;
+  assert.deepEqual(
+    [
+      c.code,
+      c.location.overlay_sequence,
+      c.trigger.controller,
+      c.trigger.zone,
+      c.trigger.sequence,
+      c.description,
+      c.index,
+    ],
+    [42, 254, 0, ygopro.CardZone.SZONE, 2, 0x123, 2],
+  );
+  const a = decode(
+    "a2 " + auditRows.find((r) => r.name === "MSG_RELOAD_FIELD")!.hex,
+  ).reload_field.actions;
+  assert.equal(a.flatMap((p: any) => p.chain_actions).length, 2);
+  assert.equal(decode("22 01").gameMsg, "refresh_deck");
+  assert.equal(decode("01").gameMsg, "retry");
+  assert.equal(decode("2a 01 01 2a000000 014002").confirm_cards.extraTop, true);
+  const shuffle = decode(
+    "24 04 02 00040108 01040308 00040508 01040608",
+  ).shuffle_set_card;
+  assert.deepEqual(
+    shuffle.from_locations.map((x: any) => x.sequence),
+    [1, 3],
+  );
+  assert.deepEqual(
+    shuffle.overlay_locations.map((x: any) => x.sequence),
+    [5, 6],
+  );
+
+  // card::get_infos writes active flags in order; variable-length arrays carry u32 counts.
+  const words = [
+    0xefffff, 12345, 0x08020401, 23456, 33, 4, 5, 16, 64, -1, -2, -3, -4, 128,
+    0x01010400, 0x08010801, 1, 0x08030401, 2, 42, 43, 1, 0x12340007, 1, 8, 2, 3,
+    4, 0x101,
+  ];
+  const bytes = Buffer.alloc(8 + 4 * words.length);
+  bytes.set([7, 1, 4, 2]);
+  bytes.writeUInt32LE(bytes.length - 4, 4);
+  words.forEach((w, i) => bytes.writeUInt32LE(w >>> 0, 8 + i * 4));
+  const card = game(bytes).update_data.actions[0];
+  assert.deepEqual(
+    [
+      card.code,
+      card.location.sequence,
+      card.alias,
+      card.type_,
+      card.level,
+      card.rank,
+      card.attribute,
+      card.race,
+      card.attack,
+      card.defense,
+      card.base_attack,
+      card.base_defense,
+      card.reason,
+      card.reason_card,
+    ],
+    [12345, 2, 23456, 33, 4, 5, 16, 64, -1, -2, -3, -4, 128, 0x01010400],
+  );
+  assert.deepEqual(
+    [
+      card.equip_card.sequence,
+      card.target_cards[0].sequence,
+      card.overlay_cards,
+      [...card.counters],
+      card.owner,
+      card.status,
+      card.lscale,
+      card.rscale,
+      card.link,
+      card.linkMarkers,
+    ],
+    [1, 3, [42, 43], [[7, 0x1234]], 1, 8, 2, 3, 4, 0x101],
+  );
+  const queries = decode(
+    "06 00 04 04000000 08000000 00000000 0c000000 01000000 00000000",
+  ).update_data.actions;
+  assert.deepEqual(
+    queries.map((x: any) => [x.location.sequence, x.clear, x.code]),
+    [
+      [1, true, 0],
+      [2, undefined, 0],
+    ],
+  );
+  assert.equal(requiresCoreResponse(132), true);
+  assert.equal(requiresCoreResponse(133), false);
+});
+
+test("encodes host-only CTOS messages, bounded chat, and unsigned room errors", () => {
+  const c = (value: any) => Buffer.from(encodeCtos(value));
+  for (const [cmd, id] of [
+    ["ctos_leave_game", 19],
+    ["ctos_request_field", 48],
+  ])
+    assert.deepEqual([...c({ msg: cmd })], [1, 0, id]);
+  assert.deepEqual([...c({ msg: "ctos_hs_kick", pos: 3 })], [2, 0, 36, 3]);
+  assert.deepEqual(
+    [...c({ msg: "ctos_external_address", ip: "192.0.2.1", hostname: "雪" })],
+    [9, 0, 23, 192, 0, 2, 1, 0xea, 0x96, 0, 0],
+  );
+  const create = c({
+    msg: "ctos_create_game",
+    info: new ygopro.StocJoinGame({
+      start_lp: 4321,
+      time_limit: 250,
+      no_check_deck: true,
+    }),
+    name: "雪",
+    pass: "x",
+  });
+  assert.equal(create.length, 103);
+  assert.equal(create.readInt32LE(15), 4321);
+  assert.equal(create.readUInt16LE(21), 250);
+  assert.equal(create.readUInt16LE(23), 0x96ea);
+  assert.equal(create.readUInt16LE(63), 120);
+  const chat = c({
+    msg: "ctos_chat",
+    ctos_chat: { message: "雪".repeat(256) },
+  });
+  assert.equal(chat.length, 515);
+  assert.equal(chat.readUInt16LE(chat.length - 2), 0);
+  assert.equal(
+    adaptStoc(new YgoProPacket(9, 2, Buffer.from("020000002a000090", "hex")))
+      .stoc_error_msg.error_code,
+    0x9000002a,
+  );
+  assert.deepEqual(
+    [
+      ...c({
+        msg: "ctos_response",
+        ctos_response: {
+          gameMsgResponse: "select_place",
+          select_place: {
+            player: 1,
+            zone: ygopro.CardZone.EMPTY,
+            sequence: 0,
+            places: [],
+          },
+        },
+      }),
+    ],
+    [4, 0, 1, 1, 0, 0],
+  );
+});
+
+test("matches the core's signed announce-card stack and 64-bit setcode segments", () => {
+  const card = {
+    id: 123,
+    data: { alias: 0, type: 0x21, setcodeExact: "1311673391471722497" },
+    text: {},
+  };
+  assert.equal(isDeclarable(card, [1, 2, 0x40000003]), false);
+  assert.equal(isDeclarable(card, [4, 0, 0x40000003, 0x40000007]), true);
+  assert.equal(isDeclarable(card, [32, 0x40000102, 32, 0x40000001]), false);
+  assert.equal(isDeclarable(card, [0x1234, 0x40000101]), true);
+  assert.equal(
+    isDeclarable({ ...card, id: 8512558 }, [0x13a, 0x40000101]),
+    true,
+  );
+  assert.equal(isDeclarable({ ...card, data: { alias: 124 } }, [1]), true);
+  assert.equal(
+    isDeclarable({ ...card, data: { alias: 124, artworkBaseAlias: 5000 } }, [
+      1,
+    ]),
+    false,
+  );
+  assert.equal(isDeclarable({ ...card, data: { alias: 5000 } }, [1]), false);
+  assert.equal(
+    isDeclarable({ ...card, id: 1784686, data: { alias: 10000050 } }, [1]),
+    true,
+  );
 });

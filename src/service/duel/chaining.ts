@@ -23,26 +23,27 @@ export default async (
   const target = context.cardStore.find(location);
 
   // 将`location`添加到连锁栈
-  context.matStore.chains.push(location);
+  const trigger = chaining.trigger ?? location;
+  context.matStore.chains.push(trigger);
   // 独立保存发动时的卡号和 UUID；卡片移动后列表仍能显示，场上编号也能跟随。
   // 此列表保留已处理项直到连锁结束，数组位置对应服务器的连锁编号。
   context.matStore.chainCards.push({
     code: chaining.code,
-    controller: location.controller,
+    controller: trigger.controller,
     solved: false,
     cardUuid: target?.uuid,
     targets: [],
   });
 
-  if (target) {
-    // 设置连锁序号
-    const block = context.placeStore.of(context, location);
-    if (block) {
-      block.chainIndex.push(context.matStore.chains.length);
-    } else {
-      console.warn(`<Chaining>block from ${location} is null`);
-    }
+  // 设置连锁序号
+  const block = context.placeStore.of(context, trigger);
+  if (block) {
+    block.chainIndex.push(chaining.index ?? context.matStore.chains.length);
+  } else {
+    console.warn(`<Chaining>block from ${location} is null`);
+  }
 
+  if (target) {
     const meta = fetchCard(chaining.code);
     // 发动消息公开卡片身份；之后的洗手牌消息会重新隐藏未知卡。
     if (chaining.code > 0 && target.code !== chaining.code) {

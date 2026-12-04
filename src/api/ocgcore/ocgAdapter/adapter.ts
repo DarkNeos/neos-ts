@@ -15,9 +15,25 @@ function message<T extends wire.YGOProStocBase>(
 /** 保留 Neos 的网络分包和业务对象，包体统一由编码库读取。 */
 export function adaptStoc(packet: YgoProPacket): ygopro.YgoStocMsg {
   switch (packet.proto) {
+    case wire.YGOProStocReplay.identifier:
+      return { msg: "stoc_replay", payload: packet.exData };
+    case wire.YGOProStocFieldFinish.identifier:
+      return { msg: "stoc_field_finish" };
+    case wire.YGOProStocTeammateSurrender.identifier:
+      return { msg: "stoc_teammate_surrender" };
+    case wire.YGOProStocTpResult.identifier:
+    case wire.YGOProStocCreateGame.identifier:
+    case wire.YGOProStocLeaveGame.identifier:
+      return {
+        msg: "stoc_reserved",
+        opcode: packet.proto,
+        payload: packet.exData,
+      };
     case wire.YGOProStocGameMsg.identifier:
       return { msg: "stoc_game_msg", stoc_game_msg: decodeGame(packet.exData) };
     case wire.YGOProStocJoinGame.identifier: {
+      if (packet.exData.length > 0 && packet.exData.length < 20)
+        throw new Error("房间信息长度不足");
       const info =
         packet.exData.length >= 20
           ? message(wire.YGOProStocJoinGame, packet).info
@@ -36,10 +52,19 @@ export function adaptStoc(packet: YgoProPacket): ygopro.YgoStocMsg {
       };
     }
     case wire.YGOProStocChat.identifier: {
+      const bytes = packet.exData;
+      if (
+        bytes.length < 4 ||
+        bytes.length > 514 ||
+        bytes.length % 2 ||
+        bytes.at(-1) ||
+        bytes.at(-2)
+      )
+        throw new Error("聊天消息长度或结束符无效");
       const m = message(wire.YGOProStocChat, packet);
       return {
         msg: "stoc_chat",
-        stoc_chat: { player: m.player_type, msg: m.msg },
+        stoc_chat: { player: m.player_type, msg: m.msg.split("\0", 1)[0] },
       };
     }
     case wire.YGOProStocHsPlayerEnter.identifier: {
@@ -141,7 +166,7 @@ export function adaptStoc(packet: YgoProPacket): ygopro.YgoStocMsg {
         msg: "stoc_error_msg",
         stoc_error_msg: {
           error_type: Number(m.msg),
-          error_code: m.code | 0,
+          error_code: m.code,
         },
       };
     }

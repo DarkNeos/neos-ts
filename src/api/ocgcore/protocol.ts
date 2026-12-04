@@ -55,6 +55,7 @@ export namespace ygopro {
   }
 
   export interface CardInfo {
+    fieldOnly?: boolean;
     code: number;
     controller: number;
     location: CardZone;
@@ -68,6 +69,7 @@ export namespace ygopro {
     position: CardPosition;
     is_overlay: boolean;
     overlay_sequence: number;
+    revealed?: boolean;
     constructor({
       controller = 0,
       zone = CardZone.DECK,
@@ -75,6 +77,7 @@ export namespace ygopro {
       position = CardPosition.FACEUP_ATTACK,
       is_overlay = false,
       overlay_sequence = 0,
+      revealed,
     }: Partial<CardLocation> = {}) {
       this.controller = controller;
       this.zone = zone;
@@ -82,10 +85,20 @@ export namespace ygopro {
       this.position = position;
       this.is_overlay = is_overlay;
       this.overlay_sequence = overlay_sequence;
+      if (revealed) this.revealed = true;
     }
   }
 
   export type YgoCtosMsg =
+    | {
+        msg: "ctos_create_game";
+        info: StocJoinGame;
+        name: string;
+        pass: string;
+      }
+    | { msg: "ctos_leave_game" | "ctos_request_field" }
+    | { msg: "ctos_hs_kick"; pos: number }
+    | { msg: "ctos_external_address"; ip: string; hostname: string }
     | { msg: "ctos_player_info"; ctos_player_info: CtosPlayerInfo }
     | { msg: "ctos_join_game"; ctos_join_game: CtosJoinGame }
     | { msg: "ctos_update_deck"; ctos_update_deck: CtosUpdateDeck }
@@ -102,6 +115,9 @@ export namespace ygopro {
     | { msg: "ctos_hs_to_duel_list"; ctos_hs_to_duel_list: CtosHsToDuelList };
 
   export type YgoStocMsg =
+    | { msg: "stoc_replay"; payload: Uint8Array }
+    | { msg: "stoc_teammate_surrender" | "stoc_field_finish" }
+    | { msg: "stoc_reserved"; opcode: number; payload: Uint8Array }
     | { msg: "stoc_join_game"; stoc_join_game: StocJoinGame }
     | { msg: "stoc_chat"; stoc_chat: StocChat }
     | { msg: "stoc_hs_player_enter"; stoc_hs_player_enter: StocHsPlayerEnter }
@@ -381,6 +397,26 @@ export namespace ygopro {
   }
 
   export type StocGameMessage = { duelEvent?: DuelEvent; hpSource?: "cost" } & (
+    | { gameMsg: "reset_time"; player: number; time: number }
+    | { gameMsg: "retry" }
+    | { gameMsg: "refresh_deck"; player: number }
+    | { gameMsg: "ai_name" | "show_hint"; text: string }
+    | {
+        gameMsg: "card_selected" | "random_selected";
+        player: number;
+        locations: CardLocation[];
+      }
+    | { gameMsg: "missed_effect"; code: number; location: CardLocation }
+    | { gameMsg: "match_kill"; code: number }
+    | {
+        gameMsg: "tag_swap";
+        player: number;
+        deckCount: number;
+        faceUpExtra: number;
+        top: number;
+        hand: number[];
+        extra: number[];
+      }
     | { gameMsg: "start"; start: StocGameMessage.MsgStart }
     | { gameMsg: "draw"; draw: StocGameMessage.MsgDraw }
     | { gameMsg: "new_turn"; new_turn: StocGameMessage.MsgNewTurn }
@@ -503,6 +539,8 @@ export namespace ygopro {
 
   export namespace StocGameMessage {
     export interface MsgStart {
+      observerSide?: number;
+      duelRule?: number;
       playerType: StocGameMessage.MsgStart.PlayerType;
       life1: number;
       life2: number;
@@ -611,6 +649,7 @@ export namespace ygopro {
     }
 
     export interface MsgSelectPlace {
+      cancelable?: boolean;
       player: number;
       count: number;
       places: StocGameMessage.MsgSelectPlace.SelectAblePlace[];
@@ -835,6 +874,7 @@ export namespace ygopro {
 
     export interface MsgUnimplemented {
       command: number;
+      payload?: Uint8Array;
     }
 
     export interface MsgUpdateData {
@@ -959,6 +999,9 @@ export namespace ygopro {
     export type MsgSpSummoned = Record<string, never>;
 
     export interface MsgChaining {
+      trigger?: CardLocation;
+      description?: number;
+      index?: number;
       code: number;
       location: CardLocation;
     }
@@ -1008,6 +1051,8 @@ export namespace ygopro {
       player: number;
       cards: CardInfo[];
       is_decktop?: boolean;
+      extraTop?: boolean;
+      skipPanel?: boolean;
     }
 
     export interface MsgBecomeTarget {
@@ -1084,6 +1129,7 @@ export namespace ygopro {
       }
 
       export interface ChainAction {
+        index: number;
         chain_code: number;
         location: CardLocation;
         triggering_controller: number;

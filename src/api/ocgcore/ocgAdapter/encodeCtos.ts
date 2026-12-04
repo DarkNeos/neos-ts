@@ -8,16 +8,42 @@ import encodeResponse from "./ctos/ctosGameMsgResponse/mod";
 export function encodeCtos(command: ygopro.YgoCtosMsg): Uint8Array {
   let message: wire.YGOProCtosBase;
   switch (command.msg) {
+    case "ctos_create_game":
+      message = new wire.YGOProCtosCreateGame().fromPartial({
+        info: {
+          ...command.info,
+          no_check_deck: Number(command.info.no_check_deck),
+          no_shuffle_deck: Number(command.info.no_shuffle_deck),
+        },
+        name: command.name.slice(0, 19),
+        pass: command.pass.slice(0, 19),
+      });
+      break;
+    case "ctos_leave_game":
+      message = new wire.YGOProCtosLeaveGame();
+      break;
+    case "ctos_request_field":
+      message = new wire.YGOProCtosRequestField();
+      break;
+    case "ctos_hs_kick":
+      message = new wire.YGOProCtosKick().fromPartial({ pos: command.pos });
+      break;
+    case "ctos_external_address":
+      message = new wire.YGOProCtosExternalAddress().fromPartial({
+        real_ip: command.ip,
+        hostname: command.hostname.slice(0, 255),
+      });
+      break;
     case "ctos_player_info":
       message = new wire.YGOProCtosPlayerInfo().fromPartial({
-        name: command.ctos_player_info.name,
+        name: command.ctos_player_info.name.slice(0, 19),
       });
       break;
     case "ctos_join_game":
       message = new wire.YGOProCtosJoinGame().fromPartial({
         version: command.ctos_join_game.version,
         gameid: command.ctos_join_game.gameid,
-        pass: command.ctos_join_game.passwd,
+        pass: command.ctos_join_game.passwd.slice(0, 19),
       });
       break;
     case "ctos_update_deck":
@@ -37,7 +63,7 @@ export function encodeCtos(command: ygopro.YgoCtosMsg): Uint8Array {
       break;
     case "ctos_chat":
       message = new wire.YGOProCtosChat().fromPartial({
-        msg: command.ctos_chat.message,
+        msg: command.ctos_chat.message.split("\0", 1)[0].slice(0, 255),
       });
       break;
     case "ctos_hand_result":
@@ -84,5 +110,7 @@ export function encodeCtos(command: ygopro.YgoCtosMsg): Uint8Array {
     default:
       throw new Error("无法编码 CTOS 消息");
   }
-  return message.toFullPayload();
+  const frame = message.toFullPayload();
+  if (frame.length - 2 > 0xffff) throw new RangeError("CTOS 消息超过最大帧长");
+  return frame;
 }
