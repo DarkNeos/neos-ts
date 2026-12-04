@@ -20,7 +20,7 @@
 
 [English](./README.md) | 简体中文
 
-Neos是一个基于[TypeScript](https://www.typescriptlang.org/)，[React.js](https://reactjs.org/)和[WebAssembly](https://webassembly.org/)开发的网页版[游戏王](https://www.yugioh-card-cn.com/)对战平台。
+Neos 是网页版[游戏王](https://www.yugioh-card-cn.com/)对战平台。你可以在「卡组编辑」中搜索卡片、组建卡组，也可以导入已有的 YDK 卡组。在决斗大厅选好卡组后，就能匹配对手，或创建房间与好友对战。想复盘时，打开「录像回放」载入对局录像，即可暂停或逐步查看场上的变化。
 
 ## 公测!!
 NEOS现在开启公测啦，详情请移步[萌卡社区帖子](https://ygobbs.com/t/447323)。
@@ -44,9 +44,26 @@ NEOS现在开启公测啦，详情请移步[萌卡社区帖子](https://ygobbs.c
 请移步[玩家向导](https://doc.neos.moe/docs/category/%E7%8E%A9%E5%AE%B6%E6%8C%87%E5%8D%97)
 
 ## 截图
-<p align="center">
-  <img alt="" src="./screenshots/duel.png" width="512">
-</p>
+
+在决斗大厅右上角选择出战卡组或打开卡组编辑器。下方两幅插画分别是竞技匹配和娱乐匹配的入口。
+
+![决斗大厅已选中 Drytron 卡组，画面中可见两种匹配模式和录像回放入口](./screenshots/duel-lobby.jpg)
+
+**连锁。**「强力恶龙」发动效果后，对手用「灰流丽」连锁。场上的数字 1、2 和右侧列表对应，标出了两个效果的发动顺序。
+
+![怪兽区的「强力恶龙」标记为连锁 1，墓地的「灰流丽」标记为连锁 2](./screenshots/duel-chain.jpg)
+
+**盖卡。** 对方魔法与陷阱区域正中有一张卡背朝上的盖卡。全场视图中可以同时看到双方的怪兽和后场。
+
+![双方场区全景，上方后场正中有一张盖放的卡](./screenshots/duel-set.jpg)
+
+**场地魔法。**「光之灵堂」发动后，场地图案铺在己方半场。左侧详情显示了这张场地魔法的卡图和效果。
+
+![「光之灵堂」在己方左侧的场地区域表侧表示，卡片详情已展开](./screenshots/duel-field-spell.jpg)
+
+**特殊召唤。** 攻击力 3000 的「青眼白龙」登场，青色光环围住了它所在的怪兽区域。
+
+![「青眼白龙」出现在召唤光环中，左侧显示卡名、卡图和攻守数值](./screenshots/duel-summon.jpg)
 
 ## 文档
 请移步[Neos文档](https://doc.neos.moe)。
