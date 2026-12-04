@@ -91,7 +91,10 @@ export class PersonalCloudDecks {
   private revision = 0;
   private ready?: Promise<void>;
   private reading?: Promise<void>;
-  private details = new Map<string, Promise<IDeck>>();
+  private details = new Map<
+    string,
+    { result: Promise<IDeck>; forWrite: boolean }
+  >();
   private detailReads = new WeakMap<CloudDeckRecord, object>();
   private deletions = new Map<string, Promise<void>>();
   private saving = new Set<string>();
@@ -301,8 +304,19 @@ export class PersonalCloudDecks {
     const pending = this.details.get(deckId);
     if (pending) {
       // 普通读取可以等待同一次详情。写前确认则排在它后面，重新从服务器取得独立响应。
-      if (!confirm) return pending;
-      return pending
+      if (!confirm) {
+        if (!pending.forWrite) return pending.result;
+        // 写前核对必须拒绝失败，单纯查看仍可使用同一账号下当前记录的缓存。
+        return pending.result.catch((error) => {
+          const current = this.state.decks.find(
+            (deck) => deck.deckId === deckId,
+          );
+          if (session === this.session && current?.content)
+            return current.content;
+          throw error;
+        });
+      }
+      return pending.result
         .catch(() => undefined)
         .then(() => {
           if (session !== this.session || revision !== this.revision)
@@ -326,7 +340,8 @@ export class PersonalCloudDecks {
         throw new Error("账号已切换，请重新选择卡组");
       const current = this.state.decks.find((deck) => deck.deckId === deckId);
       if (!current) throw new Error("卡组已不可用，请刷新列表");
-      if (revision !== this.revision) {
+      // 详情也可能在一次列表刷新开始后、列表替换记录前发出。版本号相同仍须核对原记录。
+      if (revision !== this.revision || current !== record) {
         if (!confirm && current.content) return current.content;
         throw new Error("卡组列表已更新，请重新选择");
       }
@@ -406,6 +421,15 @@ export class PersonalCloudDecks {
         current.content === baseline &&
         this.hasConfirmedContent(current);
       await this.persist(owner.id);
+      if (session !== this.session)
+        throw new Error("账号已切换，请重新选择卡组");
+      if (revision !== this.revision || !this.state.decks.includes(current)) {
+        const selected = this.state.decks.find(
+          (deck) => deck.deckId === deckId,
+        );
+        if (!confirm && selected?.content) return selected.content;
+        throw new Error("卡组列表已更新，请重新选择");
+      }
       if (confirm && isCurrent()) {
         // 授权仅属于本次详情读取。真正写入时再次检查，并只使用该响应的字段，不拼接展示缓存。
         confirm({
@@ -431,9 +455,10 @@ export class PersonalCloudDecks {
         throw error;
       })
       .finally(() => {
-        if (this.details.get(deckId) === operation) this.details.delete(deckId);
+        if (this.details.get(deckId)?.result === operation)
+          this.details.delete(deckId);
       });
-    this.details.set(deckId, operation);
+    this.details.set(deckId, { result: operation, forWrite: !!confirm });
     return operation;
   }
 

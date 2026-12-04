@@ -390,6 +390,48 @@ test("an old cached group cannot supply a field omitted by both current response
   await assert.rejects(cloud.confirmForWrite("one"), /无法确认/);
 });
 
+test("a detail read started during a list refresh cannot overwrite its replacement record", async () => {
+  const { cloud, dependencies } = setup();
+  const whole = { ...record(), deckUpdateDate: 200 };
+  const latest = { ...whole, deckYdk: ydk.replace("100", "100\n555") };
+  dependencies.list = async () => ({
+    code: 0,
+    message: "",
+    data: [{ ...whole, deckYdk: undefined }],
+  });
+  await cloud.setAccount(account);
+  const list = deferred<MdproResp<MdproDeck[]>>();
+  const detail = deferred<MdproResp<MdproDeck>>();
+  dependencies.list = () => list.promise;
+  dependencies.detail = () => detail.promise;
+  const refreshing = cloud.refresh();
+  const reading = cloud.resolve("one");
+  list.resolve({ code: 0, message: "", data: [latest] });
+  await refreshing;
+  detail.resolve({ code: 0, message: "", data: whole });
+  assert.deepEqual((await reading).main, [100, 555]);
+  dependencies.list = async () => ({
+    code: 0,
+    message: "",
+    data: [{ ...whole, deckYdk: undefined }],
+  });
+  await cloud.refresh();
+  await assert.rejects(cloud.confirmForWrite("one"), /无法确认/);
+});
+
+test("a failed in-flight write confirmation only falls back for an ordinary viewer", async () => {
+  const { cloud, dependencies } = setup();
+  await cloud.setAccount(account);
+  const result = deferred<MdproResp<MdproDeck>>();
+  dependencies.detail = () => result.promise;
+  const confirming = cloud.confirmForWrite("one");
+  const reading = cloud.resolve("one");
+  result.resolve({ code: 503, message: "offline" });
+  await assert.rejects(confirming, /offline/);
+  assert.deepEqual((await reading).main, [100]);
+  assert.equal(cloud.hasConfirmedContent(cloud.state.decks[0]), false);
+});
+
 test("ordinary and automatic detail reads share or queue in either arrival order", async () => {
   const { cloud, dependencies } = setup();
   const full = { ...record(), deckUpdateDate: 200 };
