@@ -61,6 +61,8 @@ npm ci
 npm run dev
 ```
 
+Run `npm run typecheck` to check types with tsrs. CI and `npm run fmt` use the same command. For comparison, `npm run typecheck:tsc` runs TypeScript 5.9.3. tsrs ships native binaries for macOS, Windows and Linux on x64 and arm64. Vite still handles development and production builds.
+
 Run `npm run fields:update` to adopt the latest artwork, then validate and commit the updated `neos-filed` pointer. No WebP encoder is required in the main project. Development and production keep the `/neos-assets/fields/<card-code>.webp` URLs and the existing remote fallback.
 
 ## Deployed

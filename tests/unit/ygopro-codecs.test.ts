@@ -381,9 +381,12 @@ test("a saved replay contains only the written records and retains its embedded 
     1,
     Uint8Array.from([4, ...new Uint8Array(17)]),
   );
-  const attachment = new YgoProPacket(5, 23, Uint8Array.of(1, 2, 3, 4));
+  const backing = Buffer.from([99, 1, 2, 3, 4, 99]);
+  const attachment = new YgoProPacket(5, 23, backing.subarray(1, 5));
   replayStore.record(start);
   replayStore.record(attachment);
+  // 录像保存有效范围的快照，后续修改网络缓冲区不能改变已录内容。
+  backing.fill(0);
   const bytes = Buffer.from(replayStore.encode()[0]);
   assert.equal(bytes.length, 5 + 17 + 5 + 4);
   assert.deepEqual(

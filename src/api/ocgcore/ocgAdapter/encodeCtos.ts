@@ -5,7 +5,7 @@ import { ygopro } from "../idl/ocgcore";
 import GameMsgResponse from "./ctos/ctosGameMsgResponse/mod";
 
 /** 业务对象只在此转换，网络长度、字符串和协议包体交给编码库。 */
-export function encodeCtos(pb: ygopro.YgoCtosMsg): Uint8Array {
+export function encodeCtos(pb: ygopro.YgoCtosMsg): Uint8Array<ArrayBuffer> {
   let message: wire.YGOProCtosBase;
   switch (pb.msg) {
     case "ctos_player_info":
@@ -81,5 +81,6 @@ export function encodeCtos(pb: ygopro.YgoCtosMsg): Uint8Array {
     default:
       throw new Error(`无法编码 CTOS 消息：${pb.msg}`);
   }
-  return message.toFullPayload();
+  // 编码库的声明允许共享缓冲区；复制有效字节，确保浏览器 WebSocket 可以发送。
+  return new Uint8Array(message.toFullPayload());
 }

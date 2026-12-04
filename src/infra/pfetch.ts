@@ -58,7 +58,7 @@ async function fetchByRange(
     throw new Error("分段下载需要不带 Range 的 GET 请求");
 
   let offset = 0;
-  let bytes: Uint8Array | undefined;
+  let bytes: Uint8Array<ArrayBuffer> | undefined;
   let responseHeaders: Headers | undefined;
   let etag: string | null = null;
   let lastModified: string | null = null;

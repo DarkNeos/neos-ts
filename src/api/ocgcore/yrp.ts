@@ -60,7 +60,7 @@ export function parseYrp(data: ArrayBuffer, decksOnly = false): YGOProYrp {
     data.byteLength > MAX_YRP_SIZE + headerLength
   )
     throw new Error("录像卡组数据大小无效");
-  let body = new Uint8Array(data.slice(headerLength));
+  let body: Uint8Array = new Uint8Array(data.slice(headerLength));
   if (flags & 1) {
     const compressed = new Uint8Array(13 + body.length);
     compressed.set(new Uint8Array(data, 24, 5));
