@@ -1,11 +1,9 @@
 import { ygopro } from "@/api";
+import { getLanguage, type Language } from "@/infra/language";
 import { InteractType } from "@/stores";
 import { IconFont } from "@/ui/Shared";
 
 import CardPosition = ygopro.CardPosition;
-
-// Define the possible language codes (I18N)
-type Language = "en" | "br" | "pt" | "fr" | "ja" | "ko" | "es" | "cn";
 
 // Define the structure for the messages (I18N)
 const messages: Record<
@@ -38,51 +36,6 @@ const messages: Record<
     activate: "Ativar",
     attack: "Atacar",
   },
-  pt: {
-    sSet: "Setar",
-    summon: "Invocação Normal",
-    spSummon: "Invocação Especial",
-    posChange: "Mudar Posição",
-    mSet: "Setar",
-    activate: "Ativar",
-    attack: "Atacar",
-  },
-  fr: {
-    sSet: "Poser",
-    summon: "Invocation Normale",
-    spSummon: "Invocation Spéciale",
-    posChange: "Changer de Position",
-    mSet: "Poser",
-    activate: "Activer",
-    attack: "Attaquer",
-  },
-  ja: {
-    sSet: "セット",
-    summon: "通常召喚",
-    spSummon: "特殊召喚",
-    posChange: "表示形式変更",
-    mSet: "セット",
-    activate: "発動",
-    attack: "攻撃",
-  },
-  ko: {
-    sSet: "세트",
-    summon: "일반 소환",
-    spSummon: "특수 소환",
-    posChange: "포지션 변경",
-    mSet: "세트",
-    activate: "발동",
-    attack: "공격",
-  },
-  es: {
-    sSet: "Colocar",
-    summon: "Invocación Normal",
-    spSummon: "Invocación Especial",
-    posChange: "Cambiar Posición",
-    mSet: "Colocar",
-    activate: "Activar",
-    attack: "Atacar",
-  },
   cn: {
     sSet: "后场放置",
     summon: "普通召唤",
@@ -94,8 +47,7 @@ const messages: Record<
   },
 };
 
-// Get the language from localStorage or default to 'cn' (I18N)
-const language = (localStorage.getItem("language") || "cn") as Language;
+const language = getLanguage();
 /* End of definition (I18N) */
 
 export function interactTypeToString(t: InteractType): string {

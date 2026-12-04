@@ -95,7 +95,7 @@ export const Component: React.FC = () => {
   const onMatch = async (arena: "athletic" | "entertain") => {
     const user = accountStore.user;
     if (!user) {
-      message.error("请先登录萌卡账号");
+      message.error(i18n("SignInFirst"));
       return;
     }
 
@@ -115,13 +115,14 @@ export const Component: React.FC = () => {
           passWd: matchInfo.password,
         });
       } else {
-        message.error("匹配失败T_T");
+        message.error(i18n("MatchFailed"));
         arena === "athletic"
           ? setAthleticMatchLoading(false)
           : setEntertainMatchLoading(false);
       }
     } catch (error) {
-      const errorMsg = error instanceof Error ? error.message : "未知错误";
+      const errorMsg =
+        error instanceof Error ? error.message : i18n("UnknownError");
       message.error(errorMsg);
       arena === "athletic"
         ? setAthleticMatchLoading(false)
@@ -136,7 +137,7 @@ export const Component: React.FC = () => {
   const onEntertainMatch = async () => await onMatch("entertain");
 
   const openMC = (dialog: "private" | "watch") => {
-    if (!accountStore.user) return message.error("请先登录萌卡账号");
+    if (!accountStore.user) return message.error(i18n("SignInFirst"));
     setWatchID(undefined);
     setMcDialog(dialog);
   };
@@ -158,7 +159,7 @@ export const Component: React.FC = () => {
     setMcBusy(true);
     try {
       const server = serverList.find((item) => item.name === serverName);
-      if (!server) throw new Error("未配置所选服务器");
+      if (!server) throw new Error(i18n("ServerMissing"));
       const secret = await getUserU16Secret(user.token);
       if (request !== mcRequest.current || accountStore.user?.id !== user.id)
         return;
@@ -170,7 +171,7 @@ export const Component: React.FC = () => {
     } catch (error) {
       if (request === mcRequest.current)
         message.error(
-          error instanceof Error ? error.message : "连接失败，请重试",
+          error instanceof Error ? error.message : i18n("ConnectionFailed"),
         );
     } finally {
       if (request === mcRequest.current) setMcBusy(false);
@@ -191,7 +192,7 @@ export const Component: React.FC = () => {
     // 初始化，然后等待后端通知成功加入房间后跳转页面
     try {
       const server = serverList.find((server) => server.name === serverName);
-      if (!server) throw new Error("未配置所选服务器，请检查服务器配置");
+      if (!server) throw new Error(i18n("CheckServerConfiguration"));
       await connectSrvpro({
         ip: `${server.ip}:${server.port}`,
         player: accountStore.user?.username ?? "Guest",
@@ -200,7 +201,7 @@ export const Component: React.FC = () => {
       });
     } catch (error) {
       message.error(
-        error instanceof Error ? error.message : "连接失败，请重试",
+        error instanceof Error ? error.message : i18n("ConnectionFailed"),
       );
     } finally {
       setSingleLoading(false);

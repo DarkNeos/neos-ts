@@ -115,7 +115,7 @@ export const MatchModal: React.FC = ({}) => {
       });
     } catch (error) {
       message.error(
-        error instanceof Error ? error.message : "连接失败，请重试",
+        error instanceof Error ? error.message : i18n("Match:ConnectionFailed"),
       );
     } finally {
       setConfirmLoading(false);

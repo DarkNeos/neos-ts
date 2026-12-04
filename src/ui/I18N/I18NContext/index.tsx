@@ -1,8 +1,10 @@
 import React, { createContext, useContext, useEffect, useState } from "react";
 
+import { getLanguage, type Language, languageLocales } from "@/infra/language";
+
 interface I18NContextType {
-  language: string;
-  changeLanguage: (newLanguage: string) => void;
+  language: Language;
+  changeLanguage: (newLanguage: Language) => void;
 }
 
 const I18NContext = createContext<I18NContextType | undefined>(undefined);
@@ -10,12 +12,9 @@ const I18NContext = createContext<I18NContextType | undefined>(undefined);
 export const I18NProvider: React.FC<{ children: React.ReactNode }> = ({
   children,
 }) => {
-  const [language, setLanguage] = useState<string>(() => {
-    // Get the language from localStorage if it exists, otherwise default to "cn"
-    return localStorage.getItem("language") || "cn";
-  });
+  const [language, setLanguage] = useState(getLanguage);
 
-  const changeLanguage = (newLanguage: string) => {
+  const changeLanguage = (newLanguage: Language) => {
     setLanguage(newLanguage);
     localStorage.setItem("language", newLanguage);
 
@@ -24,8 +23,10 @@ export const I18NProvider: React.FC<{ children: React.ReactNode }> = ({
   };
 
   useEffect(() => {
-    localStorage.setItem("language", language);
-  }, [language]);
+    const current = getLanguage();
+    localStorage.setItem("language", current);
+    document.documentElement.lang = languageLocales[current].html;
+  }, []);
 
   return (
     <I18NContext.Provider value={{ language, changeLanguage }}>

@@ -88,7 +88,7 @@ const MdproDeckBlock: React.FC<{
     if (deleting.current) return;
     const owner = accountStore.user;
     if (!owner || owner.id !== ownerId) {
-      const text = "账号已切换，请重新打开删除确认";
+      const text = t("AccountChangedBeforeDelete");
       message.error(text);
       throw new Error(text);
     }
@@ -107,22 +107,20 @@ const MdproDeckBlock: React.FC<{
   if (onlyMine) {
     items.push({
       key: 0,
-      label: "删除",
+      label: t("DeleteDeck"),
       danger: true,
       onClick: () => {
         const ownerId = accountStore.user?.id;
         modal.confirm({
-          title: "删除云卡组",
+          title: t("DeckSelect:DeleteCloud"),
           content: (
             <>
-              <p>将删除云端保存的卡组：{deck.deckName}。</p>
-              <p>
-                删除会同步到其他设备，无法撤销。该卡组未保存的修改也会被放弃，已另存的本地副本不受影响。
-              </p>
+              <p>{t("DeckSelect:DeleteCloudNamed", { name: deck.deckName })}</p>
+              <p>{t("DeckSelect:DeleteCloudWarning")}</p>
             </>
           ),
-          okText: "删除云端卡组",
-          cancelText: "取消",
+          okText: t("DeckSelect:ConfirmDeleteCloud"),
+          cancelText: t("DeckSelect:Cancel"),
           okButtonProps: { danger: true },
           onOk: () => onDelete(ownerId),
         });
@@ -153,17 +151,15 @@ const MdproDeckBlock: React.FC<{
                 );
                 if (result === "confirm")
                   modal.confirm({
-                    title: "当前卡组有未保存的修改",
-                    content: "打开另一套卡组会放弃这些修改。",
-                    okText: "放弃修改并打开",
-                    cancelText: "继续编辑",
+                    title: t("UnsavedDeck"),
+                    content: t("OpenDiscardsEdits"),
+                    okText: t("DiscardAndOpen"),
+                    cancelText: t("KeepEditing"),
                     onOk: () => select(true),
                   });
               } catch (error) {
                 message.error(
-                  error instanceof Error
-                    ? error.message
-                    : "加载卡组失败，请重试",
+                  error instanceof Error ? error.message : t("LoadDeckRetry"),
                 );
               }
             };

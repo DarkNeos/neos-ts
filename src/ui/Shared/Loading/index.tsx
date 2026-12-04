@@ -1,4 +1,5 @@
 import { LoadingOutlined } from "@ant-design/icons";
+import { useTranslation } from "react-i18next";
 
 import styles from "./index.module.scss";
 
@@ -10,15 +11,18 @@ import styles from "./index.module.scss";
 export const Loading: React.FC<{ progress?: number; hiddenText?: boolean }> = ({
   progress,
   hiddenText,
-}) => (
-  <div className={styles.loading}>
-    <span className={styles.icon}>
-      <LoadingOutlined />
-    </span>
-    {!hiddenText && (
-      <span className={styles.text}>
-        {progress ? `${progress.toFixed(2)}%` : "加载中"}
+}) => {
+  const { t } = useTranslation("SystemSettings");
+  return (
+    <div className={styles.loading}>
+      <span className={styles.icon}>
+        <LoadingOutlined />
       </span>
-    )}
-  </div>
-);
+      {!hiddenText && (
+        <span className={styles.text}>
+          {progress ? `${progress.toFixed(2)}%` : t("Loading")}
+        </span>
+      )}
+    </div>
+  );
+};

@@ -1,3 +1,5 @@
+import i18next from "i18next";
+
 import { parseYrp3dRecords } from "@/api/ocgcore/replay";
 import { extractReplayDecks, type ReplayDeck } from "@/api/ocgcore/replayDecks";
 import { isYrp } from "@/api/ocgcore/yrp";
@@ -11,14 +13,15 @@ export const replayImport = new ReplayImportSession<ReplayDeck>({
     let decks: ReplayDeck[] = [];
     let deckError = "";
     if (mode === "play") {
-      options.onProgress?.("正在加载卡片数据库");
+      options.onProgress?.(i18next.t("ReplayModal:PreparingCards"));
       await initializeApp();
       options.signal?.throwIfAborted();
     }
     if (mode === "play" && isYrp(data)) {
       const { renderLocalReplay } = await import("@/api/ocgcore/localReplay");
       const result = await renderLocalReplay(data, options);
-      if (!result.replay) throw new Error("本地录像演算没有生成播放数据");
+      if (!result.replay)
+        throw new Error(i18next.t("ReplayModal:NoPlaybackData"));
       data = result.replay;
       decks = result.decks;
     } else {
@@ -26,7 +29,10 @@ export const replayImport = new ReplayImportSession<ReplayDeck>({
         decks = await extractReplayDecks(data, options.signal);
       } catch (error) {
         options.signal?.throwIfAborted();
-        deckError = error instanceof Error ? error.message : "卡组提取失败";
+        deckError =
+          error instanceof Error
+            ? error.message
+            : i18next.t("ReplayModal:DeckExtractionFailed");
       }
     }
     options.signal?.throwIfAborted();
@@ -34,7 +40,7 @@ export const replayImport = new ReplayImportSession<ReplayDeck>({
       mode === "play" &&
       !parseYrp3dRecords(data).some((record) => record.func === 4)
     )
-      throw new Error("录像没有开局数据，无法播放");
+      throw new Error(i18next.t("ReplayModal:MissingDuelStart"));
     return { decks, deckError, replay: mode === "play" ? data : undefined };
   },
   publishDecks({ decks, deckError }) {
