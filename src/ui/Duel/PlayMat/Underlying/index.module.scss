@@ -15,6 +15,49 @@
   @include utils.noise-bg;
 }
 
+.traces {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: #71cccc12;
+  mask-image: repeating-linear-gradient(
+      32deg,
+      #000 0 1px,
+      transparent 1.5px 108px
+    ),
+    repeating-linear-gradient(
+      -32deg,
+      #000 0 1px,
+      transparent 1.5px 7px,
+      #000 7.5px 8px,
+      transparent 8.5px 108px
+    );
+
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 55%;
+    background: linear-gradient(
+      110deg,
+      transparent 10%,
+      #6be2e935 48%,
+      #9ce1ed55 50%,
+      transparent 65%
+    );
+    animation: trace-sweep 12s linear infinite;
+  }
+}
+
+@keyframes trace-sweep {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(185%);
+  }
+}
+
 .inner {
   transform: translateY(50%);
   width: 60vw;
