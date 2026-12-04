@@ -3,6 +3,6 @@
   url = https://code.mycard.moe/mycard/neos-protobuf.git
 [submodule "neos-filed"]
 	path = neos-filed
-	url = https://code.moenext.com/hex/neos-filed.git
+	url = https://github.com/DarkNeos/neos-field.git
 	branch = main
 	shallow = true
