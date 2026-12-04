@@ -207,7 +207,6 @@ export const deckLibraryStore = proxy({
           : undefined;
       if (
         entry?.source === "cloud" &&
-        !entry.cached &&
         entry.deck &&
         (await upgradeReleasedCards(entry.deck)) !== entry.deck
       ) {

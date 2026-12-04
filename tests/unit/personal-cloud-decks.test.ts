@@ -158,6 +158,81 @@ test("an older or deleted detail cannot confirm cached cards for a cloud write",
   }
 });
 
+test("a newer detail remains the version floor when the list later sends old cards", async () => {
+  const { cloud, dependencies } = setup();
+  const old = { ...record(), deckUpdateDate: 100 };
+  const latest = {
+    ...old,
+    deckUpdateDate: 200,
+    deckName: "new",
+    deckYdk: ydk.replace("100", "101"),
+  };
+  dependencies.list = async () => ({
+    code: 0,
+    message: "",
+    data: [{ ...old, deckYdk: undefined }],
+  });
+  dependencies.detail = async () => ({ code: 0, message: "", data: latest });
+  await cloud.setAccount(account);
+  assert.equal((await cloud.resolve("one")).deckName, "new");
+  dependencies.list = async () => ({ code: 0, message: "", data: [old] });
+  await cloud.refresh();
+  dependencies.detail = async () => ({ code: 0, message: "", data: old });
+  assert.deepEqual((await cloud.resolve("one")).main, [101]);
+  assert.equal(cloud.hasConfirmedContent(cloud.state.decks[0]), false);
+  dependencies.detail = async () => ({ code: 0, message: "", data: latest });
+  await cloud.resolve("one");
+  assert.equal(cloud.hasConfirmedContent(cloud.state.decks[0]), true);
+});
+
+test("a name conflict needs an ordered version and details must match both identifiers", async () => {
+  const { cloud, dependencies } = setup();
+  const summary = {
+    ...record(),
+    deckName: "new",
+    deckUpdateDate: 200,
+    deckYdk: undefined,
+  };
+  dependencies.list = async () => ({ code: 0, message: "", data: [summary] });
+  await cloud.setAccount(account);
+  for (const detail of [record("other"), record("one", 2)]) {
+    dependencies.detail = async () => ({
+      code: 0,
+      message: "",
+      data: { ...detail, deckUpdateDate: 300 },
+    });
+    await assert.rejects(cloud.resolve("one"), /不可用/);
+    assert.equal(cloud.state.decks[0].content, undefined);
+  }
+  for (const deckUpdateDate of [undefined, 200]) {
+    dependencies.detail = async () => ({
+      code: 0,
+      message: "",
+      data: { ...record(), deckUpdateDate },
+    });
+    assert.equal((await cloud.resolve("one")).deckName, "new");
+    assert.equal(cloud.hasConfirmedContent(cloud.state.decks[0]), false);
+  }
+});
+
+test("conflicting complete records with equal dates need matching detail before confirmation", async () => {
+  const { cloud, dependencies } = setup();
+  const first = { ...record(), deckUpdateDate: 200 };
+  const second = { ...first, deckYdk: ydk.replace("100", "101") };
+  dependencies.list = async () => ({ code: 0, message: "", data: [first] });
+  await cloud.setAccount(account);
+  dependencies.list = async () => ({ code: 0, message: "", data: [second] });
+  dependencies.detail = async () => ({ code: 0, message: "", data: first });
+  for (let i = 0; i < 2; ++i) {
+    await cloud.refresh();
+    await cloud.resolve("one");
+    assert.equal(cloud.hasConfirmedContent(cloud.state.decks[0]), false);
+  }
+  dependencies.detail = async () => ({ code: 0, message: "", data: second });
+  assert.deepEqual((await cloud.resolve("one")).main, [101]);
+  assert.equal(cloud.hasConfirmedContent(cloud.state.decks[0]), true);
+});
+
 test("a failed list refresh keeps earlier contents readable without confirming them for automatic writes", async () => {
   const { cloud, dependencies } = setup();
   await cloud.setAccount(account);

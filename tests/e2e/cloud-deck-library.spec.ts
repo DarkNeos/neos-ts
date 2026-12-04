@@ -434,6 +434,69 @@ test("automatic card replacement takes the name and cards from the same cloud de
   await expect(nameInput(page)).toHaveValue(detail.deckName);
 });
 
+test("a stale complete list cannot replace a newer detail during automatic saving", async ({
+  page,
+}) => {
+  const state = await setup(page);
+  const old = {
+    ...cloud("rollback", "旧名"),
+    deckYdk: `#main\n${legacyTrap}\n#extra\n!side\n`,
+  };
+  const detail = {
+    ...old,
+    deckName: "新版",
+    deckUpdateDate: 200,
+    deckYdk: `#main\n1000002\n${legacyTrap}\n1000002\n#extra\n!side\n`,
+  };
+  const summary = { ...old };
+  delete (summary as Partial<typeof summary>).deckYdk;
+  state.decks.push(summary);
+  await page.route("**/deck/rollback", (route) => {
+    // 第一次详情已是新版，确认用的列表却重新返回完整旧版。
+    state.decks = state.decks.map((item) =>
+      item.deckId === old.deckId ? old : item,
+    );
+    return route.fulfill({ json: { code: 0, data: detail } });
+  });
+  await page.getByRole("button", { name: "刷新云卡组", exact: true }).click();
+  await entry(page, "cloud:12345:rollback")
+    .getByRole("button", { name: old.deckName, exact: true })
+    .click();
+  await expect.poll(() => state.writes.length).toBe(1);
+  expect(state.writes[0].body.deck).toMatchObject({
+    deckName: detail.deckName,
+    deckYdk: detail.deckYdk.replace(String(legacyTrap), String(releasedTrap)),
+  });
+  await expect(nameInput(page)).toHaveValue(detail.deckName);
+});
+
+test("conflicting names without a detail timestamp keep the deck readable without an automatic write", async ({
+  page,
+}) => {
+  const state = await setup(page);
+  const summary = cloud("undated", "列表里的新名称");
+  delete (summary as Partial<typeof summary>).deckYdk;
+  state.decks.push(summary);
+  const detail = {
+    ...summary,
+    deckName: "旧详情名称",
+    deckYdk: `#main\n${legacyTrap}\n#extra\n!side\n`,
+  };
+  delete (detail as Partial<typeof detail>).deckUpdateDate;
+  await page.route("**/deck/undated", (route) =>
+    route.fulfill({ json: { code: 0, data: detail } }),
+  );
+  await page.getByRole("button", { name: "刷新云卡组", exact: true }).click();
+  await entry(page, "cloud:12345:undated")
+    .getByRole("button", { name: summary.deckName, exact: true })
+    .click();
+  await expect(nameInput(page)).toHaveValue(summary.deckName);
+  await expect(
+    page.locator(`[data-card-source="main"][data-card-code="${legacyTrap}"]`),
+  ).toHaveCount(1);
+  expect(state.writes).toEqual([]);
+});
+
 for (const id of ["local:同名卡组", "cloud:12345:alpha"]) {
   test(`Chinese IME can rename a deck without interrupting composition (${id})`, async ({
     page,
