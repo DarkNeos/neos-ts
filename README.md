@@ -43,17 +43,9 @@ NEOS has launched its public beta! For more details, please visit the [post](htt
 ## 📦Quick Start
 See the [player guide](https://doc.neos.moe/docs/category/%E7%8E%A9%E5%AE%B6%E6%8C%87%E5%8D%97) for details.
 
-## Duel video and screenshots
-
-Watch a turn unfold as monsters enter the field and card effects form a chain.
-
 https://github.com/user-attachments/assets/4b6c6036-b7ed-4155-a542-abd5c773e4e7
 
-**The full field.** A single card is set in the center of the opponent’s back row. Both players’ monsters, Spell & Trap Zones and Life Points are visible.
-
 ![Both players’ fields with one face-down card in the center of the upper back row](./screenshots/duel-set.webp)
-
-**Special Summon.** A turquoise ring surrounds Blue-Eyes White Dragon as it enters the field. Its card details on the left show 3000 ATK and 2500 DEF.
 
 ![Blue-Eyes White Dragon appearing inside the summon ring beside its open card details](./screenshots/duel-summon.webp)
 

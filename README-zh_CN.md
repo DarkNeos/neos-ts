@@ -20,7 +20,7 @@
 
 [English](./README.md) | 简体中文
 
-Neos 是网页版[游戏王](https://www.yugioh-card-cn.com/)对战平台。你可以在「卡组编辑」中搜索卡片、组建卡组，也可以导入已有的 YDK 卡组。在决斗大厅选好卡组后，就能匹配对手，或创建房间与好友对战。想复盘时，打开「录像回放」载入对局录像，即可暂停或逐步查看场上的变化。
+Neos是一个基于[TypeScript](https://www.typescriptlang.org/)，[React.js](https://reactjs.org/)和[WebAssembly](https://webassembly.org/)开发的网页版[游戏王](https://www.yugioh-card-cn.com/)对战平台。
 
 ## 公测!!
 NEOS现在开启公测啦，详情请移步[萌卡社区帖子](https://ygobbs.com/t/447323)。
@@ -43,17 +43,9 @@ NEOS现在开启公测啦，详情请移步[萌卡社区帖子](https://ygobbs.c
 ## 📦快速开始
 请移步[玩家向导](https://doc.neos.moe/docs/category/%E7%8E%A9%E5%AE%B6%E6%8C%87%E5%8D%97)
 
-## 决斗录像与截图
-
-这段实机录像记录了一个回合中的怪兽登场和效果连锁。
-
 https://github.com/user-attachments/assets/4b6c6036-b7ed-4155-a542-abd5c773e4e7
 
-**决斗全景。** 对方后场正中盖着一张卡。双方的怪兽、魔法与陷阱区域以及剩余生命值都在画面中。
-
 ![双方场区全景，上方后场正中有一张盖放的卡](./screenshots/duel-set.webp)
-
-**特殊召唤。**「青眼白龙」登场时，青色光环在它周围亮起。左侧卡片详情显示它的攻击力为 3000，守备力为 2500。
 
 ![「青眼白龙」出现在召唤光环中，左侧显示卡名、卡图和攻守数值](./screenshots/duel-summon.webp)
 
