@@ -15,6 +15,7 @@ export const Underlying: React.FC<{}> = withPortalToBody(() => {
       })}
     >
       <div className={styles.inner}></div>
+      <div aria-hidden="true" className={styles.traces} />
     </div>
   );
 });

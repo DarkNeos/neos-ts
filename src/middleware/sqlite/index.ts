@@ -50,6 +50,10 @@ let sqlPromise: ReturnType<typeof initSqlJs> | undefined;
 let sqlWasm: ArrayBuffer | undefined;
 let cardSources: CardSources | undefined;
 
+export function hasReleasedCard(code: number): boolean {
+  return cardSources?.hasReleasedCard(code) ?? false;
+}
+
 export function getReplaySqlResources() {
   if (!sqlWasm || !cardSources) throw new Error("卡片数据库尚未加载完成");
   return { sqlWasm, databases: cardSources.resources };

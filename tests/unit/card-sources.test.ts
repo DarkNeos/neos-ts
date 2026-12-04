@@ -5,7 +5,10 @@ import { test } from "node:test";
 import initSqlJs from "sql.js";
 
 import { CardSources } from "../../src/api/ocgcore/cardSources.ts";
-import { localReplayResources } from "../helpers/localReplayResources.ts";
+import {
+  localReplayResources,
+  preReleaseReplayResources,
+} from "../helpers/localReplayResources.ts";
 
 test("display classification and core precedence remain independent when card IDs overlap", async () => {
   const resources = await localReplayResources();
@@ -70,6 +73,18 @@ test("search retains both sources and absent display cards stay absent", async (
     );
     assert.equal(sources.readDisplayCard(89631139, true).data.atk, undefined);
     assert.equal(sources.readDisplayCard(999, false).data.atk, undefined);
+  } finally {
+    sources.close();
+  }
+});
+
+test("only the official database can confirm the target of a password change", async () => {
+  const { resources } = await preReleaseReplayResources();
+  const sources = new CardSources(await initSqlJs(), resources.databases);
+  try {
+    assert.equal(sources.hasReleasedCard(89631139), true);
+    assert.equal(sources.hasReleasedCard(100000001), false);
+    assert.equal(sources.hasReleasedCard(999), false);
   } finally {
     sources.close();
   }

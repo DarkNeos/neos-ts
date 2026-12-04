@@ -135,6 +135,39 @@ test("opens and switches search result details only on click", async ({
   await expect(detail).toContainText("训练龙的相关效果");
 });
 
+test("a password lookup can recover after an outage and only accepts targets in the official database", async ({
+  page,
+}) => {
+  let offline = true;
+  let calls = 0;
+  await page.route(
+    "https://ygocdb-mirror.moecube.com/api/v0/idChangelog.jsonp",
+    (route) => {
+      calls++;
+      return offline
+        ? route.fulfill({ status: 503 })
+        : route.fulfill({ json: { 101399991: 1000001, 101399992: 1000004 } });
+    },
+  );
+  await setup(page);
+  const lookup = () =>
+    page.evaluate(async () => {
+      const { loadReleasedCardCodes, resolveReleasedCardCode } = await import(
+        "/src/api/releasedCardCode.ts"
+      );
+      await Promise.all([loadReleasedCardCodes(), loadReleasedCardCodes()]);
+      return [101399991, 101399992].map(resolveReleasedCardCode);
+    });
+
+  const initialCalls = calls;
+  expect(await lookup()).toEqual([101399991, 101399992]);
+  expect(calls).toBe(initialCalls + 1);
+  offline = false;
+  expect(await lookup()).toEqual([1000001, 101399992]);
+  expect(await lookup()).toEqual([1000001, 101399992]);
+  expect(calls).toBe(initialCalls + 2);
+});
+
 for (const language of ["cn", "en"]) {
   test(`uses original text and ${language} images with prerelease JPG despite saved extension settings`, async ({
     page,
