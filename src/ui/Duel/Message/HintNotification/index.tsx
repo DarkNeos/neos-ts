@@ -76,9 +76,14 @@ export const HintNotification = () => {
     const latest = dialogs.at(-1);
     if (latest) {
       notiApi.open({
-        message: latest.name,
+        className: styles.chat,
+        message: (
+          <span className={styles.sender}>
+            <MessageOutlined aria-hidden />
+            <strong title={latest.name}>{latest.name}</strong>
+          </span>
+        ),
         description: latest.content,
-        icon: <MessageOutlined />,
       });
     }
   }, [dialogs]);
@@ -102,7 +107,6 @@ export const showWaiting = (open: boolean) => {
         type: "loading",
         content: fetchStrings(Region.System, 1390),
         key: waitingKey,
-        className: styles["message"],
         duration: 0,
       });
       clearTimeout(destoryTimer);

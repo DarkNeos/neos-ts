@@ -1,5 +1,82 @@
-.message :global(.ant-message-notice-content) {
-  background-color: #1b2b32;
-  color: #f6f8f2;
-  border-left: 4px solid #dfea53;
+:global(.ant-notification-notice-wrapper)
+  .chat:global(.ant-notification-notice) {
+  position: relative;
+  padding: 0;
+  border: 1px solid #52676a;
+  border-radius: 2px;
+  background: #f6f8f2;
+  overflow-wrap: anywhere;
+
+  :global(.ant-notification-notice-message) {
+    display: flex;
+    align-items: center;
+    min-height: 40px;
+    margin: 0;
+    padding: 5px 48px 5px 12px;
+    border-bottom: 2px solid #dfea53;
+    background: #1b2b32;
+    color: #f6f8f2;
+  }
+
+  :global(.ant-notification-notice-description) {
+    padding: 10px 14px 12px;
+    max-height: min(30dvh, 200px);
+    overflow: auto;
+    color: #1e2b30;
+    font:
+      14px/1.55 system-ui,
+      sans-serif;
+    white-space: pre-wrap;
+  }
+
+  :global(.ant-notification-notice-close) {
+    top: 3px;
+    inset-inline-end: 5px;
+    width: 32px;
+    height: 32px;
+    border-radius: 2px;
+    color: #f6f8f2;
+    &:hover,
+    &:focus-visible {
+      background: #dfea53;
+      color: #1b2b32;
+    }
+  }
+
+  @media (max-width: 520px) {
+    :global(.ant-notification-notice-message) {
+      min-height: 46px;
+      padding-inline-end: 50px;
+    }
+    :global(.ant-notification-notice-close) {
+      top: 0;
+      inset-inline-end: 2px;
+      width: 44px;
+      height: 44px;
+    }
+  }
+}
+
+.sender {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font:
+    14px/1.3 system-ui,
+    sans-serif;
+  :global(.anticon) {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 24px;
+    height: 24px;
+    background: #dfea53;
+    color: #1b2b32;
+  }
+  strong {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
 }

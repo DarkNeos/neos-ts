@@ -1,0 +1,8 @@
+.error {
+  composes: viewport from "../../Shared/StatusBanner.module.scss";
+  z-index: 1100;
+  margin-block-start: var(--connection-notice-bottom, 0px);
+  :global(.ant-alert) {
+    border-inline-start: 4px solid #954631;
+  }
+}
