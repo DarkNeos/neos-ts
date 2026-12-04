@@ -75,6 +75,8 @@ test("search images load near the viewport without changing card geometry or mou
     "color",
     "rgb(246, 248, 242)",
   );
+  await expect(page.getByTestId("site-entrance")).toBeHidden();
+  await expect(fallback).toBeInViewport({ ratio: 1 });
   await page.screenshot({ path: info.outputPath("card-fallback.png") });
   expect(requested.has(lastCode)).toBe(false);
   const before = requested.size;

@@ -645,6 +645,9 @@ test("incomplete summon hints appear only before detail text and update with que
   await page.keyboard.press("Tab");
   await entry.focus();
   await expect(entry).toHaveCSS("outline-color", "rgb(49, 95, 100)");
+  await expect(entry).toBeInViewport({ ratio: 1 });
+  await entry.hover(); // Wait for the drawer to settle and the card to receive pointer events.
+  await expect(entry).toBeFocused();
   await page.screenshot({ path: info.outputPath("zone-focus.png") });
   await entry.press("Enter");
   const detail = page.getByTestId("duel-card-detail");
