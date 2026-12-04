@@ -6,14 +6,39 @@ import { updateCloudDeckYdk } from "../api/mdproDeck/ydk.ts";
 import type { IDeck } from "./deckStore";
 import type { DeckAccount } from "./onlineDecks";
 
+// sync/single 会回写这些字段。列表摘要可以省略其中一部分，省略不等于已清空。
+const writeKeys = [
+  "deckName",
+  "deckYdk",
+  "deckType",
+  "deckCase",
+  "deckProtector",
+  "deckCoverCard1",
+  "deckCoverCard2",
+  "deckCoverCard3",
+] as const;
+type WriteFields = Partial<Pick<MdproDeck, (typeof writeKeys)[number]>>;
+function writeFields(deck: MdproDeck): WriteFields {
+  return Object.fromEntries(
+    writeKeys
+      .filter((key) => deck[key] !== undefined)
+      .map((key) => [key, deck[key]]),
+  );
+}
+function differs(expected: WriteFields, actual: MdproDeck) {
+  return writeKeys.some(
+    (key) => expected[key] !== undefined && expected[key] !== actual[key],
+  );
+}
+
 export interface CloudDeckRecord extends MdproDeck {
   content?: IDeck;
   /** true 需要拉取详情，false 已核实；未设置时可先展示缓存，等待列表刷新。 */
   needsRefresh?: boolean;
   /** 列表可以省略日期，仍保留已读到的最高版本用于核对下一份详情。 */
   knownUpdateDate?: number;
-  /** 同版本的详情须与这份已知原文一致。后续摘要不含原文，不能消除冲突。 */
-  verifyAgainstYdk?: string;
+  /** 详情需要核对的写入字段。后续摘要省略卡表或外观时，仍保留已知值。 */
+  verifyAgainst?: WriteFields;
 }
 
 export interface PersonalCloudDeckDependencies {
@@ -180,34 +205,38 @@ export class PersonalCloudDecks {
             return {
               ...cached,
               needsRefresh: true,
-              verifyAgainstYdk: cached.verifyAgainstYdk ?? cached.deckYdk,
+              verifyAgainst: cached.verifyAgainst ?? writeFields(cached),
             };
           const content = parseDeck(deck);
-          let verifyAgainstYdk: string | undefined;
-          if (
+          const unordered =
+            knownDate === undefined ||
+            deck.deckUpdateDate === undefined ||
+            deck.deckUpdateDate === knownDate;
+          let verifyAgainst: WriteFields | undefined;
+          if (!content) {
+            const prior =
+              cached && unordered
+                ? cached.verifyAgainst ??
+                  (cached.needsRefresh !== true
+                    ? writeFields(cached)
+                    : undefined)
+                : undefined;
+            verifyAgainst = { ...prior, ...writeFields(deck) };
+          } else if (
             cached &&
-            (knownDate === undefined ||
-              deck.deckUpdateDate === undefined ||
-              deck.deckUpdateDate === knownDate)
+            unordered &&
+            (cached.verifyAgainst ||
+              differs(writeFields(cached), deck) ||
+              differs(writeFields(deck), cached))
           ) {
-            if (!content) {
-              verifyAgainstYdk =
-                cached.verifyAgainstYdk ??
-                (cached.needsRefresh !== true ? cached.deckYdk : undefined);
-            } else if (
-              cached.verifyAgainstYdk !== undefined ||
-              cached.deckName !== deck.deckName ||
-              (cached.deckYdk !== undefined && cached.deckYdk !== deck.deckYdk)
-            ) {
-              verifyAgainstYdk = deck.deckYdk;
-            }
+            verifyAgainst = writeFields(deck);
           }
           return {
             ...cached,
             ...deck,
             deckUpdateDate: deck.deckUpdateDate,
             knownUpdateDate: deck.deckUpdateDate ?? knownDate,
-            verifyAgainstYdk,
+            verifyAgainst,
             deckYdk: deck.deckYdk ?? cached?.deckYdk,
             content:
               content ??
@@ -216,7 +245,7 @@ export class PersonalCloudDecks {
                 : undefined),
             needsRefresh:
               !content ||
-              verifyAgainstYdk !== undefined ||
+              verifyAgainst !== undefined ||
               (knownDate !== undefined && deck.deckUpdateDate === undefined),
           };
         });
@@ -239,11 +268,16 @@ export class PersonalCloudDecks {
     return operation;
   }
 
-  resolve(deckId: string): Promise<IDeck> {
+  resolve(deckId: string, confirmForWrite = false): Promise<IDeck> {
     const owner = this.account;
     const record = this.state.decks.find((deck) => deck.deckId === deckId);
     if (!owner || !record)
       return Promise.reject(new Error("卡组已不可用，请刷新列表"));
+    if (confirmForWrite) {
+      // 整副写回前再取独立详情。列表即便含有所有卡，也可能落后于改名、分组或外观修改。
+      record.verifyAgainst ??= writeFields(record);
+      record.needsRefresh = true;
+    }
     if (record.content && !record.needsRefresh)
       return Promise.resolve(record.content);
     const pending = this.details.get(deckId);
@@ -290,14 +324,22 @@ export class PersonalCloudDecks {
       const newer =
         detail.deckUpdateDate !== undefined &&
         current.deckUpdateDate !== undefined &&
-        detail.deckUpdateDate > current.deckUpdateDate;
+        detail.deckUpdateDate > (knownDate ?? current.deckUpdateDate);
       if (
         (!newer &&
           (detail.deckName !== current.deckName ||
-            (current.verifyAgainstYdk !== undefined &&
-              detail.deckYdk !== current.verifyAgainstYdk))) ||
-        (knownDate !== undefined && detail.deckUpdateDate === undefined)
+            (current.verifyAgainst &&
+              differs(current.verifyAgainst, detail)))) ||
+        (knownDate !== undefined && detail.deckUpdateDate === undefined) ||
+        (current.verifyAgainst &&
+          writeKeys.some(
+            (key) =>
+              current.verifyAgainst?.[key] !== undefined &&
+              detail[key] === undefined,
+          ))
       ) {
+        // 名称也可能是唯一冲突。下一份同版本的完整列表仍须与详情核对。
+        current.verifyAgainst ??= writeFields(current);
         // 允许展示同名的候选内容。保留核对原文，下一次摘要或重试仍不能把它当作已确认版本。
         if (!current.content || detail.deckName === current.deckName) {
           // 手动保存沿用所展示详情的分组与外观。列表的名称、版本及核对原文仍保持不变。
@@ -313,7 +355,7 @@ export class PersonalCloudDecks {
       Object.assign(current, detail, {
         content,
         knownUpdateDate: detail.deckUpdateDate ?? knownDate,
-        verifyAgainstYdk: undefined,
+        verifyAgainst: undefined,
         needsRefresh: false,
       });
       await this.persist(owner.id);
@@ -376,7 +418,7 @@ export class PersonalCloudDecks {
             timestamp,
             current.knownUpdateDate ?? current.deckUpdateDate ?? timestamp,
           ),
-          verifyAgainstYdk: undefined,
+          verifyAgainst: undefined,
         });
       await this.persist(owner.id);
     } finally {

@@ -181,7 +181,7 @@ export const deckLibraryStore = proxy({
     await refreshSelected();
   },
 
-  async resolve(id: string): Promise<IDeck> {
+  async resolve(id: string, confirmForWrite = false): Promise<IDeck> {
     const entry = deckLibraryStore.entries.find((item) => item.id === id);
     if (!entry) throw new Error("卡组已不可用，请刷新列表");
     if (entry.source === "local" && entry.deck) return entry.deck;
@@ -189,7 +189,7 @@ export const deckLibraryStore = proxy({
       (deck) => cloudDeckId(deckLibraryStore.accountId!, deck.deckId) === id,
     );
     if (!record) throw new Error("卡组已不可用，请刷新列表");
-    return personalCloudDeckStore.resolve(record.deckId);
+    return personalCloudDeckStore.resolve(record.deckId, confirmForWrite);
   },
 
   async select(

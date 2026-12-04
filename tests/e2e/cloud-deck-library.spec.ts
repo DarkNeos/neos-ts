@@ -359,7 +359,8 @@ test("selecting a deck from an old cloud list rechecks it before replacing relea
     deckYdk: latest(releasedTrap, releasedFusion),
   });
   await expect(nameInput(page)).toHaveValue(deckName);
-  expect(authenticatedReads).toEqual([true]);
+  // 自动整副写回要核对个人列表和独立详情，两次请求都应绑定当前账号。
+  expect(authenticatedReads).toEqual([true, true]);
 });
 
 test("retrying a failed card lookup preserves cloud edits made on another device", async ({
@@ -495,6 +496,67 @@ test("conflicting names without a detail timestamp keep the deck readable withou
     page.locator(`[data-card-source="main"][data-card-code="${legacyTrap}"]`),
   ).toHaveCount(1);
   expect(state.writes).toEqual([]);
+});
+
+test("automatic card changes cannot revert a cloud group, case, sleeves or covers", async ({
+  page,
+}) => {
+  const state = await setup(page);
+  const current = {
+    ...cloud("appearance", "外观冲突"),
+    deckYdk: `#main\n${legacyTrap}\n#extra\n!side\n`,
+    deckType: "新版分组",
+    deckCase: 10,
+    deckProtector: 20,
+    deckCoverCard1: 30,
+    deckCoverCard2: 40,
+    deckCoverCard3: 50,
+  };
+  state.decks.push(current);
+  await page.getByRole("button", { name: "刷新云卡组", exact: true }).click();
+  const pick = entry(page, "cloud:12345:appearance").getByRole("button", {
+    name: current.deckName,
+    exact: true,
+  });
+  await expect(pick).toBeVisible();
+  const behind = {
+    ...current,
+    deckType: "旧分组",
+    deckCase: 1,
+    deckProtector: 2,
+    deckCoverCard1: 3,
+    deckCoverCard2: 4,
+    deckCoverCard3: 5,
+  };
+  state.decks = state.decks.map((deck) =>
+    deck.deckId === current.deckId ? behind : deck,
+  );
+  let detailReads = 0;
+  await page.route("**/deck/appearance", (route) => {
+    ++detailReads;
+    return route.fulfill({ json: { code: 0, data: current } });
+  });
+  await pick.click();
+  await expect(nameInput(page)).toHaveValue(current.deckName);
+  await expect(
+    page.locator(`[data-card-source="main"][data-card-code="${legacyTrap}"]`),
+  ).toHaveCount(1);
+  expect(detailReads).toBeGreaterThan(0);
+  expect(state.writes).toEqual([]);
+  state.decks = state.decks.map((deck) =>
+    deck.deckId === current.deckId ? current : deck,
+  );
+  await page.getByRole("button", { name: "刷新云卡组", exact: true }).click();
+  await expect.poll(() => state.writes.length).toBe(1);
+  expect(state.writes[0].body.deck).toMatchObject({
+    deckType: current.deckType,
+    deckCase: current.deckCase,
+    deckProtector: current.deckProtector,
+    deckCoverCard1: 30,
+    deckCoverCard2: 40,
+    deckCoverCard3: 50,
+    deckYdk: current.deckYdk.replace(String(legacyTrap), String(releasedTrap)),
+  });
 });
 
 for (const outcome of ["deleted", "different cards"] as const) {

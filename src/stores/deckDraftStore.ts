@@ -59,7 +59,7 @@ export const deckDraftStore: DeckDraft<EditingDeck> = new DeckDraft({
     try {
       await personalCloudDeckStore.refresh();
       if (deckLibraryStore.selectedEntry?.id !== id) return;
-      await deckLibraryStore.resolve(id);
+      await deckLibraryStore.resolve(id, true);
     } catch {
       // 离线时仍可查看原卡组，不能用缓存发起自动保存。
       return;

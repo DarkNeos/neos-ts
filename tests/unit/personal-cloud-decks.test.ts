@@ -259,6 +259,29 @@ test("an unconfirmed rename still advances the known detail version", async () =
   assert.equal(cloud.hasConfirmedContent(cloud.state.decks[0]), false);
 });
 
+test("a same-version full list cannot clear a name conflict without reading the detail", async () => {
+  const { cloud, dependencies } = setup();
+  const list = { ...record(), deckUpdateDate: 200 };
+  const detail = { ...list, deckName: "other device" };
+  dependencies.list = async () => ({
+    code: 0,
+    message: "",
+    data: [{ ...list, deckYdk: undefined }],
+  });
+  dependencies.detail = async () => ({ code: 0, message: "", data: detail });
+  await cloud.setAccount(account);
+  await cloud.resolve("one");
+  dependencies.list = async () => ({ code: 0, message: "", data: [list] });
+  await cloud.refresh();
+  await cloud.resolve("one");
+  assert.equal(cloud.hasConfirmedContent(cloud.state.decks[0]), false);
+  dependencies.list = async () => ({ code: 0, message: "", data: [detail] });
+  await cloud.refresh();
+  await cloud.resolve("one");
+  assert.equal(cloud.hasConfirmedContent(cloud.state.decks[0]), true);
+  assert.equal(cloud.state.decks[0].deckName, detail.deckName);
+});
+
 test("repeated summaries retain the last confirmed full content at the same update time", async () => {
   const { cloud, dependencies } = setup();
   const latest = { ...record(), deckUpdateDate: 200 };
