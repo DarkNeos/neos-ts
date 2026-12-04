@@ -4,12 +4,12 @@ The `Cloudflare Pages` check on [PR #25](https://github.com/DarkNeos/neos-ts/pul
 
 ## Retiring automatic deployments
 
-In the Cloudflare dashboard, open the `neos-ts` Pages project connected to `DarkNeos/neos-ts`. Under **Settings → Build → Branch control**, turn off automatic production branch deployments, set preview branch deployments to **None**, and save. Reopen the settings to verify both values. To roll back, restore the branch settings recorded before the change.
+The repository's deployment policy is to remove `DarkNeos/neos-ts` from the selected repositories in the [Cloudflare Workers and Pages GitHub App installation](https://github.com/organizations/DarkNeos/settings/installations/34338613). This revokes the app's Git access for every Pages or Workers project connected to this repository. To restore that access, add the repository to the installation again and verify the intended projects' branch settings in Cloudflare.
 
-These project settings control deployments triggered by Git pushes. The [manual Workers deployment](cloudflare-deployment.md) uses Wrangler and the GitLab pipeline publishes its production build to object storage.
+The [manual Workers deployment](cloudflare-deployment.md) uses Wrangler credentials. The GitLab pipeline publishes its production build to object storage.
 
 ## Verification
 
 Push a new commit to a branch in `DarkNeos/neos-ts` with an open PR targeting `main`. A fork PR cannot exercise the Pages trigger. Check the new head SHA after `Check and build` finishes. Its check runs should include a successful GitHub Actions build and no `Cloudflare Pages` run. Historical runs remain visible on earlier commits.
 
-Cloudflare documents these settings in its [branch deployment controls](https://developers.cloudflare.com/pages/configuration/branch-build-controls/).
+When only one Pages project should stop building, Cloudflare provides [production and preview branch controls](https://developers.cloudflare.com/pages/configuration/branch-build-controls/).

@@ -53,4 +53,5 @@ npm run deploy
 SPA 回退已启用，直接访问或刷新 `/match/`、`/build`、`/duel` 等路径
 会加载同一应用入口。
 
-当前使用 Wrangler 手动部署；推送到 Git 远端不会自动发布。
+这两个 Workers 站点通过 Wrangler 手动发布。Git 推送触发的 Pages 部署由
+[Cloudflare 的 GitHub App 集成](pages-git-integration.md)单独管理。
