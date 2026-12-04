@@ -1,6 +1,6 @@
 import { SearchOutlined } from "@ant-design/icons";
-import { Button, Checkbox, Input, List } from "antd";
-import React, { useEffect, useState } from "react";
+import { Button, Checkbox, Input, List, Pagination } from "antd";
+import React, { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { proxy, useSnapshot } from "valtio";
 
@@ -16,6 +16,7 @@ import { NeosModal } from "../NeosModal";
 import styles from "./index.module.scss";
 
 const MAX_DESC_LEN = 20;
+const PAGE_SIZE = 30;
 
 interface Props {
   isOpen: boolean;
@@ -37,7 +38,12 @@ export const AnnounceModal: React.FC = () => {
   const [namesOnly, setNamesOnly] = useState(false);
   const { t } = useTranslation("BuildDeck");
   const [cardList, setCardList] = useState<CardMeta[]>([]);
-  const [selected, setSelected] = useState<number | undefined>(undefined);
+  const [selected, setSelected] = useState<CardMeta | undefined>(undefined);
+  const [page, setPage] = useState(1);
+  const composing = useRef(false);
+  const pageStart = (page - 1) * PAGE_SIZE;
+  const visibleCards = cardList.slice(pageStart, pageStart + PAGE_SIZE);
+  const selectionOnPage = visibleCards.some((card) => card.id === selected?.id);
 
   const handleSearch = () => {
     const result = searchCards({
@@ -51,19 +57,22 @@ export const AnnounceModal: React.FC = () => {
 
     // 清掉之前选中的记录
     setSelected(undefined);
+    setPage(1);
     setCardList(result);
   };
   const onSummit = () => {
     if (selected !== undefined) {
       // 宣言响应使用卡号，搜索结果中的列表位置不参与协议响应。
       // eslint-disable-next-line valtio/state-snapshot-rule -- 旧事件必须携带原请求编号。
-      choice.submit(selected, requestId);
+      choice.submit(selected.id, requestId);
     }
   };
   useEffect(() => {
     setSearchWord("");
     setCardList([]);
     setSelected(undefined);
+    setPage(1);
+    composing.current = false;
   }, [requestId]);
   useEffect(() => {
     // 搜索范围改变时重查当前宣言列表，并清除不再可靠的旧选择。
@@ -90,6 +99,7 @@ export const AnnounceModal: React.FC = () => {
         <Input
           className={styles.input}
           data-testid="duel-announce-search"
+          aria-label="宣言卡片搜索"
           placeholder="请输入宣言卡名(或关键字)"
           variant="borderless"
           value={searchWord}
@@ -97,12 +107,25 @@ export const AnnounceModal: React.FC = () => {
           suffix={
             <Button
               data-testid="duel-announce-search-submit"
+              aria-label="搜索宣言卡片"
               type="text"
               icon={<SearchOutlined />}
               onClick={() => handleSearch()}
             />
           }
-          onKeyUp={(e) => e.key === "Enter" && handleSearch()}
+          onCompositionStart={() => (composing.current = true)}
+          onCompositionEnd={() => (composing.current = false)}
+          onKeyDown={(event) => {
+            if (
+              event.key === "Enter" &&
+              !composing.current &&
+              !event.nativeEvent.isComposing &&
+              event.nativeEvent.keyCode !== 229
+            ) {
+              event.preventDefault();
+              handleSearch();
+            }
+          }}
           allowClear
         />
         <Checkbox
@@ -112,40 +135,66 @@ export const AnnounceModal: React.FC = () => {
         >
           {t("SearchNameOnly")}
         </Checkbox>
-        <ScrollableArea maxHeight="50vh">
+        <div className={styles.summary} role="status" aria-live="polite">
+          <span data-testid="duel-announce-results-count">
+            共 {cardList.length} 张
+            {cardList.length > 0 &&
+              `，当前显示 ${pageStart + 1}–${pageStart + visibleCards.length}`}
+          </span>
+          <span data-testid="duel-announce-selected">
+            {selected
+              ? `已选：${selected.text.name || selected.id}${
+                  selectionOnPage ? "" : "（不在当前页）"
+                }`
+              : "尚未选择卡片"}
+          </span>
+        </div>
+        <ScrollableArea key={page} maxHeight="50vh">
           <List
-            dataSource={cardList}
-            renderItem={(item, index) => (
+            dataSource={visibleCards}
+            renderItem={(item) => (
               <List.Item
-                key={index}
+                key={item.id}
+                className={styles.row}
                 data-testid="duel-announce-card-option"
                 data-card-code={item.id}
-                actions={[
-                  <Checkbox
-                    checked={item.id === selected}
-                    onClick={() => {
-                      if (item.id === selected) {
-                        // 之前选的就是这个，则取消选中
-                        setSelected(undefined);
-                      } else {
-                        // 选中
-                        setSelected(item.id);
-                      }
-                    }}
-                  />,
-                ]}
               >
-                <List.Item.Meta
-                  avatar={<YgoCard className={styles.card} code={item.id} />}
-                  title={<a>{quoteCardName(item.text.name)}</a>}
-                  description={
-                    item.text.desc?.substring(0, MAX_DESC_LEN) + "..."
+                <Checkbox
+                  className={styles.option}
+                  aria-label={item.text.name || `卡片 ${item.id}`}
+                  checked={item.id === selected?.id}
+                  onChange={(event) =>
+                    setSelected(event.target.checked ? item : undefined)
                   }
-                />
+                >
+                  <YgoCard
+                    className={styles.card}
+                    code={item.id}
+                    loading="lazy"
+                  />
+                  <span className={styles.description}>
+                    <strong>{quoteCardName(item.text.name)}</strong>
+                    <span>
+                      {(item.text.desc ?? "").substring(0, MAX_DESC_LEN)}
+                      {(item.text.desc?.length ?? 0) > MAX_DESC_LEN && "…"}
+                    </span>
+                  </span>
+                </Checkbox>
               </List.Item>
             )}
           />
         </ScrollableArea>
+        {cardList.length > PAGE_SIZE && (
+          <Pagination
+            className={styles.pagination}
+            current={page}
+            total={cardList.length}
+            pageSize={PAGE_SIZE}
+            onChange={setPage}
+            showSizeChanger={false}
+            showLessItems
+          />
+        )}
       </div>
     </NeosModal>
   );

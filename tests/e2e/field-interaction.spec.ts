@@ -204,6 +204,33 @@ const choose = (page: Page, kind: string, options: object) =>
 const modal = (page: Page) =>
   page.locator('[data-testid="duel-select-cards-modal"]:visible');
 
+test("long pendulum text stays above the monster effect in a short duel drawer", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 900, height: 540 });
+  await setup(page);
+  await page.evaluate(async () => {
+    const { cardStore } = await import("/src/stores/index.ts");
+    const { TYPE_MONSTER, TYPE_EFFECT, TYPE_PENDULUM } = await import(
+      "/src/common.ts"
+    );
+    const { meta } = cardStore.inner[0];
+    meta.data.type = TYPE_MONSTER | TYPE_EFFECT | TYPE_PENDULUM;
+    meta.text.desc = `【灵摆效果】①：${"自己场上有怪兽存在的场合才能发动。".repeat(8)}②：抽一张卡。\n【怪兽效果】①：回复生命值。`;
+  });
+  await card(page, "a").click();
+  const detail = page.getByTestId("duel-card-detail");
+  const lastPendulumLine = detail.getByText("抽一张卡。", { exact: true });
+  const monsterHeading = detail.getByText("怪兽效果", { exact: true });
+  const lastLine = await lastPendulumLine.boundingBox();
+  const heading = await monsterHeading.boundingBox();
+  expect(lastLine!.y + lastLine!.height).toBeLessThanOrEqual(heading!.y);
+
+  const lastMonsterLine = detail.getByText("回复生命值。", { exact: true });
+  await lastMonsterLine.scrollIntoViewIfNeeded();
+  await expect(lastMonsterLine).toBeInViewport({ ratio: 1 });
+});
+
 /** 双方同密码卡与异画卡分别验证实时改名不会混淆卡片身份。 */
 async function setupNamedCards(page: Page) {
   await setup(page);

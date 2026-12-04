@@ -1,0 +1,161 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 1470" role="img" xml:lang="zh-CN" aria-labelledby="title desc">
+<title id="title">NEOS 四处对局改进：官方基线与本地改进前后对照</title>
+<desc id="desc">对比 GitHub main（16bab4d8）与 PR #29。四组行为示意分别展示宣言分页与键盘选择、观战姓名和倒计时、卡片破坏和逐张确认时序、小窗口中的提示与说明。</desc>
+<defs><pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse"><path d="M32 0H0V32" stroke="#233242" stroke-width="0.6" fill="none"/></pattern>
+<style>.zh{font-family:'PingFang SC','Noto Sans CJK SC','Microsoft YaHei',sans-serif}.mono{font-family:Menlo,'SF Mono','JetBrains Mono',monospace}</style></defs>
+<rect x="0" y="0" width="1120" height="1470" rx="0" fill="#101a27" stroke="none" stroke-width="1"/>
+<rect x="0" y="0" width="1120" height="1470" rx="0" fill="url(#grid)" stroke="none" stroke-width="1"/>
+<rect x="41" y="37" width="26" height="4" rx="0" fill="#b3b7ed" stroke="none" stroke-width="1"/>
+<rect x="69" y="37" width="16" height="4" rx="0" fill="#6fe0b0" stroke="none" stroke-width="1"/>
+<text x="100" y="45" class="mono" font-size="15" font-weight="600" fill="#a7b8c7" text-anchor="start">NEOS  /  DUEL NOTES</text>
+<text x="1080" y="45" class="mono" font-size="15" font-weight="500" fill="#a7b8c7" text-anchor="end">2026.12.04</text>
+<text x="38" y="111" class="zh" font-size="53" font-weight="700" fill="#f2f7fb" text-anchor="start">四处对局改进</text>
+<text x="41" y="151" class="zh" font-size="21" font-weight="450" fill="#dce6f0" text-anchor="start">同一套对局界面，比较玩家怎么选卡、怎么看牌，以及窗口缩小后还能做什么。</text>
+<rect x="40" y="177" width="508" height="47" rx="8" fill="#152533" stroke="#354757" stroke-width="1"/>
+<rect x="54" y="189" width="3" height="23" rx="0" fill="#b3b7ed" stroke="none" stroke-width="1"/>
+<text x="69" y="208" class="zh" font-size="22" font-weight="620" fill="#f2f7fb" text-anchor="start">改进前 · GitHub 官方基线</text>
+<text x="529" y="206" class="mono" font-size="17" font-weight="550" fill="#b3b7ed" text-anchor="end">16bab4d8</text>
+<rect x="572" y="177" width="508" height="47" rx="8" fill="#152533" stroke="#354757" stroke-width="1"/>
+<rect x="586" y="189" width="3" height="23" rx="0" fill="#6fe0b0" stroke="none" stroke-width="1"/>
+<text x="601" y="208" class="zh" font-size="22" font-weight="620" fill="#f2f7fb" text-anchor="start">改进后 · 本 PR</text>
+<text x="1061" y="206" class="mono" font-size="17" font-weight="550" fill="#6fe0b0" text-anchor="end">PR #29</text>
+<text x="44" y="278" class="mono" font-size="19" font-weight="600" fill="#6fe0b0" text-anchor="start">01</text>
+<line x1="78" y1="259" x2="78" y2="282" stroke="#667586" stroke-width="1"/>
+<text x="96" y="279" class="zh" font-size="30" font-weight="680" fill="#f2f7fb" text-anchor="start">宣言与选卡</text>
+<text x="1075" y="277" class="zh" font-size="17" font-weight="450" fill="#a7b8c7" text-anchor="end">例：一次搜索得到 1,203 张合法候选</text>
+<rect x="40" y="301" width="508" height="180" rx="10" fill="#192435" stroke="#344357" stroke-width="1"/>
+<rect x="572" y="301" width="508" height="180" rx="10" fill="#142b2c" stroke="#2d4e49" stroke-width="1"/>
+<text x="59" y="337" class="zh" font-size="25" font-weight="640" fill="#f2f7fb" text-anchor="start">1,203 张全部列出</text>
+<text x="591" y="337" class="zh" font-size="25" font-weight="640" fill="#f2f7fb" text-anchor="start">每页 30 张，翻页保留已选卡</text>
+<rect x="60" y="354" width="46" height="34" rx="6" fill="#27354c" stroke="#485a70" stroke-width="1"/>
+<text x="83.0" y="376.95" class="zh" font-size="17" font-weight="600" fill="#b3b7ed" text-anchor="middle">1</text>
+<rect x="116" y="354" width="46" height="34" rx="6" fill="#27354c" stroke="#485a70" stroke-width="1"/>
+<text x="139.0" y="376.95" class="zh" font-size="17" font-weight="600" fill="#b3b7ed" text-anchor="middle">2</text>
+<rect x="172" y="354" width="46" height="34" rx="6" fill="#27354c" stroke="#485a70" stroke-width="1"/>
+<text x="195.0" y="376.95" class="zh" font-size="17" font-weight="600" fill="#b3b7ed" text-anchor="middle">3</text>
+<text x="239" y="378" class="mono" font-size="23" font-weight="600" fill="#a7b8c7" text-anchor="start">···</text>
+<rect x="298" y="354" width="84" height="34" rx="6" fill="#27354c" stroke="#485a70" stroke-width="1"/>
+<text x="340.0" y="376.95" class="zh" font-size="17" font-weight="600" fill="#b3b7ed" text-anchor="middle">1,203</text>
+<text x="59" y="425" class="zh" font-size="20" font-weight="450" fill="#dce6f0" text-anchor="start">一次生成整份列表，需要向下找卡。</text>
+<text x="59" y="455" class="zh" font-size="19" font-weight="450" fill="#a7b8c7" text-anchor="start">打开详情时，焦点可能离开原来的候选。</text>
+<rect x="592" y="354" width="118" height="34" rx="6" fill="#22463e" stroke="#427463" stroke-width="1"/>
+<text x="651.0" y="376.95" class="zh" font-size="17" font-weight="600" fill="#6fe0b0" text-anchor="middle">第 1 页</text>
+<rect x="720" y="354" width="48" height="34" rx="6" fill="#203431" stroke="#3c5650" stroke-width="1"/>
+<text x="744.0" y="376.95" class="zh" font-size="17" font-weight="600" fill="#dce6f0" text-anchor="middle">2</text>
+<text x="783" y="378" class="mono" font-size="23" font-weight="600" fill="#a7b8c7" text-anchor="start">···</text>
+<rect x="835" y="354" width="89" height="34" rx="6" fill="#203431" stroke="#3c5650" stroke-width="1"/>
+<text x="879.5" y="376.95" class="zh" font-size="17" font-weight="600" fill="#dce6f0" text-anchor="middle">41 页</text>
+<text x="591" y="425" class="zh" font-size="20" font-weight="450" fill="#dce6f0" text-anchor="start">键盘可勾选；看完详情，焦点还在原卡。</text>
+<text x="591" y="455" class="zh" font-size="19" font-weight="450" fill="#a7b8c7" text-anchor="start">输入法选字不误搜；区分本次勾选和累计已选。</text>
+<text x="44" y="538" class="mono" font-size="19" font-weight="600" fill="#6fe0b0" text-anchor="start">02</text>
+<line x1="78" y1="519" x2="78" y2="542" stroke="#667586" stroke-width="1"/>
+<text x="96" y="539" class="zh" font-size="30" font-weight="680" fill="#f2f7fb" text-anchor="start">观战与计时</text>
+<text x="1075" y="537" class="zh" font-size="17" font-weight="450" fill="#a7b8c7" text-anchor="end">例：Alice 带 40 张主卡，Bob 带 55 张，本局 Bob 先攻</text>
+<rect x="40" y="561" width="508" height="185" rx="10" fill="#192435" stroke="#344357" stroke-width="1"/>
+<rect x="572" y="561" width="508" height="185" rx="10" fill="#142b2c" stroke="#2d4e49" stroke-width="1"/>
+<text x="59" y="597" class="zh" font-size="23" font-weight="620" fill="#f2f7fb" text-anchor="start">姓名正确，但卡组张数错位</text>
+<text x="591" y="597" class="zh" font-size="25" font-weight="640" fill="#f2f7fb" text-anchor="start">按观战视角显示卡组张数</text>
+<rect x="60" y="612" width="468" height="41" rx="5" fill="#101e2a" stroke="none" stroke-width="1"/>
+<text x="71" y="639" class="zh" font-size="16" font-weight="450" fill="#a7b8c7" text-anchor="start">先攻侧</text>
+<text x="139" y="640" class="mono" font-size="21" font-weight="640" fill="#f2f7fb" text-anchor="start">Bob</text>
+<line x1="242" y1="620" x2="242" y2="645" stroke="#354757" stroke-width="1"/>
+<text x="256" y="639" class="zh" font-size="18" font-weight="450" fill="#dce6f0" text-anchor="start">主卡组 40 张</text>
+<rect x="413" y="618" width="104" height="29" rx="6" fill="#41362d" stroke="none" stroke-width="1"/>
+<text x="465.0" y="637.75" class="zh" font-size="15" font-weight="600" fill="#ffcb7a" text-anchor="middle">数量错位</text>
+<rect x="592" y="612" width="468" height="41" rx="5" fill="#101e2a" stroke="none" stroke-width="1"/>
+<text x="603" y="639" class="zh" font-size="16" font-weight="450" fill="#a7b8c7" text-anchor="start">先攻侧</text>
+<text x="671" y="640" class="mono" font-size="21" font-weight="640" fill="#f2f7fb" text-anchor="start">Bob</text>
+<line x1="774" y1="620" x2="774" y2="645" stroke="#354757" stroke-width="1"/>
+<text x="788" y="639" class="zh" font-size="18" font-weight="450" fill="#dce6f0" text-anchor="start">主卡组 55 张</text>
+<rect x="945" y="618" width="104" height="29" rx="6" fill="#24443a" stroke="none" stroke-width="1"/>
+<text x="997.0" y="637.75" class="zh" font-size="15" font-weight="600" fill="#6fe0b0" text-anchor="middle">数量对应</text>
+<text x="59" y="690" class="zh" font-size="20" font-weight="450" fill="#dce6f0" text-anchor="start">倒计时组件每 250 毫秒刷新一次。</text>
+<text x="59" y="722" class="zh" font-size="19" font-weight="450" fill="#a7b8c7" text-anchor="start">切到后台后，组件仍保留定时任务。</text>
+<text x="591" y="690" class="zh" font-size="20" font-weight="450" fill="#dce6f0" text-anchor="start">姓名、生命值和卡组张数对应同一人。</text>
+<text x="591" y="722" class="zh" font-size="18" font-weight="450" fill="#a7b8c7" text-anchor="start">活动时按秒更新；后台停刷，切回按服务器校时。</text>
+<text x="44" y="803" class="mono" font-size="19" font-weight="600" fill="#6fe0b0" text-anchor="start">03</text>
+<line x1="78" y1="784" x2="78" y2="807" stroke="#667586" stroke-width="1"/>
+<text x="96" y="804" class="zh" font-size="30" font-weight="680" fill="#f2f7fb" text-anchor="start">破坏与逐张确认</text>
+<text x="1075" y="802" class="zh" font-size="17" font-weight="450" fill="#a7b8c7" text-anchor="end">示例时序：实战开启动画，默认速度，确认同一牌堆的三张卡</text>
+<rect x="40" y="826" width="508" height="249" rx="10" fill="#192435" stroke="#344357" stroke-width="1"/>
+<rect x="572" y="826" width="508" height="249" rx="10" fill="#142b2c" stroke="#2d4e49" stroke-width="1"/>
+<rect x="61" y="844" width="27" height="38" rx="3" fill="#263a48" stroke="#a6abdb" stroke-width="1.5"/>
+<rect x="65" y="849" width="19" height="19" rx="1" fill="none" stroke="#a6abdb" stroke-width="1"/>
+<line x1="66" y1="873" x2="82" y2="873" stroke="#a6abdb" stroke-width="1.3"/>
+<line x1="66" y1="877" x2="76" y2="877" stroke="#a6abdb" stroke-width="1.3"/>
+<line x1="99" y1="863" x2="133" y2="863" stroke="#a6abdb" stroke-width="1.8"/>
+<path d="M127 859 l6 4 -6 4" fill="none" stroke="#a6abdb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="151" y="871" class="zh" font-size="22" font-weight="610" fill="#f2f7fb" text-anchor="start">破坏后直接移往目标区域</text>
+<path d="M593 847 l13 -2 -4 16 -10 6 z" fill="#223b3a" stroke="#6fe0b0" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M611 846 l12 1 -2 18 -10 -5 z" fill="#24413c" stroke="#6fe0b0" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M595 873 l11 -9 6 21 -16 1 z" fill="#25453e" stroke="#6fe0b0" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M617 868 l8 3 -2 12 -6 -1 z" fill="#335348" stroke="#6fe0b0" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+<line x1="637" y1="863" x2="669" y2="863" stroke="#6fe0b0" stroke-width="1.8"/>
+<path d="M663 859 l6 4 -6 4" fill="none" stroke="#6fe0b0" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="685" y="871" class="zh" font-size="20" font-weight="610" fill="#f2f7fb" text-anchor="start">先在原位碎裂，再飞向墓地或除外区</text>
+<line x1="60" y1="899" x2="527" y2="899" stroke="#354757" stroke-width="1"/>
+<line x1="592" y1="899" x2="1059" y2="899" stroke="#34514a" stroke-width="1"/>
+<text x="60" y="928" class="zh" font-size="20" font-weight="580" fill="#dce6f0" text-anchor="start">确认卡片：错峰翻开，展示区间重叠</text>
+<text x="592" y="928" class="zh" font-size="20" font-weight="580" fill="#dce6f0" text-anchor="start">确认卡片：上一张收回后，下一张才翻开</text>
+<line x1="107" y1="941" x2="107" y2="1010" stroke="#3c505b" stroke-width="1" stroke-dasharray="2 4"/>
+<text x="107" y="1029" class="mono" font-size="13" font-weight="450" fill="#a7b8c7" text-anchor="middle">0s</text>
+<line x1="237" y1="941" x2="237" y2="1010" stroke="#3c505b" stroke-width="1" stroke-dasharray="2 4"/>
+<text x="237" y="1029" class="mono" font-size="13" font-weight="450" fill="#a7b8c7" text-anchor="middle">1s</text>
+<line x1="367" y1="941" x2="367" y2="1010" stroke="#3c505b" stroke-width="1" stroke-dasharray="2 4"/>
+<text x="367" y="1029" class="mono" font-size="13" font-weight="450" fill="#a7b8c7" text-anchor="middle">2s</text>
+<line x1="497" y1="941" x2="497" y2="1010" stroke="#3c505b" stroke-width="1" stroke-dasharray="2 4"/>
+<text x="497" y="1029" class="mono" font-size="13" font-weight="450" fill="#a7b8c7" text-anchor="middle">3s</text>
+<text x="67" y="962" class="mono" font-size="15" font-weight="500" fill="#dce6f0" text-anchor="start">1</text>
+<line x1="107" y1="956" x2="497" y2="956" stroke="#30424a" stroke-width="1"/>
+<rect x="107" y="949" width="78.0" height="12" rx="3" fill="#a6abdb" stroke="none" stroke-width="1"/>
+<text x="67" y="983" class="mono" font-size="15" font-weight="500" fill="#dce6f0" text-anchor="start">2</text>
+<line x1="107" y1="977" x2="497" y2="977" stroke="#30424a" stroke-width="1"/>
+<rect x="117.4" y="970" width="78.0" height="12" rx="3" fill="#a6abdb" stroke="none" stroke-width="1"/>
+<text x="67" y="1004" class="mono" font-size="15" font-weight="500" fill="#dce6f0" text-anchor="start">3</text>
+<line x1="107" y1="998" x2="497" y2="998" stroke="#30424a" stroke-width="1"/>
+<rect x="127.8" y="991" width="78.0" height="12" rx="3" fill="#a6abdb" stroke="none" stroke-width="1"/>
+<line x1="639" y1="941" x2="639" y2="1010" stroke="#3c505b" stroke-width="1" stroke-dasharray="2 4"/>
+<text x="639" y="1029" class="mono" font-size="13" font-weight="450" fill="#a7b8c7" text-anchor="middle">0s</text>
+<line x1="769" y1="941" x2="769" y2="1010" stroke="#3c505b" stroke-width="1" stroke-dasharray="2 4"/>
+<text x="769" y="1029" class="mono" font-size="13" font-weight="450" fill="#a7b8c7" text-anchor="middle">1s</text>
+<line x1="899" y1="941" x2="899" y2="1010" stroke="#3c505b" stroke-width="1" stroke-dasharray="2 4"/>
+<text x="899" y="1029" class="mono" font-size="13" font-weight="450" fill="#a7b8c7" text-anchor="middle">2s</text>
+<line x1="1029" y1="941" x2="1029" y2="1010" stroke="#3c505b" stroke-width="1" stroke-dasharray="2 4"/>
+<text x="1029" y="1029" class="mono" font-size="13" font-weight="450" fill="#a7b8c7" text-anchor="middle">3s</text>
+<text x="599" y="962" class="mono" font-size="15" font-weight="500" fill="#dce6f0" text-anchor="start">1</text>
+<line x1="639" y1="956" x2="1029" y2="956" stroke="#30424a" stroke-width="1"/>
+<rect x="639" y="949" width="130" height="12" rx="3" fill="#45b38b" stroke="none" stroke-width="1"/>
+<text x="599" y="983" class="mono" font-size="15" font-weight="500" fill="#dce6f0" text-anchor="start">2</text>
+<line x1="639" y1="977" x2="1029" y2="977" stroke="#30424a" stroke-width="1"/>
+<rect x="769" y="970" width="130" height="12" rx="3" fill="#45b38b" stroke="none" stroke-width="1"/>
+<text x="599" y="1004" class="mono" font-size="15" font-weight="500" fill="#dce6f0" text-anchor="start">3</text>
+<line x1="639" y1="998" x2="1029" y2="998" stroke="#30424a" stroke-width="1"/>
+<rect x="899" y="991" width="130" height="12" rx="3" fill="#45b38b" stroke="none" stroke-width="1"/>
+<text x="59" y="1056" class="zh" font-size="17" font-weight="450" fill="#a7b8c7" text-anchor="start">每条色带代表一张卡从翻开到收回。</text>
+<text x="591" y="1056" class="zh" font-size="17" font-weight="450" fill="#a7b8c7" text-anchor="start">每张约 1 秒，其中 0.8 秒停在正面供读牌。</text>
+<text x="44" y="1132" class="mono" font-size="19" font-weight="600" fill="#6fe0b0" text-anchor="start">04</text>
+<line x1="78" y1="1113" x2="78" y2="1136" stroke="#667586" stroke-width="1"/>
+<text x="96" y="1133" class="zh" font-size="30" font-weight="680" fill="#f2f7fb" text-anchor="start">小窗口可读性</text>
+<text x="1075" y="1131" class="zh" font-size="17" font-weight="450" fill="#a7b8c7" text-anchor="end">场景：收起连锁提示，再缩小窗口</text>
+<rect x="40" y="1155" width="508" height="213" rx="10" fill="#192435" stroke="#344357" stroke-width="1"/>
+<rect x="572" y="1155" width="508" height="213" rx="10" fill="#142b2c" stroke="#2d4e49" stroke-width="1"/>
+<text x="59" y="1191" class="zh" font-size="23" font-weight="620" fill="#f2f7fb" text-anchor="start">已有收起功能，长标题仍可能换行</text>
+<text x="591" y="1191" class="zh" font-size="23" font-weight="620" fill="#f2f7fb" text-anchor="start">长标题只占一行，展开按钮仍可点</text>
+<rect x="60" y="1207" width="465" height="59" rx="5" fill="#111e2a" stroke="#465666" stroke-width="1"/>
+<rect x="70" y="1216" width="3" height="41" rx="1" fill="#a6abdb" stroke="none" stroke-width="1"/>
+<text x="83" y="1232" class="zh" font-size="17" font-weight="450" fill="#dce6f0" text-anchor="start">是否使用这张卡的效果进行连锁？</text>
+<text x="83" y="1254" class="zh" font-size="16" font-weight="450" fill="#a7b8c7" text-anchor="start">请选择要发动的效果。</text>
+<rect x="480" y="1215" width="33" height="28" rx="4" fill="#253943" stroke="none" stroke-width="1"/>
+<path d="M488 1232 l8 -8 8 8" fill="none" stroke="#a6abdb" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="592" y="1207" width="465" height="45" rx="5" fill="#111e2a" stroke="#465666" stroke-width="1"/>
+<rect x="602" y="1216" width="3" height="27" rx="1" fill="#6fe0b0" stroke="none" stroke-width="1"/>
+<text x="615" y="1236" class="zh" font-size="17" font-weight="450" fill="#dce6f0" text-anchor="start">是否使用这张卡的效果进行连锁……</text>
+<rect x="1012" y="1215" width="33" height="28" rx="4" fill="#253943" stroke="none" stroke-width="1"/>
+<path d="M1020 1232 l8 -8 8 8" fill="none" stroke="#6fe0b0" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="59" y="1306" class="zh" font-size="19" font-weight="450" fill="#dce6f0" text-anchor="start">长灵摆说明可能和后面的怪兽效果挤在一起。</text>
+<text x="59" y="1339" class="zh" font-size="19" font-weight="450" fill="#a7b8c7" text-anchor="start">自动选卡后，旧提示有时会留到下一次。</text>
+<text x="591" y="1306" class="zh" font-size="19" font-weight="450" fill="#dce6f0" text-anchor="start">长灵摆说明与怪兽效果分开，可滚动读完。</text>
+<text x="591" y="1339" class="zh" font-size="19" font-weight="450" fill="#a7b8c7" text-anchor="start">自动选卡结束就清除本轮提示。</text>
+<line x1="41" y1="1409" x2="1079" y2="1409" stroke="#354757" stroke-width="1"/>
+<text x="41" y="1441" class="zh" font-size="17" font-weight="450" fill="#a7b8c7" text-anchor="start">图为行为与时序示意；数字来自对应提交的演出参数和浏览器回归用例。</text>
+</svg>

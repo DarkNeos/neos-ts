@@ -1,7 +1,7 @@
 import { useSnapshot } from "valtio";
 
 import { ygopro } from "@/api";
-import { cardStore, matStore } from "@/stores";
+import { cardStore, isMe, matStore } from "@/stores";
 
 import styles from "./index.module.scss";
 
@@ -14,14 +14,12 @@ const zones = [
 
 export const ZoneCounts = () => {
   const { inner } = useSnapshot(cardStore);
-  const { selfType } = useSnapshot(matStore);
-  const ownController =
-    selfType === ygopro.StocTypeChange.SelfType.PLAYER2 ? 1 : 0;
+  const view = useSnapshot(matStore);
 
   return (
     <div className={styles.counts}>
       {[0, 1].map((controller) => {
-        const own = controller === ownController;
+        const own = isMe(controller, view);
         return (
           <div key={controller} data-player={own ? "me" : "op"}>
             {zones.map(({ zone, name }) => {

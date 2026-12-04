@@ -21,8 +21,9 @@ export default async (container: Container, selectChain: MsgSelectChain) => {
   const forceCount = chains.filter((chain) => chain.forced).length;
 
   if (chains.length === 0 && chainSetting === ChainSetting.CHAIN_ALL) {
-    await displayYesNoModal("没有卡片可以连锁。", true);
-    if (!conn.cancelled && !conn.isClosed()) sendSelectSingleResponse(conn, -1);
+    const confirmed = await displayYesNoModal("没有卡片可以连锁。", true);
+    if (confirmed && !conn.cancelled && !conn.isClosed())
+      sendSelectSingleResponse(conn, -1);
     return;
   }
 

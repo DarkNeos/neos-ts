@@ -87,6 +87,8 @@ export const CardModal = () => {
 
   return (
     <Drawer
+      // 查看卡片时保留选卡按钮的焦点，便于继续用键盘选择。
+      autoFocus={false}
       open={isOpen && !graveBlocked}
       placement="left"
       onClose={() => (store.isOpen = false)}

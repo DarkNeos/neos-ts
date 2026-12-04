@@ -19,8 +19,9 @@ export const confirm = async (props: {
   card: CardType;
   api: SpringApi;
   options?: ConfirmOptions;
+  forActivation?: boolean;
 }) => {
-  const { card, api, options } = props;
+  const { card, api, options, forActivation = false } = props;
   const signal = options?.signal;
   if (
     signal?.aborted ||
@@ -57,7 +58,7 @@ export const confirm = async (props: {
   const distance = [HAND, DECK, EXTRA].includes(card.location.zone)
     ? current.height * 0.45
     : current.height * 0.12;
-  const timing = duelAnimation.reveal;
+  const timing = forActivation ? duelAnimation.reveal : duelAnimation.confirm;
 
   try {
     // 展示期间保持置顶，保留手牌排列的角度，只翻开卡面。
@@ -75,7 +76,11 @@ export const confirm = async (props: {
       },
     });
     if (signal?.aborted) return;
-    await presentationDelay(timing.hold, signal);
+    await presentationDelay(
+      timing.hold,
+      signal,
+      forActivation ? "animation" : "reading",
+    );
     if (signal?.aborted) return;
     options?.onReturnStart?.();
     await asyncStart(api)({

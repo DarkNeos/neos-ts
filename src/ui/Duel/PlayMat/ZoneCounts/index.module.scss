@@ -28,22 +28,27 @@
   left: calc(var(--direction) * var(--x));
   top: calc(var(--direction) * var(--y));
   transform: translate(-50%, -50%);
-  color: #e7eef6;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  min-width: 1.6em;
+  padding: 0.18em 0.3em;
+  border: 1px solid rgb(173 201 222 / 45%);
+  border-radius: 5px;
+  background: rgb(7 16 28 / 42%);
+  color: rgb(231 238 246 / 92%);
   font-size: max(20px, calc(13px / var(--neos-adaptive-scale)));
   font-weight: 500;
   font-variant-numeric: tabular-nums;
-  line-height: 1;
+  line-height: 1.15;
   letter-spacing: 0.02em;
   text-align: center;
   white-space: nowrap;
-  min-width: 2ch;
-  text-shadow:
-    0 1px 3px #020813,
-    0 0 6px #020813;
+  text-shadow: 0 1px 2px rgb(2 8 19 / 70%);
   user-select: none;
 
   &[data-empty="true"] {
-    color: #8593a5;
+    color: rgb(213 225 237 / 75%);
   }
   &[data-zone="REMOVED"] {
     --y: calc(var(--outside-y) - var(--row-gap) - var(--card-height-o));

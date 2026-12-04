@@ -6,38 +6,32 @@ import { useSnapshot } from "valtio";
 import { descriptionHintText } from "@/api/duelHints";
 import { duelAnimation, presentationDuration } from "@/infra/duelAnimation";
 import { replayPresentation } from "@/infra/replayPresentation";
-import { matStore, replayStore, roomStore } from "@/stores";
+import { isMe, matStore, replayStore, roomStore } from "@/stores";
 import { remainingTime } from "@/stores/matStore/clock";
 import { settingStore } from "@/stores/settingStore";
 
 import styles from "./index.module.scss";
+import { useClockNow } from "./useClockNow";
 
 export const LifeBar: React.FC = () => {
   const snapInitInfo = useSnapshot(matStore.initInfo);
   const snapPlayer = useSnapshot(roomStore);
   const { isReplay } = useSnapshot(replayStore);
-  const { currentPlayer, playerHints, selfType } = useSnapshot(matStore);
-  const me = selfType === 2 ? 1 : 0;
+  const view = useSnapshot(matStore);
+  const { currentPlayer, playerHints } = view;
+  const me = isMe(0, view) ? 0 : 1;
 
   const clock = useSnapshot(matStore.timeLimits);
-  const [now, setNow] = useState(Date.now);
-  useEffect(() => {
-    const update = () => setNow(Date.now());
-    const interval = setInterval(update, 250);
-    document.addEventListener("visibilitychange", update);
-    window.addEventListener("focus", update);
-    window.addEventListener("pageshow", update);
-    return () => {
-      clearInterval(interval);
-      document.removeEventListener("visibilitychange", update);
-      window.removeEventListener("focus", update);
-      window.removeEventListener("pageshow", update);
-    };
-  }, []);
   const myClockActive =
-    clock.activePlayer !== null && matStore.isMe(clock.activePlayer);
+    clock.activePlayer !== null && isMe(clock.activePlayer, view);
   const opClockActive =
-    clock.activePlayer !== null && !matStore.isMe(clock.activePlayer);
+    clock.activePlayer !== null && !isMe(clock.activePlayer, view);
+  const unlimited = snapPlayer.timeLimit === 0 && clock.limit === 0;
+  const now = useClockNow(
+    myClockActive ? clock.me : clock.op,
+    clock.receivedAt,
+    clock.activePlayer !== null && !isReplay && !unlimited,
+  );
   const myTimeLimit = myClockActive
     ? remainingTime(clock.me, clock.receivedAt, now)
     : clock.me >= 0
@@ -52,25 +46,25 @@ export const LifeBar: React.FC = () => {
   return createPortal(
     <div className={styles.container}>
       <LifeBarItem
-        active={!matStore.isMe(currentPlayer)}
+        active={!isMe(currentPlayer, view)}
         name={snapPlayer.getOpPlayer()?.name ?? "?"}
         life={snapInitInfo.op.life}
         timeLimit={opTimeLimit}
         clockActive={opClockActive}
         totalTime={Math.max(clock.limit, snapPlayer.timeLimit ?? 0)}
-        unlimited={snapPlayer.timeLimit === 0 && clock.limit === 0}
+        unlimited={unlimited}
         isReplay={isReplay}
         isMe={false}
         hints={playerHints[1 - me] ?? {}}
       />
       <LifeBarItem
-        active={matStore.isMe(currentPlayer)}
+        active={isMe(currentPlayer, view)}
         name={snapPlayer.getMePlayer()?.name ?? "?"}
         life={snapInitInfo.me.life}
         timeLimit={myTimeLimit}
         clockActive={myClockActive}
         totalTime={Math.max(clock.limit, snapPlayer.timeLimit ?? 0)}
-        unlimited={snapPlayer.timeLimit === 0 && clock.limit === 0}
+        unlimited={unlimited}
         isReplay={isReplay}
         isMe={true}
         hints={playerHints[me] ?? {}}
