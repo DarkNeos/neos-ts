@@ -148,14 +148,31 @@ test("an older or deleted detail cannot confirm cached cards for a cloud write",
     ],
   });
   await cloud.refresh();
-  for (const detail of [
-    { ...record(), deckUpdateDate: 100 },
-    { ...record(), deckUpdateDate: 300, isDelete: true },
-  ]) {
-    dependencies.detail = async () => ({ code: 0, message: "", data: detail });
-    assert.equal((await cloud.resolve("one")).deckName, "new");
-    assert.equal(cloud.hasConfirmedContent(cloud.state.decks[0]), false);
-  }
+  dependencies.detail = async () => ({
+    code: 0,
+    message: "",
+    data: { ...record(), deckUpdateDate: 100 },
+  });
+  assert.equal((await cloud.resolve("one")).deckName, "new");
+  assert.equal(cloud.hasConfirmedContent(cloud.state.decks[0]), false);
+  dependencies.detail = async () => ({
+    code: 0,
+    message: "",
+    data: { ...record(), deckUpdateDate: 300, isDelete: true },
+  });
+  await assert.rejects(cloud.resolve("one"), /不可用/);
+  dependencies.list = async () => ({
+    code: 0,
+    message: "",
+    data: [{ ...record(), deckUpdateDate: 100 }],
+  });
+  await cloud.refresh();
+  assert.equal(cloud.state.decks.length, 0);
+  assert.equal(cloud.isDeleted("one"), true);
+  await assert.rejects(
+    cloud.save("one", { deckName: "new", main: [101], extra: [], side: [] }),
+    /不可用/,
+  );
 });
 
 test("a newer detail remains the version floor when the list later sends old cards", async () => {
@@ -213,6 +230,34 @@ test("a name conflict needs an ordered version and details must match both ident
     assert.equal((await cloud.resolve("one")).deckName, "new");
     assert.equal(cloud.hasConfirmedContent(cloud.state.decks[0]), false);
   }
+});
+
+test("repeated summaries retain the last confirmed full content at the same update time", async () => {
+  const { cloud, dependencies } = setup();
+  const latest = { ...record(), deckUpdateDate: 200 };
+  const disagreement = { ...latest, deckYdk: ydk.replace("100", "101") };
+  const summary = { ...latest, deckYdk: undefined };
+  dependencies.list = async () => ({ code: 0, message: "", data: [summary] });
+  dependencies.detail = async () => ({ code: 0, message: "", data: latest });
+  await cloud.setAccount(account);
+  assert.deepEqual((await cloud.resolve("one")).main, [100]);
+  dependencies.detail = async () => ({
+    code: 0,
+    message: "",
+    data: disagreement,
+  });
+  for (let i = 0; i < 2; ++i) {
+    await cloud.refresh();
+    assert.deepEqual((await cloud.resolve("one")).main, [101]);
+    assert.equal(cloud.hasConfirmedContent(cloud.state.decks[0]), false);
+  }
+  dependencies.detail = async () => ({
+    code: 0,
+    message: "",
+    data: { ...disagreement, deckUpdateDate: 201 },
+  });
+  await cloud.resolve("one");
+  assert.equal(cloud.hasConfirmedContent(cloud.state.decks[0]), true);
 });
 
 test("conflicting complete records with equal dates need matching detail before confirmation", async () => {

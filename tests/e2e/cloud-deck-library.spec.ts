@@ -497,6 +497,60 @@ test("conflicting names without a detail timestamp keep the deck readable withou
   expect(state.writes).toEqual([]);
 });
 
+for (const outcome of ["deleted", "different cards"] as const) {
+  test(`a conflicting ${outcome} detail does not authorize an automatic write`, async ({
+    page,
+  }) => {
+    const state = await setup(page);
+    const first = {
+      ...cloud("conflict", "待核对卡组"),
+      deckUpdateDate: 200,
+      deckYdk: `#main\n${legacyTrap}\n1000002\n#extra\n!side\n`,
+    };
+    const summary = { ...first };
+    delete (summary as Partial<typeof summary>).deckYdk;
+    state.decks.push(summary);
+    let reads = 0;
+    await page.route("**/deck/conflict", (route) => {
+      const next =
+        ++reads === 1
+          ? first
+          : outcome === "deleted"
+          ? { ...first, isDelete: true, deckUpdateDate: 300 }
+          : { ...first, deckYdk: `#main\n${legacyTrap}\n#extra\n!side\n` };
+      return route.fulfill({ json: { code: 0, data: next } });
+    });
+    await page.getByRole("button", { name: "刷新云卡组", exact: true }).click();
+    const row = entry(page, "cloud:12345:conflict");
+    await row
+      .getByRole("button", { name: first.deckName, exact: true })
+      .click();
+    await expect.poll(() => reads).toBeGreaterThanOrEqual(2);
+    if (outcome === "deleted") {
+      await expect(row).toHaveCount(0);
+      state.decks = state.decks.map((item) =>
+        item.deckId === first.deckId ? first : item,
+      );
+    } else {
+      await expect(nameInput(page)).toHaveValue(first.deckName);
+      await expect(
+        page.locator(
+          `[data-card-source="main"][data-card-code="${legacyTrap}"]`,
+        ),
+      ).toHaveCount(1);
+    }
+    await Promise.all([
+      page.waitForResponse((response) =>
+        response.url().endsWith(`/sync/${user.id}/nodel`),
+      ),
+      page.getByRole("button", { name: "刷新云卡组", exact: true }).click(),
+    ]);
+    if (outcome === "deleted") await expect(row).toHaveCount(0);
+    else await expect.poll(() => reads).toBeGreaterThanOrEqual(3);
+    expect(state.writes).toEqual([]);
+  });
+}
+
 for (const id of ["local:同名卡组", "cloud:12345:alpha"]) {
   test(`Chinese IME can rename a deck without interrupting composition (${id})`, async ({
     page,
