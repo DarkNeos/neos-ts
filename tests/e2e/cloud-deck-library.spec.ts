@@ -359,8 +359,262 @@ test("selecting a deck from an old cloud list rechecks it before replacing relea
     deckYdk: latest(releasedTrap, releasedFusion),
   });
   await expect(nameInput(page)).toHaveValue(deckName);
-  expect(authenticatedReads).toEqual([true]);
+  // 自动整副写回要核对个人列表和独立详情，两次请求都应绑定当前账号。
+  expect(authenticatedReads).toEqual([true, true]);
 });
+
+test("retrying a failed card lookup preserves cloud edits made on another device", async ({
+  page,
+}) => {
+  const original = `#main\n${legacyTrap}\n#extra\n!side\n`;
+  const state = await setup(page, localDeck, original);
+  const alpha = entry(page, "cloud:12345:alpha").getByRole("button", {
+    name: localDeck.deckName,
+    exact: true,
+  });
+  const remoteName = "另一台设备的改名";
+  const latest = (trap: number) =>
+    `#main\n1000002\n${trap}\n${trap}\n#extra\n1000003\n!side\n1000001\n`;
+  Object.assign(state.decks[0], {
+    deckName: remoteName,
+    deckYdk: latest(legacyTrap),
+    deckUpdateDate: 200,
+  });
+  await page.route(
+    "**/idChangelog.jsonp",
+    (route) => route.fulfill({ status: 503 }),
+    {
+      times: 1,
+    },
+  );
+  await alpha.click();
+  await expect(nameInput(page)).toHaveValue(localDeck.deckName);
+  await expect(
+    page.locator(`[data-card-source="main"][data-card-code="${legacyTrap}"]`),
+  ).toHaveCount(1);
+  expect(state.writes).toEqual([]);
+
+  await entry(page, "cloud:12345:beta")
+    .getByRole("button", { name: "云端备用卡组", exact: true })
+    .click();
+  await expect(nameInput(page)).toHaveValue("云端备用卡组");
+  await alpha.click();
+  await expect.poll(() => state.writes.length).toBe(1);
+  expect(state.writes[0].body.deck).toMatchObject({
+    deckName: remoteName,
+    deckYdk: latest(releasedTrap),
+  });
+  await expect(nameInput(page)).toHaveValue(remoteName);
+});
+
+test("automatic card replacement takes the name and cards from the same cloud detail", async ({
+  page,
+}) => {
+  const state = await setup(page);
+  const summary = cloud("summary", "摘要里的旧名称");
+  const detail = {
+    ...summary,
+    deckName: "详情里的新名称",
+    deckYdk: `#main\n${legacyTrap}\n1000002\n#extra\n!side\n`,
+    deckUpdateDate: 200,
+  };
+  delete (summary as Partial<typeof summary>).deckYdk;
+  delete (summary as Partial<typeof summary>).deckType;
+  delete (detail as Partial<typeof detail>).deckType;
+  state.decks.push(summary);
+  await page.route("**/deck/summary", (route) =>
+    route.fulfill({ json: { code: 0, data: detail } }),
+  );
+  await page.getByRole("button", { name: "刷新云卡组", exact: true }).click();
+  await entry(page, "cloud:12345:summary")
+    .getByRole("button", { name: summary.deckName, exact: true })
+    .click();
+  await expect.poll(() => state.writes.length).toBe(1);
+  expect(state.writes[0].body.deck).toMatchObject({
+    deckName: detail.deckName,
+    deckYdk: detail.deckYdk.replace(String(legacyTrap), String(releasedTrap)),
+  });
+  expect(state.writes[0].body.deck).not.toHaveProperty("deckType");
+  await expect(nameInput(page)).toHaveValue(detail.deckName);
+});
+
+test("a stale complete list cannot replace a newer detail during automatic saving", async ({
+  page,
+}) => {
+  const state = await setup(page);
+  const old = {
+    ...cloud("rollback", "旧名"),
+    deckYdk: `#main\n${legacyTrap}\n#extra\n!side\n`,
+  };
+  const detail = {
+    ...old,
+    deckName: "新版",
+    deckUpdateDate: 200,
+    deckYdk: `#main\n1000002\n${legacyTrap}\n1000002\n#extra\n!side\n`,
+  };
+  const summary = { ...old };
+  delete (summary as Partial<typeof summary>).deckYdk;
+  state.decks.push(summary);
+  await page.route("**/deck/rollback", (route) => {
+    // 第一次详情已是新版，确认用的列表却重新返回完整旧版。
+    state.decks = state.decks.map((item) =>
+      item.deckId === old.deckId ? old : item,
+    );
+    return route.fulfill({ json: { code: 0, data: detail } });
+  });
+  await page.getByRole("button", { name: "刷新云卡组", exact: true }).click();
+  await entry(page, "cloud:12345:rollback")
+    .getByRole("button", { name: old.deckName, exact: true })
+    .click();
+  await expect.poll(() => state.writes.length).toBe(1);
+  expect(state.writes[0].body.deck).toMatchObject({
+    deckName: detail.deckName,
+    deckYdk: detail.deckYdk.replace(String(legacyTrap), String(releasedTrap)),
+  });
+  await expect(nameInput(page)).toHaveValue(detail.deckName);
+});
+
+test("conflicting names without a detail timestamp keep the deck readable without an automatic write", async ({
+  page,
+}) => {
+  const state = await setup(page);
+  const summary = cloud("undated", "列表里的新名称");
+  delete (summary as Partial<typeof summary>).deckYdk;
+  state.decks.push(summary);
+  const detail = {
+    ...summary,
+    deckName: "旧详情名称",
+    deckYdk: `#main\n${legacyTrap}\n#extra\n!side\n`,
+  };
+  delete (detail as Partial<typeof detail>).deckUpdateDate;
+  await page.route("**/deck/undated", (route) =>
+    route.fulfill({ json: { code: 0, data: detail } }),
+  );
+  await page.getByRole("button", { name: "刷新云卡组", exact: true }).click();
+  await entry(page, "cloud:12345:undated")
+    .getByRole("button", { name: summary.deckName, exact: true })
+    .click();
+  await expect(nameInput(page)).toHaveValue(summary.deckName);
+  await expect(
+    page.locator(`[data-card-source="main"][data-card-code="${legacyTrap}"]`),
+  ).toHaveCount(1);
+  expect(state.writes).toEqual([]);
+});
+
+test("automatic card changes cannot revert a cloud group, case, sleeves or covers", async ({
+  page,
+}) => {
+  const state = await setup(page);
+  const current = {
+    ...cloud("appearance", "外观冲突"),
+    deckYdk: `#main\n${legacyTrap}\n#extra\n!side\n`,
+    deckType: "新版分组",
+    deckCase: 10,
+    deckProtector: 20,
+    deckCoverCard1: 30,
+    deckCoverCard2: 40,
+    deckCoverCard3: 50,
+  };
+  state.decks.push(current);
+  await page.getByRole("button", { name: "刷新云卡组", exact: true }).click();
+  const pick = entry(page, "cloud:12345:appearance").getByRole("button", {
+    name: current.deckName,
+    exact: true,
+  });
+  await expect(pick).toBeVisible();
+  const behind = {
+    ...current,
+    deckType: "旧分组",
+    deckCase: 1,
+    deckProtector: 2,
+    deckCoverCard1: 3,
+    deckCoverCard2: 4,
+    deckCoverCard3: 5,
+  };
+  state.decks = state.decks.map((deck) =>
+    deck.deckId === current.deckId ? behind : deck,
+  );
+  let detailReads = 0;
+  await page.route("**/deck/appearance", (route) => {
+    ++detailReads;
+    return route.fulfill({ json: { code: 0, data: current } });
+  });
+  await pick.click();
+  await expect(nameInput(page)).toHaveValue(current.deckName);
+  await expect(
+    page.locator(`[data-card-source="main"][data-card-code="${legacyTrap}"]`),
+  ).toHaveCount(1);
+  expect(detailReads).toBeGreaterThan(0);
+  expect(state.writes).toEqual([]);
+  state.decks = state.decks.map((deck) =>
+    deck.deckId === current.deckId ? current : deck,
+  );
+  await page.getByRole("button", { name: "刷新云卡组", exact: true }).click();
+  await expect.poll(() => state.writes.length).toBe(1);
+  expect(state.writes[0].body.deck).toMatchObject({
+    deckType: current.deckType,
+    deckCase: current.deckCase,
+    deckProtector: current.deckProtector,
+    deckCoverCard1: 30,
+    deckCoverCard2: 40,
+    deckCoverCard3: 50,
+    deckYdk: current.deckYdk.replace(String(legacyTrap), String(releasedTrap)),
+  });
+});
+
+for (const outcome of ["deleted", "different cards"] as const) {
+  test(`a conflicting ${outcome} detail does not authorize an automatic write`, async ({
+    page,
+  }) => {
+    const state = await setup(page);
+    const first = {
+      ...cloud("conflict", "待核对卡组"),
+      deckUpdateDate: 200,
+      deckYdk: `#main\n${legacyTrap}\n1000002\n#extra\n!side\n`,
+    };
+    const summary = { ...first };
+    delete (summary as Partial<typeof summary>).deckYdk;
+    state.decks.push(summary);
+    let reads = 0;
+    await page.route("**/deck/conflict", (route) => {
+      const next =
+        ++reads === 1
+          ? first
+          : outcome === "deleted"
+          ? { ...first, isDelete: true, deckUpdateDate: 300 }
+          : { ...first, deckYdk: `#main\n${legacyTrap}\n#extra\n!side\n` };
+      return route.fulfill({ json: { code: 0, data: next } });
+    });
+    await page.getByRole("button", { name: "刷新云卡组", exact: true }).click();
+    const row = entry(page, "cloud:12345:conflict");
+    await row
+      .getByRole("button", { name: first.deckName, exact: true })
+      .click();
+    await expect.poll(() => reads).toBeGreaterThanOrEqual(2);
+    if (outcome === "deleted") {
+      await expect(row).toHaveCount(0);
+      state.decks = state.decks.map((item) =>
+        item.deckId === first.deckId ? first : item,
+      );
+    } else {
+      await expect(nameInput(page)).toHaveValue(first.deckName);
+      await expect(
+        page.locator(
+          `[data-card-source="main"][data-card-code="${legacyTrap}"]`,
+        ),
+      ).toHaveCount(1);
+    }
+    await Promise.all([
+      page.waitForResponse((response) =>
+        response.url().endsWith(`/sync/${user.id}/nodel`),
+      ),
+      page.getByRole("button", { name: "刷新云卡组", exact: true }).click(),
+    ]);
+    if (outcome === "deleted") await expect(row).toHaveCount(0);
+    else await expect.poll(() => reads).toBeGreaterThanOrEqual(3);
+    expect(state.writes).toEqual([]);
+  });
+}
 
 for (const id of ["local:同名卡组", "cloud:12345:alpha"]) {
   test(`Chinese IME can rename a deck without interrupting composition (${id})`, async ({
@@ -470,7 +724,14 @@ test("a cloud deck is directly selectable in match and room and sends its exact 
     "data-selected",
     "true",
   );
-  await page.goto("/match");
+  // 大厅读取列表后，另一台设备移除了旧号卡。选中后发包应采用更新后的卡组。
+  state.decks[1].deckYdk = ydk.replace("1000001", String(legacyTrap));
+  await Promise.all([
+    page.waitForResponse((response) =>
+      response.url().endsWith(`/sync/${user.id}/nodel`),
+    ),
+    page.goto("/match"),
+  ]);
   const matchSelect = page.getByTestId("match-deck-select");
   await expect(matchSelect).toContainText("同名卡组");
   await matchSelect.click();
@@ -478,6 +739,8 @@ test("a cloud deck is directly selectable in match and room and sends its exact 
   await expect(
     page.locator('.ant-select-item-option[title="同名卡组"]'),
   ).toHaveCount(0);
+  await expect(page.getByTitle("云端备用卡组", { exact: true })).toBeVisible();
+  state.decks[1].deckYdk = ydk;
   await page.getByTitle("云端备用卡组", { exact: true }).click();
   await expect(matchSelect).toContainText("云端备用卡组");
   await page.evaluate(async () => {

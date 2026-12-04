@@ -71,7 +71,7 @@ export const DeckLibraryPicker = ({
         )}
         onChange={async (id) => {
           try {
-            const deck = await deckLibraryStore.select(String(id));
+            const deck = await deckLibraryStore.select(String(id), "play");
             if (deck) onSelected?.();
           } catch (error) {
             message.error(

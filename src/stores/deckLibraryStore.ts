@@ -192,21 +192,26 @@ export const deckLibraryStore = proxy({
     return personalCloudDeckStore.resolve(record.deckId);
   },
 
-  async select(id: string): Promise<IDeck | undefined> {
+  async select(
+    id: string,
+    purpose: "edit" | "play" = "edit",
+  ): Promise<IDeck | undefined> {
     const revision = ++selectionRevision;
     const currentSession = session;
     deckLibraryStore.selectingId = id;
     try {
-      const entry = deckLibraryStore.entries.find((item) => item.id === id);
+      // 对战选择器会直接提交所选卡组。编辑器在自动换号写回前另行核对。
+      const entry =
+        purpose === "play"
+          ? deckLibraryStore.entries.find((item) => item.id === id)
+          : undefined;
       if (
         entry?.source === "cloud" &&
-        !entry.cached &&
         entry.deck &&
         (await upgradeReleasedCards(entry.deck)) !== entry.deck
       ) {
         if (revision !== selectionRevision || currentSession !== session)
           return;
-        // 列表可能停留已久，不能用旧的卡序覆盖其他设备的修改。
         await personalCloudDeckStore.refresh().catch(() => undefined);
       }
       if (revision !== selectionRevision || currentSession !== session) return;

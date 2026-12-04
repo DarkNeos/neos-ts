@@ -35,6 +35,21 @@ function setup() {
   const dependencies = {
     current: () => current,
     upgrade: async (value: IDeck) => value,
+    confirmCloud: async (
+      id: string,
+    ): Promise<
+      (DraftSource & { saveUpgrade(value: IDeck): Promise<void> }) | undefined
+    > => {
+      const source = current.entry;
+      return source.id === id
+        ? {
+            ...source,
+            saveUpgrade: async (value: IDeck) => {
+              await dependencies.save(source, value);
+            },
+          }
+        : undefined;
+    },
     editor: {
       read: () => copy(editing),
       prepare: async (value: IDeck) => copy(value),
@@ -188,6 +203,21 @@ test("failed saves preserve identity and edits so retry updates the same deck", 
   assert.deepEqual(targets, ["cloud:1:one", "cloud:1:one"]);
   assert.equal(dependencies.editor.edited, false);
   assert.equal(draft.state.error, "");
+});
+
+test("a failed cloud recheck leaves the original open without attempting a save", async () => {
+  const { draft, dependencies, read } = setup();
+  dependencies.upgrade = async (value) => ({ ...value, main: [2] });
+  dependencies.confirmCloud = async () => undefined;
+  let saves = 0;
+  dependencies.save = async (source, value) => {
+    ++saves;
+    return { id: source.id, deck: value };
+  };
+  await draft.sync();
+  assert.deepEqual(read(), deck());
+  assert.equal(dependencies.editor.edited, false);
+  assert.equal(saves, 0);
 });
 
 test("an unconfirmed automatic card replacement stays in the draft for retry", async () => {
