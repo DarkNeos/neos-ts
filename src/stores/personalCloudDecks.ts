@@ -204,13 +204,17 @@ export class PersonalCloudDecks {
       }
       if (response.code !== 0 || !response.data)
         throw new Error(response.message?.trim() || "加载卡组失败，请重试");
-      const content = parseDeck({
-        ...response.data,
-        deckName: current.deckName,
-      });
+      if (response.data.isDelete) throw new Error("卡组已不可用，请刷新列表");
+      if (
+        response.data.deckUpdateDate !== undefined &&
+        current.deckUpdateDate !== undefined &&
+        response.data.deckUpdateDate < current.deckUpdateDate
+      )
+        throw new Error("卡组详情早于当前列表，请刷新后重试");
+      // 摘要读取后另一台设备可能已改名。详情中的卡片和名称应取自同一版本。
+      const content = parseDeck(response.data);
       if (!content) throw new Error("云端未返回卡组内容，请重试");
       Object.assign(current, response.data, {
-        deckName: current.deckName,
         content,
         needsRefresh: false,
       });

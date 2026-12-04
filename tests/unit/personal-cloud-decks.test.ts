@@ -137,6 +137,27 @@ test("a failed detail does not invalidate another deck or prevent confirmation o
   assert.equal(cloud.hasConfirmedContent(first), true);
 });
 
+test("an older or deleted detail cannot confirm cached cards for a cloud write", async () => {
+  const { cloud, dependencies } = setup();
+  await cloud.setAccount(account);
+  dependencies.list = async () => ({
+    code: 0,
+    message: "",
+    data: [
+      { ...record(), deckName: "new", deckYdk: undefined, deckUpdateDate: 200 },
+    ],
+  });
+  await cloud.refresh();
+  for (const detail of [
+    { ...record(), deckUpdateDate: 100 },
+    { ...record(), deckUpdateDate: 300, isDelete: true },
+  ]) {
+    dependencies.detail = async () => ({ code: 0, message: "", data: detail });
+    assert.equal((await cloud.resolve("one")).deckName, "new");
+    assert.equal(cloud.hasConfirmedContent(cloud.state.decks[0]), false);
+  }
+});
+
 test("a failed list refresh keeps earlier contents readable without confirming them for automatic writes", async () => {
   const { cloud, dependencies } = setup();
   await cloud.setAccount(account);

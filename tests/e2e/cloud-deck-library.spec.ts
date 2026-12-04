@@ -362,6 +362,78 @@ test("selecting a deck from an old cloud list rechecks it before replacing relea
   expect(authenticatedReads).toEqual([true]);
 });
 
+test("retrying a failed card lookup preserves cloud edits made on another device", async ({
+  page,
+}) => {
+  const original = `#main\n${legacyTrap}\n#extra\n!side\n`;
+  const state = await setup(page, localDeck, original);
+  const alpha = entry(page, "cloud:12345:alpha").getByRole("button", {
+    name: localDeck.deckName,
+    exact: true,
+  });
+  const remoteName = "另一台设备的改名";
+  const latest = (trap: number) =>
+    `#main\n1000002\n${trap}\n${trap}\n#extra\n1000003\n!side\n1000001\n`;
+  Object.assign(state.decks[0], {
+    deckName: remoteName,
+    deckYdk: latest(legacyTrap),
+    deckUpdateDate: 200,
+  });
+  await page.route(
+    "**/idChangelog.jsonp",
+    (route) => route.fulfill({ status: 503 }),
+    {
+      times: 1,
+    },
+  );
+  await alpha.click();
+  await expect(nameInput(page)).toHaveValue(localDeck.deckName);
+  await expect(
+    page.locator(`[data-card-source="main"][data-card-code="${legacyTrap}"]`),
+  ).toHaveCount(1);
+  expect(state.writes).toEqual([]);
+
+  await entry(page, "cloud:12345:beta")
+    .getByRole("button", { name: "云端备用卡组", exact: true })
+    .click();
+  await expect(nameInput(page)).toHaveValue("云端备用卡组");
+  await alpha.click();
+  await expect.poll(() => state.writes.length).toBe(1);
+  expect(state.writes[0].body.deck).toMatchObject({
+    deckName: remoteName,
+    deckYdk: latest(releasedTrap),
+  });
+  await expect(nameInput(page)).toHaveValue(remoteName);
+});
+
+test("automatic card replacement takes the name and cards from the same cloud detail", async ({
+  page,
+}) => {
+  const state = await setup(page);
+  const summary = cloud("summary", "摘要里的旧名称");
+  const detail = {
+    ...summary,
+    deckName: "详情里的新名称",
+    deckYdk: `#main\n${legacyTrap}\n1000002\n#extra\n!side\n`,
+    deckUpdateDate: 200,
+  };
+  delete (summary as Partial<typeof summary>).deckYdk;
+  state.decks.push(summary);
+  await page.route("**/deck/summary", (route) =>
+    route.fulfill({ json: { code: 0, data: detail } }),
+  );
+  await page.getByRole("button", { name: "刷新云卡组", exact: true }).click();
+  await entry(page, "cloud:12345:summary")
+    .getByRole("button", { name: summary.deckName, exact: true })
+    .click();
+  await expect.poll(() => state.writes.length).toBe(1);
+  expect(state.writes[0].body.deck).toMatchObject({
+    deckName: detail.deckName,
+    deckYdk: detail.deckYdk.replace(String(legacyTrap), String(releasedTrap)),
+  });
+  await expect(nameInput(page)).toHaveValue(detail.deckName);
+});
+
 for (const id of ["local:同名卡组", "cloud:12345:alpha"]) {
   test(`Chinese IME can rename a deck without interrupting composition (${id})`, async ({
     page,
@@ -470,7 +542,14 @@ test("a cloud deck is directly selectable in match and room and sends its exact 
     "data-selected",
     "true",
   );
-  await page.goto("/match");
+  // 大厅读取列表后，另一台设备移除了旧号卡。选中后发包应采用更新后的卡组。
+  state.decks[1].deckYdk = ydk.replace("1000001", String(legacyTrap));
+  await Promise.all([
+    page.waitForResponse((response) =>
+      response.url().endsWith(`/sync/${user.id}/nodel`),
+    ),
+    page.goto("/match"),
+  ]);
   const matchSelect = page.getByTestId("match-deck-select");
   await expect(matchSelect).toContainText("同名卡组");
   await matchSelect.click();
@@ -478,6 +557,8 @@ test("a cloud deck is directly selectable in match and room and sends its exact 
   await expect(
     page.locator('.ant-select-item-option[title="同名卡组"]'),
   ).toHaveCount(0);
+  await expect(page.getByTitle("云端备用卡组", { exact: true })).toBeVisible();
+  state.decks[1].deckYdk = ydk;
   await page.getByTitle("云端备用卡组", { exact: true }).click();
   await expect(matchSelect).toContainText("云端备用卡组");
   await page.evaluate(async () => {

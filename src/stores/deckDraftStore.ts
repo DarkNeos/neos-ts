@@ -54,6 +54,20 @@ export const deckDraftStore: DeckDraft<EditingDeck> = new DeckDraft({
     };
   },
   upgrade: upgradeReleasedCards,
+  confirmCloud: async (id) => {
+    if (deckLibraryStore.selectedEntry?.id !== id) return;
+    try {
+      await personalCloudDeckStore.refresh();
+      if (deckLibraryStore.selectedEntry?.id !== id) return;
+      await deckLibraryStore.resolve(id);
+    } catch {
+      // 离线时仍可查看原卡组，不能用缓存发起自动保存。
+      return;
+    }
+    const entry = deckLibraryStore.selectedEntry;
+    if (entry?.id === id && entry.deck && !entry.cached)
+      return { id, deck: entry.deck, cached: entry.cached };
+  },
   select: (id) => deckLibraryStore.select(id),
   preview: async (id) => {
     const record = deckLibraryStore.cloudDecks.find(
