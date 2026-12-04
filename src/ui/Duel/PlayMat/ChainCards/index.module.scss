@@ -140,3 +140,14 @@
     max-height: calc(100dvh - 160px);
   }
 }
+
+:global(html[data-duel-landscape]) {
+  .panel {
+    position: static;
+    transform: none;
+    width: 100%;
+    min-height: 0;
+    max-height: 55%;
+    overflow: hidden;
+  }
+}

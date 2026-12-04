@@ -158,3 +158,24 @@
     }
   }
 }
+
+:global(html[data-duel-landscape]) {
+  .drawer {
+    left: 0;
+    top: min(80px, 20%);
+    height: calc(100% - min(160px, 40%)) !important;
+    width: var(--duel-rail) !important;
+    :global(.ant-drawer-header) {
+      min-height: 32px;
+      flex: none;
+      max-height: calc(var(--duel-surface-height) * 0.23);
+      overflow-y: auto;
+      padding: 5px;
+    }
+    :global(.ant-drawer-body) {
+      padding: 6px;
+      overscroll-behavior: contain;
+      font-size: 13px;
+    }
+  }
+}

@@ -1934,3 +1934,131 @@ test("generic FACEUP equipment and continuous targets stay visible across wire q
   ).toHaveCount(0);
   await expect(page.getByTestId("field-relation")).toHaveCount(0);
 });
+
+test.describe("landscape touch board", () => {
+  test.use({ hasTouch: true, isMobile: true });
+  for (const [width, height, rotate] of [
+    [844, 330, false],
+    [1024, 680, true],
+    [932, 385, true],
+  ] as const) {
+    test(`taps hand, field targets and phase at ${width}×${height}`, async ({
+      page,
+    }, info) => {
+      await page.setViewportSize(
+        rotate ? { width: height, height: width } : { width, height },
+      );
+      await setup(page);
+      await page.evaluate(async (width) => {
+        const { cardStore, matStore } = await import("/src/stores/index.ts");
+        const { ygopro } = await import("/src/api/index.ts");
+        matStore.turnCount = 1;
+        matStore.phase.currentPhase =
+          ygopro.StocGameMessage.MsgNewPhase.PhaseType.MAIN1;
+        matStore.initInfo.me.life = 8000;
+        matStore.initInfo.op.life = 8000;
+        for (let i = 0; i < (width === 932 ? 12 : 5); i++) {
+          cardStore.inner.push(
+            window.__make("hand" + i, i, 0, ygopro.CardZone.HAND),
+            window.__make("back" + i, i, 1, ygopro.CardZone.HAND),
+          );
+        }
+      }, width);
+      if (rotate) await page.setViewportSize({ width, height });
+      await expect(page.locator("html")).toHaveAttribute(
+        "data-duel-landscape",
+        "",
+      );
+      await page.evaluate(async () => {
+        const { chatStore } = await import("/src/stores/index.ts");
+        chatStore.sender = 8;
+        chatStore.message = "对局提示";
+      });
+      const notice = page
+        .locator(".ant-notification-notice")
+        .filter({ hasText: "对局提示" });
+      await expect(notice).toBeVisible();
+      const rail = await page.locator(".duel-right-rail").boundingBox();
+      const noticeBox = await notice.boundingBox();
+      expect(noticeBox!.x).toBeGreaterThanOrEqual(rail!.x - 1);
+      expect(noticeBox!.width).toBeLessThanOrEqual(rail!.width + 1);
+      for (const left of [true, false]) {
+        // Exercise both asymmetric safe rectangles even on a rectangular host screen.
+        await page.evaluate((left) => {
+          const style = document.documentElement.style;
+          style.setProperty("--duel-safe-left", left ? "47px" : "6px");
+          style.setProperty("--duel-safe-right", left ? "6px" : "47px");
+          style.setProperty("--duel-safe-bottom", "21px");
+        }, left);
+        await page.setViewportSize({
+          width,
+          height: left ? height : height + 40,
+        });
+        await expect
+          .poll(() =>
+            page.evaluate(() => {
+              const safe = document.body.getBoundingClientRect();
+              return Array.from(
+                document.querySelectorAll(
+                  '[data-testid="duel-card"],[data-testid="duel-player-life"],[data-testid="duel-phase-select"],[data-testid="duel-toolbar"]',
+                ),
+              ).every((node) => {
+                const r = node.getBoundingClientRect();
+                return (
+                  r.left >= safe.left - 1 &&
+                  r.right <= safe.right + 1 &&
+                  r.top >= safe.top - 1 &&
+                  r.bottom <= safe.bottom + 1
+                );
+              });
+            }),
+          )
+          .toBe(true);
+        await choose(page, "card", { ids: ["a", "e", "op"], min: 2, max: 2 });
+        await card(page, "a").tap();
+        await card(page, "op").tap();
+        await page.getByTestId("field-selection-submit").tap();
+        expect((await sent(page)).at(-1).slice(2)).toEqual([1, 2, 0, 2]);
+        await choose(page, "card", { ids: ["a", "e"] });
+        await page.getByTestId("field-selection-cancel").tap();
+        expect((await sent(page)).at(-1).slice(2)).toEqual([
+          1, 255, 255, 255, 255,
+        ]);
+      }
+      await page.evaluate(async () => {
+        const bytes = new Uint8Array(4);
+        new DataView(bytes.buffer).setUint32(0, 46986414, true);
+        await window.__wire([
+          11,
+          0,
+          1,
+          ...bytes,
+          0,
+          2,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+        ]);
+      });
+      await card(page, "hand0").tap();
+      await page.getByTestId("duel-action-summon").tap();
+      expect((await sent(page)).at(-1).slice(3)).toEqual([0, 0, 0, 0]);
+      await page.evaluate(() =>
+        window.__wire([11, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0]),
+      );
+      await page.screenshot({ path: info.outputPath("touch-board.png") });
+      await page.getByTestId("duel-phase-select").tap();
+      await page.getByTestId("duel-phase-end").tap();
+      expect((await sent(page)).at(-1).slice(3)).toEqual([7, 0, 0, 0]);
+      expect(
+        await page.evaluate(() => [window.scrollX, window.scrollY]),
+      ).toEqual([0, 0]);
+    });
+  }
+});

@@ -1,5 +1,4 @@
 import { Button } from "antd";
-import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { useSnapshot } from "valtio";
 
@@ -38,7 +37,7 @@ export const FieldSelection = () => {
           ? options.max
           : `${options.min}–${options.max}`
       }`;
-  return createPortal(
+  return (
     <div
       className={styles.bar}
       data-testid="field-selection"
@@ -65,7 +64,6 @@ export const FieldSelection = () => {
           {incremental ? i18n("SelectionComplete") : "确认"}
         </Button>
       )}
-    </div>,
-    document.body,
+    </div>
   );
 };

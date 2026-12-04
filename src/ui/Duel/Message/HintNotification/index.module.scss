@@ -3,3 +3,40 @@
   color: #f6f8f2;
   border-left: 4px solid #dfea53;
 }
+
+:global(html[data-duel-landscape]) .notices {
+  min-height: 0;
+  max-height: 30%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+
+  :global(.ant-message), :global(.ant-notification) {
+    position: static;
+    transform: none;
+    width: 100%;
+    margin: 0;
+  }
+  :global(.ant-notification-notice-wrapper) {
+    margin: 0;
+  }
+  :global(.ant-notification-notice),
+  :global(.ant-message-notice-content) {
+    width: 100%;
+    padding: 6px 8px;
+    overflow-wrap: anywhere;
+  }
+  :global(.ant-notification-notice-icon) { display: none; }
+  :global(.ant-notification-notice-message),
+  :global(.ant-notification-notice-description) {
+    font-size: 13px;
+    line-height: 1.35;
+    margin: 0;
+  }
+  :global(.ant-notification-notice-message) { padding-right: 24px; }
+  :global(.ant-notification-notice-close) {
+    top: 2px;
+    right: 2px;
+    width: 28px;
+    height: 28px;
+  }
+}

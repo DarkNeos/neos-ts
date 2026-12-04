@@ -21,3 +21,23 @@
     max-width: 45vw;
   }
 }
+
+:global(html[data-duel-landscape]) {
+  .bar {
+    position: static;
+    transform: none;
+    width: 100%;
+    max-width: none;
+    gap: 4px;
+    padding: 6px;
+    font-size: 13px;
+    > span:first-child {
+      width: 100%;
+      max-width: none;
+      max-height: calc(var(--duel-surface-height) * 0.28);
+      overflow-y: auto;
+      overflow-wrap: anywhere;
+      overscroll-behavior: contain;
+    }
+  }
+}

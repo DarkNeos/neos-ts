@@ -1,6 +1,6 @@
 import { MessageOutlined } from "@ant-design/icons";
 import { message, notification } from "antd";
-import React, { useEffect } from "react";
+import React, { useEffect, useRef } from "react";
 import { useSnapshot } from "valtio";
 
 import { fetchStrings, Region } from "@/api";
@@ -22,10 +22,15 @@ export const HintNotification = () => {
   const error = matSnap.error;
 
   const { dialogs } = useChat(true);
+  const host = useRef<HTMLDivElement>(null);
+  const getContainer = () => host.current ?? document.body;
   const [msgApi, msgContextHolder] = message.useMessage({
+    getContainer,
     maxCount: NeosConfig.ui.hint.maxCount,
   });
   const [notiApi, notiContextHolder] = notification.useNotification({
+    stack: false,
+    getContainer,
     maxCount: NeosConfig.ui.hint.maxCount,
   });
 
@@ -85,6 +90,7 @@ export const HintNotification = () => {
 
   return (
     <>
+      <div className={styles.notices} ref={host} />
       {msgContextHolder}
       {notiContextHolder}
     </>

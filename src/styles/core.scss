@@ -156,3 +156,67 @@ html[data-neos-animation="disabled"] {
     max-height: 100%;
   }
 }
+
+.duel-right-rail {
+  display: contents;
+}
+
+// The unscaled body also contains Ant Design's fixed-position portals.
+html[data-duel-landscape] {
+  --duel-safe-left: max(6px, env(safe-area-inset-left));
+  --duel-safe-right: max(6px, env(safe-area-inset-right));
+  --duel-safe-top: max(4px, env(safe-area-inset-top));
+  --duel-safe-bottom: max(4px, env(safe-area-inset-bottom));
+  --duel-surface-height: calc(min(100dvh, var(--duel-visible-height)) - var(--duel-safe-top) - var(--duel-safe-bottom));
+  --duel-surface-width: calc(var(--duel-visible-width) - var(--duel-safe-left) - var(--duel-safe-right));
+
+  body {
+    inset: auto;
+    left: calc(var(--duel-offset-x) + var(--duel-safe-left));
+    top: calc(var(--duel-offset-y) + var(--duel-safe-top));
+    width: var(--duel-surface-width);
+    height: var(--duel-surface-height);
+    transform: translateZ(0);
+  }
+
+  .duel-right-rail {
+    position: absolute;
+    z-index: 999;
+    inset: 0 0 0 auto;
+    width: var(--duel-rail);
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    pointer-events: none;
+
+    > * {
+      pointer-events: auto;
+    }
+  }
+
+  .ant-modal {
+    max-width: calc(var(--duel-surface-width) - 12px);
+  }
+  .ant-modal-content {
+    max-height: calc(var(--duel-surface-height) - 20px);
+  }
+  .ant-modal-header {
+    max-height: calc(var(--duel-surface-height) * 0.31);
+    overflow-y: auto;
+  }
+  .ant-modal-footer {
+    padding-block: 6px;
+  }
+  .ant-dropdown-menu {
+    max-height: calc(var(--duel-surface-height) - 16px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .ant-message {
+    pointer-events: none;
+    .ant-message-notice-content { pointer-events: none; }
+  }
+  .duel-side-drawer {
+    bottom: max(0px, calc(var(--duel-surface-height) - var(--duel-toolbar-top) + var(--duel-offset-y) + var(--duel-safe-top) + 4px)) !important;
+  }
+}

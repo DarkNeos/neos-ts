@@ -133,3 +133,17 @@
   .node:not(:last-child)::after { left: calc(100% + 2px); width: 4px; }
   .disc { gap: 2px; }
 }
+
+:global(html[data-duel-landscape]) {
+  .wrap {
+    align-items: center;
+    padding: 0;
+  }
+  .turn, .step {
+    font-size: max(12px, calc(8px / var(--neos-adaptive-scale)));
+    line-height: 1.1;
+  }
+  .button strong {
+    font-size: max(23px, calc(12px / var(--neos-adaptive-scale)));
+  }
+}

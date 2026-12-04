@@ -1,5 +1,4 @@
 import { type CSSProperties } from "react";
-import { createPortal } from "react-dom";
 import { useSnapshot } from "valtio";
 
 import { fetchCard, ygopro } from "@/api";
@@ -15,7 +14,7 @@ export const ChainCards = () => {
   const { chainCards, selfType } = useSnapshot(matStore);
   if (!chainCards.length) return null;
 
-  return createPortal(
+  return (
     <aside
       className={styles.panel}
       aria-label="当前连锁"
@@ -82,8 +81,7 @@ export const ChainCards = () => {
           );
         })}
       </ol>
-    </aside>,
-    document.body,
+    </aside>
   );
 };
 
