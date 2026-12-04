@@ -34,6 +34,7 @@ function setup() {
   let editing = deck("empty", []);
   const dependencies = {
     current: () => current,
+    upgrade: async (value: IDeck) => value,
     editor: {
       read: () => copy(editing),
       prepare: async (value: IDeck) => copy(value),
@@ -132,6 +133,26 @@ test("edits made while the selected deck is being fetched are never overwritten"
   assert.equal(dependencies.editor.edited, true);
 });
 
+test("an external selection during the card lookup opens the latest deck without saving the old one", async () => {
+  const { draft, dependencies, current, read } = setup();
+  const lookup = deferred<IDeck>();
+  const saved: string[] = [];
+  dependencies.upgrade = async (value) =>
+    value.deckName === "one" ? lookup.promise : value;
+  dependencies.save = async (source, value) => {
+    saved.push(source.id);
+    return { id: source.id, deck: value };
+  };
+  const opening = draft.sync();
+  current.entry = { id: "local:two", deck: deck("two", [7]) };
+  await draft.sync();
+  lookup.resolve(deck("one", [2]));
+  await opening;
+  assert.equal(draft.state.entryId, "local:two");
+  assert.deepEqual(read().main, [7]);
+  assert.deepEqual(saved, []);
+});
+
 test("account changes invalidate pending loads and discard the old account's edits", async () => {
   const { draft, dependencies, current, edit, read } = setup();
   await draft.sync();
@@ -167,6 +188,26 @@ test("failed saves preserve identity and edits so retry updates the same deck", 
   assert.deepEqual(targets, ["cloud:1:one", "cloud:1:one"]);
   assert.equal(dependencies.editor.edited, false);
   assert.equal(draft.state.error, "");
+});
+
+test("an unconfirmed automatic card replacement stays in the draft for retry", async () => {
+  const { draft, dependencies, read } = setup();
+  dependencies.upgrade = async (value) => ({ ...value, main: [2] });
+  const targets: string[] = [];
+  dependencies.save = async (source, value) => {
+    targets.push(source.id);
+    if (targets.length === 1) throw new Error("云端未确认保存");
+    return { id: source.id, deck: value };
+  };
+  await draft.sync();
+  assert.deepEqual(read().main, [2]);
+  assert.deepEqual(draft.state.deck.main, [1]);
+  assert.equal(dependencies.editor.edited, true);
+  assert.equal(draft.state.error, "云端未确认保存");
+  await draft.save();
+  assert.deepEqual(targets, ["cloud:1:one", "cloud:1:one"]);
+  assert.deepEqual(draft.state.deck.main, [2]);
+  assert.equal(dependencies.editor.edited, false);
 });
 
 test("edits made during saving stay dirty and reset uses the saved version", async () => {

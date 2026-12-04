@@ -10,7 +10,12 @@ import {
 } from "@/ui/BuildDeck/utils";
 
 import { DeckDraft } from "./deckDraft";
-import { cloudDeckId, deckLibraryStore, localDeckId } from "./deckLibraryStore";
+import {
+  cloudDeckId,
+  deckLibraryStore,
+  localDeckId,
+  upgradeReleasedCards,
+} from "./deckLibraryStore";
 import { deckStore } from "./deckStore";
 import { initStore } from "./initStore";
 import { personalCloudDeckStore } from "./personalCloudDeckStore";
@@ -35,7 +40,9 @@ export const deckDraftStore: DeckDraft<EditingDeck> = new DeckDraft({
     const prefix = `cloud:${deckLibraryStore.accountId}:`;
     return {
       accountId: deckLibraryStore.accountId,
-      entry: entry?.deck ? { id: entry.id, deck: entry.deck } : undefined,
+      entry: entry?.deck
+        ? { id: entry.id, deck: entry.deck, cached: entry.cached }
+        : undefined,
       deleted:
         (deckDraftStore.state.entryId.startsWith(prefix) &&
           personalCloudDeckStore.isDeleted(
@@ -46,6 +53,7 @@ export const deckDraftStore: DeckDraft<EditingDeck> = new DeckDraft({
           !deckStore.get(deckDraftStore.state.entryId.slice(6))),
     };
   },
+  upgrade: upgradeReleasedCards,
   select: (id) => deckLibraryStore.select(id),
   preview: async (id) => {
     const record = deckLibraryStore.cloudDecks.find(
@@ -82,7 +90,13 @@ export const deckDraftStore: DeckDraft<EditingDeck> = new DeckDraft({
     }
     if (source.id === "preview") return saveCopy(deck);
     const accountId = deckLibraryStore.accountId;
-    if (!(await deckStore.update(source.deck.deckName, deck)))
+    if (
+      !(await deckStore.update(
+        source.deck.deckName,
+        deck,
+        source.id.startsWith("local:") ? source.deck : undefined,
+      ))
+    )
       throw new Error("已有同名本地卡组，请换一个名称");
     const id = localDeckId(deck.deckName);
     if (accountId !== deckLibraryStore.accountId) return { id, deck };
