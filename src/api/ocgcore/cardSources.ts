@@ -39,6 +39,12 @@ export class CardSources {
     return { data: read("datas") as CardData, text: read("texts") as CardText };
   }
 
+  hasReleasedCard(code: number): boolean {
+    return (
+      this.release.exec("SELECT 1 FROM datas WHERE id = ?", [code]).length > 0
+    );
+  }
+
   search<T>(query: (db: Database) => T[]): T[] {
     return [...query(this.release), ...query(this.preRelease)];
   }

@@ -1,5 +1,5 @@
 import { Alert, Button, Space } from "antd";
-import { useEffect } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { useLocation, useNavigate } from "react-router-dom";
@@ -63,15 +63,35 @@ export const ConnectionStatus = () => {
   }, []);
   const busy = state.phase in labels;
   const failed = state.phase === "error" || state.phase === "disconnected";
-  if (
-    savingReplay ||
-    (!busy &&
-      !failed &&
-      !state.offline &&
-      !init.error &&
-      !(state.returnedFromBackground && inSession))
-  )
-    return null;
+  const visible =
+    !savingReplay &&
+    (busy ||
+      failed ||
+      state.offline ||
+      Boolean(init.error) ||
+      (state.returnedFromBackground && inSession));
+  const bannerRef = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    const banner = bannerRef.current;
+    if (!banner) return;
+    // Portaled toasts and chat notices share the top of the physical viewport.
+    const root = document.documentElement.style;
+    const update = () =>
+      root.setProperty(
+        "--connection-notice-bottom",
+        `${banner.getBoundingClientRect().bottom}px`,
+      );
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(banner);
+    window.addEventListener("resize", update);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", update);
+      root.removeProperty("--connection-notice-bottom");
+    };
+  }, [visible]);
+  if (!visible) return null;
   const leave = () => {
     // disconnectSession 会清除训练标记，因此先决定失败或取消后的返回位置。
     const destination = trainingStore.session ? "/build" : "/match";
@@ -85,6 +105,7 @@ export const ConnectionStatus = () => {
         <div className={styles.blocker} data-testid="session-unavailable" />
       )}
       <aside
+        ref={bannerRef}
         className={styles.status}
         data-testid="connection-status"
         data-phase={state.phase}
@@ -134,6 +155,7 @@ export const ConnectionStatus = () => {
               )}
               {!busy && !failed && !state.offline && !init.error && (
                 <Button
+                  type="primary"
                   onClick={() => {
                     connectionStore.returnedFromBackground = false;
                   }}

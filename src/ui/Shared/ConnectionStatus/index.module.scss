@@ -1,15 +1,61 @@
 .status {
-  position: fixed;
+  composes: viewport from "../StatusBanner.module.scss";
   z-index: 3000;
-  top: max(12px, env(safe-area-inset-top));
-  left: 50%;
-  transform: translateX(-50%);
-  width: min(680px, calc(100% - 24px));
 
   :global(.ant-alert) {
+    --status-accent: #dfea53;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
     align-items: center;
-    flex-wrap: wrap;
-    gap: 8px;
+    gap: 8px 12px;
+    padding: 10px 14px;
+    border: 1px solid #62777a;
+    border-inline-start: 4px solid var(--status-accent);
+    border-radius: 2px;
+    background: #1b2b32;
+    box-shadow: 0 4px 16px #0714164d;
+  }
+  :global(.ant-alert-warning) {
+    --status-accent: #ffc17d;
+  }
+  :global(.ant-alert-icon) {
+    margin: 0;
+    color: var(--status-accent);
+    font-size: 18px;
+  }
+  :global(.ant-alert-message) {
+    color: #f6f8f2;
+    font:
+      600 14px/1.5 system-ui,
+      sans-serif;
+    overflow-wrap: anywhere;
+  }
+  :global(.ant-alert-action) {
+    margin: 0;
+    &:not(:has(button)) {
+      display: none;
+    }
+  }
+  :global(.ant-btn) {
+    min-height: 36px;
+    height: auto;
+    white-space: normal;
+    font-weight: 650;
+    &:focus-visible {
+      outline: 2px solid #fff;
+      outline-offset: 2px;
+    }
+  }
+  @media (max-width: 520px) {
+    :global(.ant-alert) {
+      grid-template-columns: auto minmax(0, 1fr);
+    }
+    :global(.ant-alert-action) {
+      grid-column: 2;
+    }
+    :global(.ant-btn) {
+      min-height: 44px;
+    }
   }
 }
 

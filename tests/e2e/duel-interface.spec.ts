@@ -11,7 +11,7 @@ for (const viewport of [
     test.use({ viewport, isMobile: viewport.width < 500 });
     test("opens and dismisses every lobby tool and enters deck training settings", async ({
       page,
-    }) => {
+    }, info) => {
       // Return from SSO with a fixture identity, then exercise the public route and its portals.
       const identity = Buffer.from(
         "id=12345&external_id=12345&username=duel-ui-test&name=Preview",
@@ -39,6 +39,11 @@ for (const viewport of [
       await page.getByTestId("deck-start-training").click();
       const training = page.getByRole("dialog");
       await expect(training.getByTestId("training-hand-size")).toBeVisible();
+      await expect(training.getByRole("alert")).toHaveCSS(
+        "background-color",
+        "rgb(230, 237, 229)",
+      );
+      await page.screenshot({ path: info.outputPath("training.png") });
       await training.getByRole("button", { name: "Close" }).click();
       await expect(training).toBeHidden();
     });

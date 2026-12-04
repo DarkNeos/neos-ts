@@ -5,6 +5,7 @@ import type { IDeck } from "./deckStore";
 export interface DraftSource {
   id: string;
   deck: IDeck;
+  cached?: boolean;
 }
 export type OpenDraftResult = "selected" | "confirm" | "ignored";
 interface DraftDependencies<T> {
@@ -16,6 +17,7 @@ interface DraftDependencies<T> {
     edited: boolean;
   };
   current(): { accountId?: number; entry?: DraftSource; deleted: boolean };
+  upgrade(deck: IDeck): Promise<IDeck>;
   select(id: string): Promise<IDeck | undefined>;
   preview(id: string): Promise<DraftSource>;
   save(source: DraftSource, deck: IDeck): Promise<DraftSource>;
@@ -41,6 +43,7 @@ export class DeckDraft<T> {
   });
   private generation = 0;
   private suspended = false;
+  private openedFromCache = false;
 
   private dependencies: DraftDependencies<T>;
 
@@ -76,7 +79,9 @@ export class DeckDraft<T> {
       return;
     if (
       entry &&
-      (entry.id !== this.state.entryId || entry.deck !== this.state.deck)
+      (entry.id !== this.state.entryId ||
+        entry.deck !== this.state.deck ||
+        (this.openedFromCache && !entry.cached))
     )
       await this.open(entry.deck, entry.id);
   }
@@ -132,21 +137,52 @@ export class DeckDraft<T> {
     id: string,
     generation: number,
     before: string,
-  ) {
-    const prepared = await this.dependencies.editor.prepare(deck);
+  ): Promise<boolean> {
+    const entry = this.dependencies.current().entry;
+    const source = entry?.id === id ? entry : undefined;
+    // 只自动回写自己的卡组，云端的缓存必须先与服务器核对。
+    const upgraded =
+      source && !source.cached ? await this.dependencies.upgrade(deck) : deck;
+    const prepared = await this.dependencies.editor.prepare(upgraded);
     if (
       generation !== this.generation ||
       this.suspended ||
       before !== JSON.stringify(this.dependencies.editor.read())
     )
       return false;
+    if (source) {
+      const latest = this.dependencies.current().entry;
+      if (latest?.id !== id) {
+        await this.install(
+          latest?.deck ?? empty(),
+          latest?.id ?? "",
+          generation,
+          before,
+        );
+        return false;
+      }
+      // 查号期间刷新了列表或取得了详情，按新的原件重新换号。
+      if (
+        latest.deck !== source.deck ||
+        latest.cached !== source.cached ||
+        (upgraded !== deck && latest.deck !== deck)
+      )
+        return this.install(latest.deck, id, generation, before);
+    }
     this.dependencies.editor.apply(prepared);
+    this.openedFromCache = !!source?.cached;
     Object.assign(this.state, {
       deck,
       entryId: id,
       accountId: this.dependencies.current().accountId,
+      loading: false,
       error: "",
     });
+    if (upgraded !== deck) {
+      this.dependencies.editor.edited = true;
+      // 保存失败也保留可编辑的新卡号和原基准，沿用手动保存的重试入口。
+      await this.save().catch(() => undefined);
+    }
     return true;
   }
 

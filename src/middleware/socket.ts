@@ -61,7 +61,10 @@ export function initReplaySocket(replayInfo: {
   }) as unknown as WebSocketStream;
 }
 
-export function sendSocketData(conn: WebSocketStream, payload: Uint8Array) {
+export function sendSocketData(
+  conn: WebSocketStream,
+  payload: Uint8Array<ArrayBuffer>,
+) {
   if (conn.cancelled) return false;
   if (!navigator.onLine) {
     connectionStore.offline = true;

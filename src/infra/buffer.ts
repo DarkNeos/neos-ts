@@ -187,7 +187,7 @@ export class BufferWriter {
    * Converts the written data to a Uint8Array
    * @returns Uint8Array containing the written data
    */
-  toArray(): Uint8Array {
+  toArray(): Uint8Array<ArrayBuffer> {
     return new Uint8Array(this.buffer, 0, this.length);
   }
 }

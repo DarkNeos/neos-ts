@@ -1,11 +1,13 @@
 import { Alert as AntdAlert } from "antd";
-import React from "react";
+import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
 import { useSnapshot } from "valtio";
 
 import { sendSurrender } from "@/api";
 import { getUIContainer } from "@/container/compat";
 import { matStore } from "@/stores";
+
+import styles from "./Alert.module.scss";
 
 export const Alert = () => {
   const matSnap = useSnapshot(matStore);
@@ -14,25 +16,22 @@ export const Alert = () => {
 
   const navigate = useNavigate();
 
-  return (
-    <>
-      {unimplemented ? (
-        <AntdAlert
-          message={`Unimplemented message with code=${unimplemented}`}
-          description="It seems that there's something unimplemented by Neos. Sincerely apologize for that. Contact use to fix this issue: <ccc@neos.moe>"
-          showIcon
-          type="error"
-          closable
-          banner
-          afterClose={() => {
-            // 发送投降信号
-            sendSurrender(container.conn);
-            navigate("/match");
-          }}
-        />
-      ) : (
-        <></>
-      )}
-    </>
+  if (!unimplemented) return null;
+  return createPortal(
+    <aside className={styles.error}>
+      <AntdAlert
+        message={`Unimplemented message with code=${unimplemented}`}
+        description="It seems that there's something unimplemented by Neos. Sincerely apologize for that. Contact use to fix this issue: <ccc@neos.moe>"
+        showIcon
+        type="error"
+        closable
+        afterClose={() => {
+          // 发送投降信号
+          sendSurrender(container.conn);
+          navigate("/match");
+        }}
+      />
+    </aside>,
+    document.body,
   );
 };

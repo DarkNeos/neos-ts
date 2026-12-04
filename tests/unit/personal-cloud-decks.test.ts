@@ -3,9 +3,9 @@ import { test } from "node:test";
 
 import type { MdproDeck, MdproResp } from "../../src/api/mdproDeck/schema.ts";
 import {
-  PersonalCloudDecks,
   type CloudDeckRecord,
   type PersonalCloudDeckDependencies,
+  PersonalCloudDecks,
 } from "../../src/stores/personalCloudDecks.ts";
 
 const account = { id: 1, token: "test-token", username: "tester" };
@@ -93,17 +93,70 @@ test("cached content survives a refresh failure and is scoped to its account", a
     {
       ...record(),
       content: { deckName: "one", main: [100], extra: [], side: [] },
+      needsRefresh: false, // 上次登录时取得了完整内容。
     },
   ]);
   dependencies.list = async () => {
     throw new Error("offline");
   };
+  let details = 0;
+  dependencies.detail = async () => {
+    details++;
+    throw new Error("offline");
+  };
   await assert.rejects(cloud.setAccount(account), /offline/);
+  assert.equal(cloud.hasConfirmedContent(cloud.state.decks[0]), false);
   assert.equal((await cloud.resolve("one")).main[0], 100);
+  assert.equal(details, 0);
   assert.equal(cloud.state.loading, false);
   assert.equal(cloud.state.restoring, false);
   await assert.rejects(cloud.setAccount({ ...account, id: 2 }), /offline/);
   assert.equal(cloud.state.decks.length, 0);
+});
+
+test("a failed detail does not invalidate another deck or prevent confirmation on retry", async () => {
+  const { cloud, dependencies } = setup();
+  await cloud.setAccount(account);
+  dependencies.list = async () => ({
+    code: 0,
+    message: "",
+    data: [{ ...record(), deckYdk: undefined }, record("two")],
+  });
+  await cloud.refresh();
+  const [first, second] = cloud.state.decks;
+  const detail = dependencies.detail;
+  dependencies.detail = async () => {
+    throw new Error("offline");
+  };
+  await cloud.resolve("one");
+  assert.match(cloud.state.error, /offline/);
+  assert.equal(cloud.hasConfirmedContent(first), false);
+  assert.equal(cloud.hasConfirmedContent(second), true);
+  dependencies.detail = detail;
+  await cloud.resolve("one");
+  assert.equal(cloud.hasConfirmedContent(first), true);
+});
+
+test("a failed list refresh keeps earlier contents readable without confirming them for automatic writes", async () => {
+  const { cloud, dependencies } = setup();
+  await cloud.setAccount(account);
+  assert.equal(cloud.hasConfirmedContent(cloud.state.decks[0]), true);
+  const list = dependencies.list;
+  dependencies.list = async () => {
+    throw new Error("offline");
+  };
+  let details = 0;
+  dependencies.detail = async () => {
+    details++;
+    throw new Error("offline");
+  };
+  await assert.rejects(cloud.refresh(), /offline/);
+  assert.equal(cloud.hasConfirmedContent(cloud.state.decks[0]), false);
+  assert.deepEqual((await cloud.resolve("one")).main, [100]);
+  assert.equal(details, 0);
+  dependencies.list = list;
+  await cloud.refresh();
+  assert.equal(cloud.hasConfirmedContent(cloud.state.decks[0]), true);
 });
 
 test("detail loads coalesce and save preserves remote metadata and raw YDK", async () => {

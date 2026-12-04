@@ -35,7 +35,7 @@ Choose checks that exercise the changed behavior. The [GitHub Actions workflow](
 
 | Change | Verification |
 | --- | --- |
-| TypeScript or application code | `npx tsc` and `npm run lint` |
+| TypeScript or application code | `npm run typecheck` and `npm run lint` |
 | Protocol, stores, or data conversion | `npm run test:unit`, or a focused file such as `node --test tests/unit/duel-choice.test.ts` |
 | Browser UI or replay rendering | `npm run test:e2e -- tests/e2e/replay.spec.ts` (substitute the relevant spec) |
 | Interaction with a real duel server | `npm run test:e2e:live -- tests/e2e/live/select-option.spec.ts` (choose the matching scenario) |

@@ -5,7 +5,9 @@ import { ygopro } from "../protocol";
 import encodeResponse from "./ctos/ctosGameMsgResponse/mod";
 
 /** 业务对象只在此转换，网络长度、字符串和协议包体交给编码库。 */
-export function encodeCtos(command: ygopro.YgoCtosMsg): Uint8Array {
+export function encodeCtos(
+  command: ygopro.YgoCtosMsg,
+): Uint8Array<ArrayBuffer> {
   let message: wire.YGOProCtosBase;
   switch (command.msg) {
     case "ctos_create_game":
@@ -112,5 +114,5 @@ export function encodeCtos(command: ygopro.YgoCtosMsg): Uint8Array {
   }
   const frame = message.toFullPayload();
   if (frame.length - 2 > 0xffff) throw new RangeError("CTOS 消息超过最大帧长");
-  return frame;
+  return new Uint8Array(frame);
 }

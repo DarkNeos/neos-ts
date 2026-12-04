@@ -1,0 +1,10 @@
+.viewport {
+  position: fixed;
+  top: max(12px, env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(680px, calc(100% - 24px));
+  max-height: calc(100dvh - max(12px, env(safe-area-inset-top)) - 12px);
+  overflow: auto;
+  color-scheme: light;
+}

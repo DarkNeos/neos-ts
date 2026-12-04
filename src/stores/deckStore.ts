@@ -1,4 +1,4 @@
-import { clear, createStore, del, set, values } from "idb-keyval";
+import { clear, createStore, del, promisifyRequest, values } from "idb-keyval";
 import { proxy } from "valtio";
 
 import { type NeosStore } from "./shared";
@@ -15,6 +15,58 @@ export interface IDeck {
 
 export const emptyDeck: IDeck = { deckName: "", main: [], extra: [], side: [] };
 
+const deckVersion = ({ deckName, main, extra, side }: IDeck) =>
+  JSON.stringify([deckName, main, extra, side]);
+
+async function writeDeck(
+  deck: IDeck,
+  previousName?: string,
+  expected?: IDeck,
+): Promise<boolean> {
+  const name = deck.deckName;
+  const expectedVersion = expected && deckVersion(expected);
+  // 云卡组可能来自 Valtio；IndexedDB 只能保存普通数据，副本也不能共享原卡组的数组。
+  const saved = {
+    deckName: name,
+    main: [...deck.main],
+    extra: [...deck.extra],
+    side: [...deck.side],
+  };
+  try {
+    const committed = await deckIdb("readwrite", async (store) => {
+      // 比对磁盘上的原件并在同一事务写入，避免覆盖其他页面刚保存的卡组。
+      if (expectedVersion && previousName !== undefined) {
+        const current = await promisifyRequest<IDeck | undefined>(
+          store.get(previousName),
+        );
+        if (!current || deckVersion(current) !== expectedVersion)
+          throw new Error("本地卡组已在其他页面修改或删除，请刷新后再保存");
+      }
+      if (name !== previousName && deckStore.get(name)) return false;
+      const write =
+        name === previousName ? store.put(saved, name) : store.add(saved, name);
+      if (previousName !== undefined && name !== previousName)
+        store.delete(previousName);
+      await Promise.all([
+        promisifyRequest(write),
+        promisifyRequest(store.transaction),
+      ]);
+      return true;
+    });
+    if (!committed) return false;
+  } catch (error) {
+    if (error instanceof DOMException && error.name === "ConstraintError")
+      return false;
+    throw error;
+  }
+  const index = deckStore.decks.findIndex((d) => d.deckName === previousName);
+  if (index === -1) deckStore.decks.push(saved);
+  else deckStore.decks[index] = saved;
+  if (deckStore.selectedDeckName === previousName)
+    deckStore.selectedDeckName = name;
+  return true;
+}
+
 export const deckStore = proxy({
   decks: [] as IDeck[],
   selectedDeckName: "",
@@ -27,33 +79,12 @@ export const deckStore = proxy({
     return deckStore.decks.find((deck) => deck.deckName === deckName);
   },
 
-  async update(deckName: string, deck: IDeck): Promise<boolean> {
-    if (deckName !== deck.deckName && deckStore.get(deck.deckName))
-      return false;
-    const index = deckStore.decks.findIndex(
-      (deck) => deck.deckName === deckName,
-    );
-    if (index === -1) {
-      // if not existed, create one
-      await deckStore.add(deck);
-      return true;
-    } else {
-      deckStore.decks[index] = deck;
-      if (deckStore.selectedDeckName === deckName) {
-        deckStore.selectedDeckName = deck.deckName;
-      }
-      // 新的名字可能和旧的名字不一样，所以要删除旧的，再添加
-      await del(deckName, deckIdb);
-      await set(deck.deckName, deck, deckIdb);
-      return true;
-    }
+  update(deckName: string, deck: IDeck, expected?: IDeck): Promise<boolean> {
+    return writeDeck(deck, deckName, expected);
   },
 
-  async add(deck: IDeck): Promise<boolean> {
-    if (deckStore.decks.find((d) => d.deckName === deck.deckName)) return false;
-    deckStore.decks.push(deck);
-    await set(deck.deckName, deck, deckIdb);
-    return true;
+  add(deck: IDeck): Promise<boolean> {
+    return writeDeck(deck);
   },
 
   async delete(deckName: string): Promise<boolean> {

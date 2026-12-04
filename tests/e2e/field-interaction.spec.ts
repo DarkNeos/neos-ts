@@ -581,7 +581,7 @@ test("negation is displayed only on face-up field cards even when query status i
 
 test("incomplete summon hints appear only before detail text and update with query status", async ({
   page,
-}) => {
+}, info) => {
   await setup(page);
   const results = await page.evaluate(async () => {
     const { cardStore, hasIncompleteSummon } = await import(
@@ -641,7 +641,15 @@ test("incomplete summon hints appear only before detail text and update with que
   for (const result of results) expect(result.actual).toBe(result.expected);
   const list = page.getByTestId("duel-card-list-drawer");
   await expect(page.getByTestId("card-summon-incomplete")).toHaveCount(0);
-  await list.locator("img").locator("..").click();
+  const entry = list.getByTestId("duel-card-list-entry").first();
+  await page.keyboard.press("Tab");
+  await entry.focus();
+  await expect(entry).toHaveCSS("outline-color", "rgb(49, 95, 100)");
+  await expect(entry).toBeInViewport({ ratio: 1 });
+  await entry.hover(); // Wait for the drawer to settle and the card to receive pointer events.
+  await expect(entry).toBeFocused();
+  await page.screenshot({ path: info.outputPath("zone-focus.png") });
+  await entry.press("Enter");
   const detail = page.getByTestId("duel-card-detail");
   const hint = detail.getByTestId("card-summon-incomplete");
   await expect(hint).toHaveText("未正规登场");
