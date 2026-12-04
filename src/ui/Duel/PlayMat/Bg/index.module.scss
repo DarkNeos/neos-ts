@@ -52,8 +52,79 @@
     outline: 2px dashed #ebf57a;
     cursor: pointer;
     &:hover {
-      opacity: 0.5;
+      background: #e1eb5178;
     }
+  }
+}
+
+// Keep the slot's full rectangular hit area and yield to gameplay indicators.
+.row > .block:not(.highlight, .linked, .hinted) {
+  --rail: #85e3e3;
+  --edge: #62b7bf80;
+  --cut: 9px;
+  background: transparent;
+  outline: none;
+
+  &.szone {
+    --rail: #85bacb;
+    --edge: #6294aa80;
+  }
+
+  &.extra {
+    --rail: #c6b6fb;
+    --edge: #b19dd480;
+  }
+
+  &::before,
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+
+  &::before {
+    clip-path: polygon(
+      var(--cut) 0,
+      100% 0,
+      100% calc(100% - var(--cut)),
+      calc(100% - var(--cut)) 100%,
+      0 100%,
+      0 var(--cut)
+    );
+    // Two diagonal strokes close the cut corners of the inset outline.
+    background:
+      linear-gradient(
+          135deg,
+          transparent 6px,
+          var(--edge) 6px 7.5px,
+          transparent 7.5px
+        )
+        top left,
+      linear-gradient(
+          -45deg,
+          transparent 6px,
+          var(--edge) 6px 7.5px,
+          transparent 7.5px
+        )
+        bottom right,
+      linear-gradient(145deg, #6eced319, #11263140 65%, #85c7d019);
+    background-size:
+      var(--cut) var(--cut),
+      var(--cut) var(--cut),
+      100% 100%;
+    background-repeat: no-repeat;
+    box-shadow: inset 0 0 0 1px var(--edge);
+  }
+
+  &::after {
+    background:
+      linear-gradient(to left, var(--rail) 65%, transparent) top right / 22% 2px,
+      linear-gradient(var(--rail), transparent) top right / 2px 18%,
+      linear-gradient(to right, var(--rail) 65%, transparent) bottom left / 22%
+        2px,
+      linear-gradient(to top, var(--rail), transparent) bottom left / 2px 18%;
+    background-repeat: no-repeat;
   }
 }
 
