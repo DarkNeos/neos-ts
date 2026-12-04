@@ -250,7 +250,15 @@ test("initializes the app from card databases downloaded in 5 MB ranges", async 
     route.fulfill({ json: { code: 0, data: { total: 0, records: [] } } }),
   );
   await page.goto("/");
-  await expect(page.locator('img[src$="/neos-main.webp"]')).toBeVisible();
+  await expect
+    .poll(() =>
+      page.evaluate(async () => {
+        const modulePath = "/src/api/cards.ts";
+        const { fetchCard } = await import(modulePath);
+        return fetchCard(123).text.name;
+      }),
+    )
+    .toBe("分段下载测试");
   expect(
     requests
       .filter(({ file }) => file === "cards.cdb")
@@ -261,10 +269,4 @@ test("initializes the app from card databases downloaded in 5 MB ranges", async 
       .filter(({ file }) => file === "test-release.cdb")
       .map(({ range }) => range),
   ).toEqual(["bytes=0-4999999"]);
-  const name = await page.evaluate(async () => {
-    const modulePath = "/src/api/cards.ts";
-    const { fetchCard } = await import(modulePath);
-    return fetchCard(123).text.name;
-  });
-  expect(name).toBe("分段下载测试");
 });
