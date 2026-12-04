@@ -277,12 +277,14 @@ class ReplayStore implements NeosStore {
 }
 
 // 231 是文件格式中的服务器录像记录号；GAME_MSG 则保存内部消息号与后续数据。
-const ygoPacket2replayPacket = (ygoPacket: YgoProPacket) => ({
+const ygoPacket2replayPacket = (ygoPacket: YgoProPacket): ReplayPacket => ({
   func: ygoPacket.proto === STOC_REPLAY ? 231 : ygoPacket.exData[0],
-  extraData:
+  // 拷贝有效范围，兼容 Buffer 子视图，避免记录整个底层缓冲区。
+  extraData: new Uint8Array(
     ygoPacket.proto === STOC_REPLAY
-      ? ygoPacket.exData.slice()
-      : ygoPacket.exData.slice(1),
+      ? ygoPacket.exData
+      : ygoPacket.exData.subarray(1),
+  ).buffer,
 });
 
 export const replayStore = proxy(new ReplayStore());

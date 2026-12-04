@@ -33,7 +33,7 @@ ts_check_lint:
   tags:
     - linux
   script:
-    - npx tsc
+    - npm run typecheck
     - npm run lint
 
 npm_build:
