@@ -65,6 +65,8 @@ export class PersonalCloudDecks {
   private deletions = new Map<string, Promise<void>>();
   private saving = new Set<string>();
   private deleted = new Set<string>();
+  // 列表暂时漏项不代表卡组降版。只在本次登录内保留核对依据，缺席的卡组不会展示。
+  private knownDecks = new Map<string, CloudDeckRecord>();
 
   private dependencies: PersonalCloudDeckDependencies;
 
@@ -99,6 +101,7 @@ export class PersonalCloudDecks {
     this.account = next ? { ...next } : undefined;
     this.reading = undefined;
     this.details.clear();
+    this.knownDecks.clear();
     Object.assign(this.state, {
       accountId: next?.id,
       decks: [],
@@ -146,10 +149,11 @@ export class PersonalCloudDecks {
         throw new Error(
           response.message?.trim() || "刷新云卡组失败，请稍后重试",
         );
-      const previous = this.state.decks;
+      for (const deck of this.state.decks)
+        this.knownDecks.set(deck.deckId, deck);
       for (const deck of response.data) {
         if (deck.userId !== owner.id || !deck.isDelete) continue;
-        const cached = previous.find((item) => item.deckId === deck.deckId);
+        const cached = this.knownDecks.get(deck.deckId);
         const knownDate = cached?.knownUpdateDate ?? cached?.deckUpdateDate;
         if (
           deck.deckUpdateDate === undefined ||
@@ -164,7 +168,7 @@ export class PersonalCloudDecks {
             deck.userId === owner.id && !this.isDeleted(deck.deckId, owner.id),
         )
         .map((deck) => {
-          const cached = previous.find((item) => item.deckId === deck.deckId);
+          const cached = this.knownDecks.get(deck.deckId);
           const knownDate = cached?.knownUpdateDate ?? cached?.deckUpdateDate;
           // 列表和详情可能不同步。已见过新版时，旧列表即使包含完整卡组也不能授权写回。
           if (
@@ -268,6 +272,9 @@ export class PersonalCloudDecks {
         detail.deckUpdateDate < knownDate
       )
         throw new Error("卡组详情早于已知版本，请刷新后重试");
+      // 即使缺少可比较的摘要日期，已观察到的详情版本仍是后续读取的下限。
+      if (detail.deckUpdateDate !== undefined)
+        current.knownUpdateDate = detail.deckUpdateDate;
       if (detail.isDelete) {
         // 详情已确认删除，不能让随后返回的旧列表把卡组重新加入本次会话。
         this.deleted.add(`${owner.id}:${deckId}`);

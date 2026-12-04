@@ -192,6 +192,10 @@ test("a newer detail remains the version floor when the list later sends old car
   dependencies.detail = async () => ({ code: 0, message: "", data: latest });
   await cloud.setAccount(account);
   assert.equal((await cloud.resolve("one")).deckName, "new");
+  // 一次空列表不应抹去已经读到的版本，否则卡组再出现时可被旧列表覆盖。
+  dependencies.list = async () => ({ code: 0, message: "", data: [] });
+  await cloud.refresh();
+  assert.equal(cloud.state.decks.length, 0);
   dependencies.list = async () => ({ code: 0, message: "", data: [old] });
   await cloud.refresh();
   dependencies.detail = async () => ({ code: 0, message: "", data: old });
@@ -230,6 +234,29 @@ test("a name conflict needs an ordered version and details must match both ident
     assert.equal((await cloud.resolve("one")).deckName, "new");
     assert.equal(cloud.hasConfirmedContent(cloud.state.decks[0]), false);
   }
+});
+
+test("an unconfirmed rename still advances the known detail version", async () => {
+  const { cloud, dependencies } = setup();
+  const known = { ...record(), deckUpdateDate: 200 };
+  const newer = { ...record(), deckName: "remote", deckUpdateDate: 300 };
+  dependencies.list = async () => ({ code: 0, message: "", data: [known] });
+  await cloud.setAccount(account);
+  dependencies.list = async () => ({
+    code: 0,
+    message: "",
+    data: [{ ...record(), deckYdk: undefined }],
+  });
+  dependencies.detail = async () => ({ code: 0, message: "", data: newer });
+  await cloud.refresh();
+  await cloud.resolve("one");
+  assert.equal(cloud.hasConfirmedContent(cloud.state.decks[0]), false);
+  const behind = { ...known, deckUpdateDate: 250 };
+  dependencies.list = async () => ({ code: 0, message: "", data: [behind] });
+  dependencies.detail = async () => ({ code: 0, message: "", data: behind });
+  await cloud.refresh();
+  await cloud.resolve("one");
+  assert.equal(cloud.hasConfirmedContent(cloud.state.decks[0]), false);
 });
 
 test("repeated summaries retain the last confirmed full content at the same update time", async () => {
