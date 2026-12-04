@@ -350,6 +350,46 @@ test("a failed list refresh keeps earlier contents readable without confirming t
   assert.equal(cloud.hasConfirmedContent(cloud.state.decks[0]), true);
 });
 
+test("a list refresh during or after a detail read cannot authorize an automatic write", async () => {
+  const { cloud, dependencies } = setup();
+  let writes = 0;
+  dependencies.save = async () => {
+    writes++;
+    return { code: 0, message: "", data: "true" };
+  };
+  await cloud.setAccount(account);
+  const delayed = deferred<MdproResp<MdproDeck>>();
+  dependencies.detail = () => delayed.promise;
+  const pending = cloud.confirmForWrite("one");
+  await cloud.refresh();
+  delayed.resolve({
+    code: 0,
+    message: "",
+    data: { ...record(), deckName: "remote", deckUpdateDate: 300 },
+  });
+  await assert.rejects(pending, /列表已更新/);
+  dependencies.detail = async () => ({ code: 0, message: "", data: record() });
+  const checked = await cloud.confirmForWrite("one");
+  assert.ok(checked);
+  await cloud.refresh();
+  await assert.rejects(checked.saveUpgrade(checked.deck), /已变化/);
+  assert.equal(writes, 0);
+});
+
+test("an old cached group cannot supply a field omitted by both current responses", async () => {
+  const { cloud, dependencies } = setup();
+  await cloud.setAccount(account);
+  const current = { ...record(), deckUpdateDate: 200, deckType: undefined };
+  dependencies.list = async () => ({
+    code: 0,
+    message: "",
+    data: [{ ...current, deckYdk: undefined }],
+  });
+  dependencies.detail = async () => ({ code: 0, message: "", data: current });
+  await cloud.refresh();
+  await assert.rejects(cloud.confirmForWrite("one"), /无法确认/);
+});
+
 test("detail loads coalesce and save preserves remote metadata and raw YDK", async () => {
   const { cloud, dependencies } = setup();
   dependencies.list = async () => ({

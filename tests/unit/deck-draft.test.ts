@@ -35,8 +35,21 @@ function setup() {
   const dependencies = {
     current: () => current,
     upgrade: async (value: IDeck) => value,
-    confirmCloud: async (id: string): Promise<DraftSource | undefined> =>
-      current.entry.id === id ? current.entry : undefined,
+    confirmCloud: async (
+      id: string,
+    ): Promise<
+      (DraftSource & { saveUpgrade(value: IDeck): Promise<void> }) | undefined
+    > => {
+      const source = current.entry;
+      return source.id === id
+        ? {
+            ...source,
+            saveUpgrade: async (value: IDeck) => {
+              await dependencies.save(source, value);
+            },
+          }
+        : undefined;
+    },
     editor: {
       read: () => copy(editing),
       prepare: async (value: IDeck) => copy(value),

@@ -59,14 +59,19 @@ export const deckDraftStore: DeckDraft<EditingDeck> = new DeckDraft({
     try {
       await personalCloudDeckStore.refresh();
       if (deckLibraryStore.selectedEntry?.id !== id) return;
-      await deckLibraryStore.resolve(id, true);
+      const record = deckLibraryStore.cloudDecks.find(
+        (deck) => cloudDeckId(deckLibraryStore.accountId!, deck.deckId) === id,
+      );
+      if (!record) return;
+      const confirmed = await personalCloudDeckStore.confirmForWrite(
+        record.deckId,
+      );
+      if (confirmed && deckLibraryStore.selectedEntry?.id === id)
+        return { id, cached: false, ...confirmed };
     } catch {
-      // 离线时仍可查看原卡组，不能用缓存发起自动保存。
+      // 离线或读取期间状态已变时，不能用展示缓存取得自动保存权限。
       return;
     }
-    const entry = deckLibraryStore.selectedEntry;
-    if (entry?.id === id && entry.deck && !entry.cached)
-      return { id, deck: entry.deck, cached: entry.cached };
   },
   select: (id) => deckLibraryStore.select(id),
   preview: async (id) => {

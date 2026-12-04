@@ -41,6 +41,11 @@ export interface CloudDeckRecord extends MdproDeck {
   verifyAgainst?: WriteFields;
 }
 
+export interface ConfirmedCloudDeck {
+  deck: IDeck;
+  saveUpgrade(deck: IDeck): Promise<void>;
+}
+
 export interface PersonalCloudDeckDependencies {
   list(account: DeckAccount): Promise<MdproResp<MdproDeck[]>>;
   detail(account: DeckAccount, id: string): Promise<MdproResp<MdproDeck>>;
@@ -268,12 +273,29 @@ export class PersonalCloudDecks {
     return operation;
   }
 
-  resolve(deckId: string, confirmForWrite = false): Promise<IDeck> {
+  resolve(deckId: string): Promise<IDeck> {
+    return this.readDetail(deckId);
+  }
+
+  async confirmForWrite(
+    deckId: string,
+  ): Promise<ConfirmedCloudDeck | undefined> {
+    let verified: ConfirmedCloudDeck | undefined;
+    await this.readDetail(deckId, (result) => {
+      verified = result;
+    });
+    return verified;
+  }
+
+  private readDetail(
+    deckId: string,
+    confirm?: (result: ConfirmedCloudDeck) => void,
+  ): Promise<IDeck> {
     const owner = this.account;
     const record = this.state.decks.find((deck) => deck.deckId === deckId);
     if (!owner || !record)
       return Promise.reject(new Error("卡组已不可用，请刷新列表"));
-    if (confirmForWrite) {
+    if (confirm) {
       // 整副写回前再取独立详情。列表即便含有所有卡，也可能落后于改名、分组或外观修改。
       record.verifyAgainst ??= writeFields(record);
       record.needsRefresh = true;
@@ -281,7 +303,7 @@ export class PersonalCloudDecks {
     if (record.content && !record.needsRefresh)
       return Promise.resolve(record.content);
     const pending = this.details.get(deckId);
-    if (pending) return pending;
+    if (pending && !confirm) return pending;
     const session = this.session;
     const revision = this.revision;
     const operation = (async () => {
@@ -291,7 +313,7 @@ export class PersonalCloudDecks {
       const current = this.state.decks.find((deck) => deck.deckId === deckId);
       if (!current) throw new Error("卡组已不可用，请刷新列表");
       if (revision !== this.revision) {
-        if (current.content) return current.content;
+        if (!confirm && current.content) return current.content;
         throw new Error("卡组列表已更新，请重新选择");
       }
       if (response.code !== 0 || !response.data)
@@ -331,6 +353,10 @@ export class PersonalCloudDecks {
             (current.verifyAgainst &&
               differs(current.verifyAgainst, detail)))) ||
         (knownDate !== undefined && detail.deckUpdateDate === undefined) ||
+        (confirm &&
+          writeKeys.some(
+            (key) => current[key] !== undefined && detail[key] === undefined,
+          )) ||
         (current.verifyAgainst &&
           writeKeys.some(
             (key) =>
@@ -358,8 +384,27 @@ export class PersonalCloudDecks {
         verifyAgainst: undefined,
         needsRefresh: false,
       });
+      const baseline = current.content!;
+      const original = { ...detail };
+      const isCurrent = () =>
+        session === this.session &&
+        revision === this.revision &&
+        this.state.decks.find((deck) => deck.deckId === deckId) === current &&
+        current.content === baseline &&
+        this.hasConfirmedContent(current);
       await this.persist(owner.id);
-      return content;
+      if (confirm && isCurrent()) {
+        // 授权仅属于本次详情读取。真正写入时再次检查，并只使用该响应的字段，不拼接展示缓存。
+        confirm({
+          deck: baseline,
+          saveUpgrade: (updated) => {
+            if (!isCurrent())
+              return Promise.reject(new Error("卡组已变化，请刷新后重试"));
+            return this.saveRecord(deckId, updated, original);
+          },
+        });
+      }
+      return baseline;
     })()
       .catch((error) => {
         const current = this.state.decks.find((deck) => deck.deckId === deckId);
@@ -368,25 +413,30 @@ export class PersonalCloudDecks {
             error instanceof Error
               ? `更新卡组内容失败：${error.message}`
               : "更新卡组内容失败，请稍后重试";
-          return current.content;
+          if (!confirm) return current.content;
         }
         throw error;
       })
       .finally(() => {
         if (this.details.get(deckId) === operation) this.details.delete(deckId);
       });
-    this.details.set(deckId, operation);
+    if (!confirm) this.details.set(deckId, operation);
     return operation;
   }
 
-  async save(deckId: string, deck: IDeck) {
+  save(deckId: string, deck: IDeck) {
+    return this.saveRecord(deckId, deck);
+  }
+
+  private async saveRecord(deckId: string, deck: IDeck, original?: MdproDeck) {
     const owner = this.account;
     if (!owner) throw new Error("请先登录萌卡账号");
     const key = `${owner.id}:${deckId}`;
     if (this.saving.has(key)) throw new Error("请等待保存完成");
     if (this.deletions.has(key))
       throw new Error("正在删除卡组，请等待删除结果");
-    const record = this.state.decks.find((item) => item.deckId === deckId);
+    const record =
+      original ?? this.state.decks.find((item) => item.deckId === deckId);
     if (!record) throw new Error("云卡组已不可用，请刷新列表");
     if (record.deckYdk === undefined)
       throw new Error("未取得云卡组原始数据，请刷新后再保存");

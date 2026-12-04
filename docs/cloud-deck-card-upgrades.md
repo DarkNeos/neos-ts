@@ -6,6 +6,8 @@ The cloud store remembers the highest update time it has seen for each deck. A t
 
 A confirmed deletion removes the deck and prevents a lagging list from restoring it during the session. A summary with the same update time retains the last confirmed card list for comparison. A conflicting detail may be shown for inspection while automatic writes remain disabled.
 
+Only a successful independent detail read can authorize an automatic save. Its result supplies the original wire fields and is tied to the current account, deck and list revision. A concurrent refresh invalidates it, even if another complete record is now available for viewing. A cached optional field missing from both current responses cannot be silently written back.
+
 The draft checks its generation, selection and contents after asynchronous work so a late read cannot replace a different selection or an edit made during loading. The cloud API accepts a whole-deck write without an expected-version field. An edit on another device between the final remote read and the write still requires server-side conditional updates for full protection.
 
 The match and waiting-room selectors still check a possibly outdated cloud deck before handing it to the game. Local decks and manual saves keep their existing behavior.
