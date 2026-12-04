@@ -43,27 +43,19 @@ NEOS has launched its public beta! For more details, please visit the [post](htt
 ## 📦Quick Start
 See the [player guide](https://doc.neos.moe/docs/category/%E7%8E%A9%E5%AE%B6%E6%8C%87%E5%8D%97) for details.
 
-## Screenshots
+## Duel video and screenshots
 
-Choose a deck or open the deck editor in the duel lobby. The two illustrated panels start competitive and casual matchmaking.
+Watch a turn unfold as monsters enter the field and card effects form a chain.
 
-![Duel lobby with the Drytron deck selected, both matchmaking panels and the replay button](./screenshots/duel-lobby.jpg)
+https://github.com/user-attachments/assets/4b6c6036-b7ed-4155-a542-abd5c773e4e7
 
-**Chain.** Ash Blossom & Joyous Spring responds at Chain Link 2. The numbers on the field match the two entries on the right.
+**The full field.** A single card is set in the center of the opponent’s back row. Both players’ monsters, Spell & Trap Zones and Life Points are visible.
 
-![Chain Link 1 on a monster and Chain Link 2 on Ash Blossom in the Graveyard](./screenshots/duel-chain.jpg)
+![Both players’ fields with one face-down card in the center of the upper back row](./screenshots/duel-set.webp)
 
-**Set card.** The card back in the middle of the opponent’s Spell & Trap Zone marks a face-down card. The full field shows both players’ monsters and back rows.
+**Special Summon.** A turquoise ring surrounds Blue-Eyes White Dragon as it enters the field. Its card details on the left show 3000 ATK and 2500 DEF.
 
-![Both sides of the field, with one face-down card in the upper back row](./screenshots/duel-set.jpg)
-
-**Field Spell.** Mausoleum of White is face-up in the Field Zone. Its artwork covers the lower half of the field, and the open card details show its effects.
-
-![Mausoleum of White in the left Field Zone with its card details open](./screenshots/duel-field-spell.jpg)
-
-**Special Summon.** A turquoise ring surrounds Blue-Eyes White Dragon as it enters the field with 3000 ATK.
-
-![Blue-Eyes White Dragon appearing inside the summon ring, with its card details on the left](./screenshots/duel-summon.jpg)
+![Blue-Eyes White Dragon appearing inside the summon ring beside its open card details](./screenshots/duel-summon.webp)
 
 ## Document
 See the [Document for Neos](https://doc.neos.moe).
