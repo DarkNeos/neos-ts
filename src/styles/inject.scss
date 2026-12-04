@@ -56,3 +56,39 @@
   --os-handle-bg-hover: #405b54bb;
   --os-handle-bg-active: #405b54;
 }
+
+.ant-message,
+.ant-notification-topRight {
+  margin-block-start: var(--connection-notice-bottom, 0px);
+}
+
+// Transient feedback can appear over both a light workbench and the dark field.
+.ant-message .ant-message-notice-wrapper .ant-message-notice-content {
+  border-radius: 2px;
+  border-inline-start: 4px solid #dfea53;
+  background: #1b2b32;
+  color: #f6f8f2;
+  overflow-wrap: anywhere;
+
+  .ant-message-custom-content > .anticon {
+    color: #dfea53;
+  }
+  .ant-message-success > .anticon {
+    color: #a6dda9;
+  }
+  .ant-message-warning > .anticon {
+    color: #ffc17d;
+  }
+  .ant-message-error > .anticon {
+    color: #ffab99;
+  }
+}
+
+.ant-modal-body .ant-alert-info {
+  background: #e6ede5;
+  border-color: #a5b4ae;
+  border-inline-start: 4px solid #315f64;
+  .ant-alert-icon {
+    color: #315f64;
+  }
+}

@@ -569,7 +569,7 @@ test("only the server's active player counts down, including background time, an
 
 test("initialization failure is shown and retry shares one load then succeeds", async ({
   page,
-}) => {
+}, info) => {
   await resources(page);
   let attempts = 0;
   let fail = true;
@@ -582,6 +582,8 @@ test("initialization failure is shown and retry shares one load then succeeds", 
   await expect(page.getByTestId("connection-status")).toContainText(
     "资源初始化失败",
   );
+  await page.getByRole("button", { name: "重新加载资源" }).hover();
+  await page.screenshot({ path: info.outputPath("resource-retry.png") });
   expect(attempts).toBe(1);
   fail = false;
   await page.getByRole("button", { name: "重新加载资源" }).click();
@@ -595,7 +597,8 @@ test("initialization failure is shown and retry shares one load then succeeds", 
 
 test("connection timeout and retry, background return and server disconnect have explicit states", async ({
   page,
-}) => {
+  context,
+}, info) => {
   await setup(page);
   await page.clock.install();
   await page.evaluate(async () => {
@@ -636,8 +639,10 @@ test("connection timeout and retry, background return and server disconnect have
     "data-phase",
     "connecting",
   );
+  await page.screenshot({ path: info.outputPath("connecting.png") });
   await page.clock.fastForward(15_001);
   await expect(page.getByTestId("connection-status")).toContainText("连接超时");
+  await page.screenshot({ path: info.outputPath("timeout.png") });
   await page.evaluate(() => {
     void window.__connect();
   });
@@ -674,6 +679,43 @@ test("connection timeout and retry, background return and server disconnect have
   await expect(page.getByTestId("connection-status")).toContainText(
     "已返回对局",
   );
+  const status = page.getByTestId("connection-status");
+  const dismiss = status.getByRole("button", { name: "知道了" });
+  await dismiss.hover();
+  await expect(dismiss).toHaveCSS("background-color", "rgb(237, 245, 120)");
+  await expect(dismiss).toHaveCSS("color", "rgb(25, 43, 48)");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.evaluate(async () => {
+    const { chatStore } = await import("/src/stores/index.ts");
+    chatStore.sender = 8;
+    chatStore.message =
+      "发牌姬：遇到了口吐芬芳的低素质玩家？欢迎带截图来社区举报！";
+  });
+  const notification = page
+    .locator(".ant-notification-notice")
+    .filter({ hasText: "欢迎带截图来社区举报" });
+  await expect
+    .poll(async () => {
+      const banner = await status.boundingBox();
+      const notice = await notification.boundingBox();
+      return !!banner && !!notice && notice.y >= banner.y + banner.height;
+    })
+    .toBe(true);
+  await notification.hover();
+  const closeChat = notification.getByLabel("Close", { exact: true });
+  await expect(closeChat).toBeInViewport({ ratio: 1 });
+  await expect(closeChat).toHaveCSS("height", "44px");
+  await page.screenshot({ path: info.outputPath("chat-phone.png") });
+  await closeChat.click();
+  await expect(notification).toBeHidden();
+  await dismiss.click();
+  await expect(status).toBeHidden();
+  await context.setOffline(true);
+  await expect(status).toContainText("网络不可用");
+  await expect(page.getByTestId("session-unavailable")).toBeVisible();
+  await page.screenshot({ path: info.outputPath("offline.png") });
+  await context.setOffline(false);
+  await expect(status).toBeHidden();
   await page.evaluate(async () => {
     const { displayYesNoModal } = await import(
       "/src/ui/Duel/Message/YesNoModal/index.tsx"
@@ -693,6 +735,58 @@ test("connection timeout and retry, background return and server disconnect have
   await expect(
     page.getByText("断线前的选择", { exact: true }),
   ).not.toBeVisible();
+  await page.screenshot({ path: info.outputPath("disconnected.png") });
+  await page.getByRole("button", { name: "返回大厅" }).click();
+  await expect(page).toHaveURL(/\/match/);
+});
+
+test("duel feedback remains readable and closable over the board", async ({
+  page,
+}, info) => {
+  await setup(page);
+  await page.evaluate(async () => {
+    const { chatStore, matStore } = await import("/src/stores/index.ts");
+    chatStore.sender = 8;
+    chatStore.message =
+      "发牌姬：遇到了口吐芬芳的低素质玩家？欢迎带截图来社区举报！";
+    matStore.error = "请重新选择卡片";
+  });
+  const toast = page
+    .locator(".ant-message-notice-content")
+    .filter({ hasText: "请重新选择卡片" });
+  const chat = page
+    .locator(".ant-notification-notice")
+    .filter({ hasText: "欢迎带截图来社区举报" });
+  await expect(toast).toHaveCSS("background-color", "rgb(27, 43, 50)");
+  await expect(chat).toHaveCSS("background-color", "rgb(246, 248, 242)");
+  await expect(chat.getByText("System", { exact: true })).toBeVisible();
+  await expect(chat.locator(".ant-notification-notice-message")).toHaveCSS(
+    "background-color",
+    "rgb(27, 43, 50)",
+  );
+  await chat.hover();
+  await page.screenshot({
+    path: info.outputPath("duel-feedback.png"),
+    animations: "disabled",
+  });
+  await chat.screenshot({ path: info.outputPath("system-chat.png") });
+  const close = chat.getByLabel("Close", { exact: true });
+  await close.focus();
+  await close.press("Enter");
+  await expect(chat).toBeHidden();
+  await expect(toast).toBeHidden();
+  await page.evaluate(async () => {
+    const { matStore } = await import("/src/stores/index.ts");
+    matStore.unimplemented = 254;
+  });
+  const error = page
+    .getByRole("alert")
+    .filter({ hasText: "Unimplemented message" });
+  await expect(error).toHaveCSS("background-color", "rgb(250, 238, 233)");
+  await page.screenshot({ path: info.outputPath("duel-error.png") });
+  await error.getByRole("button").click();
+  await expect(page).toHaveURL(/\/match/);
+  expect(await page.evaluate(() => window.__sent)).toContainEqual([1, 0, 20]);
 });
 
 test("card images and the local card back load as WebP", async ({ page }) => {
