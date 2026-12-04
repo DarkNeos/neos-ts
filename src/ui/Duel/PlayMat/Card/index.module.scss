@@ -63,24 +63,27 @@
       }
     }
   }
-  .shadow {
-    display: none;
-    position: absolute;
-    left: 0;
-    top: 0;
-    width: 100%;
-    height: 100%;
-    background-color: transparent;
-    // filter: blur(2px);
-  }
-
-  // 卡片被选中后的流光特效
+  // 效果对象的流光只画外框，中间留空，避免遮住卡图。
   // ref: https://github.com/Mr-majifu/Animated-Profile-Card02/blob/master/style.css
   .streamer {
     position: absolute;
     inset: 0;
     background: #000;
     overflow: hidden;
+    pointer-events: none;
+    clip-path: polygon(
+      evenodd,
+      0 0,
+      100% 0,
+      100% 100%,
+      0 100%,
+      0 0,
+      3px 3px,
+      calc(100% - 3px) 3px,
+      calc(100% - 3px) calc(100% - 3px),
+      3px calc(100% - 3px),
+      3px 3px
+    );
   }
   .streamer::before {
     content: "";
@@ -97,13 +100,6 @@
       transparent
     );
     animation: stream 2s linear infinite;
-  }
-  .streamer::after {
-    content: "";
-    position: absolute;
-    /* https://developer.mozilla.org/en-US/docs/Web/CSS/inset */
-    inset: 3px;
-    background: #292929;
   }
   @keyframes stream {
     0% {
@@ -151,37 +147,41 @@
   pointer-events: none;
 }
 
-.frame {
-  display: block !important;
-  background: var(--shadow-color) !important;
-  border-radius: 5px;
-  animation: shadow-fadding 2s infinite ease-in-out;
+.mat-card.shining,
+.mat-card.glowing {
+  .img-wrap {
+    animation: card-glow 2s infinite ease-in-out;
+  }
+  .cover::after,
+  .back::after,
+  .set-preview::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+    pointer-events: none;
+    // 直接覆盖在对应卡面上，避免独立描边层经透视和缩放后被卡图遮住。
+    border: 2px solid var(--shadow-color);
+  }
 }
 
-@keyframes shadow-fadding {
-  0% {
-    box-shadow:
-      0 0 4px 0 var(--shadow-color),
-      0 0 25px 2px #0099ff87;
+@keyframes card-glow {
+  0%,
+  100% {
+    box-shadow: 0 0 6px var(--shadow-color);
   }
   50% {
-    box-shadow: none;
+    box-shadow: 0 0 2px var(--shadow-color);
   }
-  100% {
-    box-shadow:
-      0 0 4px 0 var(--shadow-color),
-      0 0 25px 2px #0099ff87;
-  }
-}
-
-.mat-card.glowing .shadow {
-  --shadow-color: #0099ff;
-  @extend .frame;
 }
 
 .mat-card.shining {
   --shadow-color: #f4ff00;
-  @extend .frame;
+}
+
+// 已选状态覆盖可选状态，只绘制一层高亮。
+.mat-card.glowing {
+  --shadow-color: #0099ff;
 }
 
 .mat-card[data-relation-active="true"] .img-wrap {

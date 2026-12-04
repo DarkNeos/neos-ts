@@ -34,7 +34,7 @@ export const focus = async ({
     return;
   const { HAND, DECK, EXTRA, GRAVE, REMOVED } = ygopro.CardZone;
   if ([HAND, DECK, EXTRA].includes(card.location.zone)) {
-    await confirm({ card, api, options });
+    await confirm({ card, api, options, forActivation: true });
     return;
   }
 

@@ -11,7 +11,7 @@ test.beforeAll(async () => {
   const SQL = await initSqlJs();
   const db = new SQL.Database();
   db.run(
-    "CREATE TABLE datas (id INTEGER, type INTEGER, alias INTEGER DEFAULT 0); CREATE TABLE texts (id INTEGER, name TEXT, desc TEXT);",
+    "CREATE TABLE datas (id INTEGER, type INTEGER, alias INTEGER DEFAULT 0, setcode INTEGER DEFAULT 0); CREATE TABLE texts (id INTEGER, name TEXT, desc TEXT);",
   );
   preReleaseDatabase = Buffer.from(db.export());
   for (const code of Array.from(
@@ -59,7 +59,7 @@ async function setup(page: Page) {
   );
   await page.route("**/*.conf", (route) =>
     route.fulfill({
-      body: "!system 212 已选择的卡\n!system 1211 确认\n!system 1295 取消\n!system 1004 墓地",
+      body: "!system 212 已选择的卡\n!system 501 请选择要丢弃的手卡\n!system 506 请选择要加入手卡的卡\n!system 1211 确认\n!system 1295 取消\n!system 1004 墓地",
     }),
   );
   await page.route(/\/test-release-v2\.json(?:\?.*)?$/, (route) =>
@@ -1434,3 +1434,87 @@ test("replacing an idle request closes a pending zone-card choice without respon
     1, 0, 1, 0,
   ]);
 });
+
+async function dispatchSelectionMessage(page: Page, payload: number[]) {
+  await page.evaluate(async (payload) => {
+    const { default: handleSocketMessage } = await import(
+      "/src/service/onSocketMessage.ts"
+    );
+    const { getUIContainer } = await import("/src/container/compat.ts");
+    const packet = new Uint8Array([0, 0, 1, ...payload]);
+    new DataView(packet.buffer).setUint16(0, payload.length + 1, true);
+    void handleSocketMessage(
+      getUIContainer(),
+      new MessageEvent("message", { data: packet.buffer }),
+    );
+  }, payload);
+}
+
+for (const mode of [
+  "single candidate",
+  "identical copies",
+  "manual choice",
+  "a new discard hint",
+] as const) {
+  test(`discard selection clears the search hint after ${mode}`, async ({
+    page,
+  }) => {
+    await setup(page);
+    const u32 = (value: number) => {
+      const bytes = new Uint8Array(4);
+      new DataView(bytes.buffer).setUint32(0, value, true);
+      return [...bytes];
+    };
+    const select = (zone: number, codes: number[]) => [
+      15,
+      0,
+      0,
+      1,
+      1,
+      codes.length,
+      ...codes.flatMap((code, sequence) => [
+        ...u32(code),
+        0,
+        zone,
+        sequence,
+        1,
+      ]),
+    ];
+    // c23856331：检索前发送 HINTMSG_ATOHAND，之后从手卡选弃牌，没有新的提示。
+    await dispatchSelectionMessage(page, [2, 3, 0, ...u32(506)]);
+    const codes =
+      mode === "single candidate"
+        ? [1000001]
+        : mode === "manual choice"
+        ? [1000001, 1000002]
+        : [1000001, 1000001];
+    await dispatchSelectionMessage(page, select(1, codes));
+    if (mode === "manual choice") {
+      await expect(
+        page.getByRole("dialog").locator(".ant-modal-title"),
+      ).toContainText("请选择要加入手卡的卡");
+      await page.getByTestId("duel-select-card-option").first().dblclick();
+    }
+    await expect.poll(() => page.evaluate(() => window.__sent.length)).toBe(1);
+    if (mode === "a new discard hint")
+      await dispatchSelectionMessage(page, [2, 3, 0, ...u32(501)]);
+    await dispatchSelectionMessage(page, select(2, [1000001, 1000002]));
+    const dialog = page
+      .getByRole("dialog")
+      .filter({ has: page.getByTestId("duel-select-cards-modal") });
+    await expect(dialog).toBeVisible();
+    await expect(dialog.locator(".ant-modal-title")).not.toContainText(
+      "加入手卡",
+      { timeout: 2000 },
+    );
+    await expect(dialog.locator(".ant-modal-title")).toContainText(
+      mode === "a new discard hint" ? "请选择要丢弃的手卡" : "请选择卡片",
+    );
+    await expect(dialog.getByTestId("duel-select-card-option")).toHaveCount(2);
+    await expect(
+      dialog.getByTestId("duel-select-card-option").first(),
+    ).toHaveAttribute("data-card-zone", "HAND");
+    await dialog.getByTestId("duel-select-card-option").last().dblclick();
+    await expect.poll(() => page.evaluate(() => window.__sent.length)).toBe(2);
+  });
+}

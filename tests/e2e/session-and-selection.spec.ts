@@ -1,5 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import initSqlJs from "sql.js";
+import { YGOProMsgStart, YGOProStocGameMsg } from "ygopro-msg-encode";
 
 import { serverReplayPayload } from "./helpers/serverReplay";
 
@@ -91,6 +92,71 @@ async function openSelection(page: Page, max = 1) {
   }, max);
 }
 
+test("keyboard selection keeps focus while inspecting cards and submits once", async ({
+  page,
+}) => {
+  await setup(page);
+  await openSelection(page);
+  const options = page.getByTestId("duel-select-card-option");
+  const progress = page.getByTestId("duel-select-card-progress");
+  await expect(progress).toHaveText("已选 0 张 · 请按要求选择卡片");
+  await options.first().click({ trial: true });
+  await options.first().focus();
+  await page.keyboard.press("Space");
+  await expect(page.getByTestId("duel-card-detail")).toBeVisible();
+  await expect(options.first()).toBeFocused();
+  await expect(options.first()).toHaveAttribute("aria-pressed", "true");
+  await expect(options.first()).toHaveAccessibleName("Card 0，候选 1");
+  await expect(progress).toHaveText("已选 1 张 · 可以确认");
+  await expect.poll(() => page.evaluate(() => window.__selected)).toBeNull();
+
+  await page.keyboard.press("Tab");
+  await expect(options.nth(1)).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(options.first()).toHaveAttribute("aria-pressed", "false");
+  await expect(options.nth(1)).toHaveAttribute("aria-pressed", "true");
+  await page.keyboard.press("Enter");
+  await expect(options.nth(1)).toHaveAttribute("aria-pressed", "false");
+  await expect(progress).toHaveText("已选 0 张 · 请按要求选择卡片");
+
+  // 跨区域时先经过可用方向键滚动的容器，再进入该区域的卡片。
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Tab");
+  await expect(options.nth(2)).toBeFocused();
+  await page.keyboard.press("Space");
+  await page.getByTestId("duel-select-card-submit").focus();
+  await page.keyboard.press("Enter");
+  await expect.poll(() => page.evaluate(() => window.__selected)).toEqual([2]);
+  await expect(page.getByTestId("duel-select-cards-modal")).toBeHidden();
+  expect(await page.evaluate(() => window.__sent)).toEqual([]);
+});
+
+test("multiple card selection exposes its count and non-color selected markers", async ({
+  page,
+}) => {
+  await setup(page);
+  await openSelection(page, 2);
+  const options = page.getByTestId("duel-select-card-option");
+  const submit = page.getByTestId("duel-select-card-submit");
+  const progress = page.getByTestId("duel-select-card-progress");
+  await options.first().click({ trial: true });
+  await options.first().focus();
+  await page.keyboard.press("Space");
+  await expect(progress).toHaveText("已选 1 张 · 请按要求选择卡片");
+  await expect(submit).toBeDisabled();
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Space");
+  await expect(progress).toHaveText("已选 2 张 · 可以确认");
+  await expect(options.filter({ hasText: "本次已选" })).toHaveCount(2);
+  await expect(submit).toBeEnabled();
+  await submit.focus();
+  await page.keyboard.press("Enter");
+  await expect.poll(() => page.evaluate(() => window.__sent.length)).toBe(1);
+  expect(await page.evaluate(() => window.__sent[0].slice(-3))).toEqual([
+    2, 0, 1,
+  ]);
+});
+
 test("single selection replaces the previous card within and across zones", async ({
   page,
 }) => {
@@ -180,7 +246,8 @@ for (const viewport of [
       expect(new Set(cardTops).size).toBe(1);
     }
 
-    await expect(groups.getByRole("button")).toHaveCount(0);
+    // 候选本身是键盘可达按钮，滚动条不额外生成翻页按钮。
+    await expect(groups.getByRole("button")).toHaveCount(27);
     const handle = groups
       .nth(0)
       .locator(".os-scrollbar-horizontal .os-scrollbar-handle");
@@ -1540,10 +1607,19 @@ test("phase banners show DP and SP in order, send no response and clear on disco
   page,
 }, info) => {
   await setup(page);
-  await page.evaluate(async () => {
+  // 截图耗时不应让测试错过短暂显示的阶段。
+  await page.clock.install({ time: new Date("2026-10-24T00:00:00Z") });
+  await page.clock.pauseAt(new Date("2026-10-24T00:00:01Z"));
+  const duration = await page.evaluate(async () => {
     const { default: handle } = await import("/src/service/duel/gameMsg.ts");
     const { getUIContainer } = await import("/src/container/compat.ts");
     const { ygopro } = await import("/src/api/index.ts");
+    const { presentationDuration } = await import(
+      "/src/infra/duelAnimation.ts"
+    );
+    const { PHASE_BANNER_DURATION } = await import(
+      "/src/ui/Duel/PlayMat/PhaseBanner/index.tsx"
+    );
     const phases = ygopro.StocGameMessage.MsgNewPhase.PhaseType;
     window.__phaseDone = false;
     window.__phases = [];
@@ -1561,13 +1637,17 @@ test("phase banners show DP and SP in order, send no response and clear on disco
       }
       window.__phaseDone = true;
     })();
+    return presentationDuration(PHASE_BANNER_DURATION);
   });
   const banner = page.getByTestId("duel-phase-banner");
   await expect(banner).toHaveAttribute("data-phase", "DP");
   await expect(banner).toHaveCSS("pointer-events", "none");
   await page.screenshot({ path: info.outputPath("draw-phase.png") });
+  await page.clock.runFor(duration);
   await expect(banner).toHaveAttribute("data-phase", "SP");
+  await page.clock.runFor(duration);
   await expect(banner).toHaveAttribute("data-phase", "M1");
+  await page.clock.runFor(duration);
   await expect.poll(() => page.evaluate(() => window.__phaseDone)).toBe(true);
   await expect(banner).not.toBeVisible();
   expect(await page.evaluate(() => window.__phases)).toEqual([
@@ -1680,6 +1760,62 @@ test("xyz material badges track attached cards, detachments and controller chang
       ygopro.CardPosition.FACEDOWN_DEFENSE;
   });
   await expect(host.getByTestId("field-card-materials")).toHaveCount(0);
+});
+
+test("spectator names stay with their decks when first turn changes seats", async ({
+  page,
+}) => {
+  const seats = [
+    { name: "Alice", deckCount: 40, extraCount: 5, life: 8000 },
+    { name: "Bob", deckCount: 55, extraCount: 15, life: 6500 },
+  ];
+  await setup(page);
+  await page.evaluate(async (seats) => {
+    const { roomStore } = await import("/src/stores/index.ts");
+    const { ygopro } = await import("/src/api/index.ts");
+    roomStore.selfType = ygopro.StocTypeChange.SelfType.OBSERVER;
+    roomStore.players = seats.map(({ name }) => ({ name, state: 0 }));
+  }, seats);
+  for (const first of [1, 0]) {
+    const msg = new YGOProMsgStart().fromPartial({
+      playerType: 0x10 | first,
+      startLp0: seats[first].life,
+      startLp1: seats[1 - first].life,
+      player0: seats[first],
+      player1: seats[1 - first],
+    });
+    const packet = new YGOProStocGameMsg().fromPartial({ msg }).toFullPayload();
+    await page.evaluate(
+      async (bytes) => {
+        const { default: receive } = await import(
+          "/src/service/onSocketMessage.ts"
+        );
+        const { getUIContainer } = await import("/src/container/compat.ts");
+        await receive(
+          getUIContainer(),
+          new MessageEvent("message", { data: Uint8Array.from(bytes).buffer }),
+        );
+      },
+      [...packet],
+    );
+
+    for (const { name, deckCount, extraCount, life } of seats) {
+      const side = await page
+        .getByTestId("duel-player-life")
+        .filter({ hasText: name })
+        .getAttribute("data-player");
+      await expect(
+        page.locator(`[data-testid="duel-player-life-value"][data-player="${side}"]`),
+      ).toHaveText(String(life));
+      const decks = page.locator(
+        `[data-player="${side}"] [data-testid="duel-zone-count"]:is([data-zone="DECK"], [data-zone="EXTRA"])`,
+      );
+      await expect(decks, name).toHaveText([
+        String(deckCount),
+        String(extraCount),
+      ]);
+    }
+  }
 });
 
 test("spectator life bars show both seats and keep player names in participant view", async ({
