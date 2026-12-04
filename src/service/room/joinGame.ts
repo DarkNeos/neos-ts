@@ -3,11 +3,11 @@ import { Container } from "@/container";
 
 export default function handleJoinGame(
   container: Container,
-  pb: ygopro.YgoStocMsg,
+  message: Extract<ygopro.YgoStocMsg, { msg: "stoc_join_game" }>,
 ) {
   const context = container.context;
   const training = context.trainingStore.session;
-  const info = pb.stoc_join_game;
+  const info = message.stoc_join_game;
   // 以服务端回包为准检查单局、跳过卡组检查、不洗牌和起手数量。
   // 失败时不标记 joined，让连接等待流程显示规则错误并关闭连接。
   if (
@@ -29,7 +29,7 @@ export default function handleJoinGame(
     context.roomStore.errorMsg = error;
     return;
   }
-  const seconds = pb.stoc_join_game.time_limit;
+  const seconds = message.stoc_join_game.time_limit;
   context.roomStore.timeLimit = seconds >= 0 ? seconds : null;
   context.roomStore.mode = info.mode;
   context.roomStore.lflist = info.lflist >>> 0;

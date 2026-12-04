@@ -2,7 +2,6 @@
  * Adapter模块的抽象层。
  *
  * */
-import { ygopro } from "../idl/ocgcore";
 
 const littleEndian: boolean = true;
 const PACKET_MIN_LEN = 3;
@@ -62,14 +61,4 @@ export class YgoProPacket {
 
     return packets;
   }
-}
-
-export interface StocAdapter {
-  upcast(): ygopro.YgoStocMsg;
-}
-
-export interface CtosAdapter {
-  readonly protobuf: ygopro.YgoCtosMsg;
-
-  downcast(): YgoProPacket;
 }

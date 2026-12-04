@@ -4,10 +4,10 @@ import { Container } from "@/container";
 
 export default function handleTypeChange(
   container: Container,
-  pb: ygopro.YgoStocMsg,
+  message: Extract<ygopro.YgoStocMsg, { msg: "stoc_type_change" }>,
 ) {
-  const selfType = pb.stoc_type_change.self_type;
-  const assertHost = pb.stoc_type_change.is_host;
+  const selfType = message.stoc_type_change.self_type;
+  const assertHost = message.stoc_type_change.is_host;
   const context = container.context;
 
   context.roomStore.isHost = assertHost;

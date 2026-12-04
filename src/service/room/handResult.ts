@@ -3,9 +3,9 @@ import { Container } from "@/container";
 
 export default function handResult(
   container: Container,
-  pb: ygopro.YgoStocMsg,
+  message: Extract<ygopro.YgoStocMsg, { msg: "stoc_hand_result" }>,
 ) {
-  const msg = pb.stoc_hand_result;
+  const msg = message.stoc_hand_result;
   const context = container.context;
   // 验证固定猜拳确实由服务器执行，否则后续无法保证玩家选择先后攻。
   if (

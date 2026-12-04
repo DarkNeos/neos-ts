@@ -6,8 +6,8 @@ import { WebSocketStream } from "@/infra";
 import { sendSocketData } from "@/middleware/socket";
 import { IDeck } from "@/stores";
 
-import { ygopro } from "./idl/ocgcore";
 import { encodeCtos } from "./ocgAdapter/encodeCtos";
+import { ygopro } from "./protocol";
 
 interface SelectPlaceResponseValue {
   controller: number;
@@ -16,13 +16,14 @@ interface SelectPlaceResponseValue {
 }
 
 export function sendUpdateDeck(conn: WebSocketStream, deck: IDeck) {
-  const updateDeck = new ygopro.YgoCtosMsg({
-    ctos_update_deck: new ygopro.CtosUpdateDeck({
+  const updateDeck: ygopro.YgoCtosMsg = {
+    msg: "ctos_update_deck",
+    ctos_update_deck: {
       main: deck.main,
       extra: deck.extra,
       side: deck.side,
-    }),
-  });
+    },
+  };
 
   const payload = encodeCtos(updateDeck);
 
@@ -30,67 +31,74 @@ export function sendUpdateDeck(conn: WebSocketStream, deck: IDeck) {
 }
 
 export function sendHsReady(conn: WebSocketStream) {
-  const hasReady = new ygopro.YgoCtosMsg({
-    ctos_hs_ready: new ygopro.CtosHsReady({}),
-  });
+  const hasReady: ygopro.YgoCtosMsg = {
+    msg: "ctos_hs_ready",
+    ctos_hs_ready: {},
+  };
   const payload = encodeCtos(hasReady);
 
   sendSocketData(conn, payload);
 }
 
 export function sendHsNotReady(conn: WebSocketStream) {
-  const hasNotReady = new ygopro.YgoCtosMsg({
-    ctos_hs_not_ready: new ygopro.CtosHsNotReady({}),
-  });
+  const hasNotReady: ygopro.YgoCtosMsg = {
+    msg: "ctos_hs_not_ready",
+    ctos_hs_not_ready: {},
+  };
   const payload = encodeCtos(hasNotReady);
 
   sendSocketData(conn, payload);
 }
 
 export function sendHsToObserver(conn: WebSocketStream) {
-  const hasToObserver = new ygopro.YgoCtosMsg({
-    ctos_hs_to_observer: new ygopro.CtosHsToObserver({}),
-  });
+  const hasToObserver: ygopro.YgoCtosMsg = {
+    msg: "ctos_hs_to_observer",
+    ctos_hs_to_observer: {},
+  };
   const payload = encodeCtos(hasToObserver);
 
   sendSocketData(conn, payload);
 }
 
 export function sendHsToDuelList(conn: WebSocketStream) {
-  const hasToDuelList = new ygopro.YgoCtosMsg({
-    ctos_hs_to_duel_list: new ygopro.CtosHsToDuelList({}),
-  });
+  const hasToDuelList: ygopro.YgoCtosMsg = {
+    msg: "ctos_hs_to_duel_list",
+    ctos_hs_to_duel_list: {},
+  };
   const payload = encodeCtos(hasToDuelList);
 
   sendSocketData(conn, payload);
 }
 
 export function sendHsStart(conn: WebSocketStream) {
-  const hasStart = new ygopro.YgoCtosMsg({
-    ctos_hs_start: new ygopro.CtosHsStart({}),
-  });
+  const hasStart: ygopro.YgoCtosMsg = {
+    msg: "ctos_hs_start",
+    ctos_hs_start: {},
+  };
   const payload = encodeCtos(hasStart);
 
   sendSocketData(conn, payload);
 }
 
 export function sendPlayerInfo(ws: WebSocket, player: string) {
-  const playerInfo = new ygopro.YgoCtosMsg({
-    ctos_player_info: new ygopro.CtosPlayerInfo({
+  const playerInfo: ygopro.YgoCtosMsg = {
+    msg: "ctos_player_info",
+    ctos_player_info: {
       name: player,
-    }),
-  });
+    },
+  };
   ws.send(encodeCtos(playerInfo));
 }
 
 export function sendJoinGame(ws: WebSocket, version: number, passWd: string) {
-  const joinGame = new ygopro.YgoCtosMsg({
-    ctos_join_game: new ygopro.CtosJoinGame({
+  const joinGame: ygopro.YgoCtosMsg = {
+    msg: "ctos_join_game",
+    ctos_join_game: {
       version, // todo: use config
       gameid: 0,
       passwd: passWd,
-    }),
-  });
+    },
+  };
   ws.send(encodeCtos(joinGame));
 }
 
@@ -104,11 +112,12 @@ export function sendHandResult(conn: WebSocketStream, result: string) {
     hand = ygopro.HandType.PAPER;
   }
 
-  const handResult = new ygopro.YgoCtosMsg({
-    ctos_hand_result: new ygopro.CtosHandResult({
+  const handResult: ygopro.YgoCtosMsg = {
+    msg: "ctos_hand_result",
+    ctos_hand_result: {
       hand,
-    }),
-  });
+    },
+  };
   const payload = encodeCtos(handResult);
 
   sendSocketData(conn, payload);
@@ -122,38 +131,39 @@ export function sendTpResult(conn: WebSocketStream, isFirst: boolean) {
     tp = ygopro.CtosTpResult.TpType.SECOND;
   }
 
-  const tpResult = new ygopro.YgoCtosMsg({
-    ctos_tp_result: new ygopro.CtosTpResult({
+  const tpResult: ygopro.YgoCtosMsg = {
+    msg: "ctos_tp_result",
+    ctos_tp_result: {
       tp,
-    }),
-  });
+    },
+  };
   const payload = encodeCtos(tpResult);
 
   sendSocketData(conn, payload);
 }
 
 export function sendTimeConfirm(conn: WebSocketStream) {
-  const timeConfirm = new ygopro.YgoCtosMsg({
-    ctos_time_confirm: new ygopro.CtosTimeConfirm({}),
-  });
+  const timeConfirm: ygopro.YgoCtosMsg = {
+    msg: "ctos_time_confirm",
+    ctos_time_confirm: {},
+  };
   const payload = encodeCtos(timeConfirm);
 
   sendSocketData(conn, payload);
 }
 
 export function sendSurrender(conn: WebSocketStream) {
-  const surrender = new ygopro.YgoCtosMsg({
-    ctos_surrender: new ygopro.CtosSurrender({}),
-  });
+  const surrender: ygopro.YgoCtosMsg = {
+    msg: "ctos_surrender",
+    ctos_surrender: {},
+  };
   const payload = encodeCtos(surrender);
 
   sendSocketData(conn, payload);
 }
 
 export function sendChat(conn: WebSocketStream, message: string) {
-  const chat = new ygopro.YgoCtosMsg({
-    ctos_chat: new ygopro.CtosChat({ message }),
-  });
+  const chat: ygopro.YgoCtosMsg = { msg: "ctos_chat", ctos_chat: { message } };
   const payload = encodeCtos(chat);
 
   sendSocketData(conn, payload);
@@ -163,13 +173,15 @@ export function sendSelectIdleCmdResponse(
   conn: WebSocketStream,
   value: number,
 ) {
-  const response = new ygopro.YgoCtosMsg({
-    ctos_response: new ygopro.CtosGameMsgResponse({
-      select_idle_cmd: new ygopro.CtosGameMsgResponse.SelectIdleCmdResponse({
+  const response: ygopro.YgoCtosMsg = {
+    msg: "ctos_response",
+    ctos_response: {
+      gameMsgResponse: "select_idle_cmd",
+      select_idle_cmd: {
         code: value,
-      }),
-    }),
-  });
+      },
+    },
+  };
   const payload = encodeCtos(response);
 
   return sendSocketData(conn, payload);
@@ -181,23 +193,22 @@ export function sendSelectPlaceResponse(
 ) {
   const values = Array.isArray(value) ? value : [value];
   const first = values[0];
-  const response = new ygopro.YgoCtosMsg({
-    ctos_response: new ygopro.CtosGameMsgResponse({
-      select_place: new ygopro.CtosGameMsgResponse.SelectPlaceResponse({
+  const response: ygopro.YgoCtosMsg = {
+    msg: "ctos_response",
+    ctos_response: {
+      gameMsgResponse: "select_place",
+      select_place: {
         player: first.controller,
         zone: first.zone,
         sequence: first.sequence,
-        places: values.map(
-          (place) =>
-            new ygopro.CtosGameMsgResponse.SelectPlaceResponse.Place({
-              player: place.controller,
-              zone: place.zone,
-              sequence: place.sequence,
-            }),
-        ),
-      }),
-    }),
-  });
+        places: values.map((place) => ({
+          player: place.controller,
+          zone: place.zone,
+          sequence: place.sequence,
+        })),
+      },
+    },
+  };
   const payload = encodeCtos(response);
 
   sendSocketData(conn, payload);
@@ -207,26 +218,30 @@ export function sendSelectMultiResponse(
   conn: WebSocketStream,
   value: number[],
 ) {
-  const response = new ygopro.YgoCtosMsg({
-    ctos_response: new ygopro.CtosGameMsgResponse({
-      select_multi: new ygopro.CtosGameMsgResponse.SelectMultiResponse({
+  const response: ygopro.YgoCtosMsg = {
+    msg: "ctos_response",
+    ctos_response: {
+      gameMsgResponse: "select_multi",
+      select_multi: {
         selected_ptrs: value,
-      }),
-    }),
-  });
+      },
+    },
+  };
   const payload = encodeCtos(response);
 
   sendSocketData(conn, payload);
 }
 
 export function sendSelectSingleResponse(conn: WebSocketStream, value: number) {
-  const response = new ygopro.YgoCtosMsg({
-    ctos_response: new ygopro.CtosGameMsgResponse({
-      select_single: new ygopro.CtosGameMsgResponse.SelectSingleResponse({
+  const response: ygopro.YgoCtosMsg = {
+    msg: "ctos_response",
+    ctos_response: {
+      gameMsgResponse: "select_single",
+      select_single: {
         selected_ptr: value,
-      }),
-    }),
-  });
+      },
+    },
+  };
   const payload = encodeCtos(response);
 
   sendSocketData(conn, payload);
@@ -236,13 +251,15 @@ export function sendSelectEffectYnResponse(
   conn: WebSocketStream,
   value: boolean,
 ) {
-  const response = new ygopro.YgoCtosMsg({
-    ctos_response: new ygopro.CtosGameMsgResponse({
-      select_effect_yn: new ygopro.CtosGameMsgResponse.SelectEffectYnResponse({
+  const response: ygopro.YgoCtosMsg = {
+    msg: "ctos_response",
+    ctos_response: {
+      gameMsgResponse: "select_effect_yn",
+      select_effect_yn: {
         selected: value,
-      }),
-    }),
-  });
+      },
+    },
+  };
   const payload = encodeCtos(response);
 
   return sendSocketData(conn, payload);
@@ -252,26 +269,30 @@ export function sendSelectPositionResponse(
   conn: WebSocketStream,
   value: ygopro.CardPosition,
 ) {
-  const response = new ygopro.YgoCtosMsg({
-    ctos_response: new ygopro.CtosGameMsgResponse({
-      select_position: new ygopro.CtosGameMsgResponse.SelectPositionResponse({
+  const response: ygopro.YgoCtosMsg = {
+    msg: "ctos_response",
+    ctos_response: {
+      gameMsgResponse: "select_position",
+      select_position: {
         position: value,
-      }),
-    }),
-  });
+      },
+    },
+  };
   const payload = encodeCtos(response);
 
   return sendSocketData(conn, payload);
 }
 
 export function sendSelectOptionResponse(conn: WebSocketStream, value: number) {
-  const response = new ygopro.YgoCtosMsg({
-    ctos_response: new ygopro.CtosGameMsgResponse({
-      select_option: new ygopro.CtosGameMsgResponse.SelectOptionResponse({
+  const response: ygopro.YgoCtosMsg = {
+    msg: "ctos_response",
+    ctos_response: {
+      gameMsgResponse: "select_option",
+      select_option: {
         code: value,
-      }),
-    }),
-  });
+      },
+    },
+  };
   const payload = encodeCtos(response);
 
   return sendSocketData(conn, payload);
@@ -281,15 +302,15 @@ export function sendSelectBattleCmdResponse(
   conn: WebSocketStream,
   value: number,
 ) {
-  const response = new ygopro.YgoCtosMsg({
-    ctos_response: new ygopro.CtosGameMsgResponse({
-      select_battle_cmd: new ygopro.CtosGameMsgResponse.SelectBattleCmdResponse(
-        {
-          selected_cmd: value,
-        },
-      ),
-    }),
-  });
+  const response: ygopro.YgoCtosMsg = {
+    msg: "ctos_response",
+    ctos_response: {
+      gameMsgResponse: "select_battle_cmd",
+      select_battle_cmd: {
+        selected_cmd: value,
+      },
+    },
+  };
   const payload = encodeCtos(response);
 
   return sendSocketData(conn, payload);
@@ -299,14 +320,15 @@ export function sendSelectCounterResponse(
   conn: WebSocketStream,
   counts: number[],
 ) {
-  const response = new ygopro.YgoCtosMsg({
-    ctos_response: new ygopro.CtosGameMsgResponse({
-      select_counter_response:
-        new ygopro.CtosGameMsgResponse.SelectCounterResponse({
-          selected_count: counts,
-        }),
-    }),
-  });
+  const response: ygopro.YgoCtosMsg = {
+    msg: "ctos_response",
+    ctos_response: {
+      gameMsgResponse: "select_counter_response",
+      select_counter_response: {
+        selected_count: counts,
+      },
+    },
+  };
   const payload = encodeCtos(response);
 
   sendSocketData(conn, payload);
@@ -316,13 +338,15 @@ export function sendSortCardResponse(
   conn: WebSocketStream,
   sortedIndexes: number[],
 ) {
-  const response = new ygopro.YgoCtosMsg({
-    ctos_response: new ygopro.CtosGameMsgResponse({
-      sort_card: new ygopro.CtosGameMsgResponse.SortCardResponse({
+  const response: ygopro.YgoCtosMsg = {
+    msg: "ctos_response",
+    ctos_response: {
+      gameMsgResponse: "sort_card",
+      sort_card: {
         sorted_index: sortedIndexes,
-      }),
-    }),
-  });
+      },
+    },
+  };
   const payload = encodeCtos(response);
 
   sendSocketData(conn, payload);

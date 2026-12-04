@@ -29,7 +29,7 @@ import { handleChangeSide } from "./side/changeSide";
 import { handleWaitingSide } from "./side/waitingSide";
 
 /*
- * 先将从长连接中读取到的二进制数据通过Adapter转成protobuf结构体，
+ * 先将从长连接中读取到的二进制数据通过适配器解码为 TypeScript 消息，
  * 然后再分发到各个处理函数中去处理。
  *
  * */
@@ -58,11 +58,11 @@ async function _handle(container: Container, e: MessageEvent) {
     if (container.conn.cancelled) return;
     // 原始录像已在接收时保存，不经过演出队列。
     if (packet.proto === STOC_REPLAY) continue;
-    const pb = adaptStoc(packet);
-    const dispatch = () => handlePacket(container, packet, pb);
-    if (replayStore.isReplay && pb.msg === "stoc_game_msg") {
+    const message = adaptStoc(packet);
+    const dispatch = () => handlePacket(container, packet, message);
+    if (replayStore.isReplay && message.msg === "stoc_game_msg") {
       const advanced = await replayPlayback.handleMessage(
-        duelMessageName(pb.stoc_game_msg),
+        duelMessageName(message.stoc_game_msg),
         dispatch,
         () => container.conn.cancelled,
       );
@@ -76,76 +76,76 @@ async function _handle(container: Container, e: MessageEvent) {
 async function handlePacket(
   container: Container,
   packet: YgoProPacket,
-  pb: ReturnType<typeof adaptStoc>,
+  message: ReturnType<typeof adaptStoc>,
 ) {
-  switch (pb.msg) {
+  switch (message.msg) {
     case "stoc_join_game": {
-      handleJoinGame(container, pb);
+      handleJoinGame(container, message);
       break;
     }
     case "stoc_chat": {
-      handleChat(container, pb);
+      handleChat(container, message);
       break;
     }
     case "stoc_hs_player_change": {
-      handleHsPlayerChange(container, pb);
+      handleHsPlayerChange(container, message);
       break;
     }
     case "stoc_hs_watch_change": {
-      handleHsWatchChange(container, pb);
+      handleHsWatchChange(container, message);
       break;
     }
     case "stoc_hs_player_enter": {
-      handleHsPlayerEnter(container, pb);
+      handleHsPlayerEnter(container, message);
       break;
     }
     case "stoc_type_change": {
-      handleTypeChange(container, pb);
+      handleTypeChange(container, message);
       break;
     }
     case "stoc_select_hand": {
-      handleSelectHand(container, pb);
+      handleSelectHand(container, message);
       break;
     }
     case "stoc_hand_result": {
-      handleHandResult(container, pb);
+      handleHandResult(container, message);
       break;
     }
     case "stoc_select_tp": {
-      handleSelectTp(container, pb);
+      handleSelectTp(container, message);
       break;
     }
     case "stoc_deck_count": {
-      handleDeckCount(container, pb);
+      handleDeckCount(container, message);
       break;
     }
     case "stoc_duel_start": {
-      handleDuelStart(container, pb);
+      handleDuelStart(container, message);
       break;
     }
     case "stoc_duel_end": {
-      handleDuelEnd(container, pb);
+      handleDuelEnd(container, message);
       break;
     }
     case "stoc_game_msg": {
-      await handleGameMsg(container, pb);
+      await handleGameMsg(container, message);
 
       break;
     }
     case "stoc_time_limit": {
-      handleTimeLimit(container, pb.stoc_time_limit);
+      handleTimeLimit(container, message.stoc_time_limit);
       break;
     }
     case "stoc_error_msg": {
-      await handleErrorMsg(container, pb.stoc_error_msg);
+      await handleErrorMsg(container, message.stoc_error_msg);
       break;
     }
     case "stoc_change_side": {
-      handleChangeSide(container, pb.stoc_change_side);
+      handleChangeSide(container, message.stoc_change_side);
       break;
     }
     case "stoc_waiting_side": {
-      handleWaitingSide(container, pb.stoc_waiting_side);
+      handleWaitingSide(container, message.stoc_waiting_side);
       break;
     }
     default: {

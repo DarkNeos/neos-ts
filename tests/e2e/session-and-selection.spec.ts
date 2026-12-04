@@ -1609,14 +1609,13 @@ test("spectator life bars show both seats and keep player names in participant v
       { name: "First seat", state: 0, isMe: true },
       { name: "Second seat", state: 0, isMe: false },
     ];
-    typeChange(
-      getUIContainer(),
-      new ygopro.YgoStocMsg({
-        stoc_type_change: new ygopro.StocTypeChange({
-          self_type: ygopro.StocTypeChange.SelfType.OBSERVER,
-        }),
-      }),
-    );
+    typeChange(getUIContainer(), {
+      msg: "stoc_type_change",
+      stoc_type_change: {
+        is_host: false,
+        self_type: ygopro.StocTypeChange.SelfType.OBSERVER,
+      },
+    });
     matStore.selfType = ygopro.StocGameMessage.MsgStart.PlayerType.Observer;
   });
   await expect(bottom.getByText("First seat", { exact: true })).toBeVisible();
@@ -1635,15 +1634,13 @@ test("spectator life bars show both seats and keep player names in participant v
     const { default: enter } = await import(
       "/src/service/room/hsPlayerEnter.ts"
     );
-    enter(
-      getUIContainer(),
-      new ygopro.YgoStocMsg({
-        stoc_hs_player_enter: new ygopro.StocHsPlayerEnter({
-          pos: 0,
-          name: "Updated first seat",
-        }),
-      }),
-    );
+    enter(getUIContainer(), {
+      msg: "stoc_hs_player_enter",
+      stoc_hs_player_enter: {
+        pos: 0,
+        name: "Updated first seat",
+      },
+    });
   });
   await expect(
     bottom.getByText("Updated first seat", { exact: true }),
@@ -1655,13 +1652,14 @@ test("spectator life bars show both seats and keep player names in participant v
     const { ygopro } = await import("/src/api/index.ts");
     const { getUIContainer } = await import("/src/container/compat.ts");
     const { default: names } = await import("/src/service/duel/sibylName.ts");
-    names(
-      getUIContainer(),
-      new ygopro.StocGameMessage.MsgSibylName({
-        name_0: "Replay first",
-        name_1: "Replay second",
-      }),
-    );
+    names(getUIContainer(), {
+      name_0_tag: "",
+      name_0_c: "",
+      name_1_tag: "",
+      name_1_c: "",
+      name_0: "Replay first",
+      name_1: "Replay second",
+    });
   });
   await expect(bottom.getByText("Replay first", { exact: true })).toBeVisible();
   await expect(top.getByText("Replay second", { exact: true })).toBeVisible();
@@ -1673,14 +1671,13 @@ test("spectator life bars show both seats and keep player names in participant v
     const { default: typeChange } = await import(
       "/src/service/room/typeChange.ts"
     );
-    typeChange(
-      getUIContainer(),
-      new ygopro.YgoStocMsg({
-        stoc_type_change: new ygopro.StocTypeChange({
-          self_type: ygopro.StocTypeChange.SelfType.PLAYER2,
-        }),
-      }),
-    );
+    typeChange(getUIContainer(), {
+      msg: "stoc_type_change",
+      stoc_type_change: {
+        is_host: false,
+        self_type: ygopro.StocTypeChange.SelfType.PLAYER2,
+      },
+    });
   });
   await expect(
     bottom.getByText("Replay second", { exact: true }),
@@ -1766,17 +1763,16 @@ test("effect confirmation is translucent and movable with quoted card names", as
       localStorage.setItem("!system_221", "是否在[%ls]发动[%ls]的效果?");
       localStorage.setItem("!system_222", "是否发动[%ls]的效果?");
       matStore.hint.esHint = "怪兽特殊召唤成功";
-      void selectEffectYn(
-        new ygopro.StocGameMessage.MsgSelectEffectYn({
-          code: 1000001,
-          effect_description: description,
-          location: new ygopro.CardLocation({
-            controller: 0,
-            zone: 4,
-            sequence: 0,
-          }),
+      void selectEffectYn({
+        player: 0,
+        code: 1000001,
+        effect_description: description,
+        location: new ygopro.CardLocation({
+          controller: 0,
+          zone: 4,
+          sequence: 0,
         }),
-      );
+      });
     }, description);
     const surface = page.locator(
       '[data-testid="duel-movable-selection"]:visible',

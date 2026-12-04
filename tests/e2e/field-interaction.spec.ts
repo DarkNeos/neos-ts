@@ -1644,7 +1644,7 @@ test("xyz materials stay attached to their own host without temporary field flig
       controller = 0,
     ) => {
       const target = cardStore.inner.find((c) => c.uuid === id);
-      const message = new ygopro.StocGameMessage.MsgMove({
+      const message = {
         code: target.code,
         from: new ygopro.CardLocation({
           zone: target.location.zone,
@@ -1663,7 +1663,7 @@ test("xyz materials stay attached to their own host without temporary field flig
           position: ygopro.CardPosition.FACEUP_ATTACK,
         }),
         reason: overlayIndex === null ? 0 : REASON_MATERIAL | 0x200000,
-      });
+      };
       await move(getUIContainer(), message);
       return {
         zone: ygopro.CardZone[message.to.zone],
@@ -1805,15 +1805,12 @@ test("overlay transfer during an xyz upgrade preserves source addresses until ea
     const b = cardStore.inner.find((c) => c.uuid === "b");
     b.location = loc(MZONE, 0, 0);
     const send = (from, to) =>
-      move(
-        getUIContainer(),
-        new ygopro.StocGameMessage.MsgMove({
-          code: a.code,
-          from,
-          to,
-          reason: REASON_MATERIAL | 0x200000,
-        }),
-      );
+      move(getUIContainer(), {
+        code: a.code,
+        from,
+        to,
+        reason: REASON_MATERIAL | 0x200000,
+      });
     await send(loc(MZONE, 0), loc(EXTRA, 8, 0));
     const oldMaterialLocation = {
       zone: b.location.zone,

@@ -1,7 +1,7 @@
 import { Attribute2StringCodeMap, Race2StringCodeMap } from "@/common";
 
 import { fetchCard } from "./cards";
-import { ygopro } from "./ocgcore/idl/ocgcore";
+import { ygopro } from "./ocgcore/protocol";
 import { fetchStrings, getStrings, Region } from "./strings";
 
 export const CARD_QUESTION = 38723936;

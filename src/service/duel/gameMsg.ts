@@ -1,5 +1,4 @@
 import { ygopro } from "@/api";
-import type { DuelGameMessage } from "@/api/ocgcore/ocgAdapter/duelEvent";
 import { Container } from "@/container";
 import { replayStore } from "@/stores";
 import { showWaiting } from "@/ui/Duel/Message";
@@ -81,9 +80,9 @@ const ActiveList = [
 
 export default async function handleGameMsg(
   container: Container,
-  pb: ygopro.YgoStocMsg,
+  message: Extract<ygopro.YgoStocMsg, { msg: "stoc_game_msg" }>,
 ): Promise<void> {
-  const msg = pb.stoc_game_msg as DuelGameMessage;
+  const msg = message.stoc_game_msg;
   const mat = container.context.matStore;
   if (
     ["start", "reload_field", "win", "attack_disable", "new_turn"].includes(

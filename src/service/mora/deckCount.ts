@@ -4,10 +4,10 @@ import { Container } from "@/container";
 // TODO: 这里设置的player可能顺序会反
 export default function handleDeckCount(
   container: Container,
-  pb: ygopro.YgoStocMsg,
+  message: Extract<ygopro.YgoStocMsg, { msg: "stoc_deck_count" }>,
 ) {
   const context = container.context;
-  const deckCount = pb.stoc_deck_count;
+  const deckCount = message.stoc_deck_count;
 
   const me = context.roomStore.getMePlayer();
   const op = context.roomStore.getOpPlayer();

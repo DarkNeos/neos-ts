@@ -176,7 +176,7 @@ u8 msg_id | bytes msg_payload
 
 ## Neos 处理路径
 
-Neos 的网络入口是 `src/service/onSocketMessage.ts`，先用 `YgoProPacket.deserialize` 按 `[u16 length][u8 proto]` 拆包，再由 `adaptStoc` 分发。`STOC_GAME_MSG` 在 `stocGameMsg/mod.ts` 读取第一个字节作为 `MSG`，剩余字节交给具体 adapter。业务层在 `src/service/duel/gameMsg.ts` 根据 protobuf oneof 更新 store、场地、动画，并在交互类 MSG 上发送 `CTOS_RESPONSE`。
+Neos 的网络入口是 `src/service/onSocketMessage.ts`，先用 `YgoProPacket.deserialize` 按 `[u16 length][u8 proto]` 拆包，再由 `adaptStoc` 分发。`STOC_GAME_MSG` 在 `decodeGame.ts` 读取第一个字节作为 `MSG`，剩余字节交给具体 adapter。业务层在 `src/service/duel/gameMsg.ts` 根据 TypeScript 消息的 gameMsg 字段 更新 store、场地、动画，并在交互类 MSG 上发送 `CTOS_RESPONSE`。
 
 当前 Neos 只显式处理一部分 MSG。未处理的会进入 `unimplemented`，业务层只记录/忽略。补齐前端时建议按上表逐项增加 adapter 和 handler。
 
@@ -186,7 +186,7 @@ Neos 的网络入口是 `src/service/onSocketMessage.ts`，先用 `YgoProPacket.
 | --- | --- | --- |
 | `ygopro-msg-encode/src/protos/msg/proto/random-selected.ts` | 当前实现把 `MSG_RANDOM_SELECTED` 的数组写成 `i32[count]`。`ygopro` C++ 和 Neos 都按 `CardLocation[count]` 读取。 | 按 `CardLocation` 修正，否则 overlay/位置高亮会错。 |
 | `ygopro-msg-encode/src/protos/msg/proto/become-target.ts` | 当前实现把 `MSG_BECOME_TARGET` 的目标写成 `i32[count]`。`ygopro` C++ 和 Neos 都按 `CardLocation[count]` 读取。 | 按 `CardLocation` 修正。 |
-| `Neos/src/api/ocgcore/ocgAdapter/stoc/stocGameMsg/penetrate.json` | `MSG_MOVE.reason` 被声明为 `uint8`，但 C++ 和 `ygopro-msg-encode` 都是 `i32`。 | 改为 4 字节整数，避免后续字段或粘包解析错位。 |
+| 旧版 `penetrate.json` | `MSG_MOVE.reason` 被声明为 `uint8`，但 C++ 和 `ygopro-msg-encode` 都是 `i32`。 | 改为 4 字节整数，避免后续字段或粘包解析错位。 |
 | `Neos/src/api/ocgcore/ocgAdapter/protoDecl.ts` | `MSG_CONFIRM_DECKTOP` 与 `MSG_CONFIRM_CARDS` 的 ID 和 ocgcore 常量相反。当前二者共用 handler，所以影响有限。 | 常量名应修正为 `30=CONFIRM_DECKTOP`, `31=CONFIRM_CARDS`。 |
 | Neos 猜拳显示 | 原版和 `ygopro-msg-encode` 使用 `1=ROCK,2=SCISSORS,3=PAPER`。 | UI 枚举应和这个映射一致，否则双方结果展示可能错位。 |
 
@@ -200,6 +200,6 @@ Neos 的网络入口是 `src/service/onSocketMessage.ts`，先用 `YgoProPacket.
 - `ygopro-msg-encode/src/protos/msg/base.ts`：内层 `MSG` 的 `msg_id + payload` 编码。
 - `ygopro-msg-encode/src/protos/msg/proto`：各 MSG 的 TypeScript 字段定义。
 - `Neos/src/api/ocgcore/ocgAdapter/packet.ts`：Neos 外层拆包/封包。
-- `Neos/src/api/ocgcore/ocgAdapter/stoc/stocGameMsg/mod.ts`：Neos 内层 MSG adapter。
+- `Neos/src/api/ocgcore/ocgAdapter/decodeGame.ts`：Neos 内层 MSG adapter。
 - `Neos/src/api/ocgcore/ocgAdapter/ctos/ctosGameMsgResponse`：Neos `CTOS_RESPONSE` 编码。
 - `Neos/src/service/duel/gameMsg.ts`：Neos 业务层处理。

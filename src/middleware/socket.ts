@@ -48,11 +48,12 @@ export function initReplaySocket(replayInfo: {
   const { data } = replayInfo;
   const messages = yrp3dToStocGameMsgBuffers(data);
   replayStore.setTimeline(
-    messages.map((buffer) =>
-      duelMessageName(
-        adaptStoc(YgoProPacket.deserialize(buffer)[0]).stoc_game_msg,
-      ),
-    ),
+    messages.map((buffer) => {
+      const message = adaptStoc(YgoProPacket.deserialize(buffer)[0]);
+      return message.msg === "stoc_game_msg"
+        ? duelMessageName(message.stoc_game_msg)
+        : undefined;
+    }),
   );
   return new LocalReplayStream(messages, () => {
     resetDuel();

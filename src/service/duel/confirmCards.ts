@@ -14,9 +14,7 @@ export default async (
 ) => {
   if (container.conn.cancelled) return;
   const context = container.context;
-  const isDeckTop = (
-    confirmCards as typeof confirmCards & { is_decktop?: boolean }
-  ).is_decktop;
+  const isDeckTop = confirmCards.is_decktop;
   // 顶部确认按牌堆最高序号起取卡，协议中的排列表示从顶端开始的顺序。
   const deck = isDeckTop
     ? context.cardStore

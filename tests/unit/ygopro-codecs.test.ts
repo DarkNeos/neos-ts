@@ -10,14 +10,14 @@ import { build } from "esbuild";
 import { readYrp3dPackets } from "ygopro-yrp3d-encode";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
-// 打包适配层，保留项目的路径别名与 protobuf 生成代码。
+// 打包适配层，保留项目的路径别名。
 const { outputFiles } = await build({
   stdin: {
     contents: `
       export { adaptStoc } from "./src/api/ocgcore/ocgAdapter/adapter";
       export { encodeCtos } from "./src/api/ocgcore/ocgAdapter/encodeCtos";
       export { YgoProPacket } from "./src/api/ocgcore/ocgAdapter/packet";
-      export { ygopro } from "./src/api/ocgcore/idl/ocgcore";
+      export { ygopro } from "./src/api/ocgcore/protocol";
       export { replayStore } from "./src/stores/replayStore";
       export { Forbidden } from "./src/api/forbiddens";
       export { banlistStore } from "./src/stores/banlistStore";
@@ -65,62 +65,19 @@ const {
   banlistStore,
 } = module.exports;
 
-function semantic(m: any) {
-  return {
-    pb: m.toObject(),
-    actions: m.has_update_data
-      ? m.update_data.actions.map((a: any) => ({
-          clear: a.clear,
-          queryFlags: a.queryFlags,
-          updatesPosition: a.updatesPosition,
-          linkMarkers: a.linkMarkers,
-          relation: a.relationUpdate && {
-            kind: a.relationUpdate.kind,
-            target: a.relationUpdate.target?.toObject(),
-          },
-        }))
-      : undefined,
-    deck: m.has_shuffle_deck ? m.shuffle_deck.deckOperation : undefined,
-    deckTop: m.has_confirm_cards ? m.confirm_cards.is_decktop : undefined,
-    forced: m.has_select_chain
-      ? m.select_chain.chains.map((c: any) => c.forced)
-      : undefined,
-    duelEvent: m.duelEvent && {
-      ...m.duelEvent,
-      location: m.duelEvent.location?.toObject(),
-    },
-  };
+// Compare all field values independently of object insertion order.
+function canonical(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(canonical);
+  if (value instanceof Map) return Object.fromEntries(value);
+  if (value && typeof value === "object") {
+    return Object.fromEntries(
+      Object.entries(value)
+        .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+        .map(([key, entry]) => [key, canonical(entry)]),
+    );
+  }
+  return value;
 }
-
-// 原摘要将这些消息记为 unimplemented；新增字段另有精确断言，其他消息仍逐条验证原摘要。
-function legacySemantic(message: any) {
-  const event = message.duelEvent;
-  if (!event) return semantic(message);
-  const command =
-    event.kind === "battle"
-      ? 111
-      : event.kind === "damage-step"
-      ? event.start
-        ? 113
-        : 114
-      : event.kind === "card-hint"
-      ? 160
-      : event.kind === "player-hint"
-      ? 165
-      : event.kind === "chain-stage"
-      ? event.stage === "built"
-        ? 71
-        : 72
-      : event.result === "activation"
-      ? 75
-      : 76;
-  return semantic(
-    new ygopro.StocGameMessage({
-      unimplemented: new ygopro.StocGameMessage.MsgUnimplemented({ command }),
-    }),
-  );
-}
-
 test("decodes final battle positions, stats, direct attacks, damage steps and LP cost source", () => {
   const i32 = (value: number) => {
     const bytes = Buffer.alloc(4);
@@ -206,35 +163,35 @@ test("decodes final battle positions, stats, direct attacks, damage steps and LP
   );
 });
 
-// 迁移前适配器生成的业务结果摘要，覆盖所有真实录像消息与扩展字段。
+// 基线 d7eb250d 逐包读取字段、枚举与消息名称后按键排序所得摘要，覆盖所有真实录像消息与扩展字段。
 const golden = {
   "1": [
     2909,
-    "039d25b42bf95d66fdac962d3bfc1f4aaaff8c99e556bff1c78e80c5dde4e151",
+    "bdbfe40ed5d7f3e250228fd37684031eb4beb0d75b20ddb490219236ba917104",
   ],
   "2": [
     2036,
-    "abd4236ba3e532855a9392759dc9330f2aadc4a328fb149e9a9db20f723be604",
+    "3a5e23c958a04024173f1f5581e6fdb99f3b9edfde426a2abc4ecc39de6df630",
   ],
   "3": [
     1357,
-    "975a3d5031c69c3f3dca7b309c75d01ace56bf673ad0cf3e4d03249a3fa31c7d",
+    "9c4966fd5789c31861694e23c5964aab532dba11a634d7b89d90d04e49ec0955",
   ],
   "4": [
     2173,
-    "25caf88496e2a0834f77ff28d217e57f9a8bca47f3e2ce9a713e03e10e2ad306",
+    "159b007dc6655772bd9bf9910a0e07aee35e5d951631067705ae5b474cbf931c",
   ],
   "5": [
     2946,
-    "f403e56cf0e93ee6d527e5b513b1c16c9d54470b9fa4db86050c0359742695cc",
+    "290516a85452062452522c97c7b3ab2b95cedf6a66f074ecc9da8e547914a184",
   ],
   "6": [
     3087,
-    "86b85a9667267f982130b397827cd39778719dbcf6ffa330caa94a0d2c48331d",
+    "93af3ad481232de282ac80ef90cf6c2d189c08883a95b5c84af9dd41fc650f23",
   ],
   "minimal-duel": [
     2,
-    "a5355ed7fbf87fb2a166d5c9f8b01660429e20b33a8ff8d0eaffc4b8cd7b1918",
+    "c467ac17d8227409e8de0cca05c63cb7e58d9f84126414f4b8a34ed9639315f6",
   ],
 };
 for (const [name, [expectedCount, expectedHash]] of Object.entries(golden)) {
@@ -252,7 +209,7 @@ for (const [name, [expectedCount, expectedHash]] of Object.entries(golden)) {
       const message = adaptStoc(
         new YgoProPacket(bytes.length + 1, 1, bytes),
       ).stoc_game_msg;
-      hash.update(JSON.stringify(legacySemantic(message)));
+      hash.update(JSON.stringify(canonical(message)));
       hash.update("\n");
       count++;
     }
@@ -271,7 +228,7 @@ test("preserves card hints, player hints and distinct chain results through the 
     adaptStoc(new YgoProPacket(bytes.length + 1, 1, Uint8Array.from(bytes)))
       .stoc_game_msg;
   const card = decode([160, 1, 0x84, 2, 3, 6, ...i32(16000016)]);
-  assert.deepEqual(semantic(card).duelEvent, {
+  assert.deepEqual(card.duelEvent, {
     kind: "card-hint",
     type: 6,
     value: 16000016,
@@ -281,7 +238,7 @@ test("preserves card hints, player hints and distinct chain results through the 
       sequence: 2,
       is_overlay: true,
       overlay_sequence: 3,
-    }).toObject(),
+    }),
   });
   for (const type of [6, 7]) {
     const player = decode([165, 1, type, ...i32(38723936)]);
@@ -331,15 +288,14 @@ test("offers Illusion in race declarations when the server allows it", () => {
 });
 
 test("encodes deck counts, duplicates and section order with an exact network length", () => {
-  const bytes = encodeCtos(
-    new ygopro.YgoCtosMsg({
-      ctos_update_deck: new ygopro.CtosUpdateDeck({
-        main: [10, 20, 10],
-        extra: [30],
-        side: [40],
-      }),
-    }),
-  );
+  const bytes = encodeCtos({
+    msg: "ctos_update_deck",
+    ctos_update_deck: {
+      main: [10, 20, 10],
+      extra: [30],
+      side: [40],
+    },
+  });
   assert.equal(
     new DataView(bytes.buffer, bytes.byteOffset).getUint16(0, true),
     bytes.length - 2,
@@ -365,13 +321,139 @@ test("preserves server hand values and unknown input", () => {
     [ygopro.HandType.PAPER, 3],
     [ygopro.HandType.UNKNOWN, 0],
   ]) {
-    const bytes = encodeCtos(
-      new ygopro.YgoCtosMsg({
-        ctos_hand_result: new ygopro.CtosHandResult({ hand }),
-      }),
-    );
+    const bytes = encodeCtos({
+      msg: "ctos_hand_result",
+      ctos_hand_result: { hand },
+    });
     assert.deepEqual([...bytes], [2, 0, 3, expected]);
   }
+});
+
+test("preserves handshake and player response frames from d7eb250d", () => {
+  const samples = [
+    [
+      { msg: "ctos_player_info", ctos_player_info: { name: "甲A" } },
+      "29001032754100000000000000000000000000000000000000000000000000000000000000000000000000",
+    ],
+    [
+      {
+        msg: "ctos_join_game",
+        ctos_join_game: { version: 0x1352, gameid: 17, passwd: "A房" },
+      },
+      "310012521300001100000041003f62000000000000000000000000000000000000000000000000000000000000000000000000",
+    ],
+    [{ msg: "ctos_hs_ready", ctos_hs_ready: {} }, "010022"],
+    [
+      {
+        msg: "ctos_response",
+        ctos_response: {
+          gameMsgResponse: "select_idle_cmd",
+          select_idle_cmd: { code: 0x20003 },
+        },
+      },
+      "05000103000200",
+    ],
+    [
+      {
+        msg: "ctos_response",
+        ctos_response: {
+          gameMsgResponse: "select_battle_cmd",
+          select_battle_cmd: { selected_cmd: 0x10001 },
+        },
+      },
+      "05000101000100",
+    ],
+    [
+      {
+        msg: "ctos_response",
+        ctos_response: {
+          gameMsgResponse: "select_place",
+          select_place: {
+            player: 0,
+            zone: 0,
+            sequence: 0,
+            places: [
+              { player: 1, zone: 2, sequence: 3 },
+              { player: 0, zone: 3, sequence: 4 },
+            ],
+          },
+        },
+      },
+      "070001010403000804",
+    ],
+    [
+      {
+        msg: "ctos_response",
+        ctos_response: {
+          gameMsgResponse: "select_multi",
+          select_multi: { selected_ptrs: [3, 0, 2] },
+        },
+      },
+      "05000103030002",
+    ],
+    [
+      {
+        msg: "ctos_response",
+        ctos_response: {
+          gameMsgResponse: "select_single",
+          select_single: { selected_ptr: -1 },
+        },
+      },
+      "050001ffffffff",
+    ],
+    [
+      {
+        msg: "ctos_response",
+        ctos_response: {
+          gameMsgResponse: "select_effect_yn",
+          select_effect_yn: { selected: true },
+        },
+      },
+      "05000101000000",
+    ],
+    [
+      {
+        msg: "ctos_response",
+        ctos_response: {
+          gameMsgResponse: "select_position",
+          select_position: { position: 3 },
+        },
+      },
+      "05000108000000",
+    ],
+    [
+      {
+        msg: "ctos_response",
+        ctos_response: {
+          gameMsgResponse: "select_option",
+          select_option: { code: 0x123 },
+        },
+      },
+      "05000123010000",
+    ],
+    [
+      {
+        msg: "ctos_response",
+        ctos_response: {
+          gameMsgResponse: "select_counter_response",
+          select_counter_response: { selected_count: [0, 257] },
+        },
+      },
+      "05000100000101",
+    ],
+    [
+      {
+        msg: "ctos_response",
+        ctos_response: {
+          gameMsgResponse: "sort_card",
+          sort_card: { sorted_index: [2, 0, 1] },
+        },
+      },
+      "040001020001",
+    ],
+  ] as const;
+  for (const [message, hex] of samples)
+    assert.equal(Buffer.from(encodeCtos(message)).toString("hex"), hex);
 });
 
 test("a saved replay contains only the written records and retains its embedded YRP", () => {
