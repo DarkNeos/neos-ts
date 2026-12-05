@@ -17,6 +17,28 @@ for (const yrp2 of [false, true])
     });
   }
 
+for (const yrp2 of [false, true]) {
+  test(`reads raw ${yrp2 ? "YRP2" : "YRP1"} with an unset body size`, () => {
+    const bytes = replayFixture({ yrp2 });
+    const header = new DataView(bytes);
+    const expected = parseYrp(bytes);
+    header.setUint32(16, 0, true);
+
+    const actual = parseYrp(bytes);
+    assert.equal(actual.header.dataSize, expected.header.dataSize);
+    assert.deepEqual(actual.responses, expected.responses);
+    assert.deepEqual(yrpDecks(parseYrp(bytes, true), 1), yrpDecks(expected, 1));
+    assert.equal(header.getUint32(16, true), 0);
+    assert.throws(() => parseYrp(bytes.slice(0, -1)), /操作记录不完整/);
+  });
+}
+
+test("rejects a compressed replay without a declared body size", () => {
+  const bytes = replayFixture({ yrp2: true, compressed: true });
+  new DataView(bytes).setUint32(16, 0, true);
+  assert.throws(() => parseYrp(bytes), /大小无效/);
+});
+
 test("keeps tag players in file order and marks unknown cards without inventing them", () => {
   const decks = yrpDecks(
     parseYrp(replayFixture({ tag: true, host: [89631139, 0] })),
