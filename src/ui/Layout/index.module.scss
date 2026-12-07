@@ -47,19 +47,38 @@
 .link {
   display: flex;
   position: relative;
+  isolation: isolate;
   align-items: center;
   height: clamp(40px, 5.7vh, 60px);
   margin-right: 8px;
   color: #666c70;
   text-decoration: none;
   overflow: hidden;
-  transition:
-    color 0.2s,
-    background-color 0.2s;
+  transition: color 0.25s ease;
+  // Hover fill sweeps in from the rail edge instead of popping on.
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: linear-gradient(90deg, transparent 72%, #d8ee4524 100%), #e9eae8;
+    transform: scaleX(0);
+    transform-origin: left;
+    transition: transform 0.38s cubic-bezier(0.16, 0.84, 0.24, 1);
+  }
   &:global(.active),
   &:not(.disabled):hover {
-    background: #e9eae8;
     color: #151719;
+    &::after {
+      transform: none;
+    }
+  }
+  &:not(.disabled):hover .routeIcon svg {
+    transform: translateX(2px) scale(1.06);
+  }
+  &:not(.disabled):active .routeIcon svg {
+    transform: scale(0.94);
+    transition-duration: 0.08s;
   }
   &:global(.active)::before {
     content: "";
@@ -67,6 +86,9 @@
     inset: 0 auto 0 0;
     width: 4px;
     background: #171a1c;
+    box-shadow: 2px 0 0 #d8ee45;
+    transform-origin: center;
+    animation: railMarker 0.46s cubic-bezier(0.16, 0.84, 0.24, 1) both;
   }
   &.disabled {
     color: #b9bdbc;
@@ -80,6 +102,12 @@
   svg {
     width: clamp(23px, 1.85vw, 32px);
     height: auto;
+    transition: transform 0.3s cubic-bezier(0.16, 0.84, 0.24, 1);
+  }
+}
+@keyframes railMarker {
+  from {
+    transform: scaleY(0);
   }
 }
 .routeName {
@@ -135,9 +163,18 @@
     color: #fff;
     font-size: 13px;
   }
+  transition:
+    background-color 0.25s ease,
+    color 0.25s ease;
+  > :first-child {
+    transition: transform 0.3s cubic-bezier(0.16, 0.84, 0.24, 1);
+  }
   &:hover {
     background: #dfe2df;
     color: #111;
+    > :first-child {
+      transform: scale(1.1);
+    }
   }
   & + &::before {
     content: "";
@@ -163,6 +200,13 @@
   color: #fff;
   cursor: pointer;
   font-size: 18px;
+  transition:
+    border-color 0.25s ease,
+    color 0.25s ease;
+  &:hover {
+    color: #d8ee45;
+    border-bottom-color: #fff;
+  }
 }
 .mobileMenu {
   display: none;
@@ -218,11 +262,18 @@
       width: 16px;
       height: 16px;
     }
+    transition:
+      background-color 0.22s ease,
+      box-shadow 0.28s cubic-bezier(0.16, 0.84, 0.24, 1),
+      padding 0.28s cubic-bezier(0.16, 0.84, 0.24, 1);
     &:hover,
     &:focus-visible,
     &:global(.ant-dropdown-menu-item-active) {
       background: #e4e9e4;
-      box-shadow: inset 3px 0 #161b1d;
+      box-shadow:
+        inset 3px 0 #161b1d,
+        inset 5px 0 #d8ee45;
+      padding-inline-start: 16px;
     }
     &:global(.ant-dropdown-menu-item-disabled) {
       color: #818785;
@@ -381,6 +432,277 @@
   }
 }
 :global(html[data-neos-animation="disabled"]) .entrance {
+  display: none;
+}
+
+// Route veil — the entrance shutter, condensed for page-to-page travel.
+// closing: halves meet over the current page while the next one loads, the
+//          trace line draws and a scan runs along it until the page is ready.
+// opening: the halves part over the new page (after --veil-delay).
+// cut:     the next page was ready at once; close and open in one motion.
+// Resting state is always open, so a veil with animations off never blocks.
+$veil-ease: cubic-bezier(0.7, 0, 0.2, 1);
+$veil-part: cubic-bezier(0.76, 0, 0.18, 1);
+.veil {
+  position: absolute;
+  inset: 0 0 0 var(--lobby-rail, 0px);
+  z-index: 7;
+  pointer-events: none;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  &::before,
+  &::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    height: 50.5%;
+    background: repeating-linear-gradient(
+        90deg,
+        transparent 0 79px,
+        #65716f16 79px 80px
+      ),
+      #f5f6f0;
+  }
+  &::before {
+    top: 0;
+    transform: translateY(-101%);
+    box-shadow: inset 0 -1px #9da6a1;
+  }
+  &::after {
+    bottom: 0;
+    transform: translateY(101%);
+    box-shadow: inset 0 1px #9da6a1;
+  }
+}
+.veilTrace {
+  position: absolute;
+  z-index: 1;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 4px;
+  margin-top: -2px;
+  overflow: hidden;
+  background: #11191e;
+  box-shadow: 0 4px 0 -1px #d8ee45;
+  transform-origin: left;
+  opacity: 0;
+}
+.veilMark {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 70px;
+  height: 84px;
+  background: #f5f6f0;
+  opacity: 0;
+  img {
+    width: 40px;
+  }
+}
+
+.veil[data-phase="cut"] {
+  &::before,
+  &::after {
+    animation: 0.86s $veil-ease backwards;
+  }
+  &::before {
+    animation-name: veilTop;
+  }
+  &::after {
+    animation-name: veilBottom;
+  }
+  .veilTrace {
+    animation: veilTrace 0.86s cubic-bezier(0.2, 0.6, 0.2, 1) backwards;
+  }
+  .veilMark {
+    animation: veilMark 0.86s $veil-ease backwards;
+  }
+}
+
+.veil[data-phase="closing"] {
+  &::before,
+  &::after {
+    animation: 0.34s cubic-bezier(0.65, 0, 0.35, 1) forwards;
+  }
+  &::before {
+    animation-name: veilShutTop;
+  }
+  &::after {
+    animation-name: veilShutBottom;
+  }
+  .veilTrace {
+    animation: veilTraceDraw 0.34s 0.1s cubic-bezier(0.2, 0.6, 0.2, 1) both;
+    // Scan that keeps running while the next page is still loading.
+    &::after {
+      content: "";
+      position: absolute;
+      inset: 0 auto 0 0;
+      width: 16%;
+      background: linear-gradient(90deg, transparent, #d8ee45, transparent);
+      transform: translateX(-100%);
+      animation: veilScan 1.15s 0.44s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+    }
+  }
+  .veilMark {
+    animation: veilMarkIn 0.32s 0.14s cubic-bezier(0.2, 0.8, 0.3, 1.2) both;
+  }
+}
+
+.veil[data-phase="opening"] {
+  &::before,
+  &::after {
+    animation: 0.56s var(--veil-delay, 0ms) $veil-part backwards;
+  }
+  &::before {
+    animation-name: veilPartTop;
+  }
+  &::after {
+    animation-name: veilPartBottom;
+  }
+  .veilTrace {
+    animation: veilTraceOut 0.34s var(--veil-delay, 0ms) ease-in backwards;
+  }
+  .veilMark {
+    animation: veilMarkOut 0.3s var(--veil-delay, 0ms) ease-in backwards;
+  }
+}
+
+@keyframes veilTop {
+  0%,
+  42% {
+    transform: none;
+  }
+  100% {
+    transform: translateY(-101%);
+  }
+}
+@keyframes veilBottom {
+  0%,
+  42% {
+    transform: none;
+  }
+  100% {
+    transform: translateY(101%);
+  }
+}
+@keyframes veilTrace {
+  0% {
+    opacity: 1;
+    transform: scaleX(0);
+  }
+  34%,
+  44% {
+    opacity: 1;
+    transform: none;
+  }
+  70%,
+  100% {
+    opacity: 0;
+    transform: scaleY(0.25);
+  }
+}
+@keyframes veilMark {
+  0% {
+    opacity: 0;
+    transform: scale(0.86);
+  }
+  22%,
+  40% {
+    opacity: 1;
+    transform: none;
+  }
+  62%,
+  100% {
+    opacity: 0;
+    transform: translateY(-14px) scale(0.96);
+  }
+}
+@keyframes veilShutTop {
+  from {
+    transform: translateY(-101%);
+  }
+  to {
+    transform: none;
+  }
+}
+@keyframes veilShutBottom {
+  from {
+    transform: translateY(101%);
+  }
+  to {
+    transform: none;
+  }
+}
+@keyframes veilPartTop {
+  from {
+    transform: none;
+  }
+}
+@keyframes veilPartBottom {
+  from {
+    transform: none;
+  }
+}
+@keyframes veilTraceDraw {
+  from {
+    opacity: 1;
+    transform: scaleX(0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes veilTraceOut {
+  from {
+    opacity: 1;
+    transform: none;
+  }
+  to {
+    opacity: 0;
+    transform: scaleY(0.25);
+  }
+}
+@keyframes veilScan {
+  to {
+    transform: translateX(625%);
+  }
+}
+@keyframes veilMarkIn {
+  from {
+    opacity: 0;
+    transform: scale(0.86);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes veilMarkOut {
+  from {
+    opacity: 1;
+    transform: none;
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-14px) scale(0.96);
+  }
+}
+@media (max-width: 767px) {
+  .lobbyNav ~ .veil {
+    top: var(--header-height);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .veil {
+    display: none;
+  }
+}
+:global(html[data-neos-animation="disabled"]) .veil {
   display: none;
 }
 

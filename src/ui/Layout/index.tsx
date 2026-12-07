@@ -41,6 +41,7 @@ import { SettingDialog } from "../Setting";
 import { ConnectionStatus } from "../Shared/ConnectionStatus";
 import styles from "./index.module.scss";
 import { RailGlyph } from "./RailGlyph";
+import { useRouteVeil } from "./routeVeil";
 import { getLoginStatus, handleSSOLogin, initializeApp } from "./utils";
 
 const NeosConfig = useConfig();
@@ -130,6 +131,9 @@ export const Component = () => {
     const timeout = window.setTimeout(() => setEntrance(false), 1300);
     return () => window.clearTimeout(timeout);
   }, [entrance]);
+  const entranceVisible = lobbyPage && entrance;
+
+  const { veil, revealBase } = useRouteVeil(pathname, entranceVisible);
   useAdaptiveViewportScale(
     /^\/duel\/?$/.test(pathname) ? DUEL_VIEWPORT_SCALE : DEFAULT_VIEWPORT_SCALE,
   );
@@ -207,7 +211,7 @@ export const Component = () => {
 
   return (
     <>
-      {lobbyPage && entrance && (
+      {entranceVisible && (
         <div
           className={styles.entrance}
           aria-hidden="true"
@@ -333,12 +337,34 @@ export const Component = () => {
           </Dropdown>
         </nav>
       )}
+      {veil && (
+        <div
+          key={veil.id}
+          className={styles.veil}
+          data-phase={veil.phase}
+          style={{ "--veil-delay": `${veil.delayMs}ms` } as React.CSSProperties}
+          aria-hidden="true"
+          data-testid="route-veil"
+        >
+          <i className={styles.veilTrace} />
+          <div className={styles.veilMark}>
+            <img src={`${NeosConfig.assetsPath}/neos-emblem.svg`} alt="" />
+          </div>
+        </div>
+      )}
       {lobbyPage && <div className={styles.lobbyBackdrop} aria-hidden="true" />}
       <SettingDialog
         open={settingsOpen}
         onClose={() => setSettingsOpen(false)}
       />
-      <main className={styles.main}>
+      <main
+        className={styles.main}
+        style={
+          {
+            "--reveal-base": `${revealBase}s`,
+          } as React.CSSProperties
+        }
+      >
         <ConnectionStatus />
         <Outlet />
       </main>

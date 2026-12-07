@@ -1,4 +1,5 @@
 @use "../../styles/lobby";
+@include lobby.reveal-keyframes;
 
 .studio {
   @include lobby.page;
@@ -23,11 +24,25 @@
   padding: 0 0 12px;
   margin-bottom: 12px;
   border-bottom: 3px solid #263235;
+  @include lobby.reveal(0);
   h1 {
     margin: 0;
     font: 850 clamp(26px, 2.9vw, 48px) / 1.1 system-ui;
     letter-spacing: -0.055em;
+    @include lobby.reveal(1, wipe, 0.74s);
   }
+}
+.draftSummary {
+  @include lobby.reveal(2);
+}
+.sider {
+  @include lobby.reveal(2);
+}
+.content > :nth-child(1) {
+  @include lobby.reveal(3);
+}
+.content > :nth-child(2) {
+  @include lobby.reveal(4);
 }
 .draftSummary {
   display: flex;
