@@ -1,4 +1,5 @@
 import { Button } from "antd";
+import type { Ref } from "react";
 import { useTranslation } from "react-i18next";
 import { useSnapshot } from "valtio";
 
@@ -13,7 +14,7 @@ import {
 
 import styles from "./index.module.scss";
 
-export const FieldSelection = () => {
+export const FieldSelection = ({ barRef }: { barRef: Ref<HTMLDivElement> }) => {
   const field = useSnapshot(fieldSelection);
   const state = useSnapshot(duelSelection.state);
   const { t: i18n } = useTranslation("Menu");
@@ -39,6 +40,7 @@ export const FieldSelection = () => {
       }`;
   return (
     <div
+      ref={barRef}
       className={styles.bar}
       data-testid="field-selection"
       role="region"

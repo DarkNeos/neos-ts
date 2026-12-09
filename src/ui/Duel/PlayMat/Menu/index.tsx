@@ -23,7 +23,7 @@ import {
   theme,
   Tooltip,
 } from "antd";
-import { cloneElement, useEffect, useRef } from "react";
+import { cloneElement, type Ref, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { useSnapshot } from "valtio";
@@ -110,36 +110,7 @@ export const FieldControls = () => {
   );
 };
 
-export const Menu = () => {
-  const toolbarRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    let frame = 0;
-    const update = () => {
-      cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(() => {
-        const top = toolbarRef.current?.getBoundingClientRect().top;
-        if (top !== undefined)
-          document.documentElement.style.setProperty(
-            "--duel-toolbar-top",
-            `${top}px`,
-          );
-      });
-    };
-    const observer = new ResizeObserver(update);
-    if (toolbarRef.current) observer.observe(toolbarRef.current);
-    const root = document.getElementById("root");
-    if (root) observer.observe(root);
-    window.addEventListener("resize", update);
-    window.visualViewport?.addEventListener("resize", update);
-    update();
-    return () => {
-      cancelAnimationFrame(frame);
-      observer.disconnect();
-      window.removeEventListener("resize", update);
-      window.visualViewport?.removeEventListener("resize", update);
-      document.documentElement.style.removeProperty("--duel-toolbar-top");
-    };
-  }, []);
+export const Menu = ({ toolbarRef }: { toolbarRef: Ref<HTMLDivElement> }) => {
   const container = getUIContainer();
   const { t: i18n } = useTranslation("Menu");
   const { t: trainingText } = useTranslation("BuildDeck");

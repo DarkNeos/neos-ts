@@ -268,6 +268,7 @@
     "Second": "Second"
   },
   "Menu": {
+    "SelectZone": "Select a zone",
     "DoYouSurrunder": "Do you surrender?",
     "History": "Operation History",
     "Cancel": "Cancel",

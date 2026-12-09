@@ -4,30 +4,29 @@ import { InteractType } from "@/stores";
 
 type MsgSelectPlace = ygopro.StocGameMessage.MsgSelectPlace;
 
-export default async (container: Container, selectPlace: MsgSelectPlace) => {
+export default (
+  container: Container,
+  selectPlace: MsgSelectPlace,
+  hint?: string,
+) => {
   const conn = container.conn;
   const context = container.context;
-  context.placeStore.clearAllInteractivity();
-  context.placeStore.startPlaceSelection(selectPlace.count);
-
-  context.placeStore.cancelPlacePlayer = selectPlace.cancelable
-    ? selectPlace.player
-    : null;
+  const { placeStore } = context;
   if (
     !selectPlace.cancelable &&
     selectPlace.count === 1 &&
     selectPlace.places.length === 1
   ) {
     const place = selectPlace.places[0];
-    sendSelectPlaceResponse(conn, {
-      controller: place.controller,
-      zone: place.zone,
-      sequence: place.sequence,
-    });
-
-    return;
+    if (sendSelectPlaceResponse(conn, place)) return;
   }
 
+  if (conn.cancelled || conn.isClosed()) return;
+  placeStore.selectionHint = hint ?? "";
+  placeStore.selectPlaceRequiredCount = Math.max(1, selectPlace.count);
+  placeStore.cancelPlacePlayer = selectPlace.cancelable
+    ? selectPlace.player
+    : null;
   for (const place of selectPlace.places) {
     switch (place.zone) {
       case ygopro.CardZone.MZONE:

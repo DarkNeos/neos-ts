@@ -81,15 +81,72 @@
   }
 }
 
+.feedback {
+  position: fixed;
+  z-index: 2010;
+  inset: calc(8px + var(--connection-notice-bottom, 0px)) 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  pointer-events: none;
+}
+
+.placeHint {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: calc(100% - 16px);
+  margin: 8px;
+  padding: 9px 12px;
+  border-inline-start: 4px solid #dfea53;
+  border-radius: 2px;
+  background: #1b2b32;
+  color: #f6f8f2;
+  font: 14px/1.5 system-ui, sans-serif;
+  overflow-wrap: anywhere;
+  :global(.anticon) { color: #dfea53; }
+}
+
+.notices {
+  width: 100%;
+  :global(.ant-notification-notice) {
+    pointer-events: auto;
+  }
+  :global(.ant-message) {
+    position: static;
+    // Ant 的行内 translateX 用于居中浮层，这里已经由父容器定位。
+    transform: none !important;
+    margin: 0;
+  }
+}
+
+:global(html[data-duel-landscape]) .feedback {
+  position: static;
+  min-height: 0;
+  max-height: 45%;
+  align-items: stretch;
+  .placeHint {
+    flex-shrink: 0;
+    margin: 0;
+    max-width: 100%;
+    padding: 4px 6px;
+    font-size: var(--duel-ui-text);
+    > span:last-child {
+      max-height: 28dvh;
+      overflow-y: auto;
+      pointer-events: auto;
+    }
+  }
+}
+
 :global(html[data-duel-landscape]) .notices {
   min-height: 0;
-  max-height: 30%;
   overflow-y: auto;
   overscroll-behavior: contain;
 
   :global(.ant-message), :global(.ant-notification) {
     position: static;
-    transform: none;
+    transform: none !important;
     width: 100%;
     margin: 0;
   }

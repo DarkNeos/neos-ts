@@ -4,6 +4,7 @@ import { proxy } from "valtio";
 import { ygopro } from "@/api";
 import { Context } from "@/container";
 
+import { registerDuelDialogReset } from "./duelDialogs";
 import type { Interactivity } from "./matStore/types";
 import { type NeosStore } from "./shared";
 
@@ -59,6 +60,8 @@ const initialState = {
 };
 
 export class PlaceStore implements NeosStore {
+  // null 表示没有选区请求；没有专用文案的请求显示通用选区说明。
+  selectionHint: string | null = null;
   cancelPlacePlayer: number | null = null;
   selectPlaceRequiredCount = 1;
   selectPlaceResponses: {
@@ -85,7 +88,11 @@ export class PlaceStore implements NeosStore {
       context.matStore.isMe(location.controller) ? "me" : "op"
     ][location.sequence];
   }
-  clearAllInteractivity() {
+  endPlaceSelection() {
+    this.selectionHint = null;
+    this.cancelPlacePlayer = null;
+    this.selectPlaceRequiredCount = 1;
+    this.selectPlaceResponses = [];
     (["me", "op"] as const).forEach((who) => {
       ([MZONE, SZONE] as const).forEach((where) => {
         this.inner[where][who].forEach(
@@ -93,11 +100,6 @@ export class PlaceStore implements NeosStore {
         );
       });
     });
-  }
-  startPlaceSelection(requiredCount: number) {
-    this.cancelPlacePlayer = null;
-    this.selectPlaceRequiredCount = Math.max(requiredCount, 1);
-    this.selectPlaceResponses = [];
   }
   pushPlaceResponse(response: {
     controller: number;
@@ -116,7 +118,10 @@ export class PlaceStore implements NeosStore {
           response.sequence >= 5 &&
           item.sequence + response.sequence === 11),
     );
-    if (!exists) {
+    if (
+      !exists &&
+      this.selectPlaceResponses.length < this.selectPlaceRequiredCount
+    ) {
       this.selectPlaceResponses.push(response);
     }
   }
@@ -126,8 +131,9 @@ export class PlaceStore implements NeosStore {
       // @ts-ignore
       this.inner[key] = resetObj[key];
     });
-    this.startPlaceSelection(1);
+    this.endPlaceSelection();
   }
 }
 
 export const placeStore = proxy(new PlaceStore());
+registerDuelDialogReset(() => placeStore.endPlaceSelection());

@@ -266,6 +266,7 @@
     "Second": "後攻"
   },
   "Menu": {
+    "SelectZone": "ゾーンを選択してください",
     "DoYouSurrunder": "降参しますか？",
     "Cancel": "キャンセル",
     "Confirm": "確認",

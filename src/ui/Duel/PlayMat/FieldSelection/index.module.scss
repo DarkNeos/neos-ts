@@ -19,6 +19,9 @@
   border-radius: 2px;
   > span:first-child {
     max-width: 45vw;
+    max-height: 24dvh;
+    overflow-y: auto;
+    overflow-wrap: anywhere;
   }
 }
 

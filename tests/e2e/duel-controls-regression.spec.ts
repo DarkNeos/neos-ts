@@ -171,7 +171,7 @@ test("rock, scissors and paper use the server's wire values and display each pla
   }
 });
 
-test("field controls follow the EX zone and own deck across viewport sizes and remain operable", async ({
+test("field controls follow the EX zones or deck and remain operable with and without the right rail", async ({
   page,
 }, testInfo) => {
   await setup(page);
@@ -236,6 +236,11 @@ test("field controls follow the EX zone and own deck across viewport sizes and r
     const deck = page.locator(
       '[data-testid="duel-zone"][data-zone="DECK"][data-controller="0"]',
     );
+    const leftEx = page.locator(
+      '[data-testid="duel-zone"][data-zone="MZONE"][data-sequence="5"]',
+    );
+    if (size.height === 390)
+      await expect(page.locator("html")).toHaveAttribute("data-duel-landscape", "");
     await expect
       .poll(async () => {
         const a = (await phase.boundingBox())!;
@@ -244,12 +249,16 @@ test("field controls follow the EX zone and own deck across viewport sizes and r
         const d = (await deck.boundingBox())!;
         const outside = (await page.locator('[data-testid="duel-zone"][data-zone="REMOVED"][data-controller="0"]').boundingBox())!;
         const scale = b.width / 120;
+        const compact = await page.locator("html").evaluate((el) => el.hasAttribute("data-duel-landscape"));
+        const chainFits = compact
+          ? c.x + c.width <= (await leftEx.boundingBox())!.x &&
+            Math.abs(c.y + c.height / 2 - b.y - b.height / 2) < 1
+          : c.x + c.width / 2 > d.x + d.width / 2 && c.y + c.height / 2 < d.y;
         return (
           a.x > b.x + b.width &&
           Math.abs(a.y + a.height / 2 + 3.5 * scale - b.y - b.height / 2) < 1 &&
           Math.abs(a.x + a.width / 2 - (b.x + b.width + outside.x) / 2) < 1 &&
-          c.x + c.width / 2 > d.x + d.width / 2 &&
-          c.y + c.height / 2 < d.y &&
+          chainFits &&
           c.x + c.width <= size.width &&
           c.y >= 0 &&
           Math.abs(c.width - c.height) < 1
