@@ -121,6 +121,7 @@ export interface HintState {
   msg?: string;
   esHint?: string;
   esSelectHint?: string;
+  nextPlaceHint?: string;
   zones?: { controller: number; zone: ygopro.CardZone; sequence: number }[];
   zoneHintAt?: number;
 }

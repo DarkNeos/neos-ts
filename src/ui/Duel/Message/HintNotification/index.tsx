@@ -1,11 +1,12 @@
-import { MessageOutlined } from "@ant-design/icons";
+import { InfoCircleFilled, MessageOutlined } from "@ant-design/icons";
 import { message, notification } from "antd";
 import React, { useEffect, useRef } from "react";
+import { useTranslation } from "react-i18next";
 import { useSnapshot } from "valtio";
 
 import { fetchStrings, Region } from "@/api";
 import { useConfig } from "@/config";
-import { HandResult, matStore } from "@/stores";
+import { HandResult, matStore, placeStore } from "@/stores";
 import { registerDuelDialogReset } from "@/stores/duelDialogs";
 import { useChat } from "@/ui/Shared";
 
@@ -15,6 +16,8 @@ const NeosConfig = useConfig();
 
 let globalMsgApi: ReturnType<typeof message.useMessage>[0] | undefined;
 export const HintNotification = () => {
+  const { selectionHint } = useSnapshot(placeStore);
+  const { t } = useTranslation("Menu");
   const matSnap = useSnapshot(matStore);
   const hintState = matSnap.hint;
   const toss = matSnap.tossResult;
@@ -95,7 +98,23 @@ export const HintNotification = () => {
 
   return (
     <>
-      <div className={styles.notices} ref={host} />
+      <div className={styles.feedback}>
+        {selectionHint !== null && (
+          <div
+            className={styles.placeHint}
+            role="status"
+            data-testid="duel-place-hint"
+          >
+            <InfoCircleFilled aria-hidden />
+            <span>
+              {selectionHint && selectionHint !== "?"
+                ? selectionHint
+                : t("SelectZone")}
+            </span>
+          </div>
+        )}
+        <div className={styles.notices} ref={host} />
+      </div>
       {msgContextHolder}
       {notiContextHolder}
     </>

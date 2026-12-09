@@ -1578,7 +1578,7 @@ test.describe("landscape touch chain typography", () => {
     for (const [width, height] of [
       [568, 240],
       [844, 330],
-      [1080, 810],
+      [1080, 480],
     ]) {
       await page.setViewportSize({ width, height });
       await expect(page.locator("html")).toHaveAttribute(

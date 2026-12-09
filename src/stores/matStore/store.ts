@@ -209,6 +209,7 @@ registerDuelDialogReset(() => {
   matStore.chainCards = [];
   matStore.playerHints = {};
   matStore.hint.zones = [];
+  matStore.hint.nextPlaceHint = undefined;
 });
 
 // @ts-ignore 挂到全局，便于调试

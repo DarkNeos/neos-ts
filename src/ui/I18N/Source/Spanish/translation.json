@@ -265,6 +265,7 @@
     "Second": "Segundo"
   },
   "Menu": {
+    "SelectZone": "Selecciona una zona",
     "DoYouSurrunder": "¿Te rindes?",
     "Cancel": "Cancelar",
     "Confirm": "Confirmar",

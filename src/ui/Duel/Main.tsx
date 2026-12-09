@@ -1,10 +1,11 @@
-import React, { useEffect } from "react";
+import React, { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { LoaderFunction, useNavigate, useSearchParams } from "react-router-dom";
 import { useSnapshot } from "valtio";
 
 import { ygopro } from "@/api";
-import { useEnv } from "@/hook";
+import { useAdaptiveViewportScale, useEnv } from "@/hook";
+import { DUEL_DESIGN_HEIGHT } from "@/hook/viewportScale";
 import { AudioActionType, changeScene } from "@/infra/audio";
 import {
   matStore,
@@ -45,6 +46,14 @@ export const loader: LoaderFunction = async () => {
 };
 
 export const Component: React.FC = () => {
+  const [toolbar, setToolbar] = useState<HTMLDivElement | null>(null);
+  const [selectionBar, setSelectionBar] = useState<HTMLDivElement | null>(null);
+  useAdaptiveViewportScale({
+    duel: true,
+    designHeight: DUEL_DESIGN_HEIGHT,
+    toolbar,
+    selectionBar,
+  });
   const { stage } = useSnapshot(sideStore);
   const { duelEnd } = useSnapshot(matStore);
   const { savingReplay } = useSnapshot(trainingStore);
@@ -95,10 +104,10 @@ export const Component: React.FC = () => {
       <Alert />
       {createPortal(
         <div className="duel-right-rail">
-          <FieldSelection />
+          <FieldSelection barRef={setSelectionBar} />
           <HintNotification />
           <ChainCards />
-          <Menu />
+          <Menu toolbarRef={setToolbar} />
         </div>,
         document.body,
       )}

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { fitViewport } from "../../src/hook/viewportScale.ts";
+import { fitViewport, needsDuelRail } from "../../src/hook/viewportScale.ts";
 
 test("short touch duels fit the visible height even below the usual scale floor", () => {
   assert.deepEqual(fitViewport(790, 240, 1000, 920, 0.3, true), {
@@ -10,11 +10,19 @@ test("short touch duels fit the visible height even below the usual scale floor"
   });
 });
 
-test("a tablet reserves two side panels before fitting the board", () => {
+test("side panels only use space outside the fitted board", () => {
   assert.deepEqual(fitViewport(1000, 720, 1000, 920, 0.3, true), {
-    rail: 200,
-    scale: 0.6,
+    rail: 125,
+    scale: 0.75,
   });
+});
+
+test("the rail requires both a crowded footer and enough room beside the board", () => {
+  assert.equal(needsDuelRail(1440, 900, 752, 1000), false);
+  assert.equal(needsDuelRail(844, 330, 194, 1000), true);
+  assert.equal(needsDuelRail(500, 240, 105, 1000), true);
+  assert.equal(needsDuelRail(500, 400, 265, 1000), false);
+  assert.equal(needsDuelRail(390, 844, 400, 1000), false);
 });
 
 test("the lobby and desktop keep their original scale limits", () => {

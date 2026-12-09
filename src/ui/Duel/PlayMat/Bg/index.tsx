@@ -245,13 +245,15 @@ export const Bg: React.FC = () => {
               type="button"
               style={{ position: "absolute", zIndex: 5 }}
               onClick={() => {
-                sendSelectPlaceResponse(getUIContainer().conn, {
-                  controller: cancelPlacePlayer,
-                  zone: ygopro.CardZone.EMPTY,
-                  sequence: 0,
-                });
-                placeStore.clearAllInteractivity();
-                placeStore.startPlaceSelection(1);
+                if (
+                  placeStore.cancelPlacePlayer !== null &&
+                  sendSelectPlaceResponse(getUIContainer().conn, {
+                    controller: placeStore.cancelPlacePlayer,
+                    zone: ygopro.CardZone.EMPTY,
+                    sequence: 0,
+                  })
+                )
+                  placeStore.endPlaceSelection();
               }}
             >
               取消选区
@@ -277,16 +279,24 @@ const onBlockClick = (
   container: Container,
   placeInteractivity: PlaceInteractivity,
 ) => {
-  if (placeInteractivity) {
+  if (placeInteractivity && placeStore.selectionHint !== null) {
     placeStore.pushPlaceResponse(placeInteractivity.response);
     if (
       placeStore.selectPlaceResponses.length >=
       placeStore.selectPlaceRequiredCount
     ) {
-      sendSelectPlaceResponse(container.conn, placeStore.selectPlaceResponses);
+      if (
+        !sendSelectPlaceResponse(
+          container.conn,
+          placeStore.selectPlaceResponses,
+        )
+      ) {
+        // 离线时可以重选最后一个区域；断线重置可能已经清空整次请求。
+        placeStore.selectPlaceResponses.pop();
+        return;
+      }
       cardStore.inner.forEach((card) => (card.idleInteractivities = []));
-      placeStore.clearAllInteractivity();
-      placeStore.startPlaceSelection(1);
+      placeStore.endPlaceSelection();
     }
   }
 };

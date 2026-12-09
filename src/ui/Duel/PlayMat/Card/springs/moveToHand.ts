@@ -37,10 +37,8 @@ export const moveToHand: MoveFunc = async (props) => {
     0.9;
   // 接下来计算每一张手卡
   const hands_length = cardStore.at(HAND, controller).length;
-  // Keep a large touch hand inside the central board when side controls are open.
-  const spacing = window.matchMedia("(any-pointer: coarse)").matches
-    ? THETA * Math.min(1, 9 / Math.max(1, hands_length - 1))
-    : THETA;
+  // 窗口变矮时鼠标用户也可能出现侧栏。限制大手牌的扇宽，旋转时不用重新发牌。
+  const spacing = THETA * Math.min(1, 9 / Math.max(1, hands_length - 1));
   const angle = (sequence - (hands_length - 1) / 2) * spacing;
   const r = HAND_CIRCLE_CENTER_OFFSET_Y + HAND_CARD_HEIGHT / 2;
   const negativeX = Math.sin(angle) * r;

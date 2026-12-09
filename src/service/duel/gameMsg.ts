@@ -81,7 +81,10 @@ const ActiveList = [
 
 const previousPrompt = new WeakMap<
   Container["conn"],
-  Extract<ygopro.YgoStocMsg, { msg: "stoc_game_msg" }>
+  {
+    message: Extract<ygopro.YgoStocMsg, { msg: "stoc_game_msg" }>;
+    placeHint?: string;
+  }
 >();
 
 const matchKill = new WeakMap<Container["conn"], number>();
@@ -91,16 +94,29 @@ export default async function handleGameMsg(
   message: Extract<ygopro.YgoStocMsg, { msg: "stoc_game_msg" }>,
 ): Promise<void> {
   const msg = message.stoc_game_msg;
+  const { matStore: mat, placeStore } = container.context;
   if (msg.gameMsg === "retry") {
     const prompt = previousPrompt.get(container.conn);
-    if (prompt && !container.conn.cancelled && !replayStore.isReplay)
-      await handleGameMsg(container, prompt);
+    if (prompt && !container.conn.cancelled && !replayStore.isReplay) {
+      if (prompt.message.stoc_game_msg.gameMsg === "select_place")
+        mat.hint.nextPlaceHint = prompt.placeHint;
+      await handleGameMsg(container, prompt.message);
+    }
     return;
   }
-  if (ActiveList.includes(msg.gameMsg))
-    previousPrompt.set(container.conn, message);
-  else previousPrompt.delete(container.conn);
-  const mat = container.context.matStore;
+  const active = ActiveList.includes(msg.gameMsg);
+  const resetsField = ["start", "reload_field", "win"].includes(msg.gameMsg);
+  const placeHint =
+    msg.gameMsg === "select_place"
+      ? mat.hint.nextPlaceHint ?? mat.hint.esSelectHint ?? ""
+      : undefined;
+  if (active) {
+    previousPrompt.set(container.conn, { message, placeHint });
+    mat.hint.nextPlaceHint = undefined;
+    if (msg.gameMsg === "select_place") mat.hint.esSelectHint = undefined;
+  } else if (placeStore.selectionHint === null || resetsField)
+    previousPrompt.delete(container.conn);
+  if (resetsField) mat.hint.nextPlaceHint = undefined;
   if (
     ["start", "reload_field", "win", "attack_disable", "new_turn"].includes(
       msg.gameMsg,
@@ -124,7 +140,7 @@ export default async function handleGameMsg(
     return;
   }
   if (
-    ActiveList.includes(msg.gameMsg) ||
+    active ||
     [
       "start",
       "new_turn",
@@ -136,15 +152,14 @@ export default async function handleGameMsg(
       "reload_field",
     ].includes(msg.gameMsg)
   )
-    container.context.matStore.clearPhaseCommands();
-  if (
-    !ActiveList.includes(msg.gameMsg) &&
-    !["hint", "retry", "waiting"].includes(msg.gameMsg)
-  ) {
+    mat.clearPhaseCommands();
+  if (placeStore.selectionHint !== null && (active || resetsField))
+    placeStore.endPlaceSelection();
+  if (!active && !["hint", "retry", "waiting"].includes(msg.gameMsg)) {
     container.context.matStore.stopClock();
   }
 
-  if (ActiveList.includes(msg.gameMsg)) {
+  if (active) {
     showWaiting(false);
 
     if (replayStore.isReplay || container.conn.isClosed()) return;
@@ -217,7 +232,7 @@ export default async function handleGameMsg(
       break;
     }
     case "select_place": {
-      onMsgSelectPlace(container, msg.select_place);
+      onMsgSelectPlace(container, msg.select_place, placeHint);
 
       break;
     }

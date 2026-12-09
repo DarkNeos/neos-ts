@@ -2211,7 +2211,7 @@ test("card-name formatting covers effect descriptions and hints without nesting 
       effect: getCardStr(meta, 0),
       alreadyQuoted: getCardStr(meta, 1),
       preHint,
-      placeHint: matStore.hint.msg,
+      placeHint: matStore.hint.nextPlaceHint,
       existing: formatCardName(`「${name}」与『${name}』`, name),
       literal: formatCardName("A+B$&的效果", "A+B$&"),
       generic: formatCardName("抽一张卡", name),

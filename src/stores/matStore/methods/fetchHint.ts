@@ -17,26 +17,19 @@ export const fetchSelectHintMeta = ({
   selectHintData: number;
   esHint?: string;
 }) => {
-  let selectHintMeta = "";
+  const hint = matStore.hint;
+  hint.code = selectHintData;
+  // 选择说明由下一次请求显示，不能放进有超时和条数限制的消息队列。
   if (selectHintData > DESCRIPTION_LIMIT) {
-    // 针对`MSG_SELECT_PLACE`的特化逻辑
-    const cardMeta = fetchCard(selectHintData);
-    selectHintMeta = formatCardName(
+    hint.nextPlaceHint = formatCardName(
       fetchStrings(Region.System, 569),
-      cardMeta.text.name || "?",
+      fetchCard(selectHintData).text.name || "?",
       "[%ls]",
     );
+    hint.esSelectHint = undefined;
   } else {
-    selectHintMeta = getStrings(selectHintData);
+    hint.nextPlaceHint = undefined;
+    hint.esSelectHint = getStrings(selectHintData);
   }
-
-  matStore.hint.code = selectHintData;
-  if (matStore.hint.code > DESCRIPTION_LIMIT) {
-    // 针对`MSG_SELECT_PLACE`的特化逻辑
-    matStore.hint.msg = selectHintMeta;
-  } else {
-    matStore.hint.esSelectHint = selectHintMeta;
-    // 连锁询问保留服务器给出的当前时点；明确传入空字符串时才清除。
-    if (esHint !== undefined) matStore.hint.esHint = esHint;
-  }
+  if (esHint !== undefined) hint.esHint = esHint;
 };

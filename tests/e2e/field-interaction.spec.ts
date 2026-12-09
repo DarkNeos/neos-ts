@@ -1967,11 +1967,202 @@ test("generic FACEUP equipment and continuous targets stay visible across wire q
   await expect(page.getByTestId("field-relation")).toHaveCount(0);
 });
 
+for (const hasTouch of [false, true]) {
+  test.describe(hasTouch ? "touchscreen desktop" : "mouse desktop", () => {
+    test.use({ hasTouch });
+
+    test("field prompt fits around the hand and keeps the selection across resizes", async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await setup(page);
+      await page.evaluate(async () => {
+        const { cardStore, matStore } = await import("/src/stores/index.ts");
+        const { ygopro } = await import("/src/api/index.ts");
+        for (let i = 0; i < 14; i++)
+          cardStore.inner.push(
+            window.__make("layout-hand" + i, i, 0, ygopro.CardZone.HAND),
+          );
+        matStore.hint.esSelectHint = "请选择要返回手卡的卡";
+        await window.__choose("card", {
+          ids: ["a", "e", "op"],
+          min: 2,
+          max: 2,
+        });
+      });
+      const bar = page.getByTestId("field-selection");
+      await expect(bar).toContainText("请选择要返回手卡的卡");
+      await card(page, "a").click();
+      for (const [width, height, compact] of [
+        [1440, 900, false],
+        [844, 330, true],
+        [500, 240, true],
+        [500, 400, false],
+        [1024, 680, false],
+      ] as const) {
+        await page.setViewportSize({ width, height });
+        await expect
+          .poll(() =>
+            bar.evaluate((node) => {
+              const bar = node.getBoundingClientRect();
+              const toolbar = document
+                .querySelector('[data-testid="duel-toolbar"]')
+                .getBoundingClientRect();
+              const hands = [
+                ...document.querySelectorAll(
+                  '[data-card-zone="HAND"][data-testid="duel-card"]',
+                ),
+              ];
+              return {
+                centered: Math.abs(bar.x + bar.width / 2 - innerWidth / 2) < 1,
+                right: bar.left > innerWidth / 2 && bar.top < innerHeight / 4,
+                aboveToolbar: bar.bottom <= toolbar.top,
+                clearOfHand:
+                  hands.length === 14 &&
+                  hands.every((el) => {
+                    const r = el.getBoundingClientRect();
+                    return (
+                      r.height > 0 &&
+                      (Math.abs(bar.x + bar.width / 2 - innerWidth / 2) < 1
+                        ? r.bottom <= bar.top
+                        : r.right <= bar.left)
+                    );
+                  }),
+              };
+            }),
+          )
+          .toEqual({
+            centered: !compact,
+            right: compact,
+            aboveToolbar: true,
+            clearOfHand: true,
+          });
+        await expect(bar.getByTestId("field-selection-progress")).toHaveText(
+          "1 / 2",
+        );
+        expect(await sent(page)).toHaveLength(0);
+      }
+      await card(page, "e").click();
+      await bar.getByTestId("field-selection-submit").click();
+      await expect(bar).toHaveCount(0);
+      expect((await sent(page)).map((packet) => packet.slice(2))).toEqual([
+        [1, 2, 0, 1],
+      ]);
+    });
+  });
+}
+
+test.describe("touchscreen zone choice", () => {
+  test.use({ hasTouch: true });
+  test("place prompt follows the zone request through resize, partial selection, retry and cancellation", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await setup(page);
+    const wire = (bytes: number[]) =>
+      page.evaluate((packet) => window.__wire(packet), bytes);
+    const prompt = page.getByTestId("duel-place-hint");
+    const zone = (index: number) =>
+      page.locator(
+        `[data-testid="duel-zone"][data-controller="0"][data-zone="SZONE"][data-sequence="${index}"]`,
+      );
+    const namedHint = [2, 3, 0, 0x41, 0x42, 0x0f, 0]; // 1000001
+    const selectZones = (count: number, mask = 0xfc) => [
+      18,
+      0,
+      count,
+      0xff,
+      mask,
+      0xff,
+      0xff,
+    ];
+    await page.evaluate(() => {
+      localStorage.setItem("!system_569", "请选择[%ls]的位置");
+      localStorage.setItem("!system_100", "普通消息");
+    });
+    await wire(namedHint);
+    await expect(prompt).toHaveCount(0);
+    await wire(selectZones(2));
+    const title = "请选择『原卡名』的位置";
+    await expect(prompt).toHaveText(title);
+    await expect
+      .poll(() =>
+        prompt.evaluate((el) => {
+          const r = el.getBoundingClientRect();
+          return (
+            Math.abs(r.left + r.width / 2 - innerWidth / 2) < 1 && r.top < 40
+          );
+        }),
+      )
+      .toBe(true);
+    await zone(0).click();
+    expect(await sent(page)).toHaveLength(0);
+    await wire([2, 2, 0, 100, 0, 0, 0]);
+    const temporary = page
+      .locator(".ant-message-info")
+      .filter({ hasText: "普通消息" });
+    await expect(temporary).toBeVisible();
+    await expect(temporary).toHaveCount(0);
+    await expect(prompt).toHaveText(title);
+    await page.setViewportSize({ width: 844, height: 330 });
+    await expect
+      .poll(() =>
+        prompt.evaluate((el) => {
+          const r = el.getBoundingClientRect();
+          return r.left > innerWidth / 2 && r.top < 40 && r.right <= innerWidth;
+        }),
+      )
+      .toBe(true);
+    await zone(1).click();
+    await expect(prompt).toHaveCount(0);
+    expect((await sent(page))[0].slice(2)).toEqual([1, 0, 8, 0, 0, 8, 1]);
+
+    await wire(namedHint);
+    await wire(selectZones(0)); // 可取消的选区
+    await page.getByRole("button", { name: "取消选区" }).click();
+    await expect(prompt).toHaveCount(0);
+    await wire([1]); // 服务器拒绝响应，恢复同一条指令
+    await expect(prompt).toHaveText(title);
+    await page.evaluate(() =>
+      Object.defineProperty(navigator, "onLine", {
+        configurable: true,
+        value: false,
+      }),
+    );
+    await zone(0).click();
+    await expect(prompt).toHaveText(title);
+    expect(await sent(page)).toHaveLength(2);
+    await page.evaluate(() => {
+      Reflect.deleteProperty(navigator, "onLine");
+      window.dispatchEvent(new Event("online"));
+    });
+    await zone(1).click();
+    await expect(prompt).toHaveCount(0);
+    expect((await sent(page))[2].slice(2)).toEqual([1, 0, 8, 1]);
+    await wire(selectZones(0));
+    await expect(prompt).not.toHaveText(title);
+    await expect(prompt).toBeVisible();
+    await wire(selectZones(1, 0xfe)); // 唯一合法区域自动提交，不留下旧提示
+    await expect(prompt).toHaveCount(0);
+    await expect(zone(1)).toHaveAttribute("data-place-selectable", "false");
+    await wire(namedHint);
+    await wire(selectZones(2));
+    await zone(0).click();
+    await page.evaluate(async () => {
+      const { resetDuelDialogs } = await import("/src/stores/duelDialogs.ts");
+      resetDuelDialogs(true);
+    });
+    await expect(prompt).toHaveCount(0);
+    await expect(zone(0)).toHaveAttribute("data-place-selectable", "false");
+    expect(await sent(page)).toHaveLength(4);
+  });
+});
+
 test.describe("landscape touch board", () => {
   test.use({ hasTouch: true, isMobile: true });
   for (const [width, height, rotate] of [
     [844, 330, false],
-    [1024, 680, true],
+    [1024, 480, true],
     [932, 385, true],
   ] as const) {
     test(`taps hand, field targets and phase at ${width}×${height}`, async ({
