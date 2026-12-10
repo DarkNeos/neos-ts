@@ -1,6 +1,8 @@
 import i18next from "i18next";
 import { subscribe } from "valtio";
 
+import { yrp3dHasPossibleReleasedCard } from "@/api/ocgcore/replayReleasedCards";
+import { loadReleasedCardCodes } from "@/api/releasedCardCode";
 import { getUIContainer, initUIContainer } from "@/container/compat";
 import { WebSocketStream } from "@/infra";
 import { initReplaySocket, initSocket } from "@/middleware/socket";
@@ -138,6 +140,14 @@ export const connectSrvpro = async (params: {
   try {
     await initializeApp();
     if (token !== attempt) return false;
+    if (
+      params.replay &&
+      params.replayData &&
+      yrp3dHasPossibleReleasedCard(params.replayData)
+    ) {
+      await loadReleasedCardCodes();
+      if (token !== attempt) return false;
+    }
     if (!params.replay && !navigator.onLine)
       throw new Error("当前网络不可用，请联网后重试");
     const conn =

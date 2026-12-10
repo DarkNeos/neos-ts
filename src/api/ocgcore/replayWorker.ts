@@ -1,3 +1,8 @@
+import {
+  getReleasedCardCodeMap,
+  loadReleasedCardCodes,
+  type ReleasedCardCodeMap,
+} from "../releasedCardCode";
 import type { CardDatabaseResources } from "./cardSources";
 import type { ReplayDeck } from "./replayDecks";
 import replayWorkerUrl from "./replayYrp.worker.ts?worker&url";
@@ -8,6 +13,7 @@ export interface ReplayResources {
   preReleaseVersionUrl?: string;
   databases: CardDatabaseResources;
   sqlWasm: ArrayBuffer;
+  releasedCardCodes?: ReleasedCardCodeMap;
 }
 
 export interface ReplayWorkerResult {
@@ -65,7 +71,14 @@ export function runReplayWorker(
         finish(new Error("录像处理失败，请检查录像格式和资源"));
       worker.onmessage = ({ data: response }) => {
         if (response.progress) options.onProgress?.(response.progress);
-        else if (response.error) finish(new Error(response.error));
+        else if (response.requestReleasedCardCodes) {
+          void loadReleasedCardCodes().then(() => {
+            if (!finished)
+              worker?.postMessage({
+                releasedCardCodes: getReleasedCardCodeMap(),
+              });
+          });
+        } else if (response.error) finish(new Error(response.error));
         else finish(undefined, response.result);
       };
       // 保留原文件，提取卡组与重新播放都可能再次使用。

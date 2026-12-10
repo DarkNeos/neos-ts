@@ -51,6 +51,10 @@ let sqlPromise: ReturnType<typeof initSqlJs> | undefined;
 let sqlWasm: ArrayBuffer | undefined;
 let cardSources: CardSources | undefined;
 
+export function isCardDatabaseReady(): boolean {
+  return cardSources !== undefined;
+}
+
 export function hasReleasedCard(code: number): boolean {
   return cardSources?.hasReleasedCard(code) ?? false;
 }

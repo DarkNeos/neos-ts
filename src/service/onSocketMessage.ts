@@ -6,6 +6,8 @@ import { adaptStoc } from "@/api/ocgcore/ocgAdapter/adapter";
 import { duelMessageName } from "@/api/ocgcore/ocgAdapter/duelEvent";
 import { YgoProPacket } from "@/api/ocgcore/ocgAdapter/packet";
 import { STOC_REPLAY } from "@/api/ocgcore/ocgAdapter/protoDecl";
+import { resolveGameMessageCardCodes } from "@/api/ocgcore/replayReleasedCards";
+import { resolveReleasedCardCode } from "@/api/releasedCardCode";
 import { Container } from "@/container";
 import { replayStore } from "@/stores";
 import { replayPlayback } from "@/stores/replayStore";
@@ -58,7 +60,17 @@ async function _handle(container: Container, e: MessageEvent) {
     if (container.conn.cancelled) return;
     // 原始录像已在接收时保存，不经过演出队列。
     if (packet.proto === STOC_REPLAY) continue;
-    const message = adaptStoc(packet);
+    const raw = adaptStoc(packet);
+    const message =
+      replayStore.isReplay && raw.msg === "stoc_game_msg"
+        ? {
+            ...raw,
+            stoc_game_msg: resolveGameMessageCardCodes(
+              raw.stoc_game_msg,
+              resolveReleasedCardCode,
+            ),
+          }
+        : raw;
     const dispatch = () => handlePacket(container, packet, message);
     if (replayStore.isReplay && message.msg === "stoc_game_msg") {
       const advanced = await replayPlayback.handleMessage(

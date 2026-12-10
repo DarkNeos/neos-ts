@@ -15,12 +15,36 @@ import {
   type YGOProYrp3dRawPacket,
 } from "ygopro-yrp3d-encode";
 
+import {
+  mayHaveReleasedCode,
+  type ReleasedCardCodeMap,
+  resolveReleasedCardCodeFromMap,
+} from "../releasedCardCodeMap";
 import { CardSources } from "./cardSources";
 import { requiresCoreResponse, splitCoreMessages } from "./coreMessages";
 import { createPreReleaseScriptReader } from "./preReleaseScripts";
+import type { ReplayDeck } from "./replayDecks";
 import { encodeReplayNames } from "./replayNames";
+import {
+  createReleasedCardReader,
+  createReleasedCardScriptReader,
+  resolveAnnounceCardResponse,
+  resolveYrpDecks,
+  yrpHasPossibleReleasedCard,
+} from "./replayReleasedCards";
 import { yrp1DuelSeed } from "./replaySeed";
 import type { ReplayResources } from "./replayWorker";
+import { yrpDecks } from "./yrp";
+
+export interface RenderYrpOptions {
+  game?: number;
+  loadReleasedCardCodes?: () => Promise<ReleasedCardCodeMap>;
+}
+
+export interface RenderedYrp {
+  replay: ArrayBuffer;
+  decks: ReplayDeck[];
+}
 
 /** 每个 process 批次结束后刷新场地，避免在批次中提前显示最终状态。 */
 export async function renderYrp(
@@ -28,18 +52,66 @@ export async function renderYrp(
   original: ArrayBuffer,
   resources: ReplayResources,
   progress: (text: string) => void,
-): Promise<ArrayBuffer> {
+  options: RenderYrpOptions = {},
+): Promise<RenderedYrp> {
   const [SQL, scripts] = await Promise.all([
     initSqlJs({ wasmBinary: resources.sqlWasm }),
     ZipScriptReader(...resources.scripts),
   ]);
   const sources = new CardSources(SQL, resources.databases);
   try {
+    let releasedCardCodes = resources.releasedCardCodes;
+    const ensureReleasedCardCodes = async (): Promise<ReleasedCardCodeMap> => {
+      if (releasedCardCodes !== undefined) return releasedCardCodes;
+      if (options.loadReleasedCardCodes) {
+        progress("正在查询正式卡号变更记录");
+        releasedCardCodes = await options.loadReleasedCardCodes();
+      } else {
+        releasedCardCodes = {};
+      }
+      return releasedCardCodes;
+    };
+    const resolveCode = (code: number) =>
+      releasedCardCodes
+        ? resolveReleasedCardCodeFromMap(code, releasedCardCodes, (target) =>
+            sources.hasReleasedCard(target),
+          )
+        : code;
+    if (yrpHasPossibleReleasedCard(yrp)) await ensureReleasedCardCodes();
+    const resolvedDecks = resolveYrpDecks(yrp, resolveCode);
+    const decks = yrpDecks(
+      new YGOProYrp({
+        ...yrp,
+        ...resolvedDecks,
+        header: yrp.header
+          ? Object.assign(new ReplayHeader(), yrp.header)
+          : undefined,
+      }),
+      options.game ?? 1,
+    );
+    const resolveAnnounceResponse = async (
+      response: Uint8Array,
+    ): Promise<Uint8Array> => {
+      if (response.byteLength !== 4) return response;
+      const declared = new DataView(
+        response.buffer,
+        response.byteOffset,
+        4,
+      ).getUint32(0, true);
+      if (!mayHaveReleasedCode(declared)) return response;
+      await ensureReleasedCardCodes();
+      return resolveAnnounceCardResponse(response, resolveCode);
+    };
+    const preReleaseCardIds = new Set<number>();
+    if (resources.preReleaseScriptsUrl) {
+      for (const id of sources.preReleaseScriptCards()) {
+        // 已转正并收录在正式卡库的卡片改走正式脚本，避免再请求已下架的超先行 Lua。
+        if (resolveCode(id) === id) preReleaseCardIds.add(id);
+      }
+    }
     const reader = createPreReleaseScriptReader(
-      scripts,
-      resources.preReleaseScriptsUrl
-        ? sources.preReleaseScriptCards()
-        : new Set<number>(),
+      createReleasedCardScriptReader(scripts, resolveCode),
+      preReleaseCardIds,
       resources.preReleaseScriptsUrl,
       progress,
       resources.preReleaseVersionUrl,
@@ -47,7 +119,8 @@ export async function renderYrp(
     // 新依赖可能在效果处理中才出现；丢弃未完成的演算，按原种子和响应重新开始。
     while (true) {
       try {
-        return await renderWithScripts(
+        // 内核保留原临时卡号以维持卡组/额外按 code 排序，数据和脚本通过别名桥接到正式卡。
+        const replay = await renderWithScripts(
           yrp,
           original,
           progress,
@@ -55,7 +128,10 @@ export async function renderYrp(
           sources,
           reader.read,
           reader.assertReady,
+          resolveCode,
+          resolveAnnounceResponse,
         );
+        return { replay, decks };
       } catch (error) {
         if (!(await reader.loadMissing())) throw error;
       }
@@ -73,6 +149,8 @@ async function renderWithScripts(
   sources: CardSources,
   scripts: ScriptReaderFn,
   assertScriptsReady: () => void,
+  resolveCode: (code: number) => number,
+  resolveAnnounceResponse: (response: Uint8Array) => Promise<Uint8Array>,
 ): Promise<ArrayBuffer> {
   const wrapper = await createOcgcoreWrapper({
     locateFile: () => ocgcoreWasmUrl,
@@ -81,8 +159,12 @@ async function renderWithScripts(
   wrapper.setMessageHandler((_duel, message, type) => {
     if (type === OcgcoreMessageType.ScriptError) scriptError ||= message;
   });
+  const baseCardReader = SqljsCardReader(SQL, ...sources.coreBuffers());
   try {
-    const cardReader = SqljsCardReader(SQL, ...sources.coreBuffers());
+    const cardReader = createReleasedCardReader(
+      baseCardReader.apply,
+      resolveCode,
+    );
     wrapper.setCardReader(cardReader).setScriptReader(scripts);
     for (const deck of [
       yrp.hostDeck,
@@ -92,7 +174,7 @@ async function renderWithScripts(
     ]) {
       for (const code of [...(deck?.main ?? []), ...(deck?.extra ?? [])]) {
         if (!code) throw new Error("录像含有缺失卡号，无法完整重演");
-        if (!cardReader.apply(code))
+        if (!cardReader(code))
           throw new Error(`卡片数据库缺少卡号 ${code}，无法重演录像`);
       }
     }
@@ -216,7 +298,9 @@ async function renderWithScripts(
               break playback;
             }
             response++;
-            duel.setResponse(value);
+            duel.setResponse(
+              message[0] === 142 ? await resolveAnnounceResponse(value) : value,
+            );
           }
         if (batch % 100 === 0) {
           progress(
@@ -235,6 +319,7 @@ async function renderWithScripts(
       duel.endDuel();
     }
   } finally {
+    baseCardReader.finalize?.();
     wrapper.finalize();
   }
 }

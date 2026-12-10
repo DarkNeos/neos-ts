@@ -1,24 +1,52 @@
+import type { ReleasedCardCodeMap } from "../releasedCardCodeMap";
 import type { ReplayResources, ReplayWorkerResult } from "./replayWorker";
 import { parseYrp, yrpDecks } from "./yrp";
 
-self.onmessage = async ({
-  data: request,
-}: MessageEvent<{
+interface ReplayWorkerRequest {
   data: ArrayBuffer;
   game: number;
   resources?: ReplayResources;
-}>) => {
+}
+
+interface ReleasedCodesReply {
+  releasedCardCodes: ReleasedCardCodeMap;
+}
+
+let pendingReleasedCodes: ((codes: ReleasedCardCodeMap) => void) | undefined;
+
+function requestReleasedCardCodes(): Promise<ReleasedCardCodeMap> {
+  return new Promise((resolve) => {
+    pendingReleasedCodes = resolve;
+    self.postMessage({ requestReleasedCardCodes: true });
+  });
+}
+
+self.onmessage = async ({
+  data: message,
+}: MessageEvent<ReplayWorkerRequest | ReleasedCodesReply>) => {
+  if ("releasedCardCodes" in message) {
+    const resolve = pendingReleasedCodes;
+    pendingReleasedCodes = undefined;
+    resolve?.(message.releasedCardCodes);
+    return;
+  }
   try {
-    const yrp = parseYrp(request.data, !request.resources);
-    const result: ReplayWorkerResult = { decks: yrpDecks(yrp, request.game) };
-    if (request.resources) {
+    const yrp = parseYrp(message.data, !message.resources);
+    const result: ReplayWorkerResult = { decks: yrpDecks(yrp, message.game) };
+    if (message.resources) {
       const { renderYrp } = await import("./localReplayEngine");
-      result.replay = await renderYrp(
+      const rendered = await renderYrp(
         yrp,
-        request.data,
-        request.resources,
+        message.data,
+        message.resources,
         (progress) => self.postMessage({ progress }),
+        {
+          game: message.game,
+          loadReleasedCardCodes: requestReleasedCardCodes,
+        },
       );
+      result.replay = rendered.replay;
+      result.decks = rendered.decks;
     }
     self.postMessage(
       { result },
