@@ -5,7 +5,7 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-from common import BOT, CONTEXT, NAMESPACE, ReviewError, acknowledged, api, checked_identity, description, run, tag
+from common import CONTEXT, NAMESPACE, ReviewError, acknowledged, api, checked_identity, current_diff, description, published_review, run, tag
 
 
 def verified_result():
@@ -30,22 +30,22 @@ def verified_result():
 
 def publish(data):
     number, sha, event = data["pr"], data["sha"], data["event"]
-    pr = api(f"pulls/{number}")
-    if pr["state"] != "open" or pr["draft"] or pr["head"]["sha"] != sha or acknowledged(data):
+    existing = published_review(number, event) if data["ok"] else None
+    if existing:
+        sha = existing["commit_id"]
+    if acknowledged(dict(data, sha=sha)):
         return
-    run_url = f"https://github.com/DarkNeos/neos-ts/actions/runs/{os.environ['GITHUB_RUN_ID']}"
-    target = run_url
-    if data["ok"]:
-        marker = tag(event)
-        reviews = api(f"pulls/{number}/reviews?per_page=100", pages=True)
-        existing = next((r for r in reviews if r["user"]["login"] == BOT and r["commit_id"] == sha
-                         and marker in r["body"]), None)
-        if existing:
-            target = existing["html_url"]
-        else:
+    target = f"https://github.com/DarkNeos/neos-ts/actions/runs/{os.environ['GITHUB_RUN_ID']}"
+    if existing:
+        target = existing["html_url"]
+    else:
+        current = api(f"pulls/{number}")
+        if current["state"] != "open" or current["draft"] or not current_diff(current, data):
+            return
+        if data["ok"]:
             comments = data["comments"]
             summary = f"{len(comments)} inline finding(s)." if comments else "No actionable findings in this diff."
-            body = f"Codex reviewed `{sha}`. {summary}\n\n{marker}"
+            body = f"Codex reviewed `{sha}`. {summary}\n\n{tag(event)}"
             result = api(f"pulls/{number}/reviews", body={"commit_id": sha, "event": "COMMENT",
                          "body": body, "comments": comments})
             target = result["html_url"]

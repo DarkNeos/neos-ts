@@ -84,7 +84,7 @@ def review(cfg, pr, sha, log):
     files = api(f"pulls/{number}/files?per_page=100", pages=True)
     current = api(f"pulls/{number}")
     if (current["head"]["sha"] != sha or current["base"]["sha"] != pr["base"]["sha"]
-            or len(files) != current["changed_files"]):
+            or current["base"]["ref"] != pr["base"]["ref"] or len(files) != current["changed_files"]):
         raise ReviewError("PR changed or GitHub returned an incomplete file list")
     patches, anchors = [], {}
     for file in files:

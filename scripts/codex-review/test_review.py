@@ -62,13 +62,45 @@ class ReviewTests(unittest.TestCase):
             self.assertEqual(jobs, [("ready-98", SHA), ("push-8-" + "2" * 40, "2" * 40),
                                     ("comment-88", "2" * 40)])
 
+    def test_in_flight_review_follows_head_and_base_until_published(self):
+        pr = {"number": 8, "state": "open", "draft": False, "head": {"sha": "2" * 40},
+              "base": {"sha": "a" * 40, "ref": "main"}}
+        with tempfile.TemporaryDirectory() as tmp, patch.object(worker, "api", return_value=pr), \
+                patch.object(worker, "review", return_value=[]) as cli, \
+                patch.object(worker, "published_review", return_value=None), \
+                patch.object(worker, "dispatch") as dispatch, patch.object(worker, "log"), \
+                patch.object(worker, "acknowledged", return_value=False) as ack:
+            db = worker.database(Path(tmp) / "db")
+            db.execute("INSERT INTO jobs(event,pr,sha) VALUES('open-8',8,?)", (SHA,))
+            def process():
+                worker.process(db, db.execute("SELECT * FROM jobs").fetchone(), {})
+            process()
+            self.assertEqual(dispatch.call_args.args[1]["sha"], "2" * 40)
+            old = dispatch.call_args.args[1]
+            pr["base"] = {"sha": "b" * 40, "ref": "release"}
+            with patch.object(publish, "api", return_value=pr) as api, \
+                    patch.object(publish, "published_review", return_value=None), \
+                    patch.object(publish, "acknowledged", return_value=False), \
+                    patch.dict(os.environ, GITHUB_RUN_ID="123"):
+                publish.publish(old)
+                self.assertEqual(api.call_count, 1)
+            process()
+            self.assertEqual(dispatch.call_args.args[1]["base_ref"], "release")
+            self.assertEqual(dispatch.call_args.args[1]["base_sha"], "b" * 40)
+            pr["head"] = {"sha": "3" * 40}
+            ack.return_value = True
+            process()
+            self.assertEqual(cli.call_count, 2)
+            self.assertEqual(db.execute("SELECT done FROM jobs").fetchone()[0], 1)
+
     def test_publisher_reconciles_existing_review_after_status_failure(self):
-        data = {"pr": 8, "sha": SHA, "event": "comment-20", "ok": True, "comments": []}
+        data = {"pr": 8, "sha": SHA, "base_sha": "a" * 40, "base_ref": "main", "event": "comment-20", "ok": True, "comments": []}
         submitted = []
         status = []
         def api(path, *, pages=False, body=None):
             if path == "pulls/8":
-                return {"state": "open", "draft": False, "head": {"sha": SHA}}
+                return {"state": "open", "draft": False, "head": {"sha": SHA},
+                        "base": {"ref": "main", "sha": "a" * 40}}
             if pages:
                 return submitted
             if path == "pulls/8/reviews":
@@ -80,7 +112,8 @@ class ReviewTests(unittest.TestCase):
             status.append(body)
             if len(status) == 1:
                 raise ReviewError("retry")
-        with patch.object(publish, "api", side_effect=api), patch.object(publish, "acknowledged",
+        with patch.object(publish, "published_review", side_effect=lambda *_: next(iter(submitted), None)), \
+                patch.object(publish, "api", side_effect=api), patch.object(publish, "acknowledged",
                          return_value=False), patch.dict(os.environ, GITHUB_RUN_ID="123"):
             with self.assertRaises(ReviewError):
                 publish.publish(data)

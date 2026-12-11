@@ -9,7 +9,7 @@ import sys
 import time
 from pathlib import Path
 
-from common import NAMESPACE, ReviewError, acknowledged, api, checked_identity, encode, run
+from common import NAMESPACE, ReviewError, acknowledged, api, checked_identity, current_diff, encode, published_review, run
 from review import review
 
 
@@ -97,30 +97,49 @@ def process(db, job, cfg):
     def record(kind, **fields):
         log(kind, pr=number, sha=sha, event=key, **fields)
 
+    payload = json.loads(job["payload"]) if job["payload"] else None
+    def deliver(result, sent):
+        if time.time() - sent > 180:
+            dispatch(cfg, result)
+            db.execute("UPDATE jobs SET sent=? WHERE event=?", (time.time(), key))
+            record("dispatched", ok=result["ok"])
+
+    if payload:
+        receipt = published_review(number, key) if payload["ok"] else None
+        receipt_sha = receipt["commit_id"] if receipt else payload["sha"]
+        if acknowledged(dict(payload, sha=receipt_sha)):
+            db.execute("UPDATE jobs SET done=1 WHERE event=?", (key,))
+            record("acknowledged")
+            return
+        if receipt:
+            # A review is visible already. Retry only its missing status, even after a push.
+            deliver(payload, job["sent"])
+            return
     pr = api(f"pulls/{number}")
-    if pr["state"] != "open" or pr["draft"] or pr["head"]["sha"] != sha:
+    if pr["state"] != "open" or pr["draft"]:
         db.execute("UPDATE jobs SET done=1 WHERE event=?", (key,))
         record("superseded")
         return
-    if job["payload"]:
-        payload = json.loads(job["payload"])
-    else:
-        payload = {"pr": number, "sha": sha, "event": key, "ok": False, "comments": []}
+    if sha != pr["head"]["sha"] and key.startswith("push-"):
+        # Discovery enqueues the new head independently for opt-in push reviews.
+        db.execute("UPDATE jobs SET done=1 WHERE event=?", (key,))
+        record("superseded")
+        return
+    sent = job["sent"]
+    if payload is None or not current_diff(pr, payload):
+        sha = pr["head"]["sha"]
+        payload = {"pr": number, "sha": sha, "base_sha": pr["base"]["sha"],
+                   "base_ref": pr["base"]["ref"], "event": key, "ok": False, "comments": []}
         checked_identity(payload)
         try:
             payload["comments"] = review(cfg, pr, sha, record)
             payload["ok"] = True
         except (ReviewError, ValueError, KeyError, TypeError, OSError) as exc:
             record("review-failed", reason=str(exc) if isinstance(exc, ReviewError) else "Invalid CLI response")
-        db.execute("UPDATE jobs SET payload=? WHERE event=?", (encode(payload), key))
+        db.execute("UPDATE jobs SET sha=?,payload=?,sent=0 WHERE event=?", (sha, encode(payload), key))
         db.commit()
-    if job["sent"] and acknowledged(payload):
-        db.execute("UPDATE jobs SET done=1 WHERE event=?", (key,))
-        record("acknowledged")
-    elif time.time() - job["sent"] > 180:
-        dispatch(cfg, payload)
-        db.execute("UPDATE jobs SET sent=? WHERE event=?", (time.time(), key))
-        record("dispatched", ok=payload["ok"])
+        sent = 0
+    deliver(payload, sent)
 
 
 def main():

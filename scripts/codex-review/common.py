@@ -51,6 +51,17 @@ def checked_identity(data):
         raise ReviewError("Invalid review identity")
 
 
+def current_diff(pr, data):
+    return (pr["head"]["sha"] == data["sha"] and pr["base"]["sha"] == data.get("base_sha")
+            and pr["base"]["ref"] == data.get("base_ref"))
+
+
+def published_review(number, event):
+    reviews = api(f"pulls/{number}/reviews?per_page=100", pages=True)
+    return next((r for r in reviews if r["user"]["login"] == BOT and r["state"] == "COMMENTED"
+                 and (r["body"] or "").endswith(tag(event))), None)
+
+
 def acknowledged(data):
     expected = description(data["event"], data["ok"])
     statuses = api(f"commits/{data['sha']}/statuses?per_page=100", pages=True)
