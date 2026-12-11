@@ -51,8 +51,9 @@ async def run(args):
             await ws.close(1011, "TCP room unavailable")
             return
 
+        upload = asyncio.create_task(to_tcp(ws, writer))
         tasks = [
-            asyncio.create_task(to_tcp(ws, writer)),
+            upload,
             asyncio.create_task(to_browser(reader, ws)),
             asyncio.create_task(ws.wait_closed()),
         ]
@@ -67,6 +68,9 @@ async def run(args):
         except (ValueError, asyncio.IncompleteReadError, OSError):
             await ws.close(1011, "Invalid or interrupted upstream stream")
         finally:
+            # A clean WebSocket close may leave complete messages in its receive queue.
+            if ws.close_code in (1000, 1001, 1005) and not upload.done():
+                await asyncio.wait([upload], timeout=2)
             for task in tasks:
                 task.cancel()
             writer.close()
