@@ -38,8 +38,8 @@ export const HintNotification = () => {
   useEffect(
     () =>
       registerDuelDialogReset(() => {
-        clearTimeout(destoryTimer);
-        destoryTimer = undefined;
+        clearTimeout(dismissTimer);
+        dismissTimer = undefined;
         isWaiting = false;
         msgApi.destroy();
         notiApi.destroy();
@@ -104,10 +104,12 @@ export const HintNotification = () => {
 
 // 防抖的waiting msg
 let isWaiting = false;
-let destoryTimer: NodeJS.Timeout | undefined;
+let dismissTimer: NodeJS.Timeout | undefined;
 const waitingKey = "waiting";
 export const showWaiting = (open: boolean) => {
   if (open) {
+    clearTimeout(dismissTimer);
+    dismissTimer = undefined;
     if (!isWaiting) {
       globalMsgApi?.open({
         type: "loading",
@@ -115,13 +117,12 @@ export const showWaiting = (open: boolean) => {
         key: waitingKey,
         duration: 0,
       });
-      clearTimeout(destoryTimer);
       isWaiting = true;
-      destoryTimer = undefined;
     }
   } else {
-    if (!destoryTimer) {
-      destoryTimer = setTimeout(() => {
+    if (isWaiting && !dismissTimer) {
+      dismissTimer = setTimeout(() => {
+        dismissTimer = undefined;
         globalMsgApi?.destroy(waitingKey);
         isWaiting = false;
       }, 1000);

@@ -133,13 +133,14 @@ export default async function handleGameMsg(
       "chaining",
       "win",
       "wait",
+      "tag_swap",
       "reload_field",
     ].includes(msg.gameMsg)
   )
     container.context.matStore.clearPhaseCommands();
   if (
     !ActiveList.includes(msg.gameMsg) &&
-    !["hint", "retry", "waiting"].includes(msg.gameMsg)
+    !["hint", "retry", "wait"].includes(msg.gameMsg)
   ) {
     container.context.matStore.stopClock();
   }

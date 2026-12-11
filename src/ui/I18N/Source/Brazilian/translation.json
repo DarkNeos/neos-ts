@@ -205,9 +205,11 @@
   },
   "WaitRoom": {
     "RoomTitle": "Sala de preparação",
+    "Teammate": "Parceiro",
     "Duelists": "Lugares de duelo",
     "Self": "Você",
     "Opponent": "Oponente",
+    "TeamSeat": "Equipe {{team}} · Lugar {{number}}",
     "Seat": "Lugar {{number}}",
     "Ready": "Pronto",
     "NotReady": "Em preparação",
@@ -251,6 +253,7 @@
     "AllCards": "Todas as Cartas",
     "DuelMode": "Modo de Duelo",
     "SingleMatchMode": "Modo de Partida Única",
+    "TagMode": "Duplas (2v2)",
     "TournamentMode": "Modo de Torneio",
     "DuelRules": "Regras de Duelo",
     "MasterRule1": "Regra Mestre 1",
@@ -338,6 +341,7 @@
     "KoishiServer": "Servidor Koishi",
     "UltraPreemptiveServer": "Servidor Ultra Preemptivo",
     "PlayerNickname": "Apelido do Jogador",
+    "CreateTagRoom": "Gerar senha para duplas",
     "RoomPasswordOptional": "Senha da Sala (opcional)",
     "JoinRoom": "Entrar na Sala"
   },

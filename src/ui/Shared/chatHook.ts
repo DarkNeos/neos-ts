@@ -42,6 +42,10 @@ export const useChat = (isDuel: boolean = false) => {
   // 获取消息发送者的名字
   const getSenderName = (sender: number) => {
     if (sender < roomStore.players.length) {
+      if (isDuel && roomStore.tagSeats && sender < 4) {
+        // Chat uses post-choice wire seats, including the inactive partner.
+        return roomStore.getTagChatPlayer(sender)?.name;
+      }
       if (isDuel) {
         // 决斗内和决斗外场景sender是不一样的
         if (isMe(sender)) {

@@ -2,6 +2,7 @@ import { App, Button, Input, Select } from "antd";
 import React, { ChangeEvent, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useLocation, useNavigate } from "react-router-dom";
+import { v4 as uuid } from "uuid";
 import { proxy, useSnapshot } from "valtio";
 
 import { sendChat } from "@/api";
@@ -264,6 +265,14 @@ export const MatchModal: React.FC = ({}) => {
             value={passwd}
             onChange={handlePasswdChange}
           />
+          {serverId === KOISHI_INDEX && (
+            <Button
+              disabled={confirmLoading}
+              onClick={() => setPasswd("TAG#" + uuid().slice(0, 8))}
+            >
+              {i18n("CreateTagRoom")}
+            </Button>
+          )}
         </div>
       </div>
     </LobbyDialog>

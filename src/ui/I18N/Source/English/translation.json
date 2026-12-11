@@ -207,9 +207,11 @@
   },
   "WaitRoom": {
     "RoomTitle": "Duel waiting room",
+    "Teammate": "Teammate",
     "Duelists": "Duel seats",
     "Self": "You",
     "Opponent": "Opponent",
+    "TeamSeat": "Team {{team}} · Seat {{number}}",
     "Seat": "Seat {{number}}",
     "Ready": "Ready",
     "NotReady": "Not ready",
@@ -253,6 +255,7 @@
     "AllCards": "All Cards",
     "DuelMode": "Duel Mode",
     "SingleMatchMode": "Single Match Mode",
+    "TagMode": "Tag (2v2)",
     "TournamentMode": "Tournament Mode",
     "DuelRules": "Duel Rules",
     "MasterRule1": "Master Rule 1",
@@ -341,6 +344,7 @@
     "UltraPreemptiveServer": "Ultra Preemptive Server",
     "408": "408 Environment",
     "PlayerNickname": "Player Nickname",
+    "CreateTagRoom": "Generate tag room password",
     "RoomPasswordOptional": "Room Password (optional)",
     "JoinRoom": "Join the Room"
   },

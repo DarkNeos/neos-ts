@@ -22,7 +22,7 @@ export interface LiveDeck {
   side: number[];
 }
 
-export type LiveChainSetting = "all" | "ignore" | "smart";
+export type LiveChainSetting = "all" | "ignore" | "smart" | "available";
 
 export const DEFAULT_AI_BOT_NAME = "蓝子";
 export const DEFAULT_AI_ROOM_CODES = "AI,SS,NS,NC";
@@ -771,12 +771,13 @@ export async function selectChainCardFromModal(page: Page, cardCode: number) {
     timeout: 120000,
   });
 
-  await modal
+  const option = modal
     .locator(
       `[data-testid="duel-select-card-option"][data-card-code="${cardCode}"]`,
     )
-    .first()
-    .click();
+    .first();
+  if ((await option.getAttribute("aria-pressed")) !== "true")
+    await option.click();
 
   const submit = page
     .locator('[data-testid="duel-select-card-submit"]:visible:enabled')

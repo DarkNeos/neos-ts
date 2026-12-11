@@ -11,6 +11,7 @@ export default function tagSwap(
   m: Extract<ygopro.StocGameMessage, { gameMsg: "tag_swap" }>,
 ) {
   const { DECK, HAND, EXTRA } = ygopro.CardZone;
+  context.roomStore.swapTagPlayer(m.player);
   const zones = [DECK, HAND, EXTRA];
   const old = context.cardStore.inner.filter(
     (c) =>

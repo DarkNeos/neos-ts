@@ -574,7 +574,11 @@ export const Card: React.FC<CardProps> = React.memo((props) => {
                       `translateZ(${
                         z + Math.min(subZ, 100 - subZ) * 4 + 0.1
                       }px) rotateY(${
-                        knownHand && !confirming && !classFocus ? 0 : ry
+                        location.zone === HAND && !confirming && !classFocus
+                          ? knownHand
+                            ? 0
+                            : 180
+                          : ry
                       }deg)`,
                   ),
                 }}

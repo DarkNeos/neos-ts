@@ -119,6 +119,9 @@ const ActiveRoom: React.FC = () => {
       ["房间列表", "随机对战", "人机对战", "更多"].every(
         (name, index) => players[index]?.name === name,
       ));
+  const tag = room.mode === 2 && !menu;
+  const modes = ["SingleMatchMode", "TournamentMode", "TagMode"];
+  const confirmedMode = !menu && room.mode !== null && modes[room.mode];
   const expectedSeats = menu
     ? 2
     : Math.max(
@@ -216,7 +219,11 @@ const ActiveRoom: React.FC = () => {
       </div>
       <div className={classNames(styles.layout, collapsed && styles.collapsed)}>
         <section className={styles.board}>
-          <h2>{i18n("Duelists")}</h2>
+          <h2>
+            {i18n("Duelists")}
+            {confirmedMode &&
+              ` · ${i18n("CustomRoomContent:" + confirmedMode)}`}
+          </h2>
           <div className={styles.roster} aria-live="polite">
             {seats.map((index) => {
               const own = menu ? index === 0 : index === seat;
@@ -225,6 +232,26 @@ const ActiveRoom: React.FC = () => {
                 player?.name ||
                 (own ? room.localPlayerName || user?.username : "");
               const ready = player?.state === PlayerState.READY;
+              let label = own
+                ? i18n("Self")
+                : i18n("Seat", { number: index + 1 });
+              if (tag) {
+                label = i18n("TeamSeat", {
+                  team: index < 2 ? "A" : "B",
+                  number: (index % 2) + 1,
+                });
+                if (seat !== undefined) {
+                  const teammate = Math.floor(index / 2) === room.localTeam;
+                  label +=
+                    " · " +
+                    i18n(own ? "Self" : teammate ? "Teammate" : "Opponent");
+                }
+              } else if (
+                !own &&
+                ((seat !== undefined && seats.length === 2) || menu)
+              ) {
+                label = i18n("Opponent");
+              }
               return (
                 <PlayerZone
                   key={index}
@@ -232,13 +259,7 @@ const ActiveRoom: React.FC = () => {
                   name={name}
                   ready={ready}
                   avatar={own ? user?.avatar_url : undefined}
-                  label={
-                    own
-                      ? i18n("Self")
-                      : (seat !== undefined && seats.length === 2) || menu
-                      ? i18n("Opponent")
-                      : i18n("Seat", { number: index + 1 })
-                  }
+                  label={label}
                   state={
                     name && !menu
                       ? i18n(ready ? "Ready" : "NotReady")
@@ -261,11 +282,13 @@ const ActiveRoom: React.FC = () => {
                         {i18n(ready ? "CancelReady" : "DuelReady")}
                       </Button>
                     ))}
-                  {player && room.stage !== RoomStage.WAITING && (
-                    <MoraAvatar
-                      mora={moraByHand[player.moraResult ?? HandType.UNKNOWN]}
-                    />
-                  )}
+                  {player &&
+                    (!tag || index % 2 === 0) &&
+                    room.stage !== RoomStage.WAITING && (
+                      <MoraAvatar
+                        mora={moraByHand[player.moraResult ?? HandType.UNKNOWN]}
+                      />
+                    )}
                 </PlayerZone>
               );
             })}
