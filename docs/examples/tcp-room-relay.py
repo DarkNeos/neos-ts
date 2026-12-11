@@ -3,7 +3,6 @@
 import argparse
 import asyncio
 import ssl
-from contextlib import suppress
 
 from websockets.asyncio.server import serve
 from websockets.exceptions import ConnectionClosed
@@ -49,12 +48,13 @@ async def run(args):
             await ws.close(1011, "TCP room unavailable")
             return
 
-        pumps = [
+        tasks = [
             asyncio.create_task(to_tcp(ws, writer)),
             asyncio.create_task(to_browser(reader, ws)),
+            asyncio.create_task(ws.wait_closed()),
         ]
         try:
-            done, _ = await asyncio.wait(pumps, return_when=asyncio.FIRST_COMPLETED)
+            done, _ = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
             for task in done:
                 task.result()
         except ConnectionClosed:
@@ -62,12 +62,14 @@ async def run(args):
         except (ValueError, asyncio.IncompleteReadError, OSError):
             await ws.close(1011, "Invalid or interrupted upstream stream")
         finally:
-            for task in pumps:
+            for task in tasks:
                 task.cancel()
             writer.close()
-            await asyncio.gather(*pumps, return_exceptions=True)
-            with suppress(OSError):
-                await writer.wait_closed()
+            await asyncio.gather(*tasks, return_exceptions=True)
+            try:
+                await asyncio.wait_for(writer.wait_closed(), timeout=2)
+            except (TimeoutError, OSError):
+                writer.transport.abort()
 
     async with serve(
         session,
