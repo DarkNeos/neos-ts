@@ -41,6 +41,22 @@ export function differences(core, neos) {
           visit(at, "rendered", null);
           return;
         }
+        // Every field slot and hand card is rendered individually. In piles only
+        // the top face can be judged independently of overlap and stack layout.
+        const faceUp =
+          Boolean(expected.position & 5) || Boolean(expected.revealFlags);
+        const top = j === core.players[i].zones[zone].length - 1;
+        let expectedFace;
+        if (zone === "MZONE") expectedFace = faceUp ? expected.code : "unknown";
+        if (zone === "SZONE" || zone === "HAND")
+          expectedFace = expected.code || "unknown";
+        if (top && ["DECK", "GRAVE", "REMOVED"].includes(zone))
+          expectedFace =
+            faceUp || (zone === "DECK" && core.deckReversed)
+              ? expected.code
+              : "unknown";
+        if (expectedFace !== undefined)
+          visit(at + "/visibleIdentity", expectedFace, ui.visibleIdentity);
         for (const k of ["location", "code", "status", "position", "token"])
           visit(at + "/" + k, expected[k], ui[k]);
       });

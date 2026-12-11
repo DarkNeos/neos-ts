@@ -287,8 +287,7 @@ export function coreObserver(yrp, write) {
           target = packed(r.word());
         attack = { attacker, target, direct: target === null };
       }
-      if ([5, 10, 11, 40, 41, 111, 112, 113, 114, 162].includes(id))
-        attack = null;
+      if ([5, 10, 11, 40, 41, 111, 112, 114, 162].includes(id)) attack = null;
       const decoder = prompts.get(id);
       if (decoder) {
         const details = new decoder.Type().fromPayload(bytes);

@@ -93,11 +93,13 @@ test("lobby reconstruction writes independently readable core and rendered board
   for (const [field, value] of [
     ["attack", 1501],
     ["counters/1", 4],
+    ["observations/ui/visibleIdentity", 90000102],
   ]) {
     const copy = structuredClone(sample);
     const card = copy.neosState.players[0].zones.MZONE[2];
     if (field === "attack") card.attack = value;
-    else card.counters["1"] = value;
+    else if (field === "counters/1") card.counters["1"] = value;
+    else card.observations.ui.visibleIdentity = value;
     const input = path.join(dir, "edited.json");
     await writeFile(
       input,
@@ -122,4 +124,46 @@ test("lobby reconstruction writes independently readable core and rendered board
   assert.ok(missing.error);
   await writeFile(path.join(dir, "bad.yrp"), Buffer.from("yrp2"));
   assert.equal((await compare("bad", 2)).result, "execution-error");
+});
+
+test("attack survives the damage-step start and clears on cancellation", async () => {
+  const { coreObserver } = await import(
+    "../../../scripts/yrp-comparison/core.mjs"
+  );
+  const field = new Uint8Array(53);
+  field[0] = 162;
+  field[1] = 5;
+  const duel = {
+    queryFieldInfo: () => ({ raw: field }),
+    queryFieldCard: () => ({ raw: new Uint8Array() }),
+  };
+  const boards = [];
+  const observe = coreObserver(
+    { hostName: "A", clientName: "B", responses: [] },
+    async (point) => boards.push(point.coreState),
+  );
+  const attacked = Uint8Array.of(110, 0, 4, 1, 1, 1, 4, 2, 4);
+  for (const [i, msg] of [
+    null,
+    attacked,
+    Uint8Array.of(113),
+    Uint8Array.of(112),
+  ].entries()) {
+    await observe({
+      duel,
+      batch: i - 1,
+      response: 0,
+      record: i,
+      messages: msg ? [msg] : [],
+      status: 0,
+    });
+  }
+  assert.deepEqual(boards[1].attack, {
+    attacker: { controller: 0, zone: "MZONE", slot: 1 },
+    target: { controller: 1, zone: "MZONE", slot: 2 },
+    direct: false,
+  });
+  assert.deepEqual(boards[2].attack, boards[1].attack);
+  assert.equal(boards[2].phase, 0x20);
+  assert.equal(boards[3].attack, null);
 });

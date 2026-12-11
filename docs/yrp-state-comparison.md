@@ -82,7 +82,9 @@ A `missing` value in a difference identifies an absent key or slot. The
 `observations` objects describe layer-specific facts. DOM card identity is
 diagnostic metadata and may include a known facedown card. Field orientation,
 explicit reveal flags, display flags and the set-card preview describe different
-aspects of visibility. Raw engine IDs and the lobby's displayed IDs can also
+aspects of visibility. The comparison also checks the outward-facing identity on
+field slots and hands, and the top card in the main deck, graveyard and banished
+pile. A known set spell/trap can display the replay preview. Raw engine IDs and the lobby's displayed IDs can also
 differ after a prerelease card receives its official code.
 
 Follow `firstDifference.index` to the checkpoint and use the JSON Pointer in
@@ -109,6 +111,7 @@ and two mandatory triggers. Its batch-level differences are retained. The
 `long.yrp` fixture uses `long-resources/` and records 2,400 choices.
 The Chrome regression checks every paired checkpoint in clean replays and
 compares a copy of a passing puzzle checkpoint after independently changing
-ATK and a nested counter. For a small edited report, recompute the differences
+ATK, a nested counter and the actual visible card face. A battle regression
+checks the attack declaration across damage-step entry and cancellation. For a small edited report, recompute the differences
 and exit status with `npm run replay:compare -- edited.json --recheck --output checked.json`.
 The offline recheck loads the supplied document into memory.
