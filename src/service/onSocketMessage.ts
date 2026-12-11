@@ -6,10 +6,8 @@ import { adaptStoc } from "@/api/ocgcore/ocgAdapter/adapter";
 import { duelMessageName } from "@/api/ocgcore/ocgAdapter/duelEvent";
 import { YgoProPacket } from "@/api/ocgcore/ocgAdapter/packet";
 import { STOC_REPLAY } from "@/api/ocgcore/ocgAdapter/protoDecl";
-import { resolveGameMessageCardCodes } from "@/api/ocgcore/replayReleasedCards";
-import { resolveReleasedCardCode } from "@/api/releasedCardCode";
 import { Container } from "@/container";
-import { replayStore } from "@/stores";
+import { ReplayGameEvent } from "@/infra/localReplayStream";
 import { replayPlayback } from "@/stores/replayStore";
 
 import handleGameMsg from "./duel/gameMsg";
@@ -54,34 +52,25 @@ export default async function handleSocketMessage(
 // FIXME: 下面的所有`handler`中访问`Store`的时候都应该通过`Container`进行访问
 async function _handle(container: Container, e: MessageEvent) {
   if (container.conn.cancelled) return;
+  if (e instanceof ReplayGameEvent) {
+    await replayPlayback.handleMessage(
+      duelMessageName(e.data),
+      () =>
+        handleGameMsg(container, {
+          msg: "stoc_game_msg",
+          stoc_game_msg: e.data,
+        }),
+      () => container.conn.cancelled,
+    );
+    return;
+  }
   const packets = YgoProPacket.deserialize(e.data);
 
   for (const packet of packets) {
     if (container.conn.cancelled) return;
     // 原始录像已在接收时保存，不经过演出队列。
     if (packet.proto === STOC_REPLAY) continue;
-    const raw = adaptStoc(packet);
-    const message =
-      replayStore.isReplay && raw.msg === "stoc_game_msg"
-        ? {
-            ...raw,
-            stoc_game_msg: resolveGameMessageCardCodes(
-              raw.stoc_game_msg,
-              resolveReleasedCardCode,
-            ),
-          }
-        : raw;
-    const dispatch = () => handlePacket(container, packet, message);
-    if (replayStore.isReplay && message.msg === "stoc_game_msg") {
-      const advanced = await replayPlayback.handleMessage(
-        duelMessageName(message.stoc_game_msg),
-        dispatch,
-        () => container.conn.cancelled,
-      );
-      if (!advanced) return;
-    } else {
-      await dispatch();
-    }
+    await handlePacket(container, packet, adaptStoc(packet));
   }
 }
 

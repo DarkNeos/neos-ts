@@ -22,6 +22,7 @@ const { outputFiles } = await build({
   stdin: {
     contents: `
       export { decodeGame } from "./src/api/ocgcore/ocgAdapter/decodeGame";
+      export { prepareReplayTimeline } from "./src/api/ocgcore/replay";
       export { ygopro } from "./src/api/ocgcore/protocol";
       export {
         createReleasedCardReader,
@@ -32,7 +33,6 @@ const { outputFiles } = await build({
         resolveGameMessageCardCodes,
         resolveReplayDecks,
         resolveYrpDecks,
-        yrp3dHasPossibleReleasedCard,
         yrpHasPossibleReleasedCard,
       } from "./src/api/ocgcore/replayReleasedCards";
     `,
@@ -67,7 +67,7 @@ const {
   resolveGameMessageCardCodes,
   resolveReplayDecks,
   resolveYrpDecks,
-  yrp3dHasPossibleReleasedCard,
+  prepareReplayTimeline,
   yrpHasPossibleReleasedCard,
 } = mod.exports;
 
@@ -119,6 +119,31 @@ test("resolveReleasedCardDescription updates temporary card codes including valu
   );
   // 系统文案编号不应被替换。
   assert.equal(resolveReleasedCardDescription(1211, resolveCode), 1211);
+});
+
+test("MSG_HINT decodes a signed effect word and preserves the string index on release", () => {
+  const { HintType } = ygopro.StocGameMessage.MsgHint;
+  for (const type of [
+    HintType.HINT_OPSELECTED,
+    HintType.HINT_EVENT,
+    HintType.HINT_MESSAGE,
+  ]) {
+    const message = decodeGame(
+      new wire.YGOProMsgHint()
+        .fromPartial({
+          type,
+          player: 0,
+          desc: (HIGH_BIT_TEMP_CODE << 4) | 5,
+        })
+        .toPayload(),
+    );
+    assert.equal(message.hint.hint_data, -2134967275);
+    assert.equal(gameMessageHasPossibleReleasedCard(message), true);
+    assert.equal(
+      resolveGameMessageCardCodes(message, resolveCode).hint.hint_data,
+      1434098229,
+    );
+  }
 });
 
 test("resolveYrpDecks and resolveReplayDecks preserve order, duplicates, TAG decks and missing slots", () => {
@@ -243,6 +268,7 @@ test("resolveGameMessageCardCodes normalizes YRP3D cards, reveal bits, hints and
       player: 0,
       hint_type: ygopro.StocGameMessage.MsgHint.HintType.HINT_SELECTMSG,
       hint_data: OLD_CODE,
+      selectPlace: true,
     },
   };
   assert.equal(
@@ -341,14 +367,17 @@ test("resolveGameMessageCardCodes normalizes YRP3D cards, reveal bits, hints and
   ]);
 });
 
-test("yrp3dHasPossibleReleasedCard detects temporary cards without triggering on official replays", () => {
+test("the timeline detects temporary cards without triggering on official draws", () => {
   const officialPacket = new wire.YGOProMsgDraw()
     .fromPartial({ player: 0, count: 1, cards: [OFFICIAL_CODE] })
     .toPayload();
   const officialYrp3d = writeYrp3dPackets([
     { type: officialPacket[0], payload: officialPacket.slice(1) },
   ]).slice().buffer as ArrayBuffer;
-  assert.equal(yrp3dHasPossibleReleasedCard(officialYrp3d), false);
+  assert.equal(
+    prepareReplayTimeline(officialYrp3d).hasPossibleReleasedCard,
+    false,
+  );
 
   const tempPacket = new wire.YGOProMsgDraw()
     .fromPartial({ player: 0, count: 1, cards: [OLD_CODE] })
@@ -356,7 +385,7 @@ test("yrp3dHasPossibleReleasedCard detects temporary cards without triggering on
   const tempYrp3d = writeYrp3dPackets([
     { type: tempPacket[0], payload: tempPacket.slice(1) },
   ]).slice().buffer as ArrayBuffer;
-  assert.equal(yrp3dHasPossibleReleasedCard(tempYrp3d), true);
+  assert.equal(prepareReplayTimeline(tempYrp3d).hasPossibleReleasedCard, true);
 });
 
 test("createReleasedCardReader keeps original temporary code and preserves non-zero rule alias", () => {

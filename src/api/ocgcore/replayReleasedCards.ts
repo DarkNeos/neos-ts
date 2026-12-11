@@ -5,14 +5,11 @@ import {
   mayHaveReleasedCode,
   resolveReleasedCardDescription,
 } from "../releasedCardCodeMap";
-import { decodeGame } from "./ocgAdapter/decodeGame";
 import { ygopro } from "./protocol";
-import { parseYrp3dRecords } from "./replay";
 import type { ReplayDeck } from "./replayDecks";
 
 const HIGH_BIT = 0x80000000;
 const CODE_MASK = 0x7fffffff;
-const SELECT_CARD_HINT_LIMIT = 10_000;
 
 interface YrpDeckLike {
   main: number[];
@@ -234,21 +231,21 @@ function resolveDuelEvent(
 }
 
 function resolveHintData(
-  hintType: ygopro.StocGameMessage.MsgHint.HintType,
-  hintData: number,
+  hint: ygopro.StocGameMessage.MsgHint,
   resolveCode: (code: number) => number,
 ): number {
   const { HintType } = ygopro.StocGameMessage.MsgHint;
-  switch (hintType) {
+  const { hint_type, hint_data: hintData } = hint;
+  switch (hint_type) {
     case HintType.HINT_EFFECT:
     case HintType.HINT_CODE:
     case HintType.HINT_CARD:
       return mapPositiveCode(hintData, resolveCode);
     case HintType.HINT_SELECTMSG:
-      // 超过系统文案阈值时，fetchSelectHintMeta 会直接按卡号查询。
-      return hintData > SELECT_CARD_HINT_LIMIT
-        ? resolveCode(hintData)
-        : hintData;
+      return hint.selectPlace
+        ? mapPositiveCode(hintData, resolveCode)
+        : resolveReleasedCardDescription(hintData, resolveCode);
+    case HintType.HINT_MESSAGE:
     case HintType.HINT_EVENT:
     case HintType.HINT_OPSELECTED:
       return resolveReleasedCardDescription(hintData, resolveCode);
@@ -390,11 +387,7 @@ export function resolveGameMessageCardCodes(
       );
     }
     case "hint": {
-      const hint_data = resolveHintData(
-        message.hint.hint_type,
-        message.hint.hint_data,
-        resolveCode,
-      );
+      const hint_data = resolveHintData(message.hint, resolveCode);
       return withEvent(
         hint_data === message.hint.hint_data
           ? message
@@ -503,20 +496,4 @@ export function gameMessageHasPossibleReleasedCard(
     return code;
   });
   return found;
-}
-
-/** 扫描 YRP3D 消息流，仅在出现可能的临时卡号时才需要请求变更记录。 */
-export function yrp3dHasPossibleReleasedCard(buffer: ArrayBuffer): boolean {
-  for (const record of parseYrp3dRecords(buffer)) {
-    if (record.func === 231) continue;
-    const raw = new Uint8Array(1 + record.data.byteLength);
-    raw[0] = record.func;
-    raw.set(new Uint8Array(record.data), 1);
-    try {
-      if (gameMessageHasPossibleReleasedCard(decodeGame(raw))) return true;
-    } catch {
-      // 保留历史录像中单条异常或未知消息的容错，交由正常播放流程处理。
-    }
-  }
-  return false;
 }

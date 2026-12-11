@@ -1,20 +1,34 @@
 import i18next from "i18next";
 
-import { parseYrp3dRecords } from "@/api/ocgcore/replay";
+import {
+  prepareReplayTimeline,
+  type ReplayPlaybackInput,
+} from "@/api/ocgcore/replay";
 import {
   extractReplayDecks,
   type ReplayDeck,
   upgradeReplayDecks,
 } from "@/api/ocgcore/replayDecks";
-import { replayDecksHavePossibleReleasedCard } from "@/api/ocgcore/replayReleasedCards";
+import {
+  replayDecksHavePossibleReleasedCard,
+  resolveReplayDecks,
+} from "@/api/ocgcore/replayReleasedCards";
 import { isYrp } from "@/api/ocgcore/yrp";
-import { isCardDatabaseReady } from "@/middleware/sqlite";
+import {
+  getReleasedCardCodeMap,
+  loadReleasedCardCodes,
+  resolveReleasedCardCodeFromMap,
+} from "@/api/releasedCardCode";
+import { hasReleasedCard, isCardDatabaseReady } from "@/middleware/sqlite";
 import { ReplayImportSession } from "@/stores/replayImportSession";
 import { replayStore } from "@/stores/replayStore";
 import { initializeApp } from "@/ui/Layout/utils";
 import { connectSrvpro } from "@/ui/Match/util";
 
-export const replayImport = new ReplayImportSession<ReplayDeck>({
+export const replayImport = new ReplayImportSession<
+  ReplayDeck,
+  ReplayPlaybackInput
+>({
   async prepare(data, mode, options) {
     let decks: ReplayDeck[] = [];
     let deckError = "";
@@ -51,12 +65,25 @@ export const replayImport = new ReplayImportSession<ReplayDeck>({
       }
     }
     options.signal?.throwIfAborted();
-    if (
-      mode === "play" &&
-      !parseYrp3dRecords(data).some((record) => record.func === 4)
-    )
+    if (mode === "extract") return { decks, deckError };
+    const replay = prepareReplayTimeline(data);
+    if (!replay.names.includes("start"))
       throw new Error(i18next.t("ReplayModal:MissingDuelStart"));
-    return { decks, deckError, replay: mode === "play" ? data : undefined };
+    if (
+      replay.hasPossibleReleasedCard ||
+      replayDecksHavePossibleReleasedCard(decks)
+    ) {
+      await loadReleasedCardCodes();
+      options.signal?.throwIfAborted();
+    }
+    const changes = getReleasedCardCodeMap();
+    const resolveCode = (code: number) =>
+      resolveReleasedCardCodeFromMap(code, changes, hasReleasedCard);
+    return {
+      decks: resolveReplayDecks(decks, resolveCode),
+      deckError,
+      replay: { ...replay, resolveCode },
+    };
   },
   publishDecks({ decks, deckError }) {
     replayStore.decks = decks;

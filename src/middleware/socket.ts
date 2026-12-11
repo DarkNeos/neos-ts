@@ -4,11 +4,9 @@
  * 所有长连接/Websocket相关的逻辑都应该收敛在这里。
  *
  * */
-import { adaptStoc } from "@/api/ocgcore/ocgAdapter/adapter";
-import { duelMessageName } from "@/api/ocgcore/ocgAdapter/duelEvent";
 import { YgoProPacket } from "@/api/ocgcore/ocgAdapter/packet";
 import { CTOS_RESPONSE } from "@/api/ocgcore/ocgAdapter/protoDecl";
-import { yrp3dToStocGameMsgBuffers } from "@/api/ocgcore/replay";
+import type { ReplayPlaybackInput } from "@/api/ocgcore/replay";
 import { LocalReplayStream, WebSocketStream } from "@/infra";
 import type { SocketState } from "@/infra/stream";
 import { matStore, replayStore, resetDuel } from "@/stores";
@@ -42,20 +40,9 @@ export function initSocket(initInfo: {
   );
 }
 
-export function initReplaySocket(replayInfo: {
-  data: ArrayBuffer; // 回放数据
-}): WebSocketStream {
-  const { data } = replayInfo;
-  const messages = yrp3dToStocGameMsgBuffers(data);
-  replayStore.setTimeline(
-    messages.map((buffer) => {
-      const message = adaptStoc(YgoProPacket.deserialize(buffer)[0]);
-      return message.msg === "stoc_game_msg"
-        ? duelMessageName(message.stoc_game_msg)
-        : undefined;
-    }),
-  );
-  return new LocalReplayStream(messages, () => {
+export function initReplaySocket(input: ReplayPlaybackInput): WebSocketStream {
+  replayStore.setTimeline(input.names);
+  return new LocalReplayStream(input, () => {
     resetDuel();
     replayStore.game = 0;
   }) as unknown as WebSocketStream;

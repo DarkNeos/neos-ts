@@ -49,7 +49,7 @@ export function resolveReleasedCardDescription(
   description: number,
   resolveCode: (code: number) => number,
 ): number {
-  if (description < CARD_DESCRIPTION_LIMIT) return description;
+  if (description >>> 0 < CARD_DESCRIPTION_LIMIT) return description;
   const code = description >>> 4;
   if (!mayHaveReleasedCode(code)) return description;
   const resolved = resolveCode(code);

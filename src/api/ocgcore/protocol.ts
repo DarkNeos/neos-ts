@@ -590,6 +590,8 @@ export namespace ygopro {
     }
 
     export interface MsgHint {
+      /** Replay lookahead distinguishes a place-selection card ID from a string ID. */
+      selectPlace?: boolean;
       hint_type: StocGameMessage.MsgHint.HintType;
       player: number;
       hint_data: number;

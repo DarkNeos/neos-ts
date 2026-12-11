@@ -35,7 +35,7 @@ export function fetchStrings(region: Region, id: string | number): string {
 }
 
 export function getStrings(description: number): string {
-  if (description < DESCRIPTION_LIMIT) {
+  if (description >>> 0 < DESCRIPTION_LIMIT) {
     return fetchStrings(Region.System, description);
   } else {
     const code = description >>> 4;
