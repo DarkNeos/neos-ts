@@ -122,9 +122,14 @@ export interface ReplayInputSession {
   isClosed(): boolean;
 }
 
+interface ReplayInspection {
+  records: ReadonlySet<number>;
+  afterRender(index: number): Promise<void>;
+}
+
 interface SeekRequest {
+  inspection?: ReplayInspection;
   index: number;
-  revision: number;
   resolve: (completed: boolean) => void;
 }
 
@@ -207,7 +212,7 @@ export class ReplayPlayback {
   }
 
   /** 从开局重建并执行目标消息，渲染完成返回 true，取消或无法定位返回 false。 */
-  seek(index: number): Promise<boolean> {
+  seek(index: number, inspection?: ReplayInspection): Promise<boolean> {
     if (!this.canSeek() || !Number.isFinite(index))
       return Promise.resolve(false);
     const target = Math.max(
@@ -222,7 +227,7 @@ export class ReplayPlayback {
     this.state.revision += 1;
     this.activeAdvanceMask = undefined;
     const promise = new Promise<boolean>((resolve) => {
-      const request = { index: target, revision: this.state.revision, resolve };
+      const request = { index: target, resolve, inspection };
       this.seekRequest = request;
       this.session!.seek = request;
     });
@@ -382,18 +387,33 @@ export class ReplayPlayback {
             await dispatch(index);
             // 重建跳过演出，定期交还事件循环，长录像仍能响应退出操作。
             if (index % 200 === 0) await this.delay(0);
+            if (this.session !== session || session.closed) return;
+            const inspect = request.inspection?.records.has(index);
+            if (index === request.index || inspect) {
+              // Each observation needs a fresh render token, including consecutive records.
+              if (inspect) this.state.revision++;
+              // 状态恢复不等于 DOM 已更新；保持 seeking，直到界面明确确认渲染。
+              const rendered = new Promise<boolean>((resolve) => {
+                this.renderWait = { revision: this.state.revision, resolve };
+              });
+              this.state.renderPending = true;
+              this.state.rebuilding = false;
+              if (
+                !(await rendered) ||
+                this.session !== session ||
+                session.closed
+              )
+                return;
+              this.state.currentIndex = index;
+              if (inspect) {
+                await request.inspection!.afterRender(index);
+                if (this.session !== session || session.closed) return;
+                this.state.rebuilding = index !== request.index;
+              }
+            }
           }
           if (this.session !== session || session.closed) return;
           session.cursor = request.index + 1;
-          // 状态恢复不等于 DOM 已更新；保持 seeking，直到界面明确确认渲染。
-          const rendered = new Promise<boolean>((resolve) => {
-            this.renderWait = { revision: request.revision, resolve };
-          });
-          this.state.renderPending = true;
-          this.state.rebuilding = false;
-          if (!(await rendered) || this.session !== session || session.closed)
-            return;
-          this.state.currentIndex = request.index;
           this.state.seeking = false;
           this.state.paused = true;
           this.state.waiting = true;

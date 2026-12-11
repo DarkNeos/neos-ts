@@ -32,6 +32,8 @@ jobs:
         run: npm run typecheck
       - name: Lint
         run: npm run lint
+      - name: Compare synthetic YRP boards in Chrome
+        run: npm run test:replay-comparison
       - name: Build production site
         run: |
           cp neos.config.prod.json neos.config.json

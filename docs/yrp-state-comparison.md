@@ -1,0 +1,114 @@
+# Comparing a local YRP with the rendered replay
+
+The reference is the live WASM duel that produces the lobby replay. An optional
+observer reads uncached query bytes after the opening refresh and at the end of
+each process batch that emits records. The comparison tool installs this
+observer in its private Vite worker. The normal lobby does no additional queries.
+Each observation includes the response cursor before submission, raw core events,
+and the inclusive YRP3D record index after field updates. Queries cannot recover
+a board between two messages returned together.
+
+The browser imports the file from the lobby and reconstructs the timeline once
+through the existing replay dispatcher. It renders and reads the mat at each
+observed boundary. The independent reference decoder reads little-endian core
+query bytes directly. Card addresses use engine controller, named zone, sequence
+and optional material index. Fixed zones retain empty slots. The observer keeps
+the original seating throughout. A local JSON report includes both complete
+snapshots even on a match. Reports can contain the identities of hidden cards.
+
+## Run a comparison
+
+Use Node 24, the pinned submodule, the lockfile dependencies, and installed
+Google Chrome. From the repository root run:
+
+```sh
+npm run fields:init
+npm ci
+npm run replay:compare -- game.yrp --resources ./replay-resources --output ./report.json
+```
+
+The resource directory contains `cards.cdb`, `test-release.cdb`, `script.zip`,
+`strings.conf` and `lflist.conf`. Supply the same revisions used to record the
+game. For replays involving prerelease cards, also provide the lobby's
+`idChangelog.jsonp` (JSON object), `test-release-v2.json`, `version.txt` and
+any required Lua files in `pre-release/`. The runner serves these files to
+Chrome locally. Other external requests, including card artwork, are blocked.
+A new browser profile, local server and private checkpoint spool belong to
+each run. Use `--port 15173` to select a specific available loopback port.
+
+| Exit | Report result | Meaning |
+| --- | --- | --- |
+| 0 | `equal` | All observable comparisons at all completed boundaries agree. |
+| 1 | `different` | Replay finished and at least one field differs. |
+| 2 | `execution-error` | Missing input/resources, invalid replay, failed reconstruction, browser failure or no usable checkpoints. An error takes precedence over differences. |
+
+The tool atomically replaces the specified JSON output on completion. Use a
+writable output directory with space for the complete JSON and temporary core
+spool. Private local reports can contain both decks, hands and original names.
+
+## Read the JSON
+
+`input`, `versions` and `resources` identify the actual input, checkout, WASM,
+scripts and databases. `termination` distinguishes an explicit win, engine
+end, exhaustion at a prompt, and execution error. `responses` counts recorded
+inputs. `checkpointCount`, `coverage` and `firstDifference` summarize the run.
+The per-feature coverage distinguishes a sampled value from a feature that
+the selected game never exercised. The input resources can affect the outcome.
+
+Each entry in `checkpoints` is self-contained. `response` counts inputs already
+submitted and `record` is the inclusive zero-based lobby replay record index.
+`batch` is the zero-based WASM process call, with −1 for the opening.
+`events` contains ordered opcodes and raw payload bytes. `waits` identifies
+each requested input, with decoded prompt kind, responder, candidates and
+constraints from the raw core message. The two boards describe the state after
+the **whole batch** and its refresh records. For example, the engine can already
+include a chain link before the next message announces it to the client.
+
+| Fields | Core source | Neos source and units |
+| --- | --- | --- |
+| Rule, LP, zone counts, face-up extra, active chain | Raw field info | Player life store and rendered life bar, card counts, chain card list. The current numeric rule has no maintained mat field. |
+| Teams, active seat | Header seats plus tag-swap messages | Replay deck names and room player name. Duplicate names can make the active seat ambiguous. Each team uses one set of zones. |
+| Turn number, turn side, phase, win and reason | Turn, phase, damage-step, battle and win messages | Mat turn and phase converted to wire phase bits. Seeking skips the victory dialog. |
+| Slots and identity | Uncached card query lengths, code and packed locations | Store locations and card DOM attributes. MZONE has seven slots, SZONE eight including the field and pendulum slots. Piles retain sequence order. |
+| Properties | Query code, effective alias, type, level, rank, attribute, race, link/markers, scales, signed ATK/DEF and base values | Current card metadata and original stat fields. Token type and the complete query status mask are preserved separately. |
+| Relationships | Equip, unordered effect targets, ordered material codes, typed counters, owner, reason and reason card | UUID endpoints translated to their current addresses, overlay sequence and counter map. The public field query exposes material codes on the host. It has no independent material stat block. Sleeve owner has different semantics from original owner. |
+| Battle, chain history and disabled zones | Ordered MSG events for attack, direct attack, cancel, chain creation, targets, solve, negate, end and field mask | Mat attack declaration, ordered chain entries, target UUIDs and place store. An activation location can outlive the physical card. Details such as an original effect description can be core-only. |
+| Prompts and UI | Raw selection messages, including candidate identity and bounds | Replay skips interactive prompts. Store hint and phase command, DOM detail/preview flags, visible identity from the outward-facing card surface, and rendered card metadata are retained separately. |
+
+`null` denotes an empty slot, absent endpoint or inapplicable event.
+Zero is a value, including a zero status mask. An unknown card code is zero
+in Neos. `not-exposed` identifies a field the collection layer cannot retain.
+A `missing` value in a difference identifies an absent key or slot. The
+`observations` objects describe layer-specific facts. DOM card identity is
+diagnostic metadata and may include a known facedown card. Field orientation,
+explicit reveal flags, display flags and the set-card preview describe different
+aspects of visibility. Raw engine IDs and the lobby's displayed IDs can also
+differ after a prerelease card receives its official code.
+
+Follow `firstDifference.index` to the checkpoint and use the JSON Pointer in
+`path` to inspect both values. For rendered-card or life comparisons, the
+expected value comes from the matching core card or player. Look at the prior
+batch's `events` and the current record before editing a fixture. A failed
+native replay can still yield a playable prefix. The diagnostic browser
+dispatches the last acknowledged complete record prefix, preserves its boards
+and reports the original error. When the client cannot render a board the
+entry retains the core snapshot and its failure reason.
+
+## Public reproduction and negative controls
+
+```sh
+node tests/fixtures/yrp-comparison/generate.ts ./fixture
+npm run replay:compare -- ./fixture/zero.yrp --resources ./fixture --output ./zero.json
+npm run replay:compare -- ./fixture/board.yrp --resources ./fixture/board-resources --output ./board.json
+npm run test:replay-comparison
+```
+
+The generated puzzle uses actual engine effects for counter addition, removal
+and clearing, ATK/DEF changes and recovery, a nonzero status bit, Xyz material
+and two mandatory triggers. Its batch-level differences are retained. The
+`long.yrp` fixture uses `long-resources/` and records 2,400 choices.
+The Chrome regression checks every paired checkpoint in clean replays and
+compares a copy of a passing puzzle checkpoint after independently changing
+ATK and a nested counter. For a small edited report, recompute the differences
+and exit status with `npm run replay:compare -- edited.json --recheck --output checked.json`.
+The offline recheck loads the supplied document into memory.

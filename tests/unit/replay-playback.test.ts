@@ -287,3 +287,27 @@ test("restart and turn navigation clamp targets while preserving playback speed"
   session.close();
   await running;
 });
+
+test("diagnostic sampling dispatches once and waits for every requested board to render", async (t) => {
+  const { state, board, playback, execute, session, events } = fixture(t);
+  const snapshots: number[][] = [];
+  const inspection = playback.seek(2, {
+    records: new Set([0, 2]),
+    afterRender: async () => {
+      snapshots.push([...board]);
+    },
+  });
+  const running = execute();
+  await until(() => state.renderPending);
+  const first = state.revision;
+  playback.finishRender(first);
+  await until(() => state.renderPending && state.revision !== first);
+  playback.finishRender(first);
+  assert.equal(state.renderPending, true);
+  playback.finishRender(state.revision);
+  assert.equal(await inspection, true);
+  assert.deepEqual(snapshots, [[0], [0, 1, 2]]);
+  assert.equal(events.filter((event) => event === "reset").length, 1);
+  session.close();
+  await running;
+});

@@ -72,7 +72,9 @@
     "test:e2e:live": "PLAYWRIGHT_SKIP_WEB_SERVER=false PLAYWRIGHT_LIVE=1 sh -c 'case \"$1\" in \"\"|--*) set -- tests/e2e/live \"$@\";; esac; playwright test \"$@\"' --",
     "test:e2e:live:headed": "PLAYWRIGHT_SKIP_WEB_SERVER=false PLAYWRIGHT_LIVE=1 sh -c 'case \"$1\" in \"\"|--*) set -- tests/e2e/live \"$@\";; esac; playwright test \"$@\" --headed' --",
     "lint": "eslint --ext .ts --ext .tsx src",
-    "fmt": "npm run typecheck && eslint --ext .ts --ext .tsx src --fix"
+    "fmt": "npm run typecheck && eslint --ext .ts --ext .tsx src --fix",
+    "replay:compare": "node scripts/yrp-comparison/run.mjs",
+    "test:replay-comparison": "node --test tests/fixtures/yrp-comparison/compare.test.mjs"
   },
   "eslintConfig": {
     "extends": [

@@ -1,6 +1,7 @@
 import {
   createDuelFromYrp,
   createOcgcoreWrapper,
+  type OcgcoreDuel,
   OcgcoreMessageType,
   type ScriptReaderFn,
   SqljsCardReader,
@@ -37,6 +38,16 @@ import type { ReplayResources } from "./replayWorker";
 import { yrpDecks } from "./yrp";
 
 export interface RenderYrpOptions {
+  /** Diagnostic sampling happens after all refresh records for this batch. */
+  observeBatch?: (sample: {
+    duel: OcgcoreDuel;
+    batch: number;
+    response: number;
+    record: number;
+    messages: Uint8Array[];
+    status: number;
+    appended: YGOProYrp3dRawPacket[];
+  }) => Promise<void>;
   game?: number;
   loadReleasedCardCodes?: () => Promise<ReleasedCardCodeMap>;
 }
@@ -130,6 +141,7 @@ export async function renderYrp(
           reader.assertReady,
           resolveCode,
           resolveAnnounceResponse,
+          options.observeBatch,
         );
         return { replay, decks };
       } catch (error) {
@@ -151,6 +163,7 @@ async function renderWithScripts(
   assertScriptsReady: () => void,
   resolveCode: (code: number) => number,
   resolveAnnounceResponse: (response: Uint8Array) => Promise<Uint8Array>,
+  observeBatch?: RenderYrpOptions["observeBatch"],
 ): Promise<ArrayBuffer> {
   const wrapper = await createOcgcoreWrapper({
     locateFile: () => ocgcoreWasmUrl,
@@ -255,9 +268,19 @@ async function renderWithScripts(
           }
       };
       refresh();
+      await observeBatch?.({
+        duel,
+        batch: -1,
+        response: 0,
+        record: records.length - 1,
+        messages: [],
+        status: 0,
+        appended: records.slice(),
+      });
       let response = 0;
       let complete = false;
       playback: for (let batch = 0; batch < 100_000; batch++) {
+        const previousCount = records.length;
         const result = duel.process({ noParse: true });
         assertScriptsReady();
         const messages = splitCoreMessages(result.raw);
@@ -280,6 +303,16 @@ async function renderWithScripts(
           snapshots.clear();
         }
         refresh();
+        if (records.length !== previousCount || result.status === 2)
+          await observeBatch?.({
+            duel,
+            batch,
+            response,
+            record: records.length - 1,
+            messages,
+            status: result.status,
+            appended: records.slice(previousCount),
+          });
         if (
           result.status === 2 ||
           messages.some((message) => message[0] === 5)
