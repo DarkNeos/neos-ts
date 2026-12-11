@@ -52,6 +52,7 @@ export interface MatState {
   stopClock: () => void;
   clearPhaseCommands: () => void;
 
+  waitingForPlayer: boolean;
   hint: HintState;
 
   currentPlayer: number; // 当前的操作方

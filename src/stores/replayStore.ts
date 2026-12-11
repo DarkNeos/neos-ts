@@ -6,6 +6,7 @@ import {
 } from "ygopro-msg-encode";
 import { writeYrp3dPackets } from "ygopro-yrp3d-encode";
 
+import { roomSeatsBySide } from "@/api/ocgcore/duelSeats";
 import { YgoProPacket } from "@/api/ocgcore/ocgAdapter/packet";
 import {
   MSG_SIBYL_NAME,
@@ -231,12 +232,8 @@ class ReplayStore implements NeosStore {
     const seat = playerType & 0xf0 ? 0 : this.recordingSeat;
     const size = this.recordingTag ? 2 : 1;
     if (seat === undefined || seat >= 2 * size) return;
-    const first = Math.floor(seat / size) ^ (playerType & 1);
-    const teams = [first, 1 - first].map((team) =>
-      Array.from(
-        { length: size },
-        (_, i) => this.recordingPlayers[team * size + i] ?? "",
-      ),
+    const teams = roomSeatsBySide(seat, playerType & 1, size).map((seats) =>
+      seats.map((index) => this.recordingPlayers[index] ?? ""),
     );
     if (!teams[0][0] || !teams[1][0]) return;
     this.recordingTeams = teams;

@@ -37,7 +37,11 @@ export function CustomRoomContent({ onCreateRoom, onJoinRoom, busy }: Props) {
     }
   };
   const parameters = [
-    { key: "start_lp", value: options.start_lp, label: t("Initial") + "LP" },
+    {
+      key: options.mode === 2 ? "start_lp_tag" : "start_lp",
+      value: options.mode === 2 ? options.start_lp_tag : options.start_lp,
+      label: t("Initial") + "LP",
+    },
     {
       key: "start_hand",
       value: options.start_hand,
@@ -81,7 +85,7 @@ export function CustomRoomContent({ onCreateRoom, onJoinRoom, busy }: Props) {
       key: "mode",
       value: options.mode,
       label: t("DuelMode"),
-      choices: [t("SingleMatchMode"), t("TournamentMode")],
+      choices: [t("SingleMatchMode"), t("TournamentMode"), t("TagMode")],
       start: 0,
     },
     {

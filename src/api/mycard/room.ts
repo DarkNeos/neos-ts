@@ -56,7 +56,11 @@ export function getCreateRoomPasswd(
     (options.mode << 3) |
     (options.no_check_deck ? 1 << 1 : 0) |
     (options.no_shuffle_deck ? 1 : 0);
-  writeUInt16LE(optionsBuffer, 3, options.start_lp);
+  writeUInt16LE(
+    optionsBuffer,
+    3,
+    options.mode === 2 ? options.start_lp_tag : options.start_lp,
+  );
   optionsBuffer[5] = (options.start_hand << 4) | options.draw_count;
 
   encryptBuffer(optionsBuffer, secret);

@@ -56,6 +56,9 @@ export default async (
         ? ygopro.StocGameMessage.MsgStart.PlayerType.FirstStrike
         : ygopro.StocGameMessage.MsgStart.PlayerType.SecondStrike
       : start.playerType;
+  if (context.roomStore.mode === 2 && !replayStore.isReplay) {
+    context.roomStore.startTagDuel(context.matStore.isMe(0) ? 0 : 1);
+  }
   if (replayStore.isReplay) {
     const decks = replayStore.decks.filter(
       (deck) => deck.game === replayStore.game,

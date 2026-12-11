@@ -2,6 +2,7 @@
 import { proxy } from "valtio";
 
 import { ygopro } from "@/api";
+import { roomSeatsBySide } from "@/api/ocgcore/duelSeats";
 import StocHsPlayerChange = ygopro.StocHsPlayerChange;
 import SelfType = ygopro.StocTypeChange.SelfType;
 import HandType = ygopro.HandType;
@@ -36,7 +37,7 @@ export enum RoomStage {
 export class RoomStore implements NeosStore {
   lflist: number | null = null;
   timeLimit: number | null = null; // null 表示尚未收到房间时限，0 表示不限时
-  mode: number | null = null; // 服务端确认的模式，0 为单局，1 为多局比赛
+  mode: number | null = null; // 服务器确认的模式：单局、比赛或组队
   joined: boolean = false; // 是否已经加入房间
   isSinglePlayer: boolean = false; // 从单人模式入口建立的 AI 对局
   enteredWithoutCode = false;
@@ -57,12 +58,41 @@ export class RoomStore implements NeosStore {
       : undefined;
   }
 
+  // Active room seats indexed by engine side. Only live tag duels set this pair.
+  tagSeats?: [number, number] = undefined;
+
+  get localTeam() {
+    return (this.localSeat ?? 0) >> 1;
+  }
+
+  startTagDuel(localSide: number) {
+    const [first, second] = roomSeatsBySide(this.localSeat ?? 0, localSide, 2);
+    this.tagSeats = [first[0], second[1]];
+  }
+
+  swapTagPlayer(side: number) {
+    if (this.tagSeats && (side === 0 || side === 1)) this.tagSeats[side] ^= 1;
+  }
+
+  getTagChatPlayer(wireSeat: number) {
+    if (!this.tagSeats || wireSeat < 0 || wireSeat > 3) return;
+    const team = this.tagSeats[wireSeat >> 1] >> 1;
+    return this.players[team * 2 + (wireSeat % 2)];
+  }
+
+  getTagPlayer(team: number) {
+    const seat = this.tagSeats?.find((index) => index >> 1 === team);
+    return this.players[seat ?? team * 2];
+  }
+
   getMePlayer() {
+    if (this.mode === 2) return this.getTagPlayer(this.localTeam);
     // 观战者不占玩家席位，下方显示第一个席位，上方显示第二个席位。
     if (this.selfType === SelfType.OBSERVER) return this.players[0];
     return this.players.find((player) => player?.isMe);
   }
   getOpPlayer() {
+    if (this.mode === 2) return this.getTagPlayer(1 - this.localTeam);
     if (this.selfType === SelfType.OBSERVER) return this.players[1];
     return this.players.find((player) => player !== undefined && !player.isMe);
   }
@@ -71,6 +101,7 @@ export class RoomStore implements NeosStore {
     this.lflist = null;
     this.timeLimit = null;
     this.mode = null;
+    this.tagSeats = undefined;
     this.joined = false;
     this.isSinglePlayer = false;
     this.players = [];

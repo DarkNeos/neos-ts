@@ -120,3 +120,23 @@
     height: 28px;
   }
 }
+
+.waiting {
+  position: fixed;
+  z-index: 999;
+  top: 52px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 5px 12px;
+  border-radius: 4px;
+  background: #1b2b32;
+  color: #fff;
+  font-size: var(--duel-ui-text, 14px);
+  pointer-events: none;
+}
+
+:global(html[data-duel-landscape]) .waiting {
+  position: static;
+  transform: none;
+  text-align: center;
+}

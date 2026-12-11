@@ -227,9 +227,11 @@
   },
   "WaitRoom": {
     "RoomTitle": "决斗准备室",
+    "Teammate": "队友",
     "Duelists": "决斗席位",
     "Self": "自己",
     "Opponent": "对手",
+    "TeamSeat": "{{team}} 队 {{number}} 号",
     "Seat": "席位 {{number}}",
     "Ready": "已就位",
     "NotReady": "未就位",
@@ -273,6 +275,7 @@
     "AllCards": "所有卡片",
     "DuelMode": "决斗模式",
     "SingleMatchMode": "单局模式",
+    "TagMode": "双人组队（2v2）",
     "TournamentMode": "比赛模式",
     "DuelRules": "决斗规则",
     "MasterRule1": "大师规则1",
@@ -361,6 +364,7 @@
     "KoishiServer": "Koishi服",
     "UltraPreemptiveServer": "超先行服",
     "PlayerNickname": "玩家昵称",
+    "CreateTagRoom": "生成双人组队房密码",
     "RoomPasswordOptional": "房间密码(可选)",
     "JoinRoom": "加入房间"
   },

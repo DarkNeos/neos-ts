@@ -524,6 +524,24 @@ function seatEntry(pos: number, name: string) {
   return payload;
 }
 
+test("waiting remains visible across a public dice result until this seat receives a choice", async ({
+  page,
+}) => {
+  await setup(page);
+  await navigate(page, "/duel");
+  const waiting = page.getByTestId("duel-waiting");
+  await page.evaluate(() => window.__phaseMessage([3]));
+  await expect(waiting).toBeVisible();
+  await page.evaluate(() => window.__phaseMessage([131, 1, 1, 6]));
+  const result = page.locator(".ant-message-notice").filter({ hasText: /6/ });
+  await expect(result).toBeVisible();
+  await page.evaluate(() => window.__phaseMessage([3]));
+  await expect(result).toBeHidden();
+  await expect(waiting).toBeVisible();
+  await page.evaluate(() => window.__phaseMessage([11, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0]));
+  await expect(waiting).toBeHidden();
+});
+
 test("waiting room preserves seat IDs and confirmed readiness across role and roster packets", async ({
   page,
 }) => {

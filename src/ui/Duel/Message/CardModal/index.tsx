@@ -62,9 +62,10 @@ export const CardModal = () => {
   const liveCard = cards.inner.find((card) => card.uuid === cardUuid);
   const duelState = useSnapshot(matStore);
   const graveBlocked = isGraveInspectionBlocked(liveCard?.location, duelState);
+  const cardLeftBoard = cardUuid !== null && !liveCard;
   useEffect(() => {
-    if (graveBlocked) store.isOpen = false;
-  }, [graveBlocked]);
+    if (graveBlocked || cardLeftBoard) store.isOpen = false;
+  }, [graveBlocked, cardLeftBoard]);
   const summonIncomplete =
     liveCard && hasIncompleteSummon(liveCard as CardType);
 
@@ -89,7 +90,7 @@ export const CardModal = () => {
     <Drawer
       // 查看卡片时保留选卡按钮的焦点，便于继续用键盘选择。
       autoFocus={false}
-      open={isOpen && !graveBlocked}
+      open={isOpen && !graveBlocked && !cardLeftBoard}
       placement="left"
       onClose={() => (store.isOpen = false)}
       drawerRender={(node) => (
