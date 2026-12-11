@@ -58,8 +58,9 @@ export function leaveLive() {
   if (live && !live.failed) reportLive("left");
   live = undefined;
 }
-export function failLive(kind: ErrorKind) {
-  if (!live || live.failed) return;
+export function failLive(kind: ErrorKind, connection?: object) {
+  if (!live || live.failed || (connection && connection !== live.connection))
+    return;
   live.failed = true;
   reportLive(
     kind === "ws_closed" ? "connection_closed" : "connection_error",

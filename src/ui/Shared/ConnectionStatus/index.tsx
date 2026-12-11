@@ -130,7 +130,9 @@ export const ConnectionStatus = () => {
           }
           action={
             <Space wrap>
-              {failed && diagnosticId && <CopyCase id={diagnosticId} />}
+              {(failed || state.offline) && diagnosticId && (
+                <CopyCase id={diagnosticId} />
+              )}
               {failed && !replayStore.isReplay && <SaveReplayButton />}
               {init.error && (
                 <Button

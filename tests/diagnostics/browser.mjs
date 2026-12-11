@@ -166,7 +166,10 @@ try {
   }
   async function copy(locator) {
     const id = await locator.locator("code").first().innerText();
-    await locator.getByRole("button", { name: "复制诊断编号" }).first().click();
+    await locator
+      .getByRole("button", { name: /复制诊断编号|已复制/ })
+      .first()
+      .click();
     assert.equal(await page.evaluate(() => navigator.clipboard.readText()), id);
     return id;
   }
@@ -211,6 +214,15 @@ try {
   async function connect() {
     await page.goto(origin + "/match");
     await page.getByTestId("match-mode-custom-room").click();
+    await page.evaluate(() => {
+      const NativeWebSocket = window.WebSocket;
+      window.WebSocket = class extends NativeWebSocket {
+        constructor(...args) {
+          super(...args);
+          window.fixtureSocket = this;
+        }
+      };
+    });
     await page.getByTestId("match-modal-join").click();
     await expect(page).toHaveURL(/\/waitroom$/);
     await page.getByRole("button", { name: "诊断编号", exact: true }).click();
@@ -265,11 +277,48 @@ try {
   await capture("loader", "route_error");
   await fault("loaderFault", "");
   const disconnected = await connect();
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, "onLine", {
+      configurable: true,
+      value: false,
+    });
+    window.dispatchEvent(new Event("offline"));
+  });
+  const offlineBanner = page.getByTestId("connection-status");
+  assert.equal(await copy(offlineBanner), disconnected);
+  await page.evaluate(() => {
+    delete navigator.onLine;
+    window.dispatchEvent(new Event("online"));
+  });
   connection.close({ code: 1001, reason: "fixture" });
   const status = page.getByTestId("connection-status");
   assert.equal(await copy(status), disconnected);
   await delivered(disconnected, "connection_closed");
   output.disconnect = disconnected;
+  for (const reason of ["closing", "sendThrow"]) {
+    const id = await connect();
+    await page.evaluate((reason) => {
+      if (reason === "sendThrow")
+        window.fixtureSocket.send = () => {
+          throw new Error("controlled send failure");
+        };
+      else
+        Object.defineProperty(window.fixtureSocket, "readyState", {
+          configurable: true,
+          get() {
+            delete this.readyState;
+            return WebSocket.CLOSING;
+          },
+        });
+    }, reason);
+    await page.getByRole("button", { name: "加入观战" }).click();
+    assert.equal(await copy(page.getByTestId("connection-status")), id);
+    await delivered(
+      id,
+      reason === "closing" ? "connection_closed" : "connection_error",
+    );
+    output[reason] = id;
+  }
   const live = await connect();
   assert.notEqual(live, disconnected);
   const start = Buffer.alloc(18);
@@ -326,6 +375,14 @@ try {
         name === "loader" ? "RangeError" : "TypeError",
       );
       assert.equal(events[0].phase, undefined);
+    }
+    if (["closing", "sendThrow", "disconnect"].includes(name)) {
+      const failures = events.filter((e) => e.error_kind);
+      assert.equal(failures.length, 1);
+      assert.equal(
+        failures[0].error_kind,
+        name === "sendThrow" ? "ws_error" : "ws_closed",
+      );
     }
     if (name === "script") {
       assert.deepEqual(
