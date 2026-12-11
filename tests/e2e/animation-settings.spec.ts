@@ -110,3 +110,63 @@ test.describe("touch settings", () => {
     await expect(dialog.getByRole("radio", { name: "English" })).toBeVisible();
   });
 });
+
+for (const mode of ["normal", "reduced", "disabled"] as const) {
+  test(`settings take Escape during entry with ${mode} motion`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({
+      reducedMotion: mode === "reduced" ? "reduce" : "no-preference",
+    });
+    await page.addInitScript((mode) => {
+      localStorage.setItem(
+        "__neo_setting_config__",
+        JSON.stringify({ animation: { enabled: mode !== "disabled" } }),
+      );
+    }, mode);
+    await page.goto("/match", { waitUntil: "domcontentloaded" });
+    const trigger = page.getByRole("button", { name: "系统设置", exact: true });
+    const dialog = page.getByRole("dialog", { name: "系统设置" });
+    const animations = await page.evaluateHandle(() => {
+      const names: string[] = [];
+      document.addEventListener(
+        "animationstart",
+        (e) => {
+          if (
+            e.target instanceof Element &&
+            e.target.closest('[role="dialog"]')
+          )
+            names.push(e.animationName);
+        },
+        true,
+      );
+      const entered = new Promise<number>((resolve) => {
+        document.addEventListener("keydown", () => resolve(performance.now()), {
+          once: true,
+          capture: true,
+        });
+      });
+      return { names, entered };
+    });
+    await trigger.press("Enter");
+    await expect(dialog).toBeVisible();
+    await animations.evaluate(async ({ entered }) => {
+      const start = await entered;
+      await new Promise((resolve) =>
+        setTimeout(resolve, Math.max(0, 400 - (performance.now() - start))),
+      );
+    });
+    expect(
+      await dialog.evaluate((el) => el.contains(document.activeElement)),
+    ).toBe(true);
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+    await expect(trigger).toBeFocused();
+    const observed = await animations.evaluate(({ names }) => names);
+    for (const name of ["dialogIn", "dialogOut", "bannerTrace", "emblemIn"]) {
+      expect(observed.some((value) => value.includes(name))).toBe(
+        mode === "normal",
+      );
+    }
+  });
+}

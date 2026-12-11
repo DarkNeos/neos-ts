@@ -142,12 +142,11 @@ $dialog-ease: cubic-bezier(0.16, 0.84, 0.24, 1);
 .root {
   :global(.neos-dialog-enter),
   :global(.neos-dialog-appear) {
-    animation: dialogIn 0.46s $dialog-ease both;
-    animation-play-state: paused;
+    opacity: 0;
   }
   :global(.neos-dialog-enter.neos-dialog-enter-active),
   :global(.neos-dialog-appear.neos-dialog-appear-active) {
-    animation-play-state: running;
+    animation: dialogIn 0.24s $dialog-ease both;
   }
   :global(.neos-dialog-leave) {
     animation: dialogOut 0.2s ease-in both;

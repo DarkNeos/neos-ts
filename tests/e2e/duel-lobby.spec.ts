@@ -1,10 +1,11 @@
-import { expect, test } from "@playwright/test";
+import { writeFile } from "node:fs/promises";
+import path from "node:path";
+
+import { expect, type Page, test } from "@playwright/test";
 
 import { localReplayResources } from "../helpers/localReplayResources";
 
-test("sign-in returns to the lobby and both home actions work after reload", async ({
-  page,
-}) => {
+async function mockLobbyResources(page: Page) {
   const { databases } = await localReplayResources();
   await page.route("**/version.txt", (route) => route.fulfill({ body: "1" }));
   await page.route(/\.cdb(?:\?.*)?$/, (route) =>
@@ -30,7 +31,12 @@ test("sign-in returns to the lobby and both home actions work after reload", asy
       },
     }),
   );
+}
 
+test("sign-in returns to the lobby and both home actions work after reload", async ({
+  page,
+}) => {
+  await mockLobbyResources(page);
   // Simulate the provider returning a test identity through the regular SSO callback.
   const user = new URLSearchParams({
     id: "12345",
@@ -220,4 +226,212 @@ test.describe("touch tablet navigation", () => {
     await page.getByRole("menuitem", { name: "主页" }).tap();
     await expect(page).toHaveURL(/\/$/);
   });
+});
+
+const fixtureLogin =
+  "?sso=" +
+  encodeURIComponent(
+    Buffer.from(
+      "id=12345&external_id=12345&username=lobby-test&name=Preview",
+    ).toString("base64"),
+  );
+
+async function delayDeckEditor(page: Page) {
+  await mockLobbyResources(page);
+  const { promise, resolve } = Promise.withResolvers<void>();
+  await page.route("**/strings.conf*", async (route) => {
+    await promise;
+    await route.fulfill({ body: "!system 1000 Deck" });
+  });
+  return resolve;
+}
+
+function sampleShutter(page: Page) {
+  return page.evaluate(async () => {
+    const frames = [];
+    const start = performance.now();
+    while (performance.now() - start < 5000) {
+      const time = await new Promise<number>((resolve) =>
+        requestAnimationFrame(resolve),
+      );
+      const veil = document.querySelector('[data-testid="route-veil"]');
+      if (!veil) {
+        if (frames.length) return frames;
+        continue;
+      }
+      const panel = getComputedStyle(veil, "::before");
+      const y = new DOMMatrix(
+        panel.transform === "none" ? undefined : panel.transform,
+      ).m42;
+      frames.push({
+        time,
+        position: y / parseFloat(panel.height),
+        path: location.pathname,
+        phase: veil.getAttribute("data-phase"),
+      });
+    }
+    throw new Error("The route shutter did not complete within five seconds");
+  });
+}
+
+function expectContinuousTravel(
+  frames: Awaited<ReturnType<typeof sampleShutter>>,
+) {
+  expect(frames[0].position).toBeLessThan(-0.9);
+  expect(Math.max(...frames.map((f) => f.position))).toBeCloseTo(0);
+  expect(frames.at(-1)!.position).toBeLessThan(-0.99);
+  for (let i = 1; i < frames.length; i++) {
+    const dt = frames[i].time - frames[i - 1].time;
+    // The easing curve travels less than five panel heights per close duration.
+    expect(Math.abs(frames[i].position - frames[i - 1].position)).toBeLessThan(
+      0.04 + (5 * dt) / 340,
+    );
+  }
+}
+
+test("navigation during the first entrance keeps the pending editor covered", async ({
+  page,
+}) => {
+  const release = await delayDeckEditor(page);
+  try {
+    await page.goto("/" + fixtureLogin, { waitUntil: "domcontentloaded" });
+    await expect(page.getByTestId("site-entrance")).toBeVisible();
+    await page.locator('nav a[href="/build"]').press("Enter");
+    const veil = page.getByTestId("route-veil");
+    await expect(veil).toBeVisible();
+    await expect(page.getByTestId("site-entrance")).toBeHidden();
+    await page.waitForTimeout(1350);
+    await expect(veil).toBeVisible();
+    await expect(page.locator("main")).toHaveJSProperty("inert", true);
+    release();
+    await expect(page).toHaveURL(/\/build$/);
+    await expect(veil).toBeHidden();
+  } finally {
+    release();
+  }
+});
+
+test("the closed shutter blocks replay and the rail can cancel or finish navigation", async ({
+  page,
+}, info) => {
+  const release = await delayDeckEditor(page);
+  try {
+    await page.goto("/match/" + fixtureLogin, {
+      waitUntil: "domcontentloaded",
+    });
+    await expect(page.getByTestId("site-entrance")).toBeHidden();
+    const replay = page.getByTestId("match-mode-replay");
+    const box = (await replay.boundingBox())!;
+    const build = page.locator('nav a[href="/build"]');
+    const match = page.locator('nav a[href="/match"]');
+    const veil = page.getByTestId("route-veil");
+    const waitClosed = () =>
+      expect
+        .poll(() =>
+          veil.evaluate((el) => {
+            const transform = getComputedStyle(el, "::before").transform;
+            return new DOMMatrix(transform === "none" ? undefined : transform)
+              .m42;
+          }),
+        )
+        .toBe(0);
+    await build.click();
+    await waitClosed();
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    await expect(page.getByRole("dialog")).toBeHidden();
+    await page.screenshot({ path: info.outputPath("closed-veil.png") });
+    await match.click();
+    await expect(veil).toBeHidden();
+    await replay.click();
+    await expect(page.getByRole("dialog")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(replay).toBeFocused();
+    const slow = sampleShutter(page);
+    await build.click();
+    await waitClosed();
+    release();
+    await expect(page).toHaveURL(/\/build$/);
+    await expect(veil).toBeHidden();
+
+    expectContinuousTravel(await slow);
+    for (const href of ["/", "/build", "/match"]) {
+      const cached = sampleShutter(page);
+      await page.locator('nav a[href="' + href + '"]').click();
+      await expect(veil).toBeVisible();
+      await expect(page).toHaveURL(new RegExp(href + "$"));
+      await expect(veil).toBeHidden();
+      expectContinuousTravel(await cached);
+    }
+    for (const pathname of ["/match/custom", "/match/watch"]) {
+      await page.evaluate((pathname) => {
+        history.pushState({}, "", pathname);
+        dispatchEvent(new PopStateEvent("popstate"));
+      }, pathname);
+      await expect(page).toHaveURL(new RegExp(pathname + "$"));
+      await expect(veil).toBeHidden();
+    }
+  } finally {
+    release();
+  }
+});
+
+test("an editor commit between shutter frames completes both movements", async ({
+  page,
+}, info) => {
+  const release = await delayDeckEditor(page);
+  try {
+    await page.goto("/" + fixtureLogin, { waitUntil: "domcontentloaded" });
+    await page.evaluate(async () => {
+      await import("/src/ui/BuildDeck/index.tsx");
+    });
+    await expect(page.getByTestId("site-entrance")).toBeHidden();
+    const samples = sampleShutter(page);
+    await page.locator('nav a[href="/build"]').press("Enter");
+    await page.waitForFunction(() => {
+      const el = document.querySelector('[data-testid="route-veil"]');
+      if (!el) return false;
+      const panel = getComputedStyle(el, "::before");
+      const progress =
+        new DOMMatrix(panel.transform === "none" ? undefined : panel.transform)
+          .m42 / parseFloat(panel.height);
+      return progress > -1 && progress < -0.5;
+    });
+    release();
+    const frames = await samples;
+    await writeFile(info.outputPath("mid-close.json"), JSON.stringify(frames));
+    const commit = frames.find((f) => f.path === "/build");
+    expect(commit?.phase).toBe("closing");
+    expect(commit!.position).toBeLessThan(-0.01);
+    expectContinuousTravel(frames);
+  } finally {
+    release();
+  }
+});
+
+test("replay deck extraction takes focus and keeps the field sharp", async ({
+  page,
+}, info) => {
+  await mockLobbyResources(page);
+  await page.goto("/match", { waitUntil: "domcontentloaded" });
+  await page.getByTestId("match-mode-replay").click();
+  await page
+    .locator("input[type=file]")
+    .setInputFiles(path.resolve("tests/e2e/fixtures/replays/1/replay.yrp3d"));
+  await page.getByRole("button", { name: /开始回放/ }).click();
+  await expect(page).toHaveURL(/\/duel/);
+  const trigger = page.getByTestId("replay-extract-decks");
+  await expect(page.getByTestId("route-veil")).toBeHidden();
+  await trigger.press("Enter");
+  const dialog = page.getByRole("dialog", { name: "提取录像卡组" });
+  await expect(dialog.locator(":focus")).toHaveCount(1);
+  await expect(page.locator(".ant-modal-mask:visible")).toHaveCSS(
+    "backdrop-filter",
+    "none",
+  );
+  await page.keyboard.press("Tab");
+  await expect(dialog.locator(":focus")).toHaveCount(1);
+  await page.screenshot({ path: info.outputPath("replay-dialog.png") });
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(trigger).toBeFocused();
 });

@@ -435,19 +435,15 @@
   display: none;
 }
 
-// Route veil — the entrance shutter, condensed for page-to-page travel.
-// closing: halves meet over the current page while the next one loads, the
-//          trace line draws and a scan runs along it until the page is ready.
-// opening: the halves part over the new page (after --veil-delay).
-// cut:     the next page was ready at once; close and open in one motion.
-// Resting state is always open, so a veil with animations off never blocks.
-$veil-ease: cubic-bezier(0.7, 0, 0.2, 1);
-$veil-part: cubic-bezier(0.76, 0, 0.18, 1);
+// Keep the panels mounted so interrupted navigation reverses their current transform.
 .veil {
   position: absolute;
   inset: 0 0 0 var(--lobby-rail, 0px);
   z-index: 7;
-  pointer-events: none;
+  pointer-events: auto;
+  &[data-phase="idle"] {
+    visibility: hidden;
+  }
   overflow: hidden;
   display: grid;
   place-items: center;
@@ -504,35 +500,11 @@ $veil-part: cubic-bezier(0.76, 0, 0.18, 1);
   }
 }
 
-.veil[data-phase="cut"] {
+.veil[data-phase="closing"],
+.veil[data-phase="covered"] {
   &::before,
   &::after {
-    animation: 0.86s $veil-ease backwards;
-  }
-  &::before {
-    animation-name: veilTop;
-  }
-  &::after {
-    animation-name: veilBottom;
-  }
-  .veilTrace {
-    animation: veilTrace 0.86s cubic-bezier(0.2, 0.6, 0.2, 1) backwards;
-  }
-  .veilMark {
-    animation: veilMark 0.86s $veil-ease backwards;
-  }
-}
-
-.veil[data-phase="closing"] {
-  &::before,
-  &::after {
-    animation: 0.34s cubic-bezier(0.65, 0, 0.35, 1) forwards;
-  }
-  &::before {
-    animation-name: veilShutTop;
-  }
-  &::after {
-    animation-name: veilShutBottom;
+    transform: none;
   }
   .veilTrace {
     animation: veilTraceDraw 0.34s 0.1s cubic-bezier(0.2, 0.6, 0.2, 1) both;
@@ -552,101 +524,25 @@ $veil-part: cubic-bezier(0.76, 0, 0.18, 1);
   }
 }
 
+.veil[data-phase="closing"] {
+  &::before,
+  &::after {
+    transition: transform var(--veil-close) cubic-bezier(0.65, 0, 0.35, 1);
+  }
+}
 .veil[data-phase="opening"] {
   &::before,
   &::after {
-    animation: 0.56s var(--veil-delay, 0ms) $veil-part backwards;
-  }
-  &::before {
-    animation-name: veilPartTop;
-  }
-  &::after {
-    animation-name: veilPartBottom;
+    transition: transform var(--veil-open) cubic-bezier(0.76, 0, 0.18, 1);
   }
   .veilTrace {
-    animation: veilTraceOut 0.34s var(--veil-delay, 0ms) ease-in backwards;
+    animation: veilTraceOut 0.34s ease-in backwards;
   }
   .veilMark {
-    animation: veilMarkOut 0.3s var(--veil-delay, 0ms) ease-in backwards;
+    animation: veilMarkOut 0.3s ease-in backwards;
   }
 }
 
-@keyframes veilTop {
-  0%,
-  42% {
-    transform: none;
-  }
-  100% {
-    transform: translateY(-101%);
-  }
-}
-@keyframes veilBottom {
-  0%,
-  42% {
-    transform: none;
-  }
-  100% {
-    transform: translateY(101%);
-  }
-}
-@keyframes veilTrace {
-  0% {
-    opacity: 1;
-    transform: scaleX(0);
-  }
-  34%,
-  44% {
-    opacity: 1;
-    transform: none;
-  }
-  70%,
-  100% {
-    opacity: 0;
-    transform: scaleY(0.25);
-  }
-}
-@keyframes veilMark {
-  0% {
-    opacity: 0;
-    transform: scale(0.86);
-  }
-  22%,
-  40% {
-    opacity: 1;
-    transform: none;
-  }
-  62%,
-  100% {
-    opacity: 0;
-    transform: translateY(-14px) scale(0.96);
-  }
-}
-@keyframes veilShutTop {
-  from {
-    transform: translateY(-101%);
-  }
-  to {
-    transform: none;
-  }
-}
-@keyframes veilShutBottom {
-  from {
-    transform: translateY(101%);
-  }
-  to {
-    transform: none;
-  }
-}
-@keyframes veilPartTop {
-  from {
-    transform: none;
-  }
-}
-@keyframes veilPartBottom {
-  from {
-    transform: none;
-  }
-}
 @keyframes veilTraceDraw {
   from {
     opacity: 1;
