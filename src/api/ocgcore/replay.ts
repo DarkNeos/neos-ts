@@ -16,7 +16,9 @@ import {
   MSG_SELECT_SUM,
   MSG_SELECT_TRIBUTE,
   MSG_SELECT_UNSELECT_CARD,
-  MSG_START,
+  MSG_UPDATE_CARD,
+  MSG_UPDATE_DATA,
+  MSG_WAITING,
 } from "./ocgAdapter/protoDecl";
 import { ygopro } from "./protocol";
 import { gameMessageHasPossibleReleasedCard } from "./replayReleasedCards";
@@ -73,8 +75,7 @@ function findSelectHintConsumers(records: ReturnType<typeof readYrp3dPackets>) {
   const pending = new Map<number, number>();
   const consumers = new Map<number, boolean>();
   for (const [index, { type, payload }] of records.entries()) {
-    if (type === MSG_START) pending.clear();
-    else if (
+    if (
       type === MSG_HINT &&
       payload[0] === ygopro.StocGameMessage.MsgHint.HintType.HINT_SELECTMSG
     )
@@ -85,6 +86,13 @@ function findSelectHintConsumers(records: ReturnType<typeof readYrp3dPackets>) {
       const hint = pending.get(player);
       if (hint !== undefined) consumers.set(hint, type === MSG_SELECT_PLACE);
       pending.delete(player);
+    } else if (
+      type !== MSG_WAITING &&
+      type !== MSG_UPDATE_CARD &&
+      type !== MSG_UPDATE_DATA
+    ) {
+      // If the engine auto-selected a place, a later action starts a new prompt window.
+      pending.clear();
     }
   }
   return consumers;
@@ -93,6 +101,7 @@ function findSelectHintConsumers(records: ReturnType<typeof readYrp3dPackets>) {
 interface ReplayHintLookup {
   hasCard: (code: number) => boolean;
   hasDescription: (word: number) => boolean;
+  hasSystemString: (id: number) => boolean;
 }
 
 function selectionHintKind(
@@ -102,7 +111,10 @@ function selectionHintKind(
 ) {
   if (word <= 0 || place === false) return false;
   // A low password can name a real card. Keep a system string if no such card exists.
-  if (word <= DESCRIPTION_LIMIT) return place === true && lookup.hasCard(word);
+  if (word <= DESCRIPTION_LIMIT)
+    return (
+      (place === true || !lookup.hasSystemString(word)) && lookup.hasCard(word)
+    );
   if (place === true) return true;
   // A partial recording or an automated placement can omit the consuming prompt.
   // Recognizable strings need no changelog. Leave other words ambiguous until mapping.

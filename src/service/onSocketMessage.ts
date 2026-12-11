@@ -6,9 +6,12 @@ import { adaptStoc } from "@/api/ocgcore/ocgAdapter/adapter";
 import { duelMessageName } from "@/api/ocgcore/ocgAdapter/duelEvent";
 import { YgoProPacket } from "@/api/ocgcore/ocgAdapter/packet";
 import { STOC_REPLAY } from "@/api/ocgcore/ocgAdapter/protoDecl";
+import type { ygopro } from "@/api/ocgcore/protocol";
+import { resolveGameMessageCardCodes } from "@/api/ocgcore/replayReleasedCards";
+import { resolveReleasedCardCode } from "@/api/releasedCardCode";
 import { Container } from "@/container";
 import { ReplayGameEvent } from "@/infra/localReplayStream";
-import { replayPlayback } from "@/stores/replayStore";
+import { replayPlayback, replayStore } from "@/stores/replayStore";
 
 import handleGameMsg from "./duel/gameMsg";
 import handleTimeLimit from "./duel/timeLimit";
@@ -53,15 +56,7 @@ export default async function handleSocketMessage(
 async function _handle(container: Container, e: MessageEvent) {
   if (container.conn.cancelled) return;
   if (e instanceof ReplayGameEvent) {
-    await replayPlayback.handleMessage(
-      duelMessageName(e.data),
-      () =>
-        handleGameMsg(container, {
-          msg: "stoc_game_msg",
-          stoc_game_msg: e.data,
-        }),
-      () => container.conn.cancelled,
-    );
+    await dispatchReplayGame(container, e.data);
     return;
   }
   const packets = YgoProPacket.deserialize(e.data);
@@ -70,8 +65,30 @@ async function _handle(container: Container, e: MessageEvent) {
     if (container.conn.cancelled) return;
     // 原始录像已在接收时保存，不经过演出队列。
     if (packet.proto === STOC_REPLAY) continue;
-    await handlePacket(container, packet, adaptStoc(packet));
+    const message = adaptStoc(packet);
+    if (replayStore.isReplay && message.msg === "stoc_game_msg") {
+      const game = resolveGameMessageCardCodes(
+        message.stoc_game_msg,
+        resolveReleasedCardCode,
+      );
+      if (!(await dispatchReplayGame(container, game))) return;
+    } else await handlePacket(container, packet, message);
   }
+}
+
+function dispatchReplayGame(
+  container: Container,
+  message: ygopro.StocGameMessage,
+) {
+  return replayPlayback.handleMessage(
+    duelMessageName(message),
+    () =>
+      handleGameMsg(container, {
+        msg: "stoc_game_msg",
+        stoc_game_msg: message,
+      }),
+    () => container.conn.cancelled,
+  );
 }
 
 async function handlePacket(

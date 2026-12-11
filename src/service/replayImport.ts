@@ -20,6 +20,7 @@ import {
   loadReleasedCardCodes,
   resolveReleasedCardCodeFromMap,
 } from "@/api/releasedCardCode";
+import { fetchStrings, Region } from "@/api/strings";
 import { hasReleasedCard, isCardDatabaseReady } from "@/middleware/sqlite";
 import { ReplayImportSession } from "@/stores/replayImportSession";
 import { replayStore } from "@/stores/replayStore";
@@ -69,6 +70,7 @@ export const replayImport = new ReplayImportSession<
     if (mode === "extract") return { decks, deckError };
     const replay = prepareReplayTimeline(data, {
       hasCard: hasReleasedCard,
+      hasSystemString: (id) => fetchStrings(Region.System, id) !== "?",
       hasDescription: (word) =>
         Boolean(getCardStr(fetchCard(word >>> 4), word & 0xf)),
     });
