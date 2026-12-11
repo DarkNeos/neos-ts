@@ -57,8 +57,4 @@ deploy:
     - main
   dependencies:
     - npm_build
-  script:
-    # Open lobbies may still request lazy chunks from any earlier build.
-    - aws s3 --endpoint-url=https://minio.mycard.moe:9000 sync dist/assets/ s3://mycard/neos/assets/
-    - aws s3 --endpoint-url=https://minio.mycard.moe:9000 sync dist/ s3://mycard/neos/ --delete --exclude 'assets/*' --exclude 'index.html'
-    - aws s3 --endpoint-url=https://minio.mycard.moe:9000 cp dist/index.html s3://mycard/neos/index.html --content-type text/html --cache-control no-cache
+  script: sh scripts/deploy-mycard.sh

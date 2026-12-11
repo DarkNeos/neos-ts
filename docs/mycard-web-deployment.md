@@ -12,7 +12,9 @@ The MC operator manages the player-facing gateway. Configure it and any upstream
 
 ## Publish the files in dependency order
 
-The GitLab deploy job publishes to the existing MyCard object store. It serializes deployments and uploads the contents of `dist/assets/` first. Those build-specific filenames can coexist. Every entry document that is still cached, and every JavaScript module already running in an open tab, can continue to request its own lazy dependencies. Keep these objects when applying storage lifecycle rules.
+The GitLab deploy job publishes to the existing MyCard object store. It serializes deployments and records the GitLab pipeline ID on the entry object. A late job skips publication if a newer pipeline has already published. The job accepts entries from before this metadata was introduced. A new pipeline for an intentional revert can publish normally.
+
+The job uploads the contents of `dist/assets/` first. Those build-specific filenames can coexist. Every entry document that is still cached, and every JavaScript module already running in an open tab, can continue to request its own lazy dependencies. Keep these objects when applying storage lifecycle rules.
 
 The job next synchronizes the other public files, including the fixed-path field artwork, with their existing removal behavior. That sync excludes both the versioned assets and the entry document. The final upload replaces `index.html` with `Cache-Control: no-cache` so caches can store the document and must revalidate it before reuse. Configure the site's SPA fallback and CDN to honor this header for HTML responses including `/match`. Keeping the assets also protects clients that still receive cached HTML from upstream.
 
@@ -20,4 +22,4 @@ The first deployment starts protecting the assets that still exist. Refreshing c
 
 ## Verify a release transition
 
-Publish build A to an isolated bucket and open its lobby in Safari. Keep the tab open without visiting the waiting room. Publish build B with different waiting-room and duel module filenames. From the A lobby, join an ongoing MC match and watch a later action. Repeat from an A lobby for solo play and complete a turn action. Inspect the old lazy imports and their dependencies for successful responses. A fresh page must load B, and its HTML must request revalidation. An unrelated public file removed in B should disappear from the bucket.
+Publish build A to an isolated bucket and open its lobby in Safari. Keep the tab open without visiting the waiting room. Publish build B with different waiting-room and duel module filenames. From the A lobby, join an ongoing MC match and watch a later action. Repeat from an A lobby for solo play and complete a turn action. Inspect the old lazy imports and their dependencies for successful responses. A fresh page must load B, and its HTML must request revalidation. An unrelated public file removed in B should disappear from the bucket. Rerun A's older pipeline after B, and check that the bucket still serves B and its fixed-path files.
