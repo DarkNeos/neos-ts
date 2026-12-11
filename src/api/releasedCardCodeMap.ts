@@ -3,7 +3,7 @@ export type ReleasedCardCodeMap = Readonly<Record<number, number>>;
 // 正式卡密码最多八位；更长的编号可能是先行卡，也可能没有对应的正式卡。
 export const mayHaveReleasedCode = (code: number) => code >= 100_000_000;
 
-const CARD_DESCRIPTION_LIMIT = 10_000;
+export const DESCRIPTION_LIMIT = 10_000;
 const MAX_REDIRECT_HOPS = 4;
 
 /** 仅保留合法的临时卡号映射，过滤无效项以便安全传递给 Worker。 */
@@ -49,7 +49,7 @@ export function resolveReleasedCardDescription(
   description: number,
   resolveCode: (code: number) => number,
 ): number {
-  if (description >>> 0 < CARD_DESCRIPTION_LIMIT) return description;
+  if (description >>> 0 < DESCRIPTION_LIMIT) return description;
   const code = description >>> 4;
   if (!mayHaveReleasedCode(code)) return description;
   const resolved = resolveCode(code);

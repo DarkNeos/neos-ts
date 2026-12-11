@@ -230,28 +230,40 @@ function resolveDuelEvent(
   return event;
 }
 
-function resolveHintData(
+function resolveHint(
   hint: ygopro.StocGameMessage.MsgHint,
   resolveCode: (code: number) => number,
-): number {
+): ygopro.StocGameMessage.MsgHint {
   const { HintType } = ygopro.StocGameMessage.MsgHint;
-  const { hint_type, hint_data: hintData } = hint;
-  switch (hint_type) {
+  const word = hint.hint_data;
+  let value: number;
+  switch (hint.hint_type) {
     case HintType.HINT_EFFECT:
     case HintType.HINT_CODE:
     case HintType.HINT_CARD:
-      return mapPositiveCode(hintData, resolveCode);
+      value = mapPositiveCode(word, resolveCode);
+      break;
     case HintType.HINT_SELECTMSG:
-      return hint.selectPlace
-        ? mapPositiveCode(hintData, resolveCode)
-        : resolveReleasedCardDescription(hintData, resolveCode);
+      // With no recorded consumer, either mapping can establish the word's meaning.
+      if (hint.selectPlace !== false) {
+        const code = mapPositiveCode(word, resolveCode);
+        if (code !== word)
+          return { ...hint, hint_data: code, selectPlace: true };
+        if (hint.selectPlace) return hint;
+      }
+      value = resolveReleasedCardDescription(word, resolveCode);
+      return value === word
+        ? hint
+        : { ...hint, hint_data: value, selectPlace: false };
     case HintType.HINT_MESSAGE:
     case HintType.HINT_EVENT:
     case HintType.HINT_OPSELECTED:
-      return resolveReleasedCardDescription(hintData, resolveCode);
+      value = resolveReleasedCardDescription(word, resolveCode);
+      break;
     default:
-      return hintData;
+      return hint;
   }
+  return value === word ? hint : { ...hint, hint_data: value };
 }
 
 /** 规范化回放消息中的已转正正式卡号与效果描述，不修改未命中对象。 */
@@ -387,12 +399,8 @@ export function resolveGameMessageCardCodes(
       );
     }
     case "hint": {
-      const hint_data = resolveHintData(message.hint, resolveCode);
-      return withEvent(
-        hint_data === message.hint.hint_data
-          ? message
-          : { ...message, hint: { ...message.hint, hint_data } },
-      );
+      const hint = resolveHint(message.hint, resolveCode);
+      return withEvent(hint === message.hint ? message : { ...message, hint });
     }
     case "missed_effect":
     case "match_kill": {

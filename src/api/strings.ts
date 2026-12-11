@@ -3,9 +3,11 @@ import { getCardResourceLocale } from "@/infra/language";
 import { pfetch } from "@/infra/pfetch";
 
 import { fetchCard, getCardStr } from "./cards";
+import { DESCRIPTION_LIMIT } from "./releasedCardCodeMap";
+
+export { DESCRIPTION_LIMIT };
 
 const { stringsUrl } = useConfig();
-export const DESCRIPTION_LIMIT = 10000;
 
 export async function initStrings() {
   const url = stringsUrl.replace("zh-CN", getCardResourceLocale());

@@ -100,7 +100,7 @@ export function getCardStr(meta: CardMeta, idx: number): string | undefined {
   const str = `str${idx + 1}` as CardStrRange;
   const text = meta.text[str];
   // 效果选项沿用原数据库文本，只统一其中的卡名标记。
-  return text === undefined
+  return typeof text !== "string"
     ? undefined
     : formatCardName(text, meta.text.name ?? "");
 }

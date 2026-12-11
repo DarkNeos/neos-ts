@@ -1,5 +1,6 @@
 import { readYrp3dPackets } from "ygopro-yrp3d-encode";
 
+import { DESCRIPTION_LIMIT } from "../releasedCardCodeMap";
 import { decodeGame } from "./ocgAdapter/decodeGame";
 import { duelMessageName } from "./ocgAdapter/duelEvent";
 import {
@@ -36,7 +37,7 @@ export function parseYrp3dRecords(buffer: ArrayBuffer): ReplayRecord[] {
 class ReplayFrame {
   constructor(
     private readonly data: Uint8Array,
-    private readonly selectPlace: boolean,
+    private readonly selectPlace?: boolean,
   ) {}
 
   decode() {
@@ -68,9 +69,9 @@ const consumesSelectHint = new Set([
   MSG_ANNOUNCE_ATTRIB,
 ]);
 
-function findPlaceHints(records: ReturnType<typeof readYrp3dPackets>) {
+function findSelectHintConsumers(records: ReturnType<typeof readYrp3dPackets>) {
   const pending = new Map<number, number>();
-  const placeHints = new Set<number>();
+  const consumers = new Map<number, boolean>();
   for (const [index, { type, payload }] of records.entries()) {
     if (type === MSG_START) pending.clear();
     else if (
@@ -82,29 +83,59 @@ function findPlaceHints(records: ReturnType<typeof readYrp3dPackets>) {
       // SELECT_SUM puts its mode before the selecting player.
       const player = payload[type === MSG_SELECT_SUM ? 1 : 0];
       const hint = pending.get(player);
-      if (type === MSG_SELECT_PLACE && hint !== undefined) placeHints.add(hint);
+      if (hint !== undefined) consumers.set(hint, type === MSG_SELECT_PLACE);
       pending.delete(player);
     }
   }
-  return placeHints;
+  return consumers;
 }
 
-export function prepareReplayTimeline(data: ArrayBuffer) {
+interface ReplayHintLookup {
+  hasCard: (code: number) => boolean;
+  hasDescription: (word: number) => boolean;
+}
+
+function selectionHintKind(
+  word: number,
+  place: boolean | undefined,
+  lookup: ReplayHintLookup,
+) {
+  if (word <= 0 || place === false) return false;
+  // A low password can name a real card. Keep a system string if no such card exists.
+  if (word <= DESCRIPTION_LIMIT) return place === true && lookup.hasCard(word);
+  if (place === true) return true;
+  // A partial recording or an automated placement can omit the consuming prompt.
+  // Recognizable strings need no changelog. Leave other words ambiguous until mapping.
+  return lookup.hasDescription(word) ? false : undefined;
+}
+
+export function prepareReplayTimeline(
+  data: ArrayBuffer,
+  lookup: ReplayHintLookup,
+) {
   const records = readYrp3dPackets(new Uint8Array(data)).filter(
     (record) => record.type !== 231,
   );
-  const placeHints = findPlaceHints(records);
+  const consumers = findSelectHintConsumers(records);
   const names: (string | undefined)[] = [];
   let hasPossibleReleasedCard = false;
   const frames = records.map((record, index) => {
     const bytes = new Uint8Array(1 + record.payload.length);
     bytes[0] = record.type;
     bytes.set(record.payload, 1);
-    const frame = new ReplayFrame(bytes, placeHints.has(index));
-    const message = frame.decode();
+    const message = decodeGame(bytes);
+    const hint = message.gameMsg === "hint" ? message.hint : undefined;
+    if (
+      hint?.hint_type === ygopro.StocGameMessage.MsgHint.HintType.HINT_SELECTMSG
+    )
+      hint.selectPlace = selectionHintKind(
+        hint.hint_data,
+        consumers.get(index),
+        lookup,
+      );
     names.push(duelMessageName(message));
     hasPossibleReleasedCard ||= gameMessageHasPossibleReleasedCard(message);
-    return frame;
+    return new ReplayFrame(bytes, hint?.selectPlace);
   });
   return { frames, names, hasPossibleReleasedCard };
 }

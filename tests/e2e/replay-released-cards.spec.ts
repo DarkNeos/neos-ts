@@ -435,6 +435,38 @@ test("interprets a selection string ID and a place-selection card ID from replay
   expect(net.getChangelogCalls()).toBe(1);
 });
 
+test("recovers unconsumed place hints in truncated recordings and keeps official effect strings offline", async ({
+  page,
+}, info) => {
+  const net = await setupRoutes(page, { useAnnounceResources: true });
+  const hint = (desc: number) =>
+    new wire.YGOProMsgHint()
+      .fromPartial({ type: 3, player: 0, desc })
+      .toPayload();
+  for (const [value, expected] of [
+    [617164466, 617164466],
+    [OLD_RELEASED_CODE, OFFICIAL_CODE],
+  ]) {
+    const file = await writeReplayFixture(
+      info,
+      `truncated-${value}.yrp3d`,
+      writeYrp3dPackets(gamePackets(replayStart(), hint(value))),
+    );
+    await openLocalReplay(page, file);
+    const result = await page.evaluate(async () => {
+      const { replayStore, matStore } = await import("/src/stores/index.ts");
+      await replayStore.seek(1);
+      return {
+        code: matStore.hint.code,
+        description: matStore.hint.esSelectHint,
+      };
+    });
+    expect(result.code).toBe(expected);
+    if (value === 617164466) expect(result.description).toBe("测试选择效果");
+    expect(net.getChangelogCalls()).toBe(value === OLD_RELEASED_CODE ? 1 : 0);
+  }
+});
+
 test("seeks a large official replay using its prepared timeline", async ({
   page,
 }, info) => {

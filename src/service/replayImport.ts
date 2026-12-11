@@ -1,5 +1,6 @@
 import i18next from "i18next";
 
+import { fetchCard, getCardStr } from "@/api/cards";
 import {
   prepareReplayTimeline,
   type ReplayPlaybackInput,
@@ -66,7 +67,11 @@ export const replayImport = new ReplayImportSession<
     }
     options.signal?.throwIfAborted();
     if (mode === "extract") return { decks, deckError };
-    const replay = prepareReplayTimeline(data);
+    const replay = prepareReplayTimeline(data, {
+      hasCard: hasReleasedCard,
+      hasDescription: (word) =>
+        Boolean(getCardStr(fetchCard(word >>> 4), word & 0xf)),
+    });
     if (!replay.names.includes("start"))
       throw new Error(i18next.t("ReplayModal:MissingDuelStart"));
     if (

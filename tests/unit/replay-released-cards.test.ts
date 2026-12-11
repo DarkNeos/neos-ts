@@ -367,6 +367,34 @@ test("resolveGameMessageCardCodes normalizes YRP3D cards, reveal bits, hints and
   ]);
 });
 
+const hintLookup = {
+  hasCard: (code: number) => code === 483,
+  hasDescription: (word: number) => word === 617164466,
+};
+
+test("low place hints use the card when present and the system string otherwise", () => {
+  const place = new wire.YGOProMsgSelectPlace()
+    .fromPartial({ player: 0, count: 1, flag: 0xfffffcff })
+    .toPayload();
+  for (const [code, isCard] of [
+    [483, true],
+    [505, false],
+  ] as const) {
+    const hint = new wire.YGOProMsgHint()
+      .fromPartial({ type: 3, player: 0, desc: code })
+      .toPayload();
+    const data = writeYrp3dPackets(
+      [hint, place].map((bytes) => ({
+        type: bytes[0],
+        payload: bytes.subarray(1),
+      })),
+    ).slice().buffer;
+    const timeline = prepareReplayTimeline(data, hintLookup);
+    assert.equal(timeline.hasPossibleReleasedCard, false);
+    assert.equal(timeline.frames[0].decode().hint.selectPlace, isCard);
+  }
+});
+
 test("the timeline detects temporary cards without triggering on official draws", () => {
   const officialPacket = new wire.YGOProMsgDraw()
     .fromPartial({ player: 0, count: 1, cards: [OFFICIAL_CODE] })
@@ -375,7 +403,7 @@ test("the timeline detects temporary cards without triggering on official draws"
     { type: officialPacket[0], payload: officialPacket.slice(1) },
   ]).slice().buffer as ArrayBuffer;
   assert.equal(
-    prepareReplayTimeline(officialYrp3d).hasPossibleReleasedCard,
+    prepareReplayTimeline(officialYrp3d, hintLookup).hasPossibleReleasedCard,
     false,
   );
 
@@ -385,7 +413,10 @@ test("the timeline detects temporary cards without triggering on official draws"
   const tempYrp3d = writeYrp3dPackets([
     { type: tempPacket[0], payload: tempPacket.slice(1) },
   ]).slice().buffer as ArrayBuffer;
-  assert.equal(prepareReplayTimeline(tempYrp3d).hasPossibleReleasedCard, true);
+  assert.equal(
+    prepareReplayTimeline(tempYrp3d, hintLookup).hasPossibleReleasedCard,
+    true,
+  );
 });
 
 test("createReleasedCardReader keeps original temporary code and preserves non-zero rule alias", () => {
