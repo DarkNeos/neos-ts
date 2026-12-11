@@ -17,7 +17,6 @@ import { useTranslation } from "react-i18next";
 import {
   type LoaderFunction,
   NavLink,
-  Outlet,
   useLocation,
   useNavigate,
 } from "react-router-dom";
@@ -133,7 +132,7 @@ export const Component = () => {
   }, [entrance]);
   const entranceVisible = lobbyPage && entrance;
 
-  const { phase, revealBase, closeMs, openMs } = useRouteVeil(
+  const { outlet, phase, revealBase, closeMs, openMs } = useRouteVeil(
     pathname,
     entranceVisible,
   );
@@ -378,7 +377,7 @@ export const Component = () => {
         }
       >
         <ConnectionStatus />
-        <Outlet />
+        {outlet}
       </main>
     </>
   );

@@ -139,15 +139,10 @@
 // Dialog motion — same vocabulary as the lobby shutter: the panel rises and
 // opens downward, the banner rule traces across, the emblem settles.
 $dialog-ease: cubic-bezier(0.16, 0.84, 0.24, 1);
+.enter {
+  animation: dialogIn 0.24s $dialog-ease backwards;
+}
 .root {
-  :global(.neos-dialog-enter),
-  :global(.neos-dialog-appear) {
-    opacity: 0;
-  }
-  :global(.neos-dialog-enter.neos-dialog-enter-active),
-  :global(.neos-dialog-appear.neos-dialog-appear-active) {
-    animation: dialogIn 0.24s $dialog-ease both;
-  }
   :global(.neos-dialog-leave) {
     animation: dialogOut 0.2s ease-in both;
     animation-play-state: paused;
@@ -158,7 +153,7 @@ $dialog-ease: cubic-bezier(0.16, 0.84, 0.24, 1);
   }
 }
 // The title decorations finish independently of the shorter panel entrance.
-.animateBanner .banner {
+.enter .banner {
   &::after {
     animation: bannerTrace 0.8s 0.12s $dialog-ease both;
   }
@@ -183,7 +178,8 @@ $dialog-ease: cubic-bezier(0.16, 0.84, 0.24, 1);
   pointer-events: none;
 }
 @keyframes dialogIn {
-  from {
+  0%,
+  10% {
     opacity: 0;
     transform: translate3d(0, 24px, 0) scale(0.97);
     clip-path: inset(-80px -80px 40% -80px);

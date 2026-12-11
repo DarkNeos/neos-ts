@@ -1,9 +1,10 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { useNavigation } from "react-router-dom";
+import { useNavigation, useOutlet } from "react-router-dom";
 
 import { useLobbyMotion } from "@/hook/useLobbyMotion";
 
 const routeSection = (pathname: string) => pathname.split("/")[1];
+const lobbySections = new Set(["", "match", "build"]);
 const CLOSE_MS = 340;
 const HOLD_MS = 90;
 const OPEN_MS = 560;
@@ -14,6 +15,7 @@ interface RouteVeil {
 }
 
 export function useRouteVeil(pathname: string, entranceVisible: boolean) {
+  const outlet = useOutlet();
   const navigation = useNavigation();
   const section = routeSection(pathname);
   const loading =
@@ -23,6 +25,22 @@ export function useRouteVeil(pathname: string, entranceVisible: boolean) {
   const previousSection = useRef(section);
   const [veil, setVeil] = useState<RouteVeil | null>(null);
   const [revealBase, setRevealBase] = useState(entranceVisible ? 0.74 : 0.2);
+
+  const [presentedSection, setPresentedSection] = useState(section);
+  const lastOutlet = useRef(outlet);
+  // Live sessions must mount immediately. Lobby sections can retain their
+  // previous view while the router commits a ready destination behind it.
+  const holdOutlet =
+    motion &&
+    presentedSection !== section &&
+    lobbySections.has(section) &&
+    lobbySections.has(presentedSection);
+  useLayoutEffect(() => {
+    if (!holdOutlet) {
+      lastOutlet.current = outlet;
+      setPresentedSection(section);
+    }
+  }, [holdOutlet, outlet, section]);
 
   useLayoutEffect(() => {
     const committed = previousSection.current !== section;
@@ -57,12 +75,17 @@ export function useRouteVeil(pathname: string, entranceVisible: boolean) {
       ? OPEN_MS
       : Math.max(0, veil.closedAt - performance.now()) + HOLD_MS;
     const timer = window.setTimeout(() => {
+      if (!opening && holdOutlet) {
+        setPresentedSection(section);
+        setRevealBase(0.12);
+      }
       setVeil(opening ? null : { ...veil, phase: "opening" });
     }, wait);
     return () => window.clearTimeout(timer);
-  }, [loading, veil]);
+  }, [loading, veil, section, holdOutlet]);
 
   return {
+    outlet: holdOutlet ? lastOutlet.current : outlet,
     phase: veil?.phase ?? "idle",
     revealBase,
     closeMs: CLOSE_MS,

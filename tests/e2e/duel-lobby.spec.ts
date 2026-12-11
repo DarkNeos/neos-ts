@@ -267,6 +267,13 @@ function sampleShutter(page: Page) {
         time,
         position: y / parseFloat(panel.height),
         path: location.pathname,
+        visiblePage: document.querySelector('[data-testid="match-mode-replay"]')
+          ? "/match"
+          : document.querySelector('[data-testid="deck-start-training"]')
+          ? "/build"
+          : document.querySelector('main img[src$="neos-arrival.webp"]')
+          ? "/"
+          : null,
         phase: veil.getAttribute("data-phase"),
       });
     }
@@ -276,7 +283,13 @@ function sampleShutter(page: Page) {
 
 function expectContinuousTravel(
   frames: Awaited<ReturnType<typeof sampleShutter>>,
+  from: string,
+  to: string,
 ) {
+  const changed = frames.findIndex((frame) => frame.visiblePage !== from);
+  expect(changed).toBeGreaterThan(0);
+  expect(frames[changed].position).toBeCloseTo(0, 2);
+  expect(frames.slice(changed).every((f) => f.visiblePage === to)).toBe(true);
   expect(frames[0].position).toBeLessThan(-0.9);
   expect(Math.max(...frames.map((f) => f.position))).toBeCloseTo(0);
   expect(frames.at(-1)!.position).toBeLessThan(-0.99);
@@ -343,8 +356,10 @@ test("the closed shutter blocks replay and the rail can cancel or finish navigat
     await match.click();
     await expect(veil).toBeHidden();
     await replay.click();
-    await expect(page.getByRole("dialog")).toBeVisible();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog.locator(":focus")).toHaveCount(1);
     await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
     await expect(replay).toBeFocused();
     const slow = sampleShutter(page);
     await build.click();
@@ -353,14 +368,16 @@ test("the closed shutter blocks replay and the rail can cancel or finish navigat
     await expect(page).toHaveURL(/\/build$/);
     await expect(veil).toBeHidden();
 
-    expectContinuousTravel(await slow);
+    expectContinuousTravel(await slow, "/match", "/build");
+    let from = "/build";
     for (const href of ["/", "/build", "/match"]) {
       const cached = sampleShutter(page);
       await page.locator('nav a[href="' + href + '"]').click();
       await expect(veil).toBeVisible();
       await expect(page).toHaveURL(new RegExp(href + "$"));
       await expect(veil).toBeHidden();
-      expectContinuousTravel(await cached);
+      expectContinuousTravel(await cached, from, href);
+      from = href;
     }
     const subpathVisits = await page.evaluateHandle(() => {
       const activity: string[] = [];
@@ -422,7 +439,7 @@ test("an editor commit between shutter frames completes both movements", async (
     const commit = frames.find((f) => f.path === "/build");
     expect(commit?.phase).toBe("closing");
     expect(commit!.position).toBeLessThan(-0.01);
-    expectContinuousTravel(frames);
+    expectContinuousTravel(frames, "/", "/build");
   } finally {
     release();
   }
