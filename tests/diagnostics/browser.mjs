@@ -47,6 +47,8 @@ try {
     viewport: { width: 1366, height: 900 },
   });
   await context.addInitScript(() => {
+    delete AbortSignal.timeout;
+    const renderError = new TypeError("controlled render");
     window.wrapDiagnosticLoad =
       (name, preload) =>
       (...args) =>
@@ -60,7 +62,7 @@ try {
           },
           Component: (...args) => {
             if (sessionStorage.getItem("renderFault") === name)
-              throw new TypeError("controlled render");
+              throw renderError;
             return module.Component(...args);
           },
         }));
@@ -68,10 +70,19 @@ try {
   const page = await context.newPage();
   page.setDefaultTimeout(15000);
   if (save) await mkdir(save, { recursive: true });
+  let resumeLeft;
+  const holdLeft = new Promise((resolve) => {
+    resumeLeft = resolve;
+  });
   await context.route("**/*", async (route) => {
     const req = route.request();
     const url = new URL(req.url());
     if (req.url() === endpoint) {
+      if (
+        req.method() === "POST" &&
+        req.postDataJSON().events.some((e) => e.event === "left")
+      )
+        await holdLeft;
       if (online) return route.continue();
       return route.fulfill({
         status: 204,
@@ -354,6 +365,8 @@ try {
     .setInputFiles("tests/e2e/fixtures/replays/minimal-duel/replay.yrp3d");
   await page.getByRole("button", { name: "开始回放" }).click();
   const replay = await capture("replay");
+  resumeLeft();
+  await delivered(live, "left");
   assert.notEqual(replay, live);
   assert.equal(
     await page.evaluate(() => performance.timeOrigin),

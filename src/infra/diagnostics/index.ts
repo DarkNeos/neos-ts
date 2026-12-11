@@ -21,7 +21,6 @@ interface LiveCase {
 }
 let live: LiveCase | undefined;
 let shown: { record: DiagnosticCase; route: DiagnosticRoute } | undefined;
-const caught = new WeakSet<object>();
 
 export function showPage(record: DiagnosticCase, route: DiagnosticRoute) {
   shown = { record, route };
@@ -97,10 +96,11 @@ export function pageError(
     | "script_error"
     | "unhandled_rejection",
   error: unknown,
+  stage: Stage = record === live?.record ? { ...live.stage } : {},
 ) {
   if (error && typeof error === "object") {
-    if (caught.has(error)) return;
-    caught.add(error);
+    if (record.caught.has(error)) return;
+    record.caught.add(error);
   }
   const kind =
     error instanceof TypeError
@@ -116,7 +116,7 @@ export function pageError(
       : "other";
   rememberCase(record.id, route);
   enqueue(record, {
-    ...(record === live?.record ? live.stage : {}),
+    ...stage,
     event,
     error_kind: kind,
     route,
@@ -132,7 +132,8 @@ export function watchDiagnostics(signal: AbortSignal) {
     const route = currentRoute();
     const record = caseFor(route, shown?.record ?? createCase());
     // React may report the same exception to its boundary in this turn.
-    setTimeout(() => pageError(record, route, event, error), 0);
+    const stage = record === live?.record ? { ...live.stage } : {};
+    setTimeout(() => pageError(record, route, event, error, stage), 0);
   }
   window.addEventListener(
     "error",

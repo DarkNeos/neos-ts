@@ -7,6 +7,7 @@ for role in neos_collector neos_reader neos_expiry neos_release; do
         useradd --system --no-create-home --shell /usr/sbin/nologin "$role"
     fi
 done
+getent group neos_ingress >/dev/null || groupadd --system neos_ingress
 aspg() { runuser -u postgres -- "$@"; }
 for role in neos_owner neos_collector neos_reader neos_expiry; do
     if [ "$(aspg psql -XtAc "SELECT count(*) FROM pg_roles WHERE rolname='$role'")" = 0 ]; then
@@ -19,7 +20,7 @@ if [ "$(aspg psql -XtAc "SELECT count(*) FROM pg_database WHERE datname='neos_di
 fi
 aspg psql -X -v ON_ERROR_STOP=1 -d neos_diagnostics -c 'SET ROLE neos_owner' -f - < schema.sql
 install -d -m 755 /opt/neos-diagnostics /etc/neos-diagnostics
-install -d -m 755 -o neos_collector /var/lib/neos-ingress
+install -d -m 750 -o neos_collector -g neos_ingress /var/lib/neos-ingress
 install -m 644 receiver.py sync_release.py /opt/neos-diagnostics/
 install -m 755 lookup /opt/neos-diagnostics/lookup
 touch /etc/neos-diagnostics/releases

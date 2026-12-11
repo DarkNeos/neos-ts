@@ -69,6 +69,7 @@ export function createCase() {
   return {
     id: uuid(),
     seq: 0,
+    caught: new WeakSet<object>(),
     regular: [] as number[],
     errors: [] as number[],
   };

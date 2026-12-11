@@ -3,9 +3,10 @@ import { useConfig } from "@/config";
 import type { CaseEvent, DiagnosticCase } from "./cases";
 
 const release: string = import.meta.env.NEOS_DIAGNOSTICS_RELEASE;
-const lifetime = 300_000;
+const minute = 60_000;
+const lifetime = 5 * minute;
 interface Pending {
-  id: string;
+  owner: DiagnosticCase;
   data: CaseEvent;
   created: number;
   failures: number;
@@ -13,25 +14,39 @@ interface Pending {
 }
 const pending: Pending[] = [];
 let timer: ReturnType<typeof setTimeout> | undefined;
-let busy = false;
+let active = 0;
+let regularBusy = false;
 
-function schedule() {
-  clearTimeout(timer);
-  if (!busy && pending.length) {
-    const earliest = Math.min(...pending.map((item) => item.next));
-    timer = setTimeout(() => void flush(), Math.max(0, earliest - Date.now()));
-  }
+function checkpoint(event: CaseEvent["event"]) {
+  return (
+    event === "phase_changed" || event === "turn_changed" || event === "status"
+  );
 }
 
-async function flush() {
-  if (busy) return;
-  const now = Date.now();
-  const i = pending.findIndex((item) => item.next <= now);
-  if (i < 0) return schedule();
-  const [item] = pending.splice(i, 1);
-  busy = true;
+function windowFor(item: Pending, now: number) {
+  const times = item.data.error_kind ? item.owner.errors : item.owner.regular;
+  while (times.length && times[0] <= now - minute) times.shift();
+  // Leave regular slots for a completed game and a subsequent departure.
+  const limit = item.data.error_kind
+    ? 5
+    : checkpoint(item.data.event)
+    ? 10
+    : 12;
+  return {
+    times,
+    ready:
+      times.length < limit ? now : times[times.length - limit] + minute + 1,
+  };
+}
+
+async function deliver(item: Pending) {
+  active++;
+  const regular = !item.data.error_kind;
+  if (regular) regularBusy = true;
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 8000);
+  let retry = true;
   try {
-    if (now - item.created >= lifetime) return;
     const response = await fetch(useConfig().diagnosticsUrl, {
       method: "POST",
       credentials: "omit",
@@ -39,31 +54,57 @@ async function flush() {
       redirect: "error",
       headers: { "Content-Type": "application/json" },
       keepalive: true,
-      signal: AbortSignal.timeout(8000),
-      body: JSON.stringify({ case_id: item.id, release, events: [item.data] }),
+      signal: controller.signal,
+      body: JSON.stringify({
+        case_id: item.owner.id,
+        release,
+        events: [item.data],
+      }),
     });
-    if (
-      response.ok ||
-      (response.status < 500 &&
-        response.status !== 409 &&
-        response.status !== 429 &&
-        response.status !== 408)
-    )
-      return;
+    retry = response.status >= 500 || [408, 409, 429].includes(response.status);
   } catch {
-    /* Offline and temporary transport errors share the bounded retry path. */
+    /* Retry temporary transport failures with the original sequence number. */
   } finally {
-    busy = false;
-    schedule();
+    clearTimeout(timeout);
+    active--;
+    if (regular) regularBusy = false;
   }
-  item.failures++;
-  item.next = Date.now() + Math.min(60_000, 1000 * 2 ** item.failures);
-  if (item.next - item.created < lifetime && pending.length < 20)
-    pending.push(item);
-  schedule();
+  if (retry) {
+    item.failures++;
+    item.next = Date.now() + Math.min(minute, 1000 * 2 ** item.failures);
+    if (item.next < item.created + lifetime && pending.length + active < 20)
+      pending.push(item);
+  }
+  flushDiagnostics();
 }
 
-export function enqueue(c: DiagnosticCase, event: Omit<CaseEvent, "seq">) {
+export function flushDiagnostics() {
+  clearTimeout(timer);
+  const now = Date.now();
+  let wake = Infinity;
+  for (const item of [...pending]) {
+    const index = pending.indexOf(item);
+    if (now >= item.created + lifetime) {
+      pending.splice(index, 1);
+      continue;
+    }
+    // Fatal errors can start their keepalive request while a regular send is in flight.
+    if (regularBusy && !item.data.error_kind) continue;
+    const budget = windowFor(item, now);
+    const due = Math.max(item.next, item.failures ? now : budget.ready);
+    if (due > now) {
+      wake = Math.min(wake, due, item.created + lifetime);
+      continue;
+    }
+    pending.splice(index, 1);
+    if (!item.failures) budget.times.push(now);
+    void deliver(item);
+  }
+  if (Number.isFinite(wake))
+    timer = setTimeout(flushDiagnostics, Math.max(0, wake - now));
+}
+
+export function enqueue(owner: DiagnosticCase, event: Omit<CaseEvent, "seq">) {
   if (
     !release ||
     !["https://neos.moecube.com", "https://www.neos.moe"].includes(
@@ -72,46 +113,30 @@ export function enqueue(c: DiagnosticCase, event: Omit<CaseEvent, "seq">) {
   )
     return;
   const now = Date.now();
-  const times = event.error_kind ? c.errors : c.regular;
-  while (times.length && times[0] <= now - 60_000) times.shift();
-  const limit = event.error_kind ? 5 : 12;
-  const data = { ...event, seq: ++c.seq };
-  if (times.length >= limit) {
-    if (
-      !event.error_kind &&
-      ["phase_changed", "turn_changed", "status"].includes(event.event)
-    ) {
-      const previous = pending.find(
-        (item) =>
-          item.id === c.id &&
-          item.next > now &&
-          !item.failures &&
-          ["phase_changed", "turn_changed", "status"].includes(item.data.event),
-      );
-      if (previous) previous.data = data;
-      else if (pending.length < 19)
-        pending.push({
-          id: c.id,
-          data,
-          created: now,
-          failures: 0,
-          next: times[0] + 60_001,
-        });
-      schedule();
+  const item = {
+    owner,
+    data: { ...event, seq: ++owner.seq },
+    created: now,
+    next: now,
+    failures: 0,
+  };
+  if (checkpoint(event.event) && windowFor(item, now).ready > now) {
+    const previous = pending.find(
+      (old) =>
+        old.owner === owner && !old.failures && checkpoint(old.data.event),
+    );
+    if (previous) {
+      previous.data = item.data;
+      previous.created = now;
+      return;
     }
-    return;
   }
-  times.push(now);
-  if (pending.length + Number(busy) >= 20) {
-    if (!event.error_kind) return;
-    const i = pending.findIndex((item) => !item.data.error_kind);
-    if (i < 0) return;
-    pending.splice(i, 1);
+  if (pending.length + active >= 20) {
+    if (checkpoint(event.event)) return;
+    const discard = pending.findIndex((old) => checkpoint(old.data.event));
+    if (discard < 0) return;
+    pending.splice(discard, 1);
   }
-  pending.push({ id: c.id, data, created: now, next: now, failures: 0 });
-  void flush();
-}
-
-export function flushDiagnostics() {
-  void flush();
+  pending.push(item);
+  flushDiagnostics();
 }
