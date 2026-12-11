@@ -62,15 +62,11 @@
   transform: translateY(50%);
   width: 60vw;
   height: 100vh;
-  background: radial-gradient(#527772, #26363a);
-  background-size: contain;
-  background-repeat: repeat;
-  filter: blur(502px);
-  transition: 0.5s;
+  background: radial-gradient(ellipse closest-side, #52777266, transparent);
+  transition: transform 0.5s, opacity 0.5s;
 }
 .opponent .inner {
-  background: radial-gradient(#68554a, #293940);
+  background: radial-gradient(ellipse closest-side, #68554a66, transparent);
   transform: translateY(-50%);
-  filter: blur(602px);
   opacity: 0.8;
 }

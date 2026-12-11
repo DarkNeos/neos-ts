@@ -23,3 +23,9 @@ The first deployment starts protecting the assets that still exist. Refreshing c
 ## Verify a release transition
 
 Publish build A to an isolated bucket and open its lobby in Safari. Keep the tab open without visiting the waiting room. Publish build B with different waiting-room and duel module filenames. From the A lobby, join an ongoing MC match and watch a later action. Repeat from an A lobby for solo play and complete a turn action. Inspect the old lazy imports and their dependencies for successful responses. A fresh page must load B, and its HTML must request revalidation. An unrelated public file removed in B should disappear from the bucket. Rerun A's older pipeline after B, and check that the bucket still serves B and its fixed-path files.
+
+## A separate crash after the duel board loads
+
+The same iPhone later received the current entry on the ordinary lobby URL. Spectating and solo play both reached the duel route and then returned home. During solo play, Safari logged repeated GPU process exits with `memory-highwater` and terminated the page with `GPUProcessCrashedTooManyTimes`.
+
+Both modes render the same play mat. Its turn background applied a 502-pixel or 602-pixel blur to a viewport-height gradient. On the affected phone, replacing that background treatment alone allowed a solo player to end a turn and a spectator to see subsequent board changes. The play mat now paints a gradient that fades directly to transparent and keeps the turn-dependent tint and movement. To reproduce the regression, test both modes on a physical device and check that play continues after the board appears.
