@@ -168,5 +168,32 @@ for (const mode of ["normal", "reduced", "disabled"] as const) {
         mode === "normal",
       );
     }
+
+    if (mode === "normal") {
+      const finished = await page.evaluateHandle(() => {
+        const names: string[] = [];
+        document.addEventListener("animationend", (event) => {
+          if (
+            event.target instanceof Element &&
+            event.target.closest('[role="dialog"]')
+          )
+            names.push(event.animationName);
+        });
+        return names;
+      });
+      await trigger.press("Enter");
+      for (const part of ["dialogIn", "emblemIn", "bannerTrace"]) {
+        await expect
+          .poll(() =>
+            finished.evaluate(
+              (names, part) => names.some((name) => name.includes(part)),
+              part,
+            ),
+          )
+          .toBe(true);
+      }
+      await page.keyboard.press("Escape");
+      await expect(trigger).toBeFocused();
+    }
   });
 }

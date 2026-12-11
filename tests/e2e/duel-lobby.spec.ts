@@ -362,6 +362,20 @@ test("the closed shutter blocks replay and the rail can cancel or finish navigat
       await expect(veil).toBeHidden();
       expectContinuousTravel(await cached);
     }
+    const subpathVisits = await page.evaluateHandle(() => {
+      const activity: string[] = [];
+      const observer = new MutationObserver(() => {
+        const veil = document.querySelector('[data-testid="route-veil"]');
+        if (veil) activity.push(location.pathname);
+      });
+      observer.observe(document.body, {
+        attributes: true,
+        childList: true,
+        subtree: true,
+        attributeFilter: ["data-phase"],
+      });
+      return { activity, observer };
+    });
     for (const pathname of ["/match/custom", "/match/watch"]) {
       await page.evaluate((pathname) => {
         history.pushState({}, "", pathname);
@@ -370,6 +384,12 @@ test("the closed shutter blocks replay and the rail can cancel or finish navigat
       await expect(page).toHaveURL(new RegExp(pathname + "$"));
       await expect(veil).toBeHidden();
     }
+    expect(
+      await subpathVisits.evaluate(({ activity, observer }) => {
+        observer.disconnect();
+        return activity;
+      }),
+    ).toEqual([]);
   } finally {
     release();
   }

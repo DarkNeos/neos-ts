@@ -72,7 +72,15 @@ export function LobbyDialog({
         !inPlayRoute() && styles.lobbyRoot,
         rootClassName,
       )}
-      className={classNames(styles.dialog, !flush && styles.padded, className)}
+      className={classNames(
+        styles.dialog,
+        !flush && styles.padded,
+        motion &&
+          modal.open &&
+          (modal.transitionName ?? "neos-dialog") === "neos-dialog" &&
+          styles.animateBanner,
+        className,
+      )}
       title={
         <div className={styles.banner} ref={focusTitle} tabIndex={-1}>
           <img src={assetsPath + "/neos-emblem.svg"} alt="" />

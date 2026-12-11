@@ -156,13 +156,14 @@ $dialog-ease: cubic-bezier(0.16, 0.84, 0.24, 1);
   :global(.neos-dialog-leave.neos-dialog-leave-active) {
     animation-play-state: running;
   }
-  :global(:is(.neos-dialog-enter, .neos-dialog-appear)) .banner {
-    &::after {
-      animation: bannerTrace 0.8s 0.12s $dialog-ease both;
-    }
-    img {
-      animation: emblemIn 0.6s 0.1s cubic-bezier(0.34, 1.56, 0.64, 1) both;
-    }
+}
+// The title decorations finish independently of the shorter panel entrance.
+.animateBanner .banner {
+  &::after {
+    animation: bannerTrace 0.8s 0.12s $dialog-ease both;
+  }
+  img {
+    animation: emblemIn 0.6s 0.1s cubic-bezier(0.34, 1.56, 0.64, 1) both;
   }
 }
 .lobbyRoot :global(.ant-modal-mask) {
