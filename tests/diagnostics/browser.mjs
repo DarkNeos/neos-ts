@@ -191,7 +191,11 @@ try {
       .filter({ has: page.getByText("页面加载失败", { exact: true }) });
     const id = await copy(alert);
     output[name] = id;
-    if (save) await page.screenshot({ path: path.join(save, name + ".png") });
+    if (save) {
+      await page.getByTestId("site-entrance").waitFor({ state: "hidden" });
+      await page.getByTestId("route-veil").waitFor({ state: "hidden" });
+      await page.screenshot({ path: path.join(save, name + ".png") });
+    }
     await delivered(id, kind);
     return id;
   }
