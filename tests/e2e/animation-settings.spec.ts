@@ -197,3 +197,48 @@ for (const mode of ["normal", "reduced", "disabled"] as const) {
     }
   });
 }
+
+test("restoring game motion keeps the open settings panel visible", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto("/match", { waitUntil: "domcontentloaded" });
+  const trigger = page.getByRole("button", { name: "系统设置", exact: true });
+  await trigger.press("Enter");
+  const dialog = page.getByRole("dialog", { name: "系统设置" });
+  await dialog.getByRole("tab", { name: /^动画/ }).click();
+  const enabled = dialog.getByRole("checkbox", { name: "启用动画" });
+  await enabled.uncheck();
+  await expect(dialog).toHaveCSS("opacity", "1");
+  const observed = await dialog.evaluateHandle((panel) => {
+    const names: string[] = [];
+    panel.addEventListener("animationstart", (event) =>
+      names.push((event as AnimationEvent).animationName),
+    );
+    return { panel, names };
+  });
+  await enabled.check();
+  const { opacity, names } = await observed.evaluate(
+    async ({ panel, names }) => {
+      const opacity = [];
+      const start = performance.now();
+      do {
+        await new Promise((resolve) => requestAnimationFrame(resolve));
+        opacity.push(Number(getComputedStyle(panel).opacity));
+      } while (performance.now() - start < 350);
+      return { opacity, names };
+    },
+  );
+  expect(opacity.every((value) => value === 1)).toBe(true);
+  expect(
+    names.filter((name) => /dialogIn|emblemIn|bannerTrace/.test(name)),
+  ).toEqual([]);
+  await page.keyboard.press("Escape");
+  await expect(trigger).toBeFocused();
+  await trigger.press("Enter");
+  await expect
+    .poll(() => dialog.evaluate((el) => getComputedStyle(el).animationName))
+    .toContain("dialogIn");
+  await page.keyboard.press("Escape");
+  await expect(trigger).toBeFocused();
+});

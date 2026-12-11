@@ -1,5 +1,6 @@
 import { Modal, type ModalProps } from "antd";
 import classNames from "classnames";
+import { useLayoutEffect, useState } from "react";
 
 import { useConfig } from "@/config";
 import { useLobbyMotion } from "@/hook/useLobbyMotion";
@@ -19,9 +20,16 @@ export function LobbyDialog({
   ...modal
 }: ModalProps & { flush?: boolean }) {
   const motion = useLobbyMotion();
+  const [animateEntry, setAnimateEntry] = useState(motion);
+  useLayoutEffect(() => {
+    // Once motion stops, re-arm the entrance only after this opening closes.
+    if (!motion || !modal.open) setAnimateEntry(motion);
+  }, [motion, modal.open]);
+
   // rc-dialog focuses and restores its own panel. Keep the visual entrance
   // independent of that lifecycle so focus does not wait for animationend.
-  const enter = motion && modal.open && modal.transitionName === undefined;
+  const enter =
+    animateEntry && motion && modal.open && modal.transitionName === undefined;
   const { assetsPath } = useConfig();
   return (
     <Modal
@@ -29,7 +37,7 @@ export function LobbyDialog({
       width={600}
       {...modal}
       transitionName={
-        motion && !enter ? modal.transitionName ?? "neos-dialog" : ""
+        motion ? modal.transitionName ?? (modal.open ? "" : "neos-dialog") : ""
       }
       maskTransitionName={motion ? modal.maskTransitionName ?? "ant-fade" : ""}
       rootClassName={classNames(
