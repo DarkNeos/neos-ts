@@ -1,0 +1,18 @@
+[Unit]
+Description=Neos diagnostics receiver
+After=postgresql.service
+
+[Service]
+User=neos_collector
+Group=neos_ingress
+WorkingDirectory=/opt/neos-diagnostics
+ExecStart=/usr/bin/gunicorn --workers 2 --bind unix:/var/lib/neos-ingress/http.sock --umask 7 --error-logfile /dev/null receiver:application
+Restart=on-failure
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/neos-ingress
+RestrictAddressFamilies=AF_UNIX
+[Install]
+WantedBy=multi-user.target

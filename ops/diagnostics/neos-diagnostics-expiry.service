@@ -1,0 +1,12 @@
+[Unit]
+Description=Expire Neos diagnostics outside the seven-day query window
+After=postgresql.service
+
+[Service]
+Type=oneshot
+User=neos_expiry
+ExecStart=/usr/bin/psql -X -v ON_ERROR_STOP=1 -d neos_diagnostics -c 'SELECT expire_events()'
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+RestrictAddressFamilies=AF_UNIX

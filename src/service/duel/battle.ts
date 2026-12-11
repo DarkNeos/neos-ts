@@ -2,6 +2,7 @@ import { ygopro } from "@/api";
 import type { DuelEvent } from "@/api/ocgcore/protocol";
 import type { Container } from "@/container";
 import { AudioActionType, playEffect } from "@/infra/audio";
+import { liveProgress } from "@/infra/diagnostics";
 import { replayPresentation } from "@/infra/replayPresentation";
 import { callCardAttack, callCardHit } from "@/ui/Duel/PlayMat/Card";
 
@@ -15,6 +16,7 @@ export default async function battle(
   matStore.clearAttack();
   matStore.phase.currentPhase =
     ygopro.StocGameMessage.MsgNewPhase.PhaseType.DAMAGE_GAL;
+  liveProgress(container.conn, "phase_changed", { phase: "DAMAGE_GAL" });
   // 缺少实体不能解释为直接攻击；直接攻击由协议中的空目标明确指定。
   if (!attacker || (event.defender && !target) || container.conn.cancelled)
     return;

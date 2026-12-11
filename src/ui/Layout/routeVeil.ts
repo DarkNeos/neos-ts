@@ -14,7 +14,11 @@ interface RouteVeil {
   closedAt: number;
 }
 
-export function useRouteVeil(pathname: string, entranceVisible: boolean) {
+export function useRouteVeil(
+  pathname: string,
+  locationKey: string,
+  entranceVisible: boolean,
+) {
   const outlet = useOutlet();
   const navigation = useNavigation();
   const section = routeSection(pathname);
@@ -27,7 +31,7 @@ export function useRouteVeil(pathname: string, entranceVisible: boolean) {
   const [revealBase, setRevealBase] = useState(entranceVisible ? 0.74 : 0.2);
 
   const [presentedSection, setPresentedSection] = useState(section);
-  const lastOutlet = useRef(outlet);
+  const lastOutlet = useRef({ outlet, locationKey });
   // Live sessions must mount immediately. Lobby sections can retain their
   // previous view while the router commits a ready destination behind it.
   const holdOutlet =
@@ -37,10 +41,10 @@ export function useRouteVeil(pathname: string, entranceVisible: boolean) {
     lobbySections.has(presentedSection);
   useLayoutEffect(() => {
     if (!holdOutlet) {
-      lastOutlet.current = outlet;
+      lastOutlet.current = { outlet, locationKey };
       setPresentedSection(section);
     }
-  }, [holdOutlet, outlet, section]);
+  }, [holdOutlet, outlet, locationKey, section]);
 
   useLayoutEffect(() => {
     const committed = previousSection.current !== section;
@@ -85,7 +89,9 @@ export function useRouteVeil(pathname: string, entranceVisible: boolean) {
   }, [loading, veil, section, holdOutlet]);
 
   return {
-    outlet: holdOutlet ? lastOutlet.current : outlet,
+    outletSection: holdOutlet ? presentedSection : section,
+    outlet: holdOutlet ? lastOutlet.current.outlet : outlet,
+    locationKey: holdOutlet ? lastOutlet.current.locationKey : locationKey,
     phase: veil?.phase ?? "idle",
     revealBase,
     closeMs: CLOSE_MS,

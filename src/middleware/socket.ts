@@ -10,6 +10,7 @@ import { YgoProPacket } from "@/api/ocgcore/ocgAdapter/packet";
 import { CTOS_RESPONSE } from "@/api/ocgcore/ocgAdapter/protoDecl";
 import { yrp3dToStocGameMsgBuffers } from "@/api/ocgcore/replay";
 import { LocalReplayStream, WebSocketStream } from "@/infra";
+import { failLive } from "@/infra/diagnostics";
 import type { SocketState } from "@/infra/stream";
 import { matStore, replayStore, resetDuel } from "@/stores";
 import { connectionStore } from "@/stores/connectionStore";
@@ -23,7 +24,11 @@ export function initSocket(initInfo: {
   player: string;
   passWd: string;
   customOnConnected?: (conn: WebSocketStream) => void;
-  onState?: (state: SocketState, message?: string) => void;
+  onState?: (
+    state: SocketState,
+    message?: string,
+    kind?: "ws_timeout" | "dispatch_error",
+  ) => void;
 }): WebSocketStream {
   const { ip, player, passWd, customOnConnected } = initInfo;
   return new WebSocketStream(
@@ -71,6 +76,7 @@ export function sendSocketData(
     return false;
   }
   if (conn.ws.readyState !== WebSocket.OPEN) {
+    failLive("ws_closed", conn);
     conn.close();
     replayStore.archive();
     resetDuelDialogs(true);
@@ -86,6 +92,7 @@ export function sendSocketData(
     }
     return true;
   } catch {
+    failLive("ws_error", conn);
     conn.close();
     replayStore.archive();
     resetDuelDialogs(true);

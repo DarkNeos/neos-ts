@@ -5,6 +5,7 @@ import { ygopro } from "@/api";
 import { useConfig } from "@/config";
 import { Container } from "@/container";
 import { sleep } from "@/infra";
+import { liveProgress } from "@/infra/diagnostics";
 import { replayStore, resetDuel, RoomStage, SideStage } from "@/stores";
 import { settingStore } from "@/stores/settingStore";
 
@@ -37,6 +38,7 @@ export default async (
     }
   }
   context.matStore.deckReserved = false;
+  liveProgress(container.conn, "game_started");
   context.matStore.chainCards = [];
   context.matStore.chains = [];
   context.matStore.playerHints = {};

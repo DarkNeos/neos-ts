@@ -40,6 +40,7 @@ import {
 } from "@/stores";
 import { disconnectSession } from "@/ui/Match/util";
 import { IconFont } from "@/ui/Shared";
+import { LiveCaseButton } from "@/ui/Shared/Diagnostics";
 import { openReplayDecks, ReplayDecks } from "@/ui/Shared/ReplayDecks";
 import { TrainingExitButton } from "@/ui/Training/ExitButton";
 import { startTraining } from "@/ui/Training/util";
@@ -177,6 +178,7 @@ export const Menu = () => {
       className={styles["menu-container"]}
     >
       <ReplayControl />
+      <LiveCaseButton />
       {isReplay && <ReplayDecks rightClickCancelable />}
       {training && (
         <>

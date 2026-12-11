@@ -1,0 +1,12 @@
+[Unit]
+Description=Register the published Neos diagnostics build
+After=network-online.target
+[Service]
+Type=oneshot
+User=neos_release
+StateDirectory=neos-diagnostic-releases
+StateDirectoryMode=0755
+ExecStart=/usr/bin/python3 /opt/neos-diagnostics/sync_release.py
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true

@@ -45,6 +45,8 @@ npm_build:
     - cp neos.config.prod.json neos.config.json
     - npm run build:prod
   artifacts:
+    # The job identifies the source commit for its opaque production release ID.
+    public: false
     paths:
       - dist
 

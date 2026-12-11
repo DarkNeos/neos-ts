@@ -1,4 +1,24 @@
 {
+  "Diagnostics": {
+    "Case": "诊断编号",
+    "Copy": "复制诊断编号",
+    "Copied": "已复制",
+    "Recent": "最近诊断编号",
+    "Help": "帮助与反馈",
+    "Empty": "最近七天没有诊断编号。",
+    "Failed": "页面加载失败",
+    "RetryHelp": "请重新加载页面后再试。",
+    "Redirect": "正在返回首页，编号已尝试保存。",
+    "Reload": "重新加载",
+    "Return": "返回首页",
+    "home": "首页",
+    "lobby": "大厅",
+    "build": "组卡",
+    "duel": "对局",
+    "waiting_room": "候场",
+    "side": "换副卡组",
+    "other": "其他"
+  },
   "Header": {
     "CompactNavigation": "紧凑导航",
     "AccountMenu": "账号菜单",

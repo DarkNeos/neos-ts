@@ -5,6 +5,7 @@ import { yrp3dHasPossibleReleasedCard } from "@/api/ocgcore/replayReleasedCards"
 import { loadReleasedCardCodes } from "@/api/releasedCardCode";
 import { getUIContainer, initUIContainer } from "@/container/compat";
 import { WebSocketStream } from "@/infra";
+import { beginLive, bindLive, failLive, leaveLive } from "@/infra/diagnostics";
 import { initReplaySocket, initSocket } from "@/middleware/socket";
 import { pollSocketLooper } from "@/service/executor";
 import {
@@ -25,6 +26,7 @@ let attempt = 0;
 let activeConnection: WebSocketStream | undefined;
 
 export function disconnectSession() {
+  leaveLive();
   attempt += 1;
   replayStore.archive();
   activeConnection?.close();
@@ -39,6 +41,7 @@ export function disconnectSession() {
 export function checkSessionConnection() {
   connectionStore.offline = !navigator.onLine;
   if (activeConnection?.isClosed() && connectionStore.phase === "connected") {
+    failLive("ws_closed");
     replayStore.archive();
     resetDuelDialogs(true);
     matStore.stopClock();
@@ -71,6 +74,7 @@ function waitForRoom(conn: WebSocketStream, token: number): Promise<void> {
     const stopRoom = subscribe(roomStore, inspect, true);
     const stopConnection = subscribe(connectionStore, inspect, true);
     const timer = setTimeout(() => {
+      if (token === attempt) failLive("ws_timeout");
       conn.close();
       finish("服务器尚未确认加入房间，请检查房间信息后重试");
     }, 20_000);
@@ -127,6 +131,7 @@ export const connectSrvpro = async (params: {
     resetUniverse();
     trainingStore.start(params.training);
   }
+  if (!params.replay) beginLive();
   const token = attempt;
   const abort = () => {
     if (token === attempt) disconnectSession();
@@ -137,8 +142,10 @@ export const connectSrvpro = async (params: {
   roomStore.enteredWithoutCode = !params.replay && !params.passWd;
   roomStore.isSinglePlayer = params.singlePlayer ?? false;
   connectionStore.set("initializing");
+  let initialized = false;
   try {
     await initializeApp();
+    initialized = true;
     if (token !== attempt) return false;
     if (
       params.replay &&
@@ -155,10 +162,13 @@ export const connectSrvpro = async (params: {
         ? initReplaySocket({ data: params.replayData })
         : initSocket({
             ...params,
-            onState: (state, message) => {
+            onState: (state, message, kind) => {
               if (token !== attempt) return;
               if (state === "open") connectionStore.set("joining");
               else {
+                failLive(
+                  kind ?? (state === "closed" ? "ws_closed" : "ws_error"),
+                );
                 replayStore.archive();
                 if (state !== "closed") activeConnection?.close();
                 resetDuelDialogs(true);
@@ -173,11 +183,13 @@ export const connectSrvpro = async (params: {
               }
             },
           });
+    if (!params.replay) bindLive(conn);
     activeConnection = conn;
     initUIContainer(conn);
     connectionStore.set(params.replay ? "idle" : "connecting");
     void pollSocketLooper(getUIContainer()).catch((error) => {
       if (token !== attempt) return;
+      if (!params.replay) failLive("dispatch_error");
       conn.close();
       replayStore.archive();
       resetDuelDialogs(true);
@@ -198,6 +210,7 @@ export const connectSrvpro = async (params: {
     return token === attempt;
   } catch (error) {
     if (token !== attempt) return false;
+    if (!params.replay && initialized) failLive("ws_error");
     activeConnection?.close();
     matStore.stopClock();
     connectionStore.set(

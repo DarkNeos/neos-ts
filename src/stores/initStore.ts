@@ -6,6 +6,7 @@ export const initStore = proxy({
   ready: false,
   loading: false,
   error: "",
+  diagnosticId: "",
   sqlite: {
     progress: 0, // 0 -> 1
   }, // ygodb

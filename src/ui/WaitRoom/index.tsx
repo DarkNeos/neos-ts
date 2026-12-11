@@ -5,6 +5,8 @@ import {
   LoadingOutlined,
   UserOutlined,
 } from "@ant-design/icons";
+
+import { LiveCaseButton } from "@/ui/Shared/Diagnostics";
 import HandType = ygopro.HandType;
 import {
   sendHandResult,
@@ -486,6 +488,7 @@ const SideButtons: React.FC<{
   const { t: i18n } = useTranslation("WaitRoom");
   return (
     <div className={styles.utilities}>
+      <LiveCaseButton />
       <Button
         icon={<CommentOutlined />}
         aria-expanded={!collapsed}
