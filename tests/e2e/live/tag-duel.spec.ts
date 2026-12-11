@@ -1,7 +1,10 @@
 import { writeFile } from "node:fs/promises";
 
 import { expect, test, type Page } from "@playwright/test";
-import { YGOProStocJoinGame } from "ygopro-msg-encode";
+import {
+  YGOProStocJoinGame,
+  YGOProStocTeammateSurrender,
+} from "ygopro-msg-encode";
 import {
   CTOS_RESPONSE,
   CTOS_TIME_CONFIRM,
@@ -255,20 +258,22 @@ for (const firstTeam of [0, 1]) {
           await expect(page.getByTestId("duel-phase-turn")).toHaveText(
             "TURN " + (turn + 1),
           );
-          const firstLP = Number(
-            await life(page, mySide === 0 ? "me" : "op").getAttribute(
-              "data-life",
-            ),
+          const firstLife = life(page, mySide === 0 ? "me" : "op");
+          const secondLife = life(page, mySide === 1 ? "me" : "op");
+          await expect(firstLife).toHaveAttribute("data-life", "16000");
+          await expect(secondLife).toHaveAttribute(
+            "data-life",
+            turn === 0 ? "16000" : "14800",
           );
-          const secondLP = Number(
-            await life(page, mySide === 1 ? "me" : "op").getAttribute(
-              "data-life",
-            ),
-          );
-          expect(firstLP).toBe(16000);
-          expect(secondLP).toBe(turn === 0 ? 16000 : 14800);
-          if (active !== seat)
+          const firstLP = Number(await firstLife.getAttribute("data-life"));
+          const secondLP = Number(await secondLife.getAttribute("data-life"));
+          const waiting = page.getByTestId("duel-waiting");
+          if (active === seat) {
+            await expect(waiting).toBeHidden();
+          } else {
+            await expect(waiting).toBeVisible();
             await expect(page.getByTestId("duel-phase-select")).toBeDisabled();
+          }
           for (const [side, member] of pair.entries()) {
             const hand = duelCard(page, { controller: side, zone: "HAND" });
             const extra = duelCard(page, { controller: side, zone: "EXTRA" });
@@ -359,7 +364,17 @@ for (const firstTeam of [0, 1]) {
       for (const seat of [first, first + 1]) {
         await pages[seat].getByTestId("duel-surrender").click();
         await pages[seat].getByTestId("duel-surrender-confirm").last().click();
-        if (await pages[seat].getByTestId("duel-end-modal").isVisible()) break;
+        if (seat === first)
+          await expect
+            .poll(() =>
+              trace.some(
+                (frame) =>
+                  frame.seat === first + 1 &&
+                  frame.direction === "framereceived" &&
+                  frame.kind === YGOProStocTeammateSurrender.identifier,
+              ),
+            )
+            .toBe(true);
       }
       for (const [seat, page] of pages.entries()) {
         await expect(page.getByTestId("duel-end-result")).toHaveText(

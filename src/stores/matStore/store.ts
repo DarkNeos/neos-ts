@@ -89,6 +89,7 @@ const initialState: Omit<MatState, "reset" | "clearPhaseCommands"> = {
   },
   initInfo,
   selfType: ygopro.StocTypeChange.SelfType.UNKNOWN,
+  waitingForPlayer: false,
   hint: { code: -1 },
   currentPlayer: -1,
   phase: {
@@ -131,6 +132,7 @@ export class MatStore implements MatState, NeosStore {
   initInfo = initialState.initInfo;
   observerSide = 0;
   selfType = initialState.selfType;
+  waitingForPlayer = initialState.waitingForPlayer;
   hint = initialState.hint;
   currentPlayer = initialState.currentPlayer;
   phase = initialState.phase;
@@ -179,6 +181,7 @@ export class MatStore implements MatState, NeosStore {
     this.initInfo.op = defaultInitInfo;
     this.observerSide = 0;
     this.selfType = ygopro.StocTypeChange.SelfType.UNKNOWN;
+    this.waitingForPlayer = false;
     this.hint = { code: -1 };
     this.currentPlayer = -1;
     this.phase = {
@@ -208,6 +211,7 @@ registerDuelDialogReset(() => {
   matStore.clearPhaseCommands();
   matStore.chainCards = [];
   matStore.playerHints = {};
+  matStore.waitingForPlayer = false;
   matStore.hint.zones = [];
 });
 

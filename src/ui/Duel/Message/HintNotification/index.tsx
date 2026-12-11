@@ -1,4 +1,4 @@
-import { MessageOutlined } from "@ant-design/icons";
+import { LoadingOutlined, MessageOutlined } from "@ant-design/icons";
 import { message, notification } from "antd";
 import React, { useEffect, useRef } from "react";
 import { useSnapshot } from "valtio";
@@ -13,7 +13,6 @@ import styles from "./index.module.scss";
 
 const NeosConfig = useConfig();
 
-let globalMsgApi: ReturnType<typeof message.useMessage>[0] | undefined;
 export const HintNotification = () => {
   const matSnap = useSnapshot(matStore);
   const hintState = matSnap.hint;
@@ -34,13 +33,9 @@ export const HintNotification = () => {
     maxCount: NeosConfig.ui.hint.maxCount,
   });
 
-  globalMsgApi = msgApi;
   useEffect(
     () =>
       registerDuelDialogReset(() => {
-        clearTimeout(dismissTimer);
-        dismissTimer = undefined;
-        isWaiting = false;
         msgApi.destroy();
         notiApi.destroy();
       }),
@@ -95,39 +90,21 @@ export const HintNotification = () => {
 
   return (
     <>
-      <div className={styles.notices} ref={host} />
+      <div className={styles.notices} ref={host}>
+        {matSnap.waitingForPlayer && (
+          <div
+            className={styles.waiting}
+            role="status"
+            data-testid="duel-waiting"
+          >
+            <LoadingOutlined aria-hidden /> {fetchStrings(Region.System, 1390)}
+          </div>
+        )}
+      </div>
       {msgContextHolder}
       {notiContextHolder}
     </>
   );
-};
-
-// 防抖的waiting msg
-let isWaiting = false;
-let dismissTimer: NodeJS.Timeout | undefined;
-const waitingKey = "waiting";
-export const showWaiting = (open: boolean) => {
-  if (open) {
-    clearTimeout(dismissTimer);
-    dismissTimer = undefined;
-    if (!isWaiting) {
-      globalMsgApi?.open({
-        type: "loading",
-        content: fetchStrings(Region.System, 1390),
-        key: waitingKey,
-        duration: 0,
-      });
-      isWaiting = true;
-    }
-  } else {
-    if (isWaiting && !dismissTimer) {
-      dismissTimer = setTimeout(() => {
-        dismissTimer = undefined;
-        globalMsgApi?.destroy(waitingKey);
-        isWaiting = false;
-      }, 1000);
-    }
-  }
 };
 
 // TODO: I18n

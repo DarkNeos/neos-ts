@@ -1,7 +1,6 @@
 import { ygopro } from "@/api";
 import { Container } from "@/container";
 import { replayStore } from "@/stores";
-import { showWaiting } from "@/ui/Duel/Message";
 
 import onAnnounce from "./announce";
 import onMsgAttack from "./attack";
@@ -146,7 +145,7 @@ export default async function handleGameMsg(
   }
 
   if (ActiveList.includes(msg.gameMsg)) {
-    showWaiting(false);
+    mat.waitingForPlayer = false;
 
     if (replayStore.isReplay || container.conn.isClosed()) return;
   }
