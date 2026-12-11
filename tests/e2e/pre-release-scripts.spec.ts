@@ -38,6 +38,9 @@ async function initialize(page: Page, version = () => "1791556715") {
   await page.route(/\/test-release-v2\.json(?:\?.*)?$/, (route) =>
     route.fulfill({ json: [1, 2, 3, 4].map((id) => ({ id: 100000000 + id })) }),
   );
+  await page.route("**/idChangelog.jsonp", (route) =>
+    route.fulfill({ json: {} }),
+  );
   await page.route("**/api/mdpro3/deck/list?*", (route) =>
     route.fulfill({ json: { code: 0, data: { total: 0, records: [] } } }),
   );

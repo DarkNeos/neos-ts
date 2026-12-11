@@ -1,0 +1,404 @@
+import assert from "node:assert/strict";
+import Module from "node:module";
+import path from "node:path";
+import { test } from "node:test";
+import { fileURLToPath } from "node:url";
+
+import { build } from "esbuild";
+import * as wire from "ygopro-msg-encode";
+import { YGOProYrp } from "ygopro-yrp-encode";
+import { writeYrp3dPackets } from "ygopro-yrp3d-encode";
+
+import {
+  parseReleasedCardCodes,
+  resolveReleasedCardCodeFromMap,
+  resolveReleasedCardDescription,
+} from "../../src/api/releasedCardCodeMap.ts";
+import { replayFixture } from "../helpers/codecFixtures.ts";
+
+const root = fileURLToPath(new URL("../../", import.meta.url));
+// 复用项目现有的 esbuild 单测打包方式加载包含 namespace 语法的协议适配模块。
+const { outputFiles } = await build({
+  stdin: {
+    contents: `
+      export { decodeGame } from "./src/api/ocgcore/ocgAdapter/decodeGame";
+      export { ygopro } from "./src/api/ocgcore/protocol";
+      export {
+        createReleasedCardReader,
+        createReleasedCardScriptReader,
+        gameMessageHasPossibleReleasedCard,
+        replayDecksHavePossibleReleasedCard,
+        resolveAnnounceCardResponse,
+        resolveGameMessageCardCodes,
+        resolveReplayDecks,
+        resolveYrpDecks,
+        yrp3dHasPossibleReleasedCard,
+        yrpHasPossibleReleasedCard,
+      } from "./src/api/ocgcore/replayReleasedCards";
+    `,
+    resolveDir: root,
+    loader: "ts",
+  },
+  alias: { "@": path.join(root, "src") },
+  bundle: true,
+  packages: "external",
+  platform: "node",
+  format: "cjs",
+  write: false,
+});
+const filename = path.join(root, ".replay-released-cards-unit.cjs");
+const mod = new Module(filename);
+mod.filename = filename;
+mod.paths = (
+  Module as unknown as { _nodeModulePaths: (p: string) => string[] }
+)._nodeModulePaths(root);
+(mod as unknown as { _compile: (code: string, name: string) => void })._compile(
+  outputFiles![0].text,
+  filename,
+);
+const {
+  decodeGame,
+  ygopro,
+  createReleasedCardReader,
+  createReleasedCardScriptReader,
+  gameMessageHasPossibleReleasedCard,
+  replayDecksHavePossibleReleasedCard,
+  resolveAnnounceCardResponse,
+  resolveGameMessageCardCodes,
+  resolveReplayDecks,
+  resolveYrpDecks,
+  yrp3dHasPossibleReleasedCard,
+  yrpHasPossibleReleasedCard,
+} = mod.exports;
+
+const OLD_CODE = 101305001;
+const OLD_CODE_B = 101305002;
+const HIGH_BIT_TEMP_CODE = 135000001;
+const OFFICIAL_CODE = 89631139;
+const OFFICIAL_CODE_B = 46986414;
+
+const released = new Set([OFFICIAL_CODE, OFFICIAL_CODE_B]);
+const changes = parseReleasedCardCodes({
+  [OLD_CODE]: OFFICIAL_CODE,
+  [OLD_CODE_B]: 101305099,
+  101305099: OFFICIAL_CODE_B,
+  [HIGH_BIT_TEMP_CODE]: OFFICIAL_CODE,
+  101305777: 101305778,
+  101305778: 101305777,
+  101305888: 99999999,
+  12345: OFFICIAL_CODE,
+  bad: "invalid",
+});
+const resolveCode = (code: number) =>
+  resolveReleasedCardCodeFromMap(code, changes, (target) =>
+    released.has(target),
+  );
+
+test("parseReleasedCardCodes and resolveReleasedCardCodeFromMap validate targets and follow chains safely", () => {
+  assert.throws(() => parseReleasedCardCodes(null));
+  assert.throws(() => parseReleasedCardCodes([]));
+  assert.equal(changes[12345], undefined);
+  assert.equal(resolveCode(OLD_CODE), OFFICIAL_CODE);
+  assert.equal(resolveCode(OLD_CODE_B), OFFICIAL_CODE_B);
+  // 未收录在正式卡库、循环跳转和普通正式卡号均保持原值。
+  assert.equal(resolveCode(101305888), 101305888);
+  assert.equal(resolveCode(101305777), 101305777);
+  assert.equal(resolveCode(OFFICIAL_CODE), OFFICIAL_CODE);
+});
+
+test("resolveReleasedCardDescription updates temporary card codes including values above 2^27", () => {
+  const normalDesc = ((OLD_CODE << 4) | 3) >>> 0;
+  assert.equal(
+    resolveReleasedCardDescription(normalDesc, resolveCode),
+    ((OFFICIAL_CODE << 4) | 3) >>> 0,
+  );
+  const highDesc = ((HIGH_BIT_TEMP_CODE << 4) | 5) >>> 0;
+  assert.equal(
+    resolveReleasedCardDescription(highDesc, resolveCode),
+    ((OFFICIAL_CODE << 4) | 5) >>> 0,
+  );
+  // 系统文案编号不应被替换。
+  assert.equal(resolveReleasedCardDescription(1211, resolveCode), 1211);
+});
+
+test("resolveYrpDecks and resolveReplayDecks preserve order, duplicates, TAG decks and missing slots", () => {
+  const raw = replayFixture({
+    tag: true,
+    host: [OLD_CODE, 0, OLD_CODE],
+    client: [OFFICIAL_CODE_B],
+  });
+  const yrp = new YGOProYrp().fromYrp(new Uint8Array(raw));
+  yrp.tagHostDeck!.main = [OLD_CODE_B, OFFICIAL_CODE];
+  yrp.tagClientDeck!.main = [101305888, OLD_CODE];
+  assert.equal(yrpHasPossibleReleasedCard(yrp), true);
+
+  const resolved = resolveYrpDecks(yrp, resolveCode);
+  assert.deepEqual(resolved.hostDeck?.main, [OFFICIAL_CODE, 0, OFFICIAL_CODE]);
+  assert.deepEqual(resolved.tagHostDeck?.main, [
+    OFFICIAL_CODE_B,
+    OFFICIAL_CODE,
+  ]);
+  // 未收录正式卡库的旧临时卡保留原编号，已转正卡替换为正式卡。
+  assert.deepEqual(resolved.tagClientDeck?.main, [101305888, OFFICIAL_CODE]);
+  assert.deepEqual(resolved.clientDeck?.main, [OFFICIAL_CODE_B]);
+  // 不修改原 YRP 对象。
+  assert.equal(yrp.hostDeck?.main[0], OLD_CODE);
+
+  const extracted = [
+    {
+      player: "Alice",
+      game: 1,
+      deckName: "录像 1 - Alice",
+      main: [OLD_CODE, OLD_CODE_B, OFFICIAL_CODE],
+      extra: [101305888],
+      side: [],
+      complete: true,
+      expectedMain: 3,
+      expectedExtra: 1,
+    },
+  ];
+  assert.equal(replayDecksHavePossibleReleasedCard(extracted), true);
+  const upgraded = resolveReplayDecks(extracted, resolveCode);
+  assert.deepEqual(upgraded[0].main, [
+    OFFICIAL_CODE,
+    OFFICIAL_CODE_B,
+    OFFICIAL_CODE,
+  ]);
+  assert.deepEqual(upgraded[0].extra, [101305888]);
+});
+
+test("resolveAnnounceCardResponse converts 4-byte temporary card responses and leaves others untouched", () => {
+  const raw = new Uint8Array(4);
+  new DataView(raw.buffer).setUint32(0, OLD_CODE, true);
+  const converted = resolveAnnounceCardResponse(raw, resolveCode);
+  assert.equal(
+    new DataView(converted.buffer).getUint32(0, true),
+    OFFICIAL_CODE,
+  );
+  assert.equal(new DataView(raw.buffer).getUint32(0, true), OLD_CODE);
+
+  const short = new Uint8Array([1, 2]);
+  assert.equal(resolveAnnounceCardResponse(short, resolveCode), short);
+});
+
+test("resolveGameMessageCardCodes normalizes YRP3D cards, reveal bits, hints and descriptions", () => {
+  const drawMsg = decodeGame(
+    new wire.YGOProMsgDraw()
+      .fromPartial({
+        player: 0,
+        count: 2,
+        cards: [(0x80000000 | OLD_CODE) >>> 0, OFFICIAL_CODE_B],
+      })
+      .toPayload(),
+  );
+  assert.equal(gameMessageHasPossibleReleasedCard(drawMsg), true);
+  const resolvedDraw = resolveGameMessageCardCodes(drawMsg, resolveCode);
+  assert.equal(resolvedDraw.gameMsg, "draw");
+  assert.deepEqual(resolvedDraw.draw.cards, [
+    (0x80000000 | OFFICIAL_CODE) >>> 0,
+    OFFICIAL_CODE_B,
+  ]);
+
+  const chainingMsg = decodeGame(
+    new wire.YGOProMsgChaining()
+      .fromPartial({
+        code: OLD_CODE,
+        controller: 0,
+        location: 4,
+        sequence: 0,
+        subsequence: 0,
+        chainCardLocation: {
+          controller: 0,
+          location: 4,
+          sequence: 0,
+          position: 1,
+        },
+        desc: ((OLD_CODE << 4) | 2) >>> 0,
+        chainCount: 1,
+      })
+      .toPayload(),
+  );
+  const resolvedChain = resolveGameMessageCardCodes(chainingMsg, resolveCode);
+  assert.equal(resolvedChain.gameMsg, "chaining");
+  assert.equal(resolvedChain.chaining.code, OFFICIAL_CODE);
+  assert.equal(
+    resolvedChain.chaining.description,
+    ((OFFICIAL_CODE << 4) | 2) >>> 0,
+  );
+
+  const hintCode = {
+    gameMsg: "hint" as const,
+    hint: {
+      player: 0,
+      hint_type: ygopro.StocGameMessage.MsgHint.HintType.HINT_CODE,
+      hint_data: OLD_CODE,
+    },
+  };
+  const resolvedHintCode = resolveGameMessageCardCodes(hintCode, resolveCode);
+  assert.equal(resolvedHintCode.hint.hint_data, OFFICIAL_CODE);
+
+  const hintSelectCard = {
+    gameMsg: "hint" as const,
+    hint: {
+      player: 0,
+      hint_type: ygopro.StocGameMessage.MsgHint.HintType.HINT_SELECTMSG,
+      hint_data: OLD_CODE,
+    },
+  };
+  assert.equal(
+    resolveGameMessageCardCodes(hintSelectCard, resolveCode).hint.hint_data,
+    OFFICIAL_CODE,
+  );
+
+  const hintOpSelected = {
+    gameMsg: "hint" as const,
+    hint: {
+      player: 0,
+      hint_type: ygopro.StocGameMessage.MsgHint.HintType.HINT_OPSELECTED,
+      hint_data: ((OLD_CODE << 4) | 1) >>> 0,
+    },
+  };
+  assert.equal(
+    resolveGameMessageCardCodes(hintOpSelected, resolveCode).hint.hint_data,
+    ((OFFICIAL_CODE << 4) | 1) >>> 0,
+  );
+
+  const cardHintCode = {
+    gameMsg: "none" as const,
+    duelEvent: {
+      kind: "card-hint" as const,
+      location: new ygopro.CardLocation({
+        controller: 0,
+        zone: ygopro.CardZone.MZONE,
+        sequence: 0,
+      }),
+      type: 2,
+      value: OLD_CODE,
+    },
+  };
+  assert.equal(
+    resolveGameMessageCardCodes(cardHintCode, resolveCode).duelEvent.value,
+    OFFICIAL_CODE,
+  );
+
+  const cardHintDesc = {
+    gameMsg: "none" as const,
+    duelEvent: {
+      kind: "card-hint" as const,
+      location: new ygopro.CardLocation({
+        controller: 0,
+        zone: ygopro.CardZone.MZONE,
+        sequence: 0,
+      }),
+      type: 6,
+      value: ((OLD_CODE << 4) | 1) >>> 0,
+    },
+  };
+  assert.equal(
+    resolveGameMessageCardCodes(cardHintDesc, resolveCode).duelEvent.value,
+    ((OFFICIAL_CODE << 4) | 1) >>> 0,
+  );
+
+  const tagSwapMsg = decodeGame(
+    new wire.YGOProMsgTagSwap()
+      .fromPartial({
+        player: 0,
+        mzoneCount: 1,
+        extraCount: 1,
+        pzoneCount: 0,
+        handCount: 1,
+        topCode: (0x80000000 | OLD_CODE) >>> 0,
+        handCards: [OLD_CODE_B],
+        extraCards: [(0x80000000 | OLD_CODE) >>> 0],
+      })
+      .toPayload(),
+  );
+  const resolvedTag = resolveGameMessageCardCodes(tagSwapMsg, resolveCode);
+  assert.equal(resolvedTag.top, (0x80000000 | OFFICIAL_CODE) >>> 0);
+  assert.deepEqual(resolvedTag.hand, [OFFICIAL_CODE_B]);
+  assert.deepEqual(resolvedTag.extra, [(0x80000000 | OFFICIAL_CODE) >>> 0]);
+
+  const updateMsg = {
+    gameMsg: "update_data" as const,
+    update_data: {
+      player: 0,
+      zone: ygopro.CardZone.MZONE,
+      actions: [
+        new ygopro.StocGameMessage.MsgUpdateData.Action({
+          code: OLD_CODE,
+          alias: OLD_CODE_B,
+          overlay_cards: [OLD_CODE, 0],
+        }),
+      ],
+    },
+  };
+  const resolvedUpdate = resolveGameMessageCardCodes(updateMsg, resolveCode);
+  assert.equal(resolvedUpdate.update_data.actions[0].code, OFFICIAL_CODE);
+  assert.equal(resolvedUpdate.update_data.actions[0].alias, OFFICIAL_CODE_B);
+  assert.deepEqual(resolvedUpdate.update_data.actions[0].overlay_cards, [
+    OFFICIAL_CODE,
+    0,
+  ]);
+});
+
+test("yrp3dHasPossibleReleasedCard detects temporary cards without triggering on official replays", () => {
+  const officialPacket = new wire.YGOProMsgDraw()
+    .fromPartial({ player: 0, count: 1, cards: [OFFICIAL_CODE] })
+    .toPayload();
+  const officialYrp3d = writeYrp3dPackets([
+    { type: officialPacket[0], payload: officialPacket.slice(1) },
+  ]).slice().buffer as ArrayBuffer;
+  assert.equal(yrp3dHasPossibleReleasedCard(officialYrp3d), false);
+
+  const tempPacket = new wire.YGOProMsgDraw()
+    .fromPartial({ player: 0, count: 1, cards: [OLD_CODE] })
+    .toPayload();
+  const tempYrp3d = writeYrp3dPackets([
+    { type: tempPacket[0], payload: tempPacket.slice(1) },
+  ]).slice().buffer as ArrayBuffer;
+  assert.equal(yrp3dHasPossibleReleasedCard(tempYrp3d), true);
+});
+
+test("createReleasedCardReader keeps original temporary code and preserves non-zero rule alias", () => {
+  const db = new Map<number, { code: number; alias: number; attack: number }>([
+    [OFFICIAL_CODE, { code: OFFICIAL_CODE, alias: 0, attack: 3000 }],
+    [OFFICIAL_CODE_B, { code: OFFICIAL_CODE_B, alias: 76812113, attack: 2500 }],
+  ]);
+  const reader = createReleasedCardReader(
+    (code: number) => db.get(code) ?? null,
+    resolveCode,
+  );
+  assert.deepEqual(reader(OLD_CODE), {
+    code: OLD_CODE,
+    alias: OFFICIAL_CODE,
+    attack: 3000,
+  });
+  // 原正式卡自带非 0 规则 alias 时保留原 alias，不被正式卡号覆盖。
+  assert.deepEqual(reader(OLD_CODE_B), {
+    code: OLD_CODE_B,
+    alias: 76812113,
+    attack: 2500,
+  });
+  assert.equal(reader(101305888), null);
+});
+
+test("createReleasedCardScriptReader redirects temporary script names to official scripts", () => {
+  const scripts = new Map<string, Uint8Array>([
+    [
+      `./script/c${OFFICIAL_CODE}.lua`,
+      new TextEncoder().encode(
+        `function c${OFFICIAL_CODE}.initial_effect(c) end`,
+      ),
+    ],
+  ]);
+  const reader = createReleasedCardScriptReader(
+    (file: string) => scripts.get(file) ?? null,
+    resolveCode,
+  );
+  const loaded = reader(`./script/c${OLD_CODE}.lua`);
+  assert.ok(loaded);
+  const text = new TextDecoder().decode(loaded);
+  assert.match(text, new RegExp(`c${OFFICIAL_CODE}=c${OLD_CODE}`));
+  assert.match(text, new RegExp(`c${OFFICIAL_CODE}\\.initial_effect`));
+  assert.equal(reader("./script/c101305888.lua"), null);
+});

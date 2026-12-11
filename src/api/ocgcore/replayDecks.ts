@@ -1,6 +1,15 @@
+import {
+  loadReleasedCardCodes,
+  resolveReleasedCardCode,
+} from "@/api/releasedCardCode";
+import { isCardDatabaseReady } from "@/middleware/sqlite";
 import type { IDeck } from "@/stores/deckStore";
 
 import { parseYrp3dRecords } from "./replay";
+import {
+  replayDecksHavePossibleReleasedCard,
+  resolveReplayDecks,
+} from "./replayReleasedCards";
 import { runReplayWorker } from "./replayWorker";
 import { isYrp } from "./yrp";
 
@@ -13,12 +22,27 @@ export interface ReplayDeck extends IDeck {
   expectedExtra: number;
 }
 
+/** 正式卡库就绪时，将录像卡组中已转正的前超先行卡替换为正式卡号。 */
+export async function upgradeReplayDecks(
+  decks: ReplayDeck[],
+  signal?: AbortSignal,
+): Promise<ReplayDeck[]> {
+  if (!replayDecksHavePossibleReleasedCard(decks) || !isCardDatabaseReady())
+    return decks;
+  await loadReleasedCardCodes();
+  signal?.throwIfAborted();
+  return resolveReplayDecks(decks, resolveReleasedCardCode);
+}
+
 /** 读取服务器内嵌卡组并保留缺失标记；没有内嵌数据时不根据公开动作推断。 */
 export async function extractReplayDecks(
   buffer: ArrayBuffer,
   signal?: AbortSignal,
 ) {
-  if (isYrp(buffer)) return (await runReplayWorker(buffer, { signal })).decks;
+  if (isYrp(buffer)) {
+    const { decks } = await runReplayWorker(buffer, { signal });
+    return upgradeReplayDecks(decks, signal);
+  }
   const records = parseYrp3dRecords(buffer);
   const decks: ReplayDeck[] = [];
   let game = 0;
@@ -35,5 +59,5 @@ export async function extractReplayDecks(
         ).decks,
       );
   }
-  return decks;
+  return upgradeReplayDecks(decks, signal);
 }
