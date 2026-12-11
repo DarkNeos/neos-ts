@@ -1,0 +1,37 @@
+name: Publish Codex review
+run-name: Publish Codex review for PR ${{ inputs.pr }}
+on:
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: Pull request number
+        required: true
+      result:
+        description: Signed review payload from the designated host
+        required: true
+      signature:
+        description: SSH signature
+        required: true
+
+permissions: {}
+concurrency:
+  group: publish-codex-review-${{ inputs.pr }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+      statuses: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Publish the authenticated review result
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SIGNER: ${{ vars.CODEX_REVIEW_SIGNER }}
+        run: python3 scripts/codex-review/publish.py
