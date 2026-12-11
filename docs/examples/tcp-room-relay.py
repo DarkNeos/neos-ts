@@ -8,13 +8,16 @@ from websockets.asyncio.server import serve
 from websockets.exceptions import ConnectionClosed
 
 
+WRITE_TIMEOUT = 5
+
+
 async def to_tcp(ws, writer):
     async for message in ws:
         if isinstance(message, str):
             await ws.close(1003, "Binary messages required")
             return
         writer.write(message)
-        await writer.drain()
+        await asyncio.wait_for(writer.drain(), timeout=WRITE_TIMEOUT)
 
 
 async def to_browser(reader, ws):
@@ -29,7 +32,7 @@ async def to_browser(reader, ws):
         if length == 0:
             raise ValueError("Missing YGOPro opcode")
         body = await reader.readexactly(length)
-        await ws.send(prefix + body)
+        await asyncio.wait_for(ws.send(prefix + body), timeout=WRITE_TIMEOUT)
 
 
 async def run(args):
@@ -59,6 +62,8 @@ async def run(args):
                 task.result()
         except ConnectionClosed:
             pass
+        except TimeoutError:
+            await ws.close(1011, "Peer write timed out")
         except (ValueError, asyncio.IncompleteReadError, OSError):
             await ws.close(1011, "Invalid or interrupted upstream stream")
         finally:
@@ -77,6 +82,7 @@ async def run(args):
         args.port,
         ssl=tls,
         origins=[args.origin],
+        close_timeout=2,
         compression=None,
         max_size=65537,
     ) as server:
