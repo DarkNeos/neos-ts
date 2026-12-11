@@ -23,7 +23,7 @@
 
 在实时连接初始化前用 `crypto.randomUUID()` 生成本次尝试的 `case_id`，同时把编号和时间保存在本机。候场页、对局菜单和掉线提示都提供「复制诊断编号」，旁边显示可手动选取的完整编号。玩家反馈时附上编号及大致出错时间即可。编号标识一位玩家的一次连接尝试；换副卡组后开始下一局时递增 `game_no`，重连或对手使用各自的编号。
 
-页面异常时，在错误页显示编号。非首页的错误页目前会自动跳回首页，因此应在跳转前保存编号。拟在首页和大厅的「帮助与反馈 → 最近诊断编号」按时间列出近期记录，方便页面重载、重连或进程退出后查找。只保留编号、时间和页面类别，七天后过期。大厅报错使用当前页面的独立编号，收到错误时再保存；仅打开首页不会覆盖上次故障。若本地存储不可用或已清除，当前页面仍可显示编号，重新打开后可能无法找回。
+页面异常时，在错误页显示编号。非首页的错误页目前会自动跳回首页，因此应在跳转前保存编号。拟在首页和大厅的「帮助与反馈 → 最近诊断编号」按时间列出近期记录，方便页面重载、重连或进程退出后查找。只保留编号、时间和页面类别，七天后过期。大厅和组卡页报错使用各自页面实例的编号，在捕获错误时保存；仅打开首页不会覆盖上次故障。若本地存储不可用或已清除，当前页面仍可显示编号，重新打开后可能无法找回。
 
 | 字段 | 含义与来源 |
 | --- | --- |
@@ -34,7 +34,23 @@
 
 ## 上报时机、隐私和保留期
 
-- **类型与渲染错误。** TypeScript 静态类型错误由 CI 的 `npm run typecheck` 报出。玩家浏览器里读取空值属性抛出的 `TypeError` 属于运行时异常。用 `event` 表示在哪个入口捕获，`error_kind` 表示异常类别。例如，对局组件渲染时抛错，可由组件树的 React 错误边界在 `componentDidCatch` 记录 `render_error` + `TypeError`，沿用当前对局编号、版本及阶段。已有的 `RouteError` 也会接到加载器等错误；只有这个入口可见时，记录 `route_error`，不推断来源。普通点击处理抛错由 `window.addEventListener("error", …)` 采集（`script_error`），未处理的 Promise 拒绝走 `unhandledrejection`，已捕获的初始化或分发失败在捕获处记录。对同一异常跨入口去重。源码定位使用允许的脚本标识和行列号；采集器启动前的异常或没有抛错的画面异常仍可能缺少记录。[CI 类型检查](../.github/workflows/ci.yml) · [React 错误边界](https://react.dev/reference/react/Component#componentdidcatch) · [路由错误边界](https://reactrouter.com/6.30.1/route/error-element)
+### 全站共用的渲染错误入口
+
+大厅、组卡和对局共用一个 React 页面错误边界，放在根布局展示子路由内容的位置。该边界的 `componentDidCatch` 把错误交给统一上报函数。React Router 已经在根路由配置了 `RouteError`，会先接住其子树的异常。只在 `main.tsx` 的 `RouterProvider` 外面包一层，可能收不到这些页面错误。应用最外层可复用同一边界，为路由外的 Provider 提供兜底；路由加载失败仍由 `RouteError` 经同一上报函数记为 `route_error`。[应用入口](../src/main.tsx) · [路由树](../src/ui/NeosRouter.tsx) · [根布局](../src/ui/Layout/index.tsx) · [路由错误边界](https://reactrouter.com/6.30.1/route/error-element)
+
+| 发生渲染错误的页面 | 写入的 `route` | 错误页显示、维护者查询的 `case_id` |
+| --- | --- | --- |
+| 大厅 `/match/*` | `lobby` | 当前大厅页面的编号 |
+| 组卡 `/build` | `build` | 当前组卡页面的编号 |
+| 实时对局 `/duel` | `duel` | 当前连接尝试的编号，沿用其事件序号，并带上最后已知的局次、回合和阶段 |
+
+页面标识和编号由公共入口提供，首帧渲染就可取得。路由过渡时，布局可能暂时显示上一页。将页面边界连同它对应的页面标识、编号一起保留在展示中的子树上，避免把仍在显示的大厅错误归到即将打开的组卡页。新页面使用自己的边界状态，错误界面不依赖刚刚出错的子树。上报、复制和跳转前本地保存都使用同一编号。同一异常经多个入口时只生成一条事件。成功入库后，维护者用下文同一条按编号的查询即可查到 `render_error`、页面、版本、异常类别和可用的脚本位置。[切页逻辑](../src/ui/Layout/routeVeil.ts) · [React 错误边界](https://react.dev/reference/react/Component#componentdidcatch)
+
+验收时，分别让这三个页面在首次渲染时抛出 `TypeError`，从错误页或返回首页后的「最近诊断编号」取得编号。每个编号应只查到本次的一条渲染错误，页面符合上表；对局编号还应查到出错前的阶段。另让路由加载器失败，确认它只产生 `route_error`。
+
+### 其他错误与事件
+
+- **类型和异步错误。** TypeScript 静态类型错误由 CI 的 `npm run typecheck` 报出。浏览器中的 `TypeError` 属于运行时异常。`event` 表示捕获入口，`error_kind` 表示异常类别。普通点击处理抛错由 `window.addEventListener("error", …)` 采集（`script_error`），未处理的 Promise 拒绝走 `unhandledrejection`，已捕获的初始化或分发失败在捕获处记录。采集器启动前的异常或没有抛错的画面异常仍可能缺少记录。[CI 类型检查](../.github/workflows/ci.yml)
 - **实时对局。** 记录连接尝试、服务端确认入房、开局、阶段变化、连接关闭或出错、主动离开和已观察到的对局结束。状态更新生效后即可记录，无需等演出完成。采集器跟随当前连接并核对连接尝试标记，连接被替换时停用旧采集器。本地导入、跳转和播放录像均排除在实时事件之外。[入房确认](../src/service/room/joinGame.ts) · [胜负结果](../src/service/duel/win.ts) · [对局结束](../src/service/room/duelEnd.ts)
 - **送达。** 重要事件在后台及时发送，对局处理和页面跳转照常进行。对局页面可见且暂时没有新事件时，每分钟补报一次当前状态。页面转入后台时尝试用 keepalive 发送小批量事件。浏览器接受发送请求（包括 `sendBeacon` 返回 true）只能说明已排队。接收服务在事务提交后才返回成功；暂时失败时沿用原编号和序号，按有上限的退避策略重试，过期或被永久拒绝时停止。[Beacon 规范](https://www.w3.org/TR/beacon/)
 - **隐私。** 浏览器只构造表中允许的字段，接收端复核类型、枚举、长度和发布清单。请求省略 Cookie、认证头、来源页和 URL 查询串。记录中排除账号、房间密码、服务器地址、聊天、卡号、手牌、卡组、原始包、录像附件、自由文本错误及控制台或 DOM 操作轨迹。反向代理与接收服务均关闭诊断请求正文及可识别用户的访问日志。只有通过身份验证的维护者可以查询；玩家分享的编号只是检索条件。
@@ -57,7 +73,7 @@
 维护者向玩家取得编号及大致发生时间，在内网运行只读命令。第一条查询的参数 `$1` 为编号；命令自行绑定 `$2` 为七天前的 UTC 时间。最近观察到的事件排在第一行。
 
 ```sql
-SELECT seq, received_at, release, event, game_no, turn, phase, error_kind, frame
+SELECT seq, received_at, release, route, event, game_no, turn, phase, error_kind, frame
 FROM client_events
 WHERE case_id = $1 AND received_at >= $2
 ORDER BY seq DESC;
