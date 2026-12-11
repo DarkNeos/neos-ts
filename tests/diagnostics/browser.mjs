@@ -71,6 +71,7 @@ try {
   page.setDefaultTimeout(15000);
   if (save) await mkdir(save, { recursive: true });
   let resourceFailure = false;
+  let blockedResources = 0;
   let resumeLeft;
   const holdLeft = new Promise((resolve) => {
     resumeLeft = resolve;
@@ -95,8 +96,13 @@ try {
       });
     }
     // The card database can already be in IndexedDB after the earlier scenarios.
-    if (resourceFailure && url.pathname.endsWith("/sql-wasm.wasm"))
+    if (
+      resourceFailure &&
+      /\/sql-wasm(?:-[a-f0-9]+)?\.wasm$/.test(url.pathname)
+    ) {
+      blockedResources++;
       return route.fulfill({ status: 503 });
+    }
     if (url.pathname.endsWith(".cdb")) return route.fulfill({ body: cards });
     if (url.pathname.endsWith(".conf"))
       return route.fulfill({ body: "!system 1211 确认" });
@@ -337,12 +343,15 @@ try {
   await page.goto(origin + "/match");
   const resourceNotice = page.getByTestId("connection-status");
   const resourceId = await copy(resourceNotice);
+  assert.ok(blockedResources > 0);
+  const lobbyFailures = blockedResources;
   await delivered(resourceId, "resource_error");
   output.resource = resourceId;
   await page.getByTestId("match-mode-custom-room").click();
   await page.getByTestId("match-modal-join").click();
   await expect(resourceNotice.locator("code")).not.toHaveText(resourceId);
   const attemptFailure = await copy(resourceNotice);
+  assert.ok(blockedResources > lobbyFailures);
   await delivered(attemptFailure, "resource_error");
   output.attemptResource = attemptFailure;
   resourceFailure = false;
