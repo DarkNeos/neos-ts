@@ -1,8 +1,7 @@
 import i18next from "i18next";
 import { subscribe } from "valtio";
 
-import { yrp3dHasPossibleReleasedCard } from "@/api/ocgcore/replayReleasedCards";
-import { loadReleasedCardCodes } from "@/api/releasedCardCode";
+import type { ReplayPlaybackInput } from "@/api/ocgcore/replay";
 import { getUIContainer, initUIContainer } from "@/container/compat";
 import { WebSocketStream } from "@/infra";
 import { beginLive, bindLive, failLive, leaveLive } from "@/infra/diagnostics";
@@ -118,7 +117,7 @@ export const connectSrvpro = async (params: {
   player: string;
   passWd: string;
   replay?: boolean;
-  replayData?: ArrayBuffer;
+  replayData?: ReplayPlaybackInput;
   customOnConnected?: (conn: WebSocketStream) => void;
   singlePlayer?: boolean;
   training?: TrainingSession;
@@ -147,19 +146,11 @@ export const connectSrvpro = async (params: {
     await initializeApp();
     initialized = true;
     if (token !== attempt) return false;
-    if (
-      params.replay &&
-      params.replayData &&
-      yrp3dHasPossibleReleasedCard(params.replayData)
-    ) {
-      await loadReleasedCardCodes();
-      if (token !== attempt) return false;
-    }
     if (!params.replay && !navigator.onLine)
       throw new Error("当前网络不可用，请联网后重试");
     const conn =
       params.replay && params.replayData
-        ? initReplaySocket({ data: params.replayData })
+        ? initReplaySocket(params.replayData)
         : initSocket({
             ...params,
             onState: (state, message, kind) => {

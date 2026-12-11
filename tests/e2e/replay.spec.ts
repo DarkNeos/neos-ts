@@ -46,6 +46,12 @@ test.describe("managed replay fixtures", () => {
     }, testInfo) => {
       testInfo.setTimeout(REPLAY_FIXTURE_TIMEOUT);
 
+      await page.route("**/api/v0/idChangelog.jsonp", (route) =>
+        route.fulfill({
+          path: path.join(REPLAY_FIXTURE_ROOT, "idChangelog.json"),
+          contentType: "application/json",
+        }),
+      );
       await uploadReplay(page, replayCase.replayPath);
       await pauseReplay(page);
       // 资源加载耗时不固定；从重建后的开局状态开始逐步比较。

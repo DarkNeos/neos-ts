@@ -3,9 +3,11 @@ import { getCardResourceLocale } from "@/infra/language";
 import { pfetch } from "@/infra/pfetch";
 
 import { fetchCard, getCardStr } from "./cards";
+import { DESCRIPTION_LIMIT } from "./releasedCardCodeMap";
+
+export { DESCRIPTION_LIMIT };
 
 const { stringsUrl } = useConfig();
-export const DESCRIPTION_LIMIT = 10000;
 
 export async function initStrings() {
   const url = stringsUrl.replace("zh-CN", getCardResourceLocale());
@@ -35,7 +37,7 @@ export function fetchStrings(region: Region, id: string | number): string {
 }
 
 export function getStrings(description: number): string {
-  if (description < DESCRIPTION_LIMIT) {
+  if (description >>> 0 < DESCRIPTION_LIMIT) {
     return fetchStrings(Region.System, description);
   } else {
     const code = description >>> 4;

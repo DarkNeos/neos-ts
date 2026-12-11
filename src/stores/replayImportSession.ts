@@ -1,9 +1,9 @@
 import { proxy } from "valtio";
 
-export interface PreparedReplay<D> {
+export interface PreparedReplay<D, R = ArrayBuffer> {
   decks: D[];
   deckError: string;
-  replay?: ArrayBuffer;
+  replay?: R;
 }
 
 export interface ReplayImportOptions {
@@ -11,18 +11,18 @@ export interface ReplayImportOptions {
   onProgress?: (text: string) => void;
 }
 
-interface ReplayImportAdapter<D> {
+interface ReplayImportAdapter<D, R> {
   prepare: (
     data: ArrayBuffer,
     mode: "play" | "extract",
     options: ReplayImportOptions,
-  ) => Promise<PreparedReplay<D>>;
-  publishDecks: (result: PreparedReplay<D>) => void;
-  startPlayback: (data: ArrayBuffer, signal: AbortSignal) => Promise<boolean>;
+  ) => Promise<PreparedReplay<D, R>>;
+  publishDecks: (result: PreparedReplay<D, R>) => void;
+  startPlayback: (data: R, signal: AbortSignal) => Promise<boolean>;
 }
 
 /** 文件读取、处理和发布属于同一会话；失效任务不能更新界面或开始播放。 */
-export class ReplayImportSession<D> {
+export class ReplayImportSession<D, R = ArrayBuffer> {
   readonly state = proxy({
     hasFile: false,
     busy: false,
@@ -32,9 +32,9 @@ export class ReplayImportSession<D> {
   });
   private data?: ArrayBuffer;
   private controller?: AbortController;
-  private readonly adapter: ReplayImportAdapter<D>;
+  private readonly adapter: ReplayImportAdapter<D, R>;
 
-  constructor(adapter: ReplayImportAdapter<D>) {
+  constructor(adapter: ReplayImportAdapter<D, R>) {
     this.adapter = adapter;
   }
 

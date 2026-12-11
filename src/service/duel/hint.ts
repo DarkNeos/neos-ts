@@ -21,7 +21,7 @@ export default async (container: Container, hint: MsgHint) => {
     case MsgHint.HintType.HINT_EVENT: {
       await fetchEsHintMeta({
         context: container.context,
-        originMsg: hint.hint_data,
+        originMsg: getStrings(hint.hint_data),
       });
       break;
     }
@@ -32,6 +32,7 @@ export default async (container: Container, hint: MsgHint) => {
     case MsgHint.HintType.HINT_SELECTMSG: {
       fetchSelectHintMeta({
         selectHintData: hint.hint_data,
+        selectPlace: hint.selectPlace,
         esHint: "",
       });
       break;

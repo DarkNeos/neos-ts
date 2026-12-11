@@ -5,14 +5,11 @@ import {
   mayHaveReleasedCode,
   resolveReleasedCardDescription,
 } from "../releasedCardCodeMap";
-import { decodeGame } from "./ocgAdapter/decodeGame";
 import { ygopro } from "./protocol";
-import { parseYrp3dRecords } from "./replay";
 import type { ReplayDeck } from "./replayDecks";
 
 const HIGH_BIT = 0x80000000;
 const CODE_MASK = 0x7fffffff;
-const SELECT_CARD_HINT_LIMIT = 10_000;
 
 interface YrpDeckLike {
   main: number[];
@@ -233,28 +230,40 @@ function resolveDuelEvent(
   return event;
 }
 
-function resolveHintData(
-  hintType: ygopro.StocGameMessage.MsgHint.HintType,
-  hintData: number,
+function resolveHint(
+  hint: ygopro.StocGameMessage.MsgHint,
   resolveCode: (code: number) => number,
-): number {
+): ygopro.StocGameMessage.MsgHint {
   const { HintType } = ygopro.StocGameMessage.MsgHint;
-  switch (hintType) {
+  const word = hint.hint_data;
+  let value: number;
+  switch (hint.hint_type) {
     case HintType.HINT_EFFECT:
     case HintType.HINT_CODE:
     case HintType.HINT_CARD:
-      return mapPositiveCode(hintData, resolveCode);
+      value = mapPositiveCode(word, resolveCode);
+      break;
     case HintType.HINT_SELECTMSG:
-      // 超过系统文案阈值时，fetchSelectHintMeta 会直接按卡号查询。
-      return hintData > SELECT_CARD_HINT_LIMIT
-        ? resolveCode(hintData)
-        : hintData;
+      // With no recorded consumer, either mapping can establish the word's meaning.
+      if (hint.selectPlace !== false) {
+        const code = mapPositiveCode(word, resolveCode);
+        if (code !== word)
+          return { ...hint, hint_data: code, selectPlace: true };
+        if (hint.selectPlace) return hint;
+      }
+      value = resolveReleasedCardDescription(word, resolveCode);
+      return value === word
+        ? hint
+        : { ...hint, hint_data: value, selectPlace: false };
+    case HintType.HINT_MESSAGE:
     case HintType.HINT_EVENT:
     case HintType.HINT_OPSELECTED:
-      return resolveReleasedCardDescription(hintData, resolveCode);
+      value = resolveReleasedCardDescription(word, resolveCode);
+      break;
     default:
-      return hintData;
+      return hint;
   }
+  return value === word ? hint : { ...hint, hint_data: value };
 }
 
 /** 规范化回放消息中的已转正正式卡号与效果描述，不修改未命中对象。 */
@@ -390,16 +399,8 @@ export function resolveGameMessageCardCodes(
       );
     }
     case "hint": {
-      const hint_data = resolveHintData(
-        message.hint.hint_type,
-        message.hint.hint_data,
-        resolveCode,
-      );
-      return withEvent(
-        hint_data === message.hint.hint_data
-          ? message
-          : { ...message, hint: { ...message.hint, hint_data } },
-      );
+      const hint = resolveHint(message.hint, resolveCode);
+      return withEvent(hint === message.hint ? message : { ...message, hint });
     }
     case "missed_effect":
     case "match_kill": {
@@ -503,20 +504,4 @@ export function gameMessageHasPossibleReleasedCard(
     return code;
   });
   return found;
-}
-
-/** 扫描 YRP3D 消息流，仅在出现可能的临时卡号时才需要请求变更记录。 */
-export function yrp3dHasPossibleReleasedCard(buffer: ArrayBuffer): boolean {
-  for (const record of parseYrp3dRecords(buffer)) {
-    if (record.func === 231) continue;
-    const raw = new Uint8Array(1 + record.data.byteLength);
-    raw[0] = record.func;
-    raw.set(new Uint8Array(record.data), 1);
-    try {
-      if (gameMessageHasPossibleReleasedCard(decodeGame(raw))) return true;
-    } catch {
-      // 保留历史录像中单条异常或未知消息的容错，交由正常播放流程处理。
-    }
-  }
-  return false;
 }

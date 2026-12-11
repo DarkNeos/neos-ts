@@ -7,18 +7,22 @@ import { matStore } from "../store";
 
 export const fetchCommonHintMeta = (code: number) => {
   matStore.hint.code = code;
-  matStore.hint.msg = fetchStrings(Region.System, code);
+  matStore.hint.msg = getStrings(code);
 };
 
 export const fetchSelectHintMeta = ({
   selectHintData,
   esHint,
+  selectPlace,
 }: {
   selectHintData: number;
   esHint?: string;
+  selectPlace?: boolean;
 }) => {
   let selectHintMeta = "";
-  if (selectHintData > DESCRIPTION_LIMIT) {
+  const cardHint =
+    selectHintData !== 0 && (selectPlace ?? selectHintData > DESCRIPTION_LIMIT);
+  if (cardHint) {
     // 针对`MSG_SELECT_PLACE`的特化逻辑
     const cardMeta = fetchCard(selectHintData);
     selectHintMeta = formatCardName(
@@ -31,7 +35,7 @@ export const fetchSelectHintMeta = ({
   }
 
   matStore.hint.code = selectHintData;
-  if (matStore.hint.code > DESCRIPTION_LIMIT) {
+  if (cardHint) {
     // 针对`MSG_SELECT_PLACE`的特化逻辑
     matStore.hint.msg = selectHintMeta;
   } else {
