@@ -93,6 +93,8 @@
     width: 100%;
     margin: 0;
   }
+  // Ant Message sets its desktop centering transform inline.
+  :global(.ant-message) { transform: none !important; }
   :global(.ant-notification-notice-wrapper) {
     margin: 0;
   }

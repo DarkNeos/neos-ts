@@ -77,7 +77,10 @@ export const useAdaptiveViewportScale = (
         designWidth,
         designHeight,
         minScale,
-        duel: duel && landscape.matches,
+        duel:
+          duel &&
+          landscape.matches &&
+          (window.visualViewport?.height ?? window.innerHeight) <= 600,
       });
     let frame = 0;
     const scheduleUpdate = () => {

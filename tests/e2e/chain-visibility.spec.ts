@@ -1578,7 +1578,7 @@ test.describe("landscape touch chain typography", () => {
     for (const [width, height] of [
       [568, 240],
       [844, 330],
-      [1080, 810],
+      [1080, 600],
     ]) {
       await page.setViewportSize({ width, height });
       await expect(page.locator("html")).toHaveAttribute(
@@ -1618,6 +1618,12 @@ test.describe("landscape touch chain typography", () => {
       }
     }
     expect(fontSizes[0]).toBeLessThan(fontSizes[2]);
+    await page.setViewportSize({ width: 1080, height: 810 });
+    await expect(page.locator("html")).not.toHaveAttribute(
+      "data-duel-landscape",
+      "",
+    );
+    await expect(entry).toBeInViewport({ ratio: 1 });
     await page.setViewportSize({ width: 568, height: 240 });
     await entry.tap();
     await expect(page.getByTestId("duel-card-name")).toContainText(
