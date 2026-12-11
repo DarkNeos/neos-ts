@@ -1,0 +1,13 @@
+{
+  "name": "Neos",
+  "start_url": "/match",
+  "scope": "/",
+  "display": "standalone",
+  "icons": [
+    {
+      "src": "apple-touch-icon.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
