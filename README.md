@@ -1,60 +1,61 @@
-<p align="center">
-  <a href="https://neos.moecube.com">
-     <img src="./neos-assets/neos-logo.svg" height="128">
-    <h1 align="center">NEOS</h1>
-  </a>
-</p>
+<h1><a href="https://neos.moecube.com"><img src="./neos-assets/neos-logo.svg" height="88" alt="Neos"></a></h1>
 
+English · [简体中文](./README-zh_CN.md)
 
-<p align="center">
-  <a aria-label="Language" href="https://www.typescriptlang.org/">
-    <img alt="" src="https://img.shields.io/github/languages/top/DarkNeos/neos-ts?style=for-the-badge">
-  </a>
-  <a aria-label="React" href="https://reactjs.org/">
-    <img alt="" src="https://img.shields.io/badge/react.js-%5E18.2.0-yellow?style=for-the-badge&logo=react">
-  </a>
-  <a aria-label="License" href="https://github.com/DarkNeos/neos-ts/blob/main/LICENSE">
-    <img alt="" src="https://img.shields.io/github/license/DarkNeos/neos-ts?color=&style=for-the-badge">
-  </a>
-</p>
+Neos is a browser client for Yu-Gi-Oh! Build a Deck, duel on YGOPro servers, or open a replay and step through the field one move at a time.
 
-English | [简体中文](./README-zh_CN.md)
+**[Play Neos on MyCard](https://neos.moecube.com)** · [Cloudflare mirror](https://www.neos.moe) · [Player guide](https://doc.neos.moe/docs/category/%E7%8E%A9%E5%AE%B6%E6%8C%87%E5%8D%97)
 
-Neos is web version of [Yu-Gi-Oh!](https://www.yugioh-card.com/en/) game written in [TypeScript](https://www.typescriptlang.org/), [React.js](https://reactjs.org/) and [WebAssembly](https://webassembly.org/).
+## Your first duel
 
-## Public Beta!!
-NEOS has launched its public beta! For more details, please visit the [post](https://ygobbs.com/t/447323) on the Moecard community.
+1. On the home screen, choose **Sign in to play**, or **Start game** if you're already signed in.
+2. Pick a Deck in the lobby. Choose **Deck Edit** if you want to change it first.
+3. Choose **Competitive Matchmaking** or **Casual Matchmaking**. In the waiting room, check your Deck and select **Duel Ready**.
 
-## ✨ Features
+To face a friend, share a room code from **MyCard Custom Room**. **Single Player Mode** pairs you with a server-hosted AI opponent.
 
-- **Competitive Match**
-  - Battle against tens of thousands of other players in MyCard Ladder, striving to become the strongest. Rankings are announced and rewards are distributed at 22:00 on the last day of each month.
-- **Entertainment Match**
-  - Set aside victory and defeat for now, and enjoy the thrill of dueling. The top 20 most-used decks in ranked matches from the past week will be temporarily disabled.
-- **MC Watching List**
-  - Watch ongoing duels on MyCard.
-- **Single Mode**
-  - Start a duel against AI on the Koishi 7210 server to test your deck or simply pass the time.
-- **Custom Room**
-  - Create a custom duel room to easily battle with friends.
-- **Replay**
-  - Freely review past duels and savor those thrilling moments of reversal.
+To watch a duel, pick a live table from **Spectator List** or open a saved file under **Replay**.
 
-## 📦Quick Start
-See the [player guide](https://doc.neos.moe/docs/category/%E7%8E%A9%E5%AE%B6%E6%8C%87%E5%8D%97) for details.
+## On the field
+
+A Spell starts a Chain in Main Phase 1. Watch the Chain Link appear beside the field.
 
 https://github.com/user-attachments/assets/4b6c6036-b7ed-4155-a542-abd5c773e4e7
 
-![Both players’ fields with one face-down card in the center of the upper back row](./screenshots/duel-set.webp)
+![A single face-down card between two empty zones on either side of the upper back row](./screenshots/duel-set.webp)
 
-![Blue-Eyes White Dragon appearing inside the summon ring beside its open card details](./screenshots/duel-summon.webp)
+*Main Phase 2. The opponent has a card Set in the center Spell & Trap Zone.*
 
-## Document
-See the [Document for Neos](https://doc.neos.moe).
+![Blue-Eyes White Dragon in a circle of light on the lower field, with its details open on the left](./screenshots/duel-summon.webp)
 
-## Development and field artwork
+*Blue-Eyes White Dragon takes the field in a Special Summon with 3000 ATK.*
 
-The [neos-field](https://github.com/DarkNeos/neos-field) CI converts upstream field artwork to WebP. This project pins the images and their manifest together using a Git submodule. Initialize it before development or builds:
+## How a move reaches the field
+
+The duel server sends live moves over a WebSocket. For a YRP or YRP2 replay, Neos runs the saved player responses through a local WebAssembly duel engine. A YRP3D file already contains the game records for playback.
+
+```mermaid
+flowchart TD
+    server["YGOPro duel server"] -->|Live packets| socket
+    yrp["YRP / YRP2 file"] --> engine
+    yrp3d["YRP3D file"] -->|Game records| stream
+    subgraph browser["Neos in the browser"]
+        engine["WASM duel engine"] -->|Game records| stream["LocalReplayStream"]
+        socket["WebSocket"] --> decode["handleSocketMessage · decode in order"]
+        stream --> decode
+        decode --> handlers["Duel message handlers"]
+        handlers --> stores["Card and field state · Valtio"]
+        stores --> field["Duel field · React"]
+    end
+```
+
+Follow a draw through the code. Both streams feed the [same message handler](src/service/onSocketMessage.ts). The [duel dispatcher](src/service/duel/gameMsg.ts) calls the [draw handler](src/service/duel/draw.ts), which moves the card into the player's hand. The [field component](src/ui/Duel/PlayMat/Mat/index.tsx) reads that hand from the card store.
+
+Deck preparation takes a separate route. The editor searches the [release and prerelease card databases](src/api/ocgcore/cardSources.ts) and holds edits in a [draft](src/stores/deckDraftStore.ts). It saves [local Decks](src/stores/deckStore.ts) in IndexedDB and [personal cloud Decks](src/stores/personalCloudDeckStore.ts) through MDPro, with a cache for each account. The waiting room sends the selected Deck to the duel server.
+
+## Run Neos locally
+
+With Node.js 24 installed, run these commands in the cloned repository to fetch the pinned field artwork, install dependencies, and start Vite.
 
 ```sh
 npm run fields:init
@@ -62,32 +63,14 @@ npm ci
 npm run dev
 ```
 
-Run `npm run typecheck` to check types with tsrs. CI and `npm run fmt` use the same command. For comparison, `npm run typecheck:tsc` runs TypeScript 5.9.3. tsrs ships native binaries for macOS, Windows and Linux on x64 and arm64. Vite still handles development and production builds.
+Open the local URL printed by Vite. Run `npm run typecheck` for the same tsrs check as CI, or `npm run typecheck:tsc` to compare with TypeScript. To adopt new [field artwork](https://github.com/DarkNeos/neos-field), run `npm run fields:update`, verify it, and commit the updated submodule pointer.
 
-Run `npm run fields:update` to adopt the latest artwork, then validate and commit the updated `neos-filed` pointer. No WebP encoder is required in the main project. Development and production keep the `/neos-assets/fields/<card-code>.webp` URLs and the existing remote fallback.
+## Project and community
 
-## Deployed
-* https://neos.moecube.com by Mycard community
-* https://www.neos.moe by [Cloudflare](https://www.cloudflare.com/)
+[Chunchi Che](https://github.com/SKTT1Ryze) and [timelic](https://github.com/timelic) are the authors of Neos. Read the [project notes](./docs/release-2023_02_19_CN.md) for its history or join the [MyCard community](https://mycard.moe/) on [QQ](https://github.com/DarkNeos/ygopro-doc/blob/main/assets/ygo_qq.png).
 
-## 🤝Contributing
-Open a pull request against `main` on [GitHub](https://github.com/DarkNeos/neos-ts/pulls).
+For development, see the [contributor guide](AGENTS.md) and open [pull requests against main](https://github.com/DarkNeos/neos-ts/pulls). Neos uses the [GNU GPL v3](LICENSE).
 
-## 🔗Community
-Neos is developed in [mycard](https://mycard.moe/) community, join the [QQ Chat](https://github.com/DarkNeos/ygopro-doc/blob/main/assets/ygo_qq.png), where you can ask questions and make discussions.
-
-## Why we develop Neos?
-- [Document](./docs/release-2023_02_19_CN.md) by the author
-- [Post](https://ygobbs.com/t/ygopro%E7%BD%91%E9%A1%B5%E7%89%88%E5%BC%80%E5%8F%91%E8%BF%9B%E5%B1%95/403397) in [ygobbs](https://ygobbs.com/) forum
-
-## Authors
-- Chunchi Che ([@SKTT1Ryze](https://github.com/SKTT1Ryze))
-- timelic [@timelic](https://github.com/timelic)
-
-## Lincese
-                    GNU GENERAL PUBLIC LICENSE
-                       Version 3, 29 June 2007
-
- Copyright (C) 2007 Free Software Foundation, Inc. <https://fsf.org/>
- Everyone is permitted to copy and distribute verbatim copies
- of this license document, but changing it is not allowed.
+[![Top repository language](https://img.shields.io/github/languages/top/DarkNeos/neos-ts?style=for-the-badge)](https://www.typescriptlang.org/)
+[![React version](https://img.shields.io/badge/react.js-%5E18.2.0-yellow?style=for-the-badge&logo=react)](https://reactjs.org/)
+[![Project license](https://img.shields.io/github/license/DarkNeos/neos-ts?color=&style=for-the-badge)](LICENSE)

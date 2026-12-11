@@ -1,60 +1,61 @@
-<p align="center">
-  <a href="https://neos.moecube.com">
-     <img src="./neos-assets/neos-logo.svg" height="128">
-    <h1 align="center">NEOS</h1>
-  </a>
-</p>
+<h1><a href="https://neos.moecube.com"><img src="./neos-assets/neos-logo.svg" height="88" alt="Neos"></a></h1>
 
+[English](./README.md) · 简体中文
 
-<p align="center">
-  <a aria-label="Language" href="https://www.typescriptlang.org/">
-    <img alt="" src="https://img.shields.io/github/languages/top/DarkNeos/neos-ts?style=for-the-badge">
-  </a>
-  <a aria-label="React" href="https://reactjs.org/">
-    <img alt="" src="https://img.shields.io/badge/react.js-%5E18.2.0-yellow?style=for-the-badge&logo=react">
-  </a>
-  <a aria-label="License" href="https://github.com/DarkNeos/neos-ts/blob/main/LICENSE">
-    <img alt="" src="https://img.shields.io/github/license/DarkNeos/neos-ts?color=&style=for-the-badge">
-  </a>
-</p>
+Neos 是在浏览器里玩《游戏王》的客户端。你可以组好卡组，连入 YGOPro 服务器决斗，也可以打开录像，逐步查看每次操作后的牌面。
 
-[English](./README.md) | 简体中文
+**[进入 Neos 萌卡站](https://neos.moecube.com)** · [Cloudflare 镜像站](https://www.neos.moe) · [玩家指南](https://doc.neos.moe/docs/category/%E7%8E%A9%E5%AE%B6%E6%8C%87%E5%8D%97)
 
-Neos是一个基于[TypeScript](https://www.typescriptlang.org/)，[React.js](https://reactjs.org/)和[WebAssembly](https://webassembly.org/)开发的网页版[游戏王](https://www.yugioh-card-cn.com/)对战平台。
+## 开始第一场决斗
 
-## 公测!!
-NEOS现在开启公测啦，详情请移步[萌卡社区帖子](https://ygobbs.com/t/447323)。
+1. 在首页选择「登录游戏」。已经登录时，点击「开始游戏」进入决斗大厅。
+2. 在大厅选好出战卡组。想先换几张卡，可以打开「卡组编辑」。
+3. 选择「MC竞技匹配」或「MC娱乐匹配」。进入候场室后，核对卡组，点击「决斗准备」。
 
-## ✨ 功能
+和朋友约战时，在「MC服自定义房间」分享房间码。想找 AI 试牌，可以从「单人模式」选择对手和服务器。
 
-- **竞技匹配**
-  - 与MyCard天梯其他数万名玩家激战，力争最强。每月最后一天22点结算，公布排名并获取奖励。
-- **娱乐匹配**
-  - 暂且搁置胜负，享受决斗的乐趣。过去一周竞技匹配使用数最多的20个卡组将被禁用。
-- **MC观战列表**
-  - 观看萌卡服务器上正在进行的决斗。
-- **单人模式**
-  - 在Koishi 7210服务器上开启一场与AI的决斗，验证自己的卡组，或者只是打发时间。
-- **自定义房间**
-  - 创建自定义规则的房间，与好友约战。
-- **录像回放**
-  - 自由查看进行过的决斗，回味那些精彩的逆转瞬间。
+想看别人打牌，可以从「MC观战列表」进入正在进行的决斗，也可以在「录像回放」中打开保存的文件。
 
-## 📦快速开始
-请移步[玩家向导](https://doc.neos.moe/docs/category/%E7%8E%A9%E5%AE%B6%E6%8C%87%E5%8D%97)
+## 决斗实录
+
+主要阶段 1，玩家发动魔法卡。场地右侧随即显示连锁 1。
 
 https://github.com/user-attachments/assets/4b6c6036-b7ed-4155-a542-abd5c773e4e7
 
-![双方场区全景，上方后场正中有一张盖放的卡](./screenshots/duel-set.webp)
+![上方后场有一张里侧表示的卡，左右各有两个空位](./screenshots/duel-set.webp)
 
-![「青眼白龙」出现在召唤光环中，左侧显示卡名、卡图和攻守数值](./screenshots/duel-summon.webp)
+*主要阶段 2，对手的魔法与陷阱区域中央盖着一张卡。*
 
-## 文档
-请移步[Neos文档](https://doc.neos.moe)。
+![「青眼白龙」在下方场区的光环中现身，左侧展开了卡片详情](./screenshots/duel-summon.webp)
 
-## 开发与场地图资源
+*「青眼白龙」特殊召唤登场，攻击力 3000。*
 
-场地图由 [neos-field](https://github.com/DarkNeos/neos-field) 的 CI 从上游转换为 WebP，当前项目通过 Git submodule 固定图片和清单的版本。首次开发或构建前初始化该依赖：
+## 一次抽卡如何显示在场上
+
+联机时，对局服务器通过 WebSocket 发来决斗消息。播放 YRP 或 YRP2 时，浏览器里的 WebAssembly 决斗引擎会按录像中保存的玩家操作重演对局。YRP3D 已经带有逐条决斗记录，可以直接读取。
+
+```mermaid
+flowchart TD
+    server["YGOPro 对局服务器"] -->|实时数据包| socket
+    yrp["YRP / YRP2 文件"] --> engine
+    yrp3d["YRP3D 文件"] -->|决斗记录| stream
+    subgraph browser["浏览器中的 Neos"]
+        engine["WASM 决斗引擎"] -->|决斗记录| stream["LocalReplayStream"]
+        socket["WebSocket"] --> decode["handleSocketMessage · 按序解码"]
+        stream --> decode
+        decode --> handlers["决斗消息处理函数"]
+        handlers --> stores["卡片与场地状态 · Valtio"]
+        stores --> field["决斗场 · React"]
+    end
+```
+
+以抽卡为例。两条数据流进入[同一个消息处理入口](src/service/onSocketMessage.ts)，再由[决斗消息分发器](src/service/duel/gameMsg.ts)调用[抽卡处理函数](src/service/duel/draw.ts)。它把卡片从卡组移入手牌，[场地组件](src/ui/Duel/PlayMat/Mat/index.tsx)读取这份状态，将卡片显示在手牌区。
+
+组卡发生在入场之前。编辑器从[正式与超先行卡库](src/api/ocgcore/cardSources.ts)检索卡片，用[草稿](src/stores/deckDraftStore.ts)保留编辑中的改动。[本地卡组](src/stores/deckStore.ts)写入 IndexedDB，[个人云卡组](src/stores/personalCloudDeckStore.ts)通过 MDPro 读写，并按账号缓存。进入候场室后，客户端把选好的卡组发给对局服务器。
+
+## 本地运行
+
+安装 Node.js 24，在克隆的仓库根目录依次执行以下命令，获取固定版本的场地图、安装依赖并启动 Vite。
 
 ```sh
 npm run fields:init
@@ -62,32 +63,14 @@ npm ci
 npm run dev
 ```
 
-运行 `npm run typecheck` 用 tsrs 检查类型。CI 和 `npm run fmt` 使用同一个命令；需要对照结果时，运行 `npm run typecheck:tsc` 即可使用 TypeScript 5.9.3。tsrs 为 macOS、Windows 和 Linux 提供 x64 和 arm64 原生包。开发服务器和生产构建仍使用 Vite。
+打开 Vite 输出的本地地址。运行 `npm run typecheck` 可以使用与 CI 相同的 tsrs 类型检查，`npm run typecheck:tsc` 则使用 TypeScript 做对照。要升级[场地图资源](https://github.com/DarkNeos/neos-field)，运行 `npm run fields:update`，验证后提交更新的子模块指针。
 
-更新场地图时运行 `npm run fields:update`，验证后将 `neos-filed` 的新提交指针纳入主项目提交。主项目无需安装 WebP 转换器。开发和生产环境继续使用 `/neos-assets/fields/<卡号>.webp`，无法加载时仍回退到远程场地图。
+## 项目与社区
 
-## 部署站点
-* 在萌卡社区部署的站点：https://neos.moecube.com
-* 在[Cloudflare](https://www.cloudflare.com/)部署的站点：https://www.neos.moe
+Neos 的作者是 Chunchi Che（[@SKTT1Ryze](https://github.com/SKTT1Ryze)）和 [timelic](https://github.com/timelic)。可以在[作者手记](./docs/release-2023_02_19_CN.md)里了解项目的来历，也可以加入[萌卡社区](https://mycard.moe/)的 [QQ 群](https://github.com/DarkNeos/ygopro-doc/blob/main/assets/ygo_qq.png)交流。
 
-## 🤝贡献
-请在 [GitHub](https://github.com/DarkNeos/neos-ts/pulls) 上向 `main` 分支提交 PR。
+参与开发请先阅读[贡献指南](AGENTS.md)，向 [GitHub 的 main 分支提交 PR](https://github.com/DarkNeos/neos-ts/pulls)。项目采用 [GNU GPL v3 许可证](LICENSE)。
 
-## 🔗Community
-Neos目前在[萌卡社区](https://mycard.moe/)部署， 欢迎加入[QQ群](https://github.com/DarkNeos/ygopro-doc/blob/main/assets/ygo_qq.png)和我们一起交流。
-
-## 为什么要开发Neos？
-- [作者写的一篇文档](./docs/release-2023_02_19_CN.md)
-- 在[ygobbs论坛](https://ygobbs.com/)发布的[帖子](https://ygobbs.com/t/ygopro%E7%BD%91%E9%A1%B5%E7%89%88%E5%BC%80%E5%8F%91%E8%BF%9B%E5%B1%95/403397)
-
-## 作者列表
-- Chunchi Che ([@SKTT1Ryze](https://github.com/SKTT1Ryze))
-- timelic [@timelic](https://github.com/timelic)
-
-## 开源许可证
-                    GNU GENERAL PUBLIC LICENSE
-                       Version 3, 29 June 2007
-
- Copyright (C) 2007 Free Software Foundation, Inc. <https://fsf.org/>
- Everyone is permitted to copy and distribute verbatim copies
- of this license document, but changing it is not allowed.
+[![仓库主要语言](https://img.shields.io/github/languages/top/DarkNeos/neos-ts?style=for-the-badge)](https://www.typescriptlang.org/)
+[![React 版本](https://img.shields.io/badge/react.js-%5E18.2.0-yellow?style=for-the-badge&logo=react)](https://reactjs.org/)
+[![项目许可证](https://img.shields.io/github/license/DarkNeos/neos-ts?color=&style=for-the-badge)](LICENSE)
