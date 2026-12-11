@@ -1,0 +1,169 @@
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { mkdtemp, readFile, writeFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { test } from "node:test";
+import { generate } from "./generate.ts";
+
+test("lobby reconstruction writes independently readable core and rendered boards", async (t) => {
+  const dir = await mkdtemp(path.join(tmpdir(), "neos-test-comparison-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  await generate(dir);
+  async function invoke(name, expected, ...args) {
+    const file = path.join(dir, name + ".json");
+    const result = spawnSync(
+      process.execPath,
+      ["scripts/yrp-comparison/run.mjs", ...args, "--output", file],
+      { encoding: "utf8" },
+    );
+    const doc = JSON.parse(await readFile(file, "utf8"));
+    assert.equal(
+      result.status,
+      expected,
+      doc.error ?? JSON.stringify(doc.firstDifference) ?? result.stderr,
+    );
+    assert.equal(doc.checkpoints.length, doc.checkpointCount);
+    return doc;
+  }
+  function compare(name, expected, resources = dir) {
+    return invoke(
+      name,
+      expected,
+      path.join(dir, name + ".yrp"),
+      "--resources",
+      resources,
+    );
+  }
+  for (const name of ["zero", "finished", "tag"]) {
+    const doc = await compare(name, 0);
+    assert.ok(doc.checkpointCount > 1);
+    assert.equal(doc.firstDifference, null);
+    assert.equal(
+      doc.termination,
+      name === "finished" ? "win" : "responses-exhausted",
+    );
+    for (const c of doc.checkpoints) {
+      assert.equal(c.outcome, "equal");
+      assert.deepEqual(c.differences, []);
+      for (const side of [c.coreState, c.neosState])
+        for (const player of side.players) {
+          assert.equal(Object.keys(player.zones).length, 7);
+          assert.equal(player.zones.MZONE.length, 7);
+          assert.equal(player.zones.SZONE.length, 8);
+        }
+    }
+  }
+  const doc = await compare("board", 1, path.join(dir, "board-resources"));
+  assert.equal(doc.termination, "win");
+  for (const feature of [
+    "counters",
+    "nonzeroStatus",
+    "modifiedAttack",
+    "modifiedDefense",
+    "materials",
+    "multiLink",
+  ])
+    assert.equal(doc.coverage.features[feature], "compared");
+  const amounts = doc.checkpoints.map(
+    (c) => c.coreState.players[0].zones.MZONE[2]?.counters["1"] ?? 0,
+  );
+  assert.ok(
+    amounts.includes(3) &&
+      amounts.some((value, i) => value > 0 && value < amounts[i - 1]) &&
+      amounts.slice(amounts.indexOf(3)).includes(0),
+  );
+  const sample = doc.checkpoints.find(
+    (c) =>
+      c.outcome === "equal" &&
+      c.coreState.players[0].zones.MZONE[2]?.counters["1"] === 3 &&
+      c.coreState.chains.length,
+  );
+  assert.ok(sample);
+  for (const side of [sample.coreState, sample.neosState]) {
+    const xyz = side.players[0].zones.MZONE[2];
+    assert.equal(xyz.attack, 1500);
+    assert.equal(xyz.defense, 1200);
+    assert.equal(xyz.counters["1"], 3);
+    assert.deepEqual(xyz.materials, [46986414]);
+    assert.ok(side.players.some((p) => p.zones.HAND.length));
+    assert.ok(side.chains.length);
+  }
+  // Recompare the same standalone passing snapshot after changing only Neos.
+  for (const [field, value] of [
+    ["attack", 1501],
+    ["counters/1", 4],
+    ["observations/ui/visibleIdentity", 90000102],
+  ]) {
+    const copy = structuredClone(sample);
+    const card = copy.neosState.players[0].zones.MZONE[2];
+    if (field === "attack") card.attack = value;
+    else if (field === "counters/1") card.counters["1"] = value;
+    else card.observations.ui.visibleIdentity = value;
+    const input = path.join(dir, "edited.json");
+    await writeFile(
+      input,
+      JSON.stringify({ ...doc, checkpoints: [copy], checkpointCount: 1 }),
+    );
+    const mismatch = await invoke("checked", 1, input, "--recheck");
+    const first = mismatch.firstDifference;
+    assert.equal(first.record, sample.record);
+    assert.equal(first.response, sample.response);
+    assert.equal(first.path, "/players/0/zones/MZONE/2/" + field);
+    assert.equal(first.neos, value);
+    assert.equal(first.core, value - 1);
+  }
+  const missing = await invoke(
+    "missing",
+    2,
+    path.join(dir, "zero.yrp"),
+    "--resources",
+    path.join(dir, "absent"),
+  );
+  assert.equal(missing.checkpointCount, 0);
+  assert.ok(missing.error);
+  await writeFile(path.join(dir, "bad.yrp"), Buffer.from("yrp2"));
+  assert.equal((await compare("bad", 2)).result, "execution-error");
+});
+
+test("attack survives the damage-step start and clears on cancellation", async () => {
+  const { coreObserver } = await import(
+    "../../../scripts/yrp-comparison/core.mjs"
+  );
+  const field = new Uint8Array(53);
+  field[0] = 162;
+  field[1] = 5;
+  const duel = {
+    queryFieldInfo: () => ({ raw: field }),
+    queryFieldCard: () => ({ raw: new Uint8Array() }),
+  };
+  const boards = [];
+  const observe = coreObserver(
+    { hostName: "A", clientName: "B", responses: [] },
+    async (point) => boards.push(point.coreState),
+  );
+  const attacked = Uint8Array.of(110, 0, 4, 1, 1, 1, 4, 2, 4);
+  for (const [i, msg] of [
+    null,
+    attacked,
+    Uint8Array.of(113),
+    Uint8Array.of(112),
+  ].entries()) {
+    await observe({
+      duel,
+      batch: i - 1,
+      response: 0,
+      record: i,
+      messages: msg ? [msg] : [],
+      status: 0,
+    });
+  }
+  assert.deepEqual(boards[1].attack, {
+    attacker: { controller: 0, zone: "MZONE", slot: 1 },
+    target: { controller: 1, zone: "MZONE", slot: 2 },
+    direct: false,
+  });
+  assert.deepEqual(boards[2].attack, boards[1].attack);
+  assert.equal(boards[2].phase, 0x20);
+  assert.equal(boards[3].attack, null);
+});
