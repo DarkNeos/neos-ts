@@ -1,5 +1,6 @@
 import { ygopro } from "@/api";
 import { Container } from "@/container";
+import { liveProgress } from "@/infra/diagnostics";
 
 export default function handleJoinGame(
   container: Container,
@@ -34,4 +35,5 @@ export default function handleJoinGame(
   context.roomStore.mode = info.mode;
   context.roomStore.lflist = info.lflist >>> 0;
   context.roomStore.joined = true;
+  liveProgress(container.conn, "room_joined");
 }

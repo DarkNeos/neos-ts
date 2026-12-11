@@ -27,6 +27,7 @@
       "port": "1408"
     }
   ],
+  "diagnosticsUrl": "https://neos-diagnostics.moecube.com:444/v1/events",
   "assetsPath": "/neos-assets",
   "localReplay": {
     "scripts": [

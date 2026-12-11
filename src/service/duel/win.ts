@@ -1,4 +1,5 @@
 import { fetchStrings, Region, ygopro } from "@/api";
+import { liveProgress } from "@/infra/diagnostics";
 import { resetDuelDialogs } from "@/stores/duelDialogs";
 import { displayEndModal } from "@/ui/Duel/Message";
 import MsgWin = ygopro.StocGameMessage.MsgWin;
@@ -8,6 +9,7 @@ import { replayStore } from "@/stores/replayStore";
 
 export default async (container: Container, win: MsgWin) => {
   const context = container.context;
+  liveProgress(container.conn, "game_ended");
   context.matStore.deckReserved = false;
   context.matStore.chainCards = [];
   context.matStore.stopClock();

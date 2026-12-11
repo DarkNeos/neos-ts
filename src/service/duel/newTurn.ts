@@ -1,6 +1,7 @@
 import { ygopro } from "@/api";
 import { Container } from "@/container";
 import { AudioActionType, playEffect } from "@/infra/audio";
+import { liveProgress } from "@/infra/diagnostics";
 
 export default (
   container: Container,
@@ -11,4 +12,7 @@ export default (
   const player = newTurn.player;
   context.matStore.currentPlayer = player;
   context.matStore.turnCount = context.matStore.turnCount + 1;
+  liveProgress(container.conn, "turn_changed", {
+    turn: context.matStore.turnCount,
+  });
 };

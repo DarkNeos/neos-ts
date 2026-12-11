@@ -1,0 +1,8 @@
+[Unit]
+Description=Refresh the Neos production build manifest
+[Timer]
+OnBootSec=30s
+OnUnitActiveSec=1min
+AccuracySec=10s
+[Install]
+WantedBy=timers.target

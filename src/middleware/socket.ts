@@ -23,7 +23,11 @@ export function initSocket(initInfo: {
   player: string;
   passWd: string;
   customOnConnected?: (conn: WebSocketStream) => void;
-  onState?: (state: SocketState, message?: string) => void;
+  onState?: (
+    state: SocketState,
+    message?: string,
+    kind?: "ws_timeout" | "dispatch_error",
+  ) => void;
 }): WebSocketStream {
   const { ip, player, passWd, customOnConnected } = initInfo;
   return new WebSocketStream(

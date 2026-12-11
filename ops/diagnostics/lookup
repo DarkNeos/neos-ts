@@ -1,0 +1,8 @@
+#!/bin/sh
+set -eu
+[ "$#" -eq 1 ] || { echo 'Usage: lookup CASE_UUID' >&2; exit 2; }
+exec runuser -u neos_reader -- psql -X --csv -v ON_ERROR_STOP=1 -d neos_diagnostics -v "case_id=$1" <<'SQL'
+SET TIME ZONE 'UTC';
+SELECT seq, received_at, release, route, event, game_no, turn, phase, error_kind
+FROM recent_client_events WHERE case_id = :'case_id'::uuid ORDER BY seq DESC;
+SQL

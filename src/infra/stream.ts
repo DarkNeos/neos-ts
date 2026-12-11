@@ -56,7 +56,11 @@ export class WebSocketStream {
   constructor(
     ip: string,
     onWsOpen?: (conn: WebSocketStream, ev: Event) => any,
-    onState?: (state: SocketState, message?: string) => void,
+    onState?: (
+      state: SocketState,
+      message?: string,
+      kind?: "ws_timeout" | "dispatch_error",
+    ) => void,
     onReceive?: (event: MessageEvent) => void,
   ) {
     this.ws = new WebSocket(normalizeWebSocketAddress(ip));
@@ -80,7 +84,7 @@ export class WebSocketStream {
     const timeout = setTimeout(() => {
       const message = i18next.t("Match:ConnectionTimeout");
       failOpen(message);
-      onState?.("error", message);
+      onState?.("error", message, "ws_timeout");
       this.close();
     }, 15_000);
     this.stream = new ReadableStream<MessageEvent>({
@@ -102,7 +106,7 @@ export class WebSocketStream {
                 ? error.message
                 : i18next.t("Match:JoiningFailed");
             failOpen(message);
-            onState?.("error", message);
+            onState?.("error", message, "dispatch_error");
             this.close();
           }
         };
@@ -118,6 +122,7 @@ export class WebSocketStream {
               error instanceof Error
                 ? error.message
                 : i18next.t("Match:ReceiveFailed"),
+              "dispatch_error",
             );
             this.close();
           }

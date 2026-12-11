@@ -2,7 +2,7 @@
 
 [简体中文](duel-diagnostics-zh_CN.md)
 
-When a player reports “my duel crashed”, support needs a code the player can share, the build they ran, the last phase their client applied, and any errors the client managed to report. Today the player can often see some of this evidence on their own device. There is no production client event index in this repository. This research proposes sending a small set of events directly to a team-operated HTTPS collector backed by private PostgreSQL. Maintainers would use two internal queries to investigate individual duels and errors in the lobby.
+When a player reports “my duel crashed”, support needs a code the player can share, the build they ran, the last phase their client applied, and any errors the client managed to report. This research records the evidence available before instrumentation and the rationale for a team-operated HTTPS collector backed by private PostgreSQL. The [deployment guide](diagnostics-deployment.md) describes the implemented feedback flow and operating procedure. Maintainers would use two internal queries to investigate individual duels and errors in the lobby.
 
 ## Evidence available today
 

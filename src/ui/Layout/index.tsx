@@ -6,6 +6,7 @@ import {
   MenuFoldOutlined,
   MenuOutlined,
   MenuUnfoldOutlined,
+  QuestionCircleOutlined,
   SettingFilled,
   TeamOutlined,
   UserOutlined,
@@ -31,9 +32,11 @@ import {
 import { useConfig } from "@/config";
 import { useAdaptiveViewportScale } from "@/hook";
 import { DUEL_DESIGN_HEIGHT } from "@/hook/viewportScale";
+import { routeCategory } from "@/infra/diagnostics/cases";
 import { accountStore } from "@/stores";
 import { deckLibraryStore } from "@/stores/deckLibraryStore";
 import { mdproDeckStore } from "@/stores/mdproDeckStore";
+import { PageDiagnostics, RecentDiagnostics } from "@/ui/Shared/Diagnostics";
 
 import { setCssProperties } from "../Duel/PlayMat/css";
 import { SettingDialog } from "../Setting";
@@ -132,10 +135,8 @@ export const Component = () => {
   }, [entrance]);
   const entranceVisible = lobbyPage && entrance;
 
-  const { outlet, phase, revealBase, closeMs, openMs } = useRouteVeil(
-    pathname,
-    entranceVisible,
-  );
+  const { outlet, outletSection, phase, revealBase, closeMs, openMs } =
+    useRouteVeil(pathname, entranceVisible);
   const transitioning = phase !== "idle";
   useEffect(() => {
     if (transitioning) setEntrance(false);
@@ -144,6 +145,7 @@ export const Component = () => {
     /^\/duel\/?$/.test(pathname) ? DUEL_VIEWPORT_SCALE : DEFAULT_VIEWPORT_SCALE,
   );
   const pathnamesHideHeader = ["/waitroom", "/duel", "/duel/", "/side"];
+  const [feedbackOpen, setFeedbackOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const callbackUrl = `${location.origin}/match/`;
   const onLogin = () => location.replace(getSSOSignInUrl(callbackUrl));
@@ -163,6 +165,18 @@ export const Component = () => {
       ? document.exitFullscreen()
       : document.documentElement.requestFullscreen();
   const accountItems = [
+    {
+      key: "feedback",
+      icon: <QuestionCircleOutlined />,
+      label: i18n("Diagnostics:Help"),
+      children: [
+        {
+          key: "recent-diagnostics",
+          label: i18n("Diagnostics:Recent"),
+          onClick: () => setFeedbackOpen(true),
+        },
+      ],
+    },
     {
       key: "profile",
       icon: <UserOutlined />,
@@ -361,6 +375,10 @@ export const Component = () => {
         </div>
       </div>
       {lobbyPage && <div className={styles.lobbyBackdrop} aria-hidden="true" />}
+      <RecentDiagnostics
+        open={feedbackOpen}
+        close={() => setFeedbackOpen(false)}
+      />
       <SettingDialog
         open={settingsOpen}
         onClose={() => setSettingsOpen(false)}
@@ -377,7 +395,12 @@ export const Component = () => {
         }
       >
         <ConnectionStatus />
-        {outlet}
+        <PageDiagnostics
+          key={outletSection}
+          route={routeCategory("/" + outletSection)}
+        >
+          {outlet}
+        </PageDiagnostics>
       </main>
     </>
   );

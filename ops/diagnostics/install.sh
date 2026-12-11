@@ -1,0 +1,31 @@
+#!/bin/sh
+# Run as root from the staged directory on the dedicated Debian host.
+set -eu
+cd "$(dirname "$0")"
+for role in neos_collector neos_reader neos_expiry neos_release; do
+    if ! getent passwd "$role" >/dev/null; then
+        useradd --system --no-create-home --shell /usr/sbin/nologin "$role"
+    fi
+done
+aspg() { runuser -u postgres -- "$@"; }
+for role in neos_owner neos_collector neos_reader neos_expiry; do
+    if [ "$(aspg psql -XtAc "SELECT count(*) FROM pg_roles WHERE rolname='$role'")" = 0 ]; then
+        if [ "$role" = neos_owner ]; then aspg createuser --no-login "$role"
+        else aspg createuser --login "$role"; fi
+    fi
+done
+if [ "$(aspg psql -XtAc "SELECT count(*) FROM pg_database WHERE datname='neos_diagnostics'")" = 0 ]; then
+    aspg createdb --owner=neos_owner neos_diagnostics
+fi
+aspg psql -X -v ON_ERROR_STOP=1 -d neos_diagnostics -c 'SET ROLE neos_owner' -f - < schema.sql
+install -d -m 755 /opt/neos-diagnostics /etc/neos-diagnostics
+install -d -m 755 -o neos_collector /var/lib/neos-ingress
+install -m 644 receiver.py sync_release.py /opt/neos-diagnostics/
+install -m 755 lookup /opt/neos-diagnostics/lookup
+touch /etc/neos-diagnostics/releases
+chmod 644 /etc/neos-diagnostics/releases
+install -m 644 neos-diagnostics*.service neos-diagnostics*.timer /etc/systemd/system/
+systemctl daemon-reload
+systemctl enable neos-diagnostics.service neos-diagnostics-expiry.timer neos-diagnostics-release.timer
+systemctl restart neos-diagnostics.service neos-diagnostics-expiry.timer neos-diagnostics-release.timer
+systemctl start neos-diagnostics-expiry.service

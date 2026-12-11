@@ -2,6 +2,7 @@ import { ygopro } from "@/api";
 import type { DuelEvent } from "@/api/ocgcore/protocol";
 import type { Container } from "@/container";
 import { AudioActionType, playEffect } from "@/infra/audio";
+import { liveProgress } from "@/infra/diagnostics";
 import { duelAnimation } from "@/infra/duelAnimation";
 import { presentationDelay } from "@/infra/presentationDelay";
 
@@ -46,6 +47,9 @@ export default async (container: Container, event: DuelEvent) => {
     matStore.phase.currentPhase = event.start
       ? ygopro.StocGameMessage.MsgNewPhase.PhaseType.DAMAGE
       : ygopro.StocGameMessage.MsgNewPhase.PhaseType.BATTLE_STEP;
+    liveProgress(container.conn, "phase_changed", {
+      phase: event.start ? "DAMAGE" : "BATTLE_STEP",
+    });
     if (!event.start) matStore.clearAttack();
   } else if (event.kind === "chain-stage") {
     const entry = matStore.chainCards[event.index - 1];

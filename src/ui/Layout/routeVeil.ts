@@ -85,6 +85,7 @@ export function useRouteVeil(pathname: string, entranceVisible: boolean) {
   }, [loading, veil, section, holdOutlet]);
 
   return {
+    outletSection: holdOutlet ? presentedSection : section,
     outlet: holdOutlet ? lastOutlet.current : outlet,
     phase: veil?.phase ?? "idle",
     revealBase,

@@ -5,11 +5,13 @@ import { useTranslation } from "react-i18next";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useSnapshot } from "valtio";
 
+import { activeId } from "@/infra/diagnostics";
 import { initStore, replayStore, resetUniverse, trainingStore } from "@/stores";
 import { connectionStore } from "@/stores/connectionStore";
 import { endModalStore } from "@/ui/Duel/Message/EndModal";
 import { initializeApp } from "@/ui/Layout/utils";
 import { checkSessionConnection, disconnectSession } from "@/ui/Match/util";
+import { CopyCase } from "@/ui/Shared/Diagnostics";
 
 import { SaveReplayButton } from "../SaveReplayButton";
 import styles from "./index.module.scss";
@@ -91,6 +93,7 @@ export const ConnectionStatus = () => {
       root.removeProperty("--connection-notice-bottom");
     };
   }, [visible]);
+  const diagnosticId = activeId();
   if (!visible) return null;
   const leave = () => {
     // disconnectSession 会清除训练标记，因此先决定失败或取消后的返回位置。
@@ -127,6 +130,7 @@ export const ConnectionStatus = () => {
           }
           action={
             <Space wrap>
+              {failed && diagnosticId && <CopyCase id={diagnosticId} />}
               {failed && !replayStore.isReplay && <SaveReplayButton />}
               {init.error && (
                 <Button

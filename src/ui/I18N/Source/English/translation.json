@@ -1,4 +1,24 @@
 {
+  "Diagnostics": {
+    "Case": "Case ID",
+    "Copy": "Copy case ID",
+    "Copied": "Copied",
+    "Recent": "Recent case IDs",
+    "Help": "Help and feedback",
+    "Empty": "No case IDs in the last seven days.",
+    "Failed": "Page failed to load",
+    "RetryHelp": "Reload the page to try again.",
+    "Redirect": "Returning home. You can look for this ID in Help and feedback.",
+    "Reload": "Reload",
+    "Return": "Return home",
+    "home": "Home",
+    "lobby": "Lobby",
+    "build": "Deck editor",
+    "duel": "Duel",
+    "waiting_room": "Waiting room",
+    "side": "Side deck",
+    "other": "Other"
+  },
   "Header": {
     "CompactNavigation": "Compact navigation",
     "AccountMenu": "Account menu",

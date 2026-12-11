@@ -24,12 +24,14 @@ import { App } from "antd";
 import React from "react";
 import ReactDOM from "react-dom/client";
 
+import { watchDiagnostics } from "@/infra/diagnostics";
 import { NeosConfigProvider } from "@/ui/NeosConfigProvider";
 
 import { I18NProvider } from "./ui/I18N";
 import { NeosRouter } from "./ui/NeosRouter";
 
 const browserDefaults = new AbortController();
+watchDiagnostics(browserDefaults.signal);
 const browserEventOptions = {
   capture: true,
   passive: false,
