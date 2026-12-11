@@ -71,7 +71,7 @@ Run `npm run fields:update` to adopt the latest artwork, then validate and commi
 * https://www.neos.moe by [Cloudflare](https://www.cloudflare.com/)
 
 ## 🤝Contributing
-Open a pull request against `main` on [GitHub](https://github.com/DarkNeos/neos-ts/pulls).
+Open a pull request against `main` on [GitHub](https://github.com/DarkNeos/neos-ts/pulls). Ready PRs receive a Codex review. After pushing a fix, maintainers can post `/codex-review` in the PR conversation. See the [review service guide](docs/codex-pr-review.md).
 
 ## 🔗Community
 Neos is developed in [mycard](https://mycard.moe/) community, join the [QQ Chat](https://github.com/DarkNeos/ygopro-doc/blob/main/assets/ygo_qq.png), where you can ask questions and make discussions.
