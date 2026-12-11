@@ -49,3 +49,11 @@ The server seat number identifies a participant. The participant role identifies
 ### Deck selector
 
 Both the duel lobby and waiting room use the same searchable deck selector. An opaque paper panel groups cloud and local decks, marks the selected deck with a check and keeps refresh beside its cloud status. The selection remains keyed by the library entry ID so duplicate names are independently selectable. The underlying combobox retains keyboard navigation, search and mobile tap behavior. The lobby edit action shares the height and border treatment of the selector.
+
+### Route shutters and keyboard focus
+
+The layout tracks navigation by the first path segment. When another section loads, the shutters cover the outlet and its controls become inert. The rail remains available to change or cancel the destination. Navigating during the initial logo screen hands the covered area to the route shutter. A ready lobby destination can commit its URL immediately. The outlet retains the previous page until the shutters have closed, then reveals the destination as they part. Cancellation reopens the current page. Live duel and waiting room routes mount immediately for session processing. Repeated visits to cached pages use the same sequence. Moving between match subpaths keeps the current page interactive.
+
+The shared settings, lobby and duel dialogs take keyboard focus on entry so Escape works during the animation. The modal restores focus to the opener on close. Re-enabling motion in an open panel takes effect on its next entrance. With motion enabled, the panel fades in within 240 ms and the title rule and emblem finish their own animations. Both the operating system's reduced-motion preference and the game animation switch give these dialogs a static panel and title. Duel masks keep the field in focus behind the panel.
+
+Chrome regression tests gate the deck editor's strings response, click the covered replay control, cancel from the rail and sample shutter movement across a route commit. Keyboard tests open settings and replay deck extraction, dismiss them with Escape and check the opener. Duel prompt tests also sample opacity on the first and second opening at desktop and phone sizes.

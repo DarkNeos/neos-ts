@@ -1,117 +1,94 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { useNavigation } from "react-router-dom";
+import { useNavigation, useOutlet } from "react-router-dom";
 
-/** First path segment: sub-routes of one page never replay the transition. */
-export const routeSection = (pathname: string) =>
-  pathname.split("/").filter(Boolean)[0] ?? "";
+import { useLobbyMotion } from "@/hook/useLobbyMotion";
 
-const motionAllowed = () =>
-  document.documentElement.dataset.neosAnimation !== "disabled" &&
-  !window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+const routeSection = (pathname: string) => pathname.split("/")[1];
+const lobbySections = new Set(["", "match", "build"]);
+const CLOSE_MS = 340;
+const HOLD_MS = 90;
+const OPEN_MS = 560;
 
-/** Halves meet over the current page while the next route loads. */
-const VEIL_CLOSE_MS = 340;
-/** Beat on the closed veil before it parts. */
-const VEIL_HOLD_MS = 90;
-/** Halves part over the new page. */
-const VEIL_OPEN_MS = 560;
-/** The next page was ready at once: close and open in one motion. */
-const VEIL_CUT_MS = 860;
-
-/** Page reveals wait for the first-load shutter. */
-const ENTRANCE_REVEAL_S = 0.74;
-/** Page reveals under a cut veil. */
-const CUT_REVEAL_S = 0.2;
-/** Page reveals start this long after an opening veil begins to part. */
-const OPEN_REVEAL_LEAD_S = 0.12;
-
-export type VeilPhase = "closing" | "opening" | "cut";
-
-export interface RouteVeil {
-  id: number;
-  phase: VeilPhase;
-  startedAt: number;
-  /** Time the opening waits for the closing to finish, in ms. */
-  delayMs: number;
+interface RouteVeil {
+  phase: "closing" | "covered" | "opening";
+  closedAt: number;
 }
 
-const remainingClose = (veil: RouteVeil) =>
-  Math.max(0, VEIL_CLOSE_MS - (performance.now() - veil.startedAt)) +
-  VEIL_HOLD_MS;
-
-/**
- * Drives the page-to-page veil. Closes over the current page as soon as the
- * router starts loading another section, then parts once the new page has
- * committed. When the next page commits without a loading phase, the veil
- * covers it before the first paint and plays the full close/open in one go.
- */
 export function useRouteVeil(pathname: string, entranceVisible: boolean) {
+  const outlet = useOutlet();
   const navigation = useNavigation();
   const section = routeSection(pathname);
-  const pending =
-    navigation.state === "loading"
-      ? routeSection(navigation.location.pathname)
-      : null;
-
-  const [veil, setVeilState] = useState<RouteVeil | null>(null);
-  const veilRef = useRef(veil);
-  const setVeil = (next: RouteVeil | null) => {
-    veilRef.current = next;
-    setVeilState(next);
-  };
-  const [revealBase, setRevealBase] = useState(
-    entranceVisible ? ENTRANCE_REVEAL_S : CUT_REVEAL_S,
-  );
-
-  // Another section is loading: close over the page still on screen.
-  useEffect(() => {
-    if (pending === null || pending === section) return;
-    if (entranceVisible || !motionAllowed()) return;
-    if (veilRef.current?.phase === "closing") return;
-    const now = performance.now();
-    setVeil({ id: now, phase: "closing", startedAt: now, delayMs: 0 });
-  }, [pending, section]);
-
-  // New section committed. Layout effect, so it is never painted uncovered.
+  const loading =
+    navigation.state === "loading" &&
+    routeSection(navigation.location.pathname) !== section;
+  const motion = useLobbyMotion();
   const previousSection = useRef(section);
+  const [veil, setVeil] = useState<RouteVeil | null>(null);
+  const [revealBase, setRevealBase] = useState(entranceVisible ? 0.74 : 0.2);
+
+  const [presentedSection, setPresentedSection] = useState(section);
+  const lastOutlet = useRef(outlet);
+  // Live sessions must mount immediately. Lobby sections can retain their
+  // previous view while the router commits a ready destination behind it.
+  const holdOutlet =
+    motion &&
+    presentedSection !== section &&
+    lobbySections.has(section) &&
+    lobbySections.has(presentedSection);
   useLayoutEffect(() => {
-    if (previousSection.current === section) return;
+    if (!holdOutlet) {
+      lastOutlet.current = outlet;
+      setPresentedSection(section);
+    }
+  }, [holdOutlet, outlet, section]);
+
+  useLayoutEffect(() => {
+    const committed = previousSection.current !== section;
     previousSection.current = section;
-    if (entranceVisible || !motionAllowed()) {
+    if (!motion) {
       setVeil(null);
-      setRevealBase(entranceVisible ? ENTRANCE_REVEAL_S : 0);
-      return;
-    }
-    const current = veilRef.current;
-    if (current?.phase === "closing") {
-      const delayMs = remainingClose(current);
-      setVeil({ ...current, phase: "opening", delayMs });
-      setRevealBase(delayMs / 1000 + OPEN_REVEAL_LEAD_S);
-    } else {
+      setRevealBase(0);
+    } else if (loading || committed) {
       const now = performance.now();
-      setVeil({ id: now, phase: "cut", startedAt: now, delayMs: 0 });
-      setRevealBase(CUT_REVEAL_S);
+      // Reuse the current close when a loader commits or its target changes.
+      const close: RouteVeil =
+        veil && veil.phase !== "opening"
+          ? veil
+          : {
+              phase: entranceVisible ? "covered" : "closing",
+              closedAt: now + (entranceVisible ? 0 : CLOSE_MS),
+            };
+      setVeil(close);
+      if (committed) {
+        setRevealBase(
+          (Math.max(0, close.closedAt - now) + HOLD_MS) / 1000 + 0.12,
+        );
+      }
     }
-  }, [section]);
+  }, [section, loading, motion, entranceVisible, veil]);
 
-  // Navigation abandoned or redirected to the same section: reopen in place.
+  // Both the remaining travel and the pending route must finish before opening.
   useEffect(() => {
-    if (navigation.state !== "idle") return;
-    const current = veilRef.current;
-    if (current?.phase !== "closing") return;
-    setVeil({ ...current, phase: "opening", delayMs: remainingClose(current) });
-  }, [navigation.state]);
+    if (!veil || loading) return;
+    const opening = veil.phase === "opening";
+    const wait = opening
+      ? OPEN_MS
+      : Math.max(0, veil.closedAt - performance.now()) + HOLD_MS;
+    const timer = window.setTimeout(() => {
+      if (!opening && holdOutlet) {
+        setPresentedSection(section);
+        setRevealBase(0.12);
+      }
+      setVeil(opening ? null : { ...veil, phase: "opening" });
+    }, wait);
+    return () => window.clearTimeout(timer);
+  }, [loading, veil, section, holdOutlet]);
 
-  // Retire the veil once it has fully parted.
-  useEffect(() => {
-    if (!veil || veil.phase === "closing") return;
-    const total =
-      veil.phase === "cut" ? VEIL_CUT_MS : veil.delayMs + VEIL_OPEN_MS;
-    const timeout = window.setTimeout(() => {
-      if (veilRef.current?.id === veil.id) setVeil(null);
-    }, total + 40);
-    return () => window.clearTimeout(timeout);
-  }, [veil]);
-
-  return { veil, revealBase };
+  return {
+    outlet: holdOutlet ? lastOutlet.current : outlet,
+    phase: veil?.phase ?? "idle",
+    revealBase,
+    closeMs: CLOSE_MS,
+    openMs: OPEN_MS,
+  };
 }

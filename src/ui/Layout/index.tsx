@@ -17,7 +17,6 @@ import { useTranslation } from "react-i18next";
 import {
   type LoaderFunction,
   NavLink,
-  Outlet,
   useLocation,
   useNavigate,
 } from "react-router-dom";
@@ -133,7 +132,14 @@ export const Component = () => {
   }, [entrance]);
   const entranceVisible = lobbyPage && entrance;
 
-  const { veil, revealBase } = useRouteVeil(pathname, entranceVisible);
+  const { outlet, phase, revealBase, closeMs, openMs } = useRouteVeil(
+    pathname,
+    entranceVisible,
+  );
+  const transitioning = phase !== "idle";
+  useEffect(() => {
+    if (transitioning) setEntrance(false);
+  }, [transitioning]);
   useAdaptiveViewportScale(
     /^\/duel\/?$/.test(pathname) ? DUEL_VIEWPORT_SCALE : DEFAULT_VIEWPORT_SCALE,
   );
@@ -211,7 +217,7 @@ export const Component = () => {
 
   return (
     <>
-      {entranceVisible && (
+      {entranceVisible && !transitioning && (
         <div
           className={styles.entrance}
           aria-hidden="true"
@@ -337,27 +343,32 @@ export const Component = () => {
           </Dropdown>
         </nav>
       )}
-      {veil && (
-        <div
-          key={veil.id}
-          className={styles.veil}
-          data-phase={veil.phase}
-          style={{ "--veil-delay": `${veil.delayMs}ms` } as React.CSSProperties}
-          aria-hidden="true"
-          data-testid="route-veil"
-        >
-          <i className={styles.veilTrace} />
-          <div className={styles.veilMark}>
-            <img src={`${NeosConfig.assetsPath}/neos-emblem.svg`} alt="" />
-          </div>
+      <div
+        className={styles.veil}
+        data-phase={phase}
+        style={
+          {
+            "--veil-close": `${closeMs}ms`,
+            "--veil-open": `${openMs}ms`,
+          } as React.CSSProperties
+        }
+        aria-hidden="true"
+        data-testid={transitioning ? "route-veil" : undefined}
+      >
+        <i className={styles.veilTrace} />
+        <div className={styles.veilMark}>
+          <img src={`${NeosConfig.assetsPath}/neos-emblem.svg`} alt="" />
         </div>
-      )}
+      </div>
       {lobbyPage && <div className={styles.lobbyBackdrop} aria-hidden="true" />}
       <SettingDialog
         open={settingsOpen}
         onClose={() => setSettingsOpen(false)}
       />
       <main
+        ref={(main) => {
+          if (main) main.inert = transitioning;
+        }}
         className={styles.main}
         style={
           {
@@ -366,7 +377,7 @@ export const Component = () => {
         }
       >
         <ConnectionStatus />
-        <Outlet />
+        {outlet}
       </main>
     </>
   );
