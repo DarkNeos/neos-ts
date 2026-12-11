@@ -50,11 +50,11 @@ npm_build:
 
 deploy:
   stage: deploy
+  resource_group: mycard-web
   tags:
     - linux
   only:
     - main
   dependencies:
     - npm_build
-  script:
-    - aws s3 --endpoint=https://minio.mycard.moe:9000 sync --delete dist/ s3://mycard/neos
+  script: sh scripts/deploy-mycard.sh
