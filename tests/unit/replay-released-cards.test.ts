@@ -373,11 +373,12 @@ const hintLookup = {
   hasDescription: (word: number) => word === 617164466,
 };
 
-test("low place hints use the card when present and the system string otherwise", () => {
+test("place hints preserve hidden cards, low card passwords and system strings", () => {
   const place = new wire.YGOProMsgSelectPlace()
     .fromPartial({ player: 0, count: 1, flag: 0xfffffcff })
     .toPayload();
   for (const [code, withPlace, whenTruncated] of [
+    [-1, true, true], // Face-down card placed by the opponent.
     [483, true, true],
     [505, false, false],
     [777, true, false], // Both the card and a system string exist in this fixture.
@@ -402,30 +403,33 @@ test("low place hints use the card when present and the system string otherwise"
   }
 });
 
-test("a later number announcement does not consume an auto-placement hint from a previous turn", () => {
-  const messages = [
-    new wire.YGOProMsgHint()
-      .fromPartial({ type: 3, player: 1, desc: OLD_CODE })
-      .toPayload(),
-    new wire.YGOProMsgNewTurn().fromPartial({ player: 0 }).toPayload(),
+test("intervening turns and opposing prompts expire an auto-placement hint", () => {
+  const hint = new wire.YGOProMsgHint()
+    .fromPartial({ type: 3, player: 1, desc: OLD_CODE })
+    .toPayload();
+  const announce = (player: number) =>
     new wire.YGOProMsgAnnounceNumber()
-      .fromPartial({ player: 1, count: 2, numbers: [1, 2] })
-      .toPayload(),
-  ];
-  const bytes = writeYrp3dPackets(
-    messages.map((message) => ({
-      type: message[0],
-      payload: message.subarray(1),
-    })),
-  ).slice().buffer;
-  const timeline = prepareReplayTimeline(bytes, hintLookup);
-  assert.equal(timeline.hasPossibleReleasedCard, true);
-  const hint = resolveGameMessageCardCodes(
-    timeline.frames[0].decode(),
-    resolveCode,
-  ).hint;
-  assert.equal(hint.hint_data, OFFICIAL_CODE);
-  assert.equal(hint.selectPlace, true);
+      .fromPartial({ player, count: 2, numbers: [1, 2] })
+      .toPayload();
+  for (const intervening of [
+    new wire.YGOProMsgNewTurn().fromPartial({ player: 0 }).toPayload(),
+    announce(0),
+  ]) {
+    const bytes = writeYrp3dPackets(
+      [hint, intervening, announce(1)].map((message) => ({
+        type: message[0],
+        payload: message.subarray(1),
+      })),
+    ).slice().buffer;
+    const timeline = prepareReplayTimeline(bytes, hintLookup);
+    assert.equal(timeline.hasPossibleReleasedCard, true);
+    const mapped = resolveGameMessageCardCodes(
+      timeline.frames[0].decode(),
+      resolveCode,
+    ).hint;
+    assert.equal(mapped.hint_data, OFFICIAL_CODE);
+    assert.equal(mapped.selectPlace, true);
+  }
 });
 
 test("the timeline detects temporary cards without triggering on official draws", () => {

@@ -85,7 +85,7 @@ function findSelectHintConsumers(records: ReturnType<typeof readYrp3dPackets>) {
       const player = payload[type === MSG_SELECT_SUM ? 1 : 0];
       const hint = pending.get(player);
       if (hint !== undefined) consumers.set(hint, type === MSG_SELECT_PLACE);
-      pending.delete(player);
+      pending.clear();
     } else if (
       type !== MSG_WAITING &&
       type !== MSG_UPDATE_CARD &&
@@ -109,6 +109,8 @@ function selectionHintKind(
   place: boolean | undefined,
   lookup: ReplayHintLookup,
 ) {
+  // The engine hides the password with -1 when the opponent places a face-down card.
+  if (word === -1) return true;
   if (word <= 0 || place === false) return false;
   // A low password can name a real card. Keep a system string if no such card exists.
   if (word <= DESCRIPTION_LIMIT)

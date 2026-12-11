@@ -444,6 +444,7 @@ test("recovers unconsumed place hints in truncated recordings and keeps official
       .fromPartial({ type: 3, player: 0, desc })
       .toPayload();
   for (const [value, expected] of [
+    [-1, -1], // Hidden card password for a face-down placement.
     [617164466, 617164466],
     [OLD_RELEASED_CODE, OFFICIAL_CODE],
   ]) {
