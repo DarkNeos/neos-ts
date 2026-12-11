@@ -39,10 +39,11 @@ Mount one shared React error boundary at the root layout's child-route outlet. I
 | Lobby `/match/*` | `lobby` | Current lobby page instance |
 | Deck editor `/build` | `build` | Current deck editor page instance |
 | Live duel `/duel` | `duel` | Current connection attempt, continuing its event sequence with the last known game, turn and phase |
+| Replay or another `/duel` view without a current live connection | `duel` | Independent page-instance code with null game, turn and phase |
 
 Supply the page identity and code at the shared entry so they are available even on the first render. The layout can keep the previous outlet visible during a transition. Retain the boundary and its page identity and code with that displayed subtree so a lobby failure during navigation to the deck editor still belongs to the lobby. Start the next page with fresh boundary state and render the error fallback independently of the failed subtree. Reporting, copying and saving before a redirect all use the same code. Deduplicate overlapping captures of an exception. After commit, the case query below returns the `render_error` with its route, release, exception class and any available frame. [Outlet transitions](../src/ui/Layout/routeVeil.ts) · [React error boundaries](https://react.dev/reference/react/Component#componentdidcatch)
 
-For acceptance, throw a `TypeError` on first render in each of the three pages. Copy the code from the fallback or retrieve it from recent codes after returning home. Each code must return exactly one render error for that failure on the expected route. The duel code should also return the preceding phase. Separately fail a loader and check for a single `route_error`.
+For acceptance, throw a `TypeError` on first render in each of the three pages. Copy the code from the fallback or retrieve it from recent codes after returning home. Each code must return exactly one render error for that failure on the expected route. The duel code should also return the preceding phase. Also enter the same `/duel` route through replay and trigger a render failure. The displayed code must return only the current page error, with no events from a prior live duel. Separately fail a loader and check for a single `route_error`. [Replay entry](../src/ui/Match/ReplayModal/index.tsx)
 
 ### Other errors and events
 
