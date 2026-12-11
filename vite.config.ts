@@ -9,7 +9,12 @@ import path from "path";
 import arraybuffer from "vite-plugin-arraybuffer";
 
 // Register the emitted manifest before distributing this exact browser build.
-const release = "neos-" + randomUUID();
+const sourceCommit = process.env.CI_COMMIT_SHA ?? process.env.GITHUB_SHA;
+const revision =
+  sourceCommit && /^[a-f0-9]{40}$/.test(sourceCommit)
+    ? sourceCommit.slice(0, 12) + "-"
+    : "";
+const release = "neos-" + revision + randomUUID();
 // https://vitejs.dev/config/
 export default defineConfig({
   // 开发服务器和构建使用同一份子模块资源，保持场地图 URL 与现有部署兼容。
@@ -29,7 +34,7 @@ export default defineConfig({
           fileName: "diagnostics-release.json",
           source: JSON.stringify({
             release,
-            commit: process.env.CI_COMMIT_SHA ?? process.env.GITHUB_SHA,
+            commit: sourceCommit,
           }),
         });
       },

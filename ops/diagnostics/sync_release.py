@@ -10,7 +10,7 @@ from urllib.request import HTTPRedirectHandler, build_opener
 
 URL = "https://neos.moecube.com/diagnostics-release.json"
 STATE = Path("/var/lib/neos-diagnostic-releases/current.json")
-PATTERN = re.compile(r"neos-[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}")
+PATTERN = re.compile(r"neos-(?:[0-9a-f]{12}-)?[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}")
 
 
 class SameEndpoint(HTTPRedirectHandler):
@@ -21,7 +21,7 @@ class SameEndpoint(HTTPRedirectHandler):
 def sync():
     now = int(time())
     try:
-        with build_opener(SameEndpoint).open(URL, timeout=8) as response:
+        with build_opener(SameEndpoint).open(f"{URL}?minute={now // 60}", timeout=8) as response:
             data = response.read(1025)
     except HTTPError as error:
         if error.code == 404:
