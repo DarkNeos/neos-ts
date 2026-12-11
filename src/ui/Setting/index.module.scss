@@ -1,3 +1,4 @@
+$ease: cubic-bezier(0.16, 0.84, 0.24, 1);
 .tabs {
   min-height: 320px;
   :global(.ant-tabs-nav) {
@@ -12,6 +13,31 @@
       650 13px/1.35 system-ui,
       sans-serif;
     border-bottom: 1px solid #cbd4cd;
+    position: relative;
+    isolation: isolate;
+    transition:
+      background-color 0.3s ease,
+      color 0.25s ease;
+    // Hover fill slides in from the rail edge, like the lobby navigation.
+    &::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      background: #dbe2d9;
+      transform: scaleX(0);
+      transform-origin: left;
+      transition: transform 0.36s $ease;
+    }
+    &:not(:global(.ant-tabs-tab-active)):hover {
+      color: #15232a;
+      &::before {
+        transform: none;
+      }
+      :global(.anticon) {
+        transform: translateX(2px) scale(1.12);
+      }
+    }
   }
   :global(.ant-tabs-tab-btn) {
     display: flex;
@@ -23,6 +49,9 @@
   :global(.ant-tabs-tab-btn .anticon) {
     margin: 0;
     font-size: 16px;
+    transition:
+      transform 0.3s $ease,
+      color 0.3s ease;
   }
   :global(.ant-tabs-tab-active) {
     background: #263940;
@@ -52,6 +81,24 @@
   :global(.ant-tabs-content-holder .ant-tabs-tabpane) {
     padding: 16px;
   }
+  // Inactive panes are display:none, so this replays on every tab switch.
+  :global(.ant-tabs-tabpane-active) {
+    animation: paneIn 0.42s $ease backwards;
+  }
+  :global(.ant-tabs-tabpane-active) .controls > * {
+    animation: paneIn 0.46s $ease backwards;
+    @for $i from 1 through 6 {
+      &:nth-child(#{$i}) {
+        animation-delay: #{$i * 0.05s};
+      }
+    }
+  }
+}
+@keyframes paneIn {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0);
+  }
 }
 .controls {
   display: grid;
@@ -61,6 +108,14 @@
   padding: 13px 15px;
   background: #fff;
   border: 1px solid #c8d2cb;
+  transition:
+    border-color 0.3s ease,
+    box-shadow 0.35s $ease;
+  &:hover,
+  &:focus-within {
+    border-color: #8fa39b;
+    box-shadow: inset 3px 0 #dce94e;
+  }
   :global(.ant-select) {
     width: 100%;
   }
@@ -218,5 +273,9 @@
 @media (prefers-reduced-motion: reduce) {
   .toggle input::before {
     transition: none;
+  }
+  .tabs :global(.ant-tabs-tabpane-active),
+  .tabs :global(.ant-tabs-tabpane-active) .controls > * {
+    animation: none;
   }
 }

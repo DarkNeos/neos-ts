@@ -12,3 +12,51 @@
   outline: 3px solid #087bb5;
   outline-offset: 3px;
 }
+
+// Cinematic reveal shared by every lobby page. `--reveal-base` is set by the
+// layout: longer while the first-load shutter is open, short after a route
+// change so content rises as the route veil parts.
+$reveal-ease: cubic-bezier(0.16, 0.84, 0.24, 1);
+$reveal-step: 0.07s;
+
+// Include once at the top level of a module that uses `reveal`.
+@mixin reveal-keyframes {
+  @keyframes lobbyRise {
+    from {
+      opacity: 0;
+      transform: translate3d(0, 18px, 0);
+    }
+  }
+  @keyframes lobbyWipe {
+    // Bleed keeps offset shadows (e.g. the hero title's) visible mid-wipe.
+    from {
+      clip-path: inset(-24px 100% -24px -24px);
+    }
+    to {
+      clip-path: inset(-24px);
+    }
+  }
+  @keyframes lobbyFade {
+    from {
+      opacity: 0;
+    }
+  }
+}
+
+/// @param $step  stagger position (0, 1, 2…)
+/// @param $kind  rise | wipe | fade
+@mixin reveal($step: 0, $kind: rise, $duration: 0.68s) {
+  $name: lobbyRise;
+  @if $kind == wipe {
+    $name: lobbyWipe;
+  } @else if $kind == fade {
+    $name: lobbyFade;
+  }
+  // `backwards` only: once finished nothing lingers on the element, so its
+  // own transforms, clip-paths and fixed-position children behave as before.
+  animation: $name $duration $reveal-ease backwards;
+  animation-delay: calc(var(--reveal-base, 0s) + #{$step * $reveal-step});
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}

@@ -1,4 +1,5 @@
 @use "../../styles/lobby";
+@include lobby.reveal-keyframes;
 .page {
   @include lobby.page;
 }
@@ -49,6 +50,18 @@
   width: 100%;
   object-fit: cover;
   object-position: center;
+  // Slow settle of the arrival art as the shutter lifts.
+  animation: skySettle 2.4s cubic-bezier(0.2, 0.7, 0.1, 1) backwards;
+  animation-delay: calc(var(--reveal-base, 0s) - 0.3s);
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+@keyframes skySettle {
+  from {
+    transform: scale(1.07);
+    filter: brightness(1.12) saturate(0.8);
+  }
 }
 .ring {
   position: absolute;
@@ -61,6 +74,7 @@
   border-radius: 50%;
   outline: 1px dashed #e2faffaa;
   outline-offset: 8px;
+  @include lobby.reveal(2, fade, 1.6s);
   &::before {
     content: "";
     position: absolute;
@@ -111,6 +125,13 @@
 }
 .wordmark {
   width: min(94%, 465px);
+  @include lobby.reveal(0);
+}
+.intro h1 {
+  @include lobby.reveal(2, wipe, 0.74s);
+}
+.intro p {
+  @include lobby.reveal(4);
 }
 .dock {
   position: absolute;
@@ -122,6 +143,7 @@
   padding: 6px;
   background: #e1e3dfeb;
   border: 1px solid #737a7d6b;
+  @include lobby.reveal(6);
 }
 .enter {
   min-width: 160px;
@@ -139,8 +161,33 @@
   font-size: 18px;
   font-weight: 700;
   cursor: pointer;
-  &:hover {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  transition: background-color 0.25s ease;
+  // Light sweep across the call to action on hover.
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: linear-gradient(
+      105deg,
+      transparent 30%,
+      #f3ec3633 48%,
+      transparent 66%
+    );
+    transform: translateX(-110%);
+  }
+  &:not(:disabled):hover {
     background: #2a3038;
+    &::before {
+      transform: translateX(110%);
+      transition: transform 0.7s cubic-bezier(0.16, 0.84, 0.24, 1);
+    }
+    :global(.anticon) {
+      transform: translateX(4px);
+    }
   }
   &:focus-visible {
     @include lobby.focus;
@@ -149,6 +196,7 @@
     background: #f3ec36;
     color: #14171a;
     padding: 5px;
+    transition: transform 0.3s cubic-bezier(0.16, 0.84, 0.24, 1);
   }
 }
 .progress {

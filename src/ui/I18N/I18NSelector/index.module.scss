@@ -1,3 +1,5 @@
+$ease: cubic-bezier(0.16, 0.84, 0.24, 1);
+
 .languages {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -9,6 +11,7 @@
   label {
     --surface: #fff;
     isolation: isolate;
+    overflow: hidden;
     min-height: 43px;
     display: flex;
     align-items: center;
@@ -22,13 +25,65 @@
       sans-serif;
     cursor: pointer;
     position: relative;
-    &:has(input:checked) {
-      border-color: #304e54;
-      box-shadow: inset 3px 0 #dce94e;
-      --surface: #e5ede6;
-      .art {
-        inset-inline-start: 3px;
+    transition:
+      border-color 0.3s ease,
+      box-shadow 0.35s $ease,
+      color 0.3s ease,
+      transform 0.2s ease;
+    animation: languageIn 0.5s $ease backwards;
+    @for $i from 1 through 6 {
+      &:nth-child(#{$i}) {
+        animation-delay: #{0.06s + $i * 0.06s};
       }
+    }
+    // Light pass that crosses the flag when the card lights up.
+    &::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      pointer-events: none;
+      background: linear-gradient(
+        105deg,
+        transparent 35%,
+        #ffffff59 50%,
+        transparent 65%
+      );
+      transform: translateX(-120%);
+    }
+    &:hover,
+    &:has(input:focus-visible),
+    &:has(input:checked) {
+      color: #fff;
+      border-color: #15232a;
+      .art {
+        img {
+          opacity: 1;
+          filter: none;
+          transform: scale(1.08);
+        }
+        &::after {
+          opacity: 0;
+        }
+        &::before {
+          opacity: 1;
+        }
+      }
+      .name {
+        transform: translateX(4px);
+        text-shadow: 0 1px 6px #000a;
+      }
+    }
+    &:hover::after,
+    &:has(input:focus-visible)::after {
+      transform: translateX(120%);
+      transition: transform 0.9s $ease;
+    }
+    &:active {
+      transform: scale(0.985);
+    }
+    &:has(input:checked) {
+      box-shadow: inset 4px 0 #dce94e;
     }
     &:has(input:focus-visible) {
       outline: 2px solid #287482;
@@ -45,7 +100,7 @@
 .art {
   position: absolute;
   inset: 0;
-  z-index: -1;
+  z-index: -2;
   pointer-events: none;
   overflow: hidden;
   img {
@@ -54,8 +109,15 @@
     height: 100%;
     object-fit: cover;
     object-position: center 32%;
-    opacity: 0.48;
+    // Resting: a faint grey ghost of the flag; colour only when lit.
+    opacity: 0.4;
+    filter: grayscale(1) contrast(0.85);
+    transition:
+      opacity 0.45s ease,
+      filter 0.45s ease,
+      transform 1.1s $ease;
   }
+  // Resting veil: paper fading into the flag.
   &::after {
     content: "";
     position: absolute;
@@ -67,11 +129,44 @@
         transparent 76%
       ),
       radial-gradient(ellipse at 66% 50%, transparent 21%, var(--surface) 87%);
+    transition: opacity 0.4s ease;
+  }
+  // Lit scrim: keeps the name legible over the full flag.
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    background: linear-gradient(
+      90deg,
+      #0c171ccc 0%,
+      #0c171c70 48%,
+      transparent 82%
+    );
+    opacity: 0;
+    transition: opacity 0.4s ease;
+  }
+}
+.name {
+  position: relative;
+  transition:
+    transform 0.4s $ease,
+    text-shadow 0.3s ease;
+}
+@keyframes languageIn {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0);
   }
 }
 
 @media (max-width: 350px) {
   .languages {
     grid-template-columns: 1fr;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .languages label {
+    animation: none;
   }
 }

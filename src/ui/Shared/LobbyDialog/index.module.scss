@@ -135,3 +135,88 @@
 :global(html[data-duel-landscape]) .banner {
   font-size: calc(var(--duel-ui-text) + 2px);
 }
+
+// Dialog motion — same vocabulary as the lobby shutter: the panel rises and
+// opens downward, the banner rule traces across, the emblem settles.
+$dialog-ease: cubic-bezier(0.16, 0.84, 0.24, 1);
+.root {
+  :global(.neos-dialog-enter),
+  :global(.neos-dialog-appear) {
+    animation: dialogIn 0.46s $dialog-ease both;
+    animation-play-state: paused;
+  }
+  :global(.neos-dialog-enter.neos-dialog-enter-active),
+  :global(.neos-dialog-appear.neos-dialog-appear-active) {
+    animation-play-state: running;
+  }
+  :global(.neos-dialog-leave) {
+    animation: dialogOut 0.2s ease-in both;
+    animation-play-state: paused;
+    pointer-events: none;
+  }
+  :global(.neos-dialog-leave.neos-dialog-leave-active) {
+    animation-play-state: running;
+  }
+  :global(:is(.neos-dialog-enter, .neos-dialog-appear)) .banner {
+    &::after {
+      animation: bannerTrace 0.8s 0.12s $dialog-ease both;
+    }
+    img {
+      animation: emblemIn 0.6s 0.1s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+    }
+  }
+}
+.lobbyRoot :global(.ant-modal-mask) {
+  background: #0b161d80;
+  backdrop-filter: blur(3px) saturate(0.9);
+}
+.banner::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  background: linear-gradient(90deg, transparent, #fff 70%, #fffbe0);
+  transform-origin: left;
+  opacity: 0;
+  pointer-events: none;
+}
+@keyframes dialogIn {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 24px, 0) scale(0.97);
+    clip-path: inset(-80px -80px 40% -80px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+    clip-path: inset(-80px);
+  }
+}
+@keyframes dialogOut {
+  to {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0) scale(0.985);
+  }
+}
+@keyframes bannerTrace {
+  0% {
+    opacity: 1;
+    transform: scaleX(0);
+  }
+  60% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+    transform: none;
+  }
+}
+@keyframes emblemIn {
+  from {
+    opacity: 0;
+    transform: scale(0.6) rotate(-14deg);
+  }
+}

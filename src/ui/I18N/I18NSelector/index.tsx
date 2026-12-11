@@ -33,7 +33,7 @@ export const I18NSelector: React.FC = () => {
           <span className={styles.art} aria-hidden="true">
             <FlagIcon code={lang.flag} alt="" />
           </span>
-          <span>{lang.label}</span>
+          <span className={styles.name}>{lang.label}</span>
         </label>
       ))}
     </fieldset>
