@@ -135,8 +135,15 @@ export const Component = () => {
   }, [entrance]);
   const entranceVisible = lobbyPage && entrance;
 
-  const { outlet, outletSection, phase, revealBase, closeMs, openMs } =
-    useRouteVeil(pathname, entranceVisible);
+  const {
+    outlet,
+    outletSection,
+    locationKey,
+    phase,
+    revealBase,
+    closeMs,
+    openMs,
+  } = useRouteVeil(pathname, routerLocation.key, entranceVisible);
   const transitioning = phase !== "idle";
   useEffect(() => {
     if (transitioning) setEntrance(false);
@@ -397,6 +404,7 @@ export const Component = () => {
         <ConnectionStatus />
         <PageDiagnostics
           key={outletSection}
+          locationKey={locationKey}
           route={routeCategory("/" + outletSection)}
         >
           {outlet}

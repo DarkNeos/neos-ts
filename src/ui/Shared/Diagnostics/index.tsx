@@ -111,11 +111,13 @@ export function DiagnosticErrorPage({
   );
 }
 
-export class PageDiagnostics extends Component<
-  PropsWithChildren<{ route: DiagnosticRoute }>,
-  { failed: boolean }
-> {
-  private readonly record = createCase();
+type PageProps = PropsWithChildren<{
+  route: DiagnosticRoute;
+  locationKey: string;
+}>;
+
+export class PageDiagnostics extends Component<PageProps, { failed: boolean }> {
+  private record = createCase();
   private failedCase?: ReturnType<typeof createCase>;
   state = { failed: false };
   static getDerivedStateFromError() {
@@ -123,6 +125,18 @@ export class PageDiagnostics extends Component<
   }
   componentDidMount() {
     showPage(this.record, this.props.route);
+  }
+  componentDidUpdate(previous: PageProps, previousState: { failed: boolean }) {
+    if (
+      previousState.failed &&
+      this.state.failed &&
+      previous.locationKey !== this.props.locationKey
+    ) {
+      this.failedCase = undefined;
+      this.record = createCase();
+      showPage(this.record, this.props.route);
+      this.setState({ failed: false });
+    }
   }
   componentWillUnmount() {
     hidePage(this.record);

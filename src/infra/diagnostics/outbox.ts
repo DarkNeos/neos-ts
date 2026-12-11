@@ -74,7 +74,19 @@ function valid(value: SavedFailure, now: number) {
   );
 }
 
+let expiryTimer: ReturnType<typeof setTimeout> | undefined;
+function scheduleExpiry(items: SavedFailure[]) {
+  clearTimeout(expiryTimer);
+  if (items.length) {
+    const oldest = Math.min(...items.map((item) => item.created));
+    expiryTimer = setTimeout(
+      savedFailures,
+      Math.max(0, oldest + reportLifetime - Date.now()),
+    );
+  }
+}
 function write(items: SavedFailure[]) {
+  scheduleExpiry(items);
   try {
     if (items.length) sessionStorage.setItem(key, JSON.stringify(items));
     else sessionStorage.removeItem(key);
@@ -91,6 +103,7 @@ export function savedFailures(): SavedFailure[] {
       ? list.filter((item) => valid(item, Date.now())).slice(-20)
       : [];
     if (!Array.isArray(list) || items.length !== list.length) write(items);
+    else scheduleExpiry(items);
     return items;
   } catch {
     write([]);

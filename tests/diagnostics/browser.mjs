@@ -364,7 +364,15 @@ try {
     await fault("renderFault", route);
     await page.goto(origin + target);
     const id = await capture(name);
-    await expect(page).toHaveURL(origin + "/", { timeout: 10000 });
+    if (name === "lobby") {
+      // Recover to another location in the same section before the old redirect.
+      await fault("renderFault", "");
+      await page.evaluate(() => {
+        history.pushState({ key: "fixture-lobby-recovery" }, "", "/match/");
+        dispatchEvent(new PopStateEvent("popstate"));
+      });
+      await expect(page.getByTestId("match-mode-custom-room")).toBeVisible();
+    } else await expect(page).toHaveURL(origin + "/", { timeout: 10000 });
     await page.reload();
     await history(id);
     await fault("renderFault", "");

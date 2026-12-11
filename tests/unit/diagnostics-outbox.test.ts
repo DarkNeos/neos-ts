@@ -10,7 +10,8 @@ import {
   type SavedFailure,
 } from "../../src/infra/diagnostics/outbox.ts";
 
-test("only recent allowlisted fatal events survive a redirect", () => {
+test("only recent allowlisted fatal events survive a redirect", (t) => {
+  t.mock.timers.enable({ apis: ["Date", "setTimeout"], now: Date.now() });
   const values = new Map<string, string>();
   const original = Object.getOwnPropertyDescriptor(
     globalThis,
@@ -54,6 +55,9 @@ test("only recent allowlisted fatal events survive a redirect", () => {
     assert.deepEqual(JSON.parse(values.get(key)!), [entry]);
     forgetFailure(entry.id, entry.data);
     assert.deepEqual(savedFailures(), []);
+    assert.equal(values.size, 0);
+    rememberFailure(entry);
+    t.mock.timers.tick(reportLifetime);
     assert.equal(values.size, 0);
   } finally {
     if (original) Object.defineProperty(globalThis, "sessionStorage", original);
