@@ -62,6 +62,22 @@ class ReviewTests(unittest.TestCase):
             self.assertEqual(jobs, [("ready-98", SHA), ("push-8-" + "2" * 40, "2" * 40),
                                     ("comment-88", "2" * 40)])
 
+    def test_discovery_failure_and_isolated_worker_scope(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(worker, "log"), \
+                patch.object(worker, "process") as process:
+            db = worker.database(Path(tmp) / "db")
+            for pr in (1, 2):
+                db.execute("INSERT INTO jobs(event,pr,sha) VALUES(?,?,?)", (f"open-{pr}", pr, SHA))
+            with patch.object(worker, "api", return_value=[{"number": 1}, {"number": 2}]), \
+                    patch.object(worker, "discover_one", side_effect=[ReviewError("timeline"), None]) as one:
+                worker.poll(db, {})
+            self.assertEqual(one.call_count, 2)
+            self.assertEqual([call.args[1]["pr"] for call in process.call_args_list], [1, 2])
+            process.reset_mock()
+            with patch.object(worker, "api", side_effect=ReviewError("unavailable")):
+                worker.poll(db, {"only_pr": 2})
+            self.assertEqual([call.args[1]["pr"] for call in process.call_args_list], [2])
+
     def test_in_flight_review_follows_head_and_base_until_published(self):
         pr = {"number": 8, "state": "open", "draft": False, "head": {"sha": "2" * 40},
               "base": {"sha": "a" * 40, "ref": "main"}}

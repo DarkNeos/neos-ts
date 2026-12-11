@@ -31,7 +31,6 @@ def database(path):
 
 def triggers(pr, timeline, prior, cfg):
     number = pr["number"]
-    sha = pr["head"]["sha"]
     automatic = []
     manual = []
     for event in timeline:
@@ -40,7 +39,7 @@ def triggers(pr, timeline, prior, cfg):
         kind = event.get("event")
         if kind == "ready_for_review":
             automatic.append(f"ready-{event['id']}")
-        if kind == "commented" and event.get("body", "").strip() == "/codex-review":
+        if kind == "commented" and (event.get("body") or "").strip() == "/codex-review":
             if event.get("author_association") in {"OWNER", "MEMBER", "COLLABORATOR"}:
                 manual.append((f"comment-{event['id']}", event["user"]["login"]))
     if not automatic and pr["created_at"] >= cfg["start_at"] and (not prior or prior["draft"]):
@@ -48,38 +47,44 @@ def triggers(pr, timeline, prior, cfg):
     return automatic, manual
 
 
+def discover_one(db, cfg, pr):
+    number, sha = pr["number"], pr["head"]["sha"]
+    prior = db.execute("SELECT * FROM observed WHERE pr=?", (number,)).fetchone()
+    if prior and (prior["sha"], prior["updated"], prior["draft"]) == (sha, pr["updated_at"], pr["draft"]):
+        # GitHub timestamps have second precision. Rescan recent updates.
+        updated = datetime.datetime.fromisoformat(pr["updated_at"].replace("Z", "+00:00"))
+        if time.time() - updated.timestamp() > 120:
+            return
+    with db:
+        if not pr["draft"]:
+            timeline = api(f"issues/{number}/timeline?per_page=100", pages=True)
+            automatic, manual = triggers(pr, timeline, prior, cfg)
+            new_auto = False
+            for event in automatic:
+                cursor = db.execute("INSERT OR IGNORE INTO jobs(event, pr, sha) VALUES(?,?,?)",
+                                    (event, number, sha))
+                new_auto |= bool(cursor.rowcount)
+            if prior and not prior["draft"] and prior["sha"] != sha and cfg.get("auto_push") and not new_auto:
+                db.execute("INSERT OR IGNORE INTO jobs(event,pr,sha) VALUES(?,?,?)",
+                           (f"push-{number}-{sha}", number, sha))
+            for event, actor in manual:
+                if db.execute("SELECT 1 FROM jobs WHERE event=?", (event,)).fetchone():
+                    continue
+                permission = api(f"collaborators/{actor}/permission")["permission"]
+                if permission in {"admin", "maintain", "write"}:
+                    db.execute("INSERT INTO jobs(event,pr,sha) VALUES(?,?,?)", (event, number, sha))
+        db.execute("INSERT OR REPLACE INTO observed VALUES(?,?,?,?)",
+                   (number, sha, pr["updated_at"], pr["draft"]))
+
+
 def discover(db, cfg):
-    prs = api("pulls?state=open&per_page=100", pages=True)
-    for pr in prs:
-        number, sha = pr["number"], pr["head"]["sha"]
-        if cfg.get("only_pr") and cfg["only_pr"] != number:
+    for pr in api("pulls?state=open&per_page=100", pages=True):
+        if cfg.get("only_pr") and cfg["only_pr"] != pr["number"]:
             continue
-        prior = db.execute("SELECT * FROM observed WHERE pr=?", (number,)).fetchone()
-        if prior and (prior["sha"], prior["updated"], prior["draft"]) == (sha, pr["updated_at"], pr["draft"]):
-            # GitHub timestamps have second precision. Rescan recent updates.
-            updated = datetime.datetime.fromisoformat(pr["updated_at"].replace("Z", "+00:00"))
-            if time.time() - updated.timestamp() > 120:
-                continue
-        with db:
-            if not pr["draft"]:
-                timeline = api(f"issues/{number}/timeline?per_page=100", pages=True)
-                automatic, manual = triggers(pr, timeline, prior, cfg)
-                new_auto = False
-                for event in automatic:
-                    cursor = db.execute("INSERT OR IGNORE INTO jobs(event, pr, sha) VALUES(?,?,?)",
-                                        (event, number, sha))
-                    new_auto |= bool(cursor.rowcount)
-                if prior and not prior["draft"] and prior["sha"] != sha and cfg.get("auto_push") and not new_auto:
-                    db.execute("INSERT OR IGNORE INTO jobs(event,pr,sha) VALUES(?,?,?)",
-                               (f"push-{number}-{sha}", number, sha))
-                for event, actor in manual:
-                    if db.execute("SELECT 1 FROM jobs WHERE event=?", (event,)).fetchone():
-                        continue
-                    permission = api(f"collaborators/{actor}/permission")["permission"]
-                    if permission in {"admin", "maintain", "write"}:
-                        db.execute("INSERT INTO jobs(event,pr,sha) VALUES(?,?,?)", (event, number, sha))
-            db.execute("INSERT OR REPLACE INTO observed VALUES(?,?,?,?)",
-                       (number, sha, pr["updated_at"], pr["draft"]))
+        try:
+            discover_one(db, cfg, pr)
+        except (ReviewError, ValueError, KeyError):
+            log("discovery-retry", pr=pr["number"])
 
 
 def dispatch(cfg, payload):
@@ -97,13 +102,13 @@ def process(db, job, cfg):
     def record(kind, **fields):
         log(kind, pr=number, sha=sha, event=key, **fields)
 
-    payload = json.loads(job["payload"]) if job["payload"] else None
     def deliver(result, sent):
         if time.time() - sent > 180:
             dispatch(cfg, result)
             db.execute("UPDATE jobs SET sent=? WHERE event=?", (time.time(), key))
             record("dispatched", ok=result["ok"])
 
+    payload = json.loads(job["payload"]) if job["payload"] else None
     if payload:
         receipt = published_review(number, key) if payload["ok"] else None
         receipt_sha = receipt["commit_id"] if receipt else payload["sha"]
@@ -142,6 +147,22 @@ def process(db, job, cfg):
     deliver(payload, sent)
 
 
+def poll(db, cfg):
+    try:
+        discover(db, cfg)
+    except (ReviewError, ValueError, KeyError):
+        log("discovery-retry")
+    only_pr = cfg.get("only_pr")
+    jobs = db.execute("SELECT * FROM jobs WHERE done=0 AND (? IS NULL OR pr=?) ORDER BY rowid",
+                      (only_pr, only_pr)).fetchall()
+    for job in jobs:
+        try:
+            with db:
+                process(db, job, cfg)
+        except (ReviewError, ValueError, KeyError):
+            log("delivery-retry", event=job["event"])
+
+
 def main():
     os.umask(0o077)
     folder = Path(sys.argv[1]).resolve().parent
@@ -152,13 +173,7 @@ def main():
         except BlockingIOError:
             return
         db = database(folder / "worker.sqlite3")
-        discover(db, cfg)
-        for job in db.execute("SELECT * FROM jobs WHERE done=0 ORDER BY rowid").fetchall():
-            try:
-                with db:
-                    process(db, job, cfg)
-            except ReviewError as exc:
-                log("delivery-retry", event=job["event"], reason=str(exc))
+        poll(db, cfg)
 
 
 if __name__ == "__main__":
