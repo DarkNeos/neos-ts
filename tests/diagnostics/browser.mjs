@@ -14,7 +14,12 @@ const save = process.env.NEOS_DIAGNOSTICS_EVIDENCE;
 const online = process.env.NEOS_DIAGNOSTICS_LIVE === "1";
 const output = {};
 const received = [];
-const manifest = JSON.parse(await readFile(path.join(root, "manifest.json")));
+const html = await readFile(path.join(root, "index.html"), "utf8");
+const entry = html.match(
+  /<script\b[^>]*\btype="module"[^>]*\bsrc="([^"]+)"/,
+)?.[1];
+assert(entry, "the test requires a built module entry");
+const entryURL = new URL(entry, origin).href;
 const { release } = JSON.parse(
   await readFile(path.join(root, "diagnostics-release.json")),
 );
@@ -96,7 +101,7 @@ try {
       "." + (req.isNavigationRequest() ? "/index.html" : filePath),
     );
     if (!local.startsWith(root + path.sep)) return route.abort();
-    if (local === path.join(root, manifest["index.html"].file)) {
+    if (req.url() === entryURL) {
       const js = await readFile(local, "utf8");
       const wrapped = js.replace(
         /path:"([^"]+)",lazy:\(\)=>(\w+)\(/g,
@@ -115,12 +120,16 @@ try {
         "the test must wrap the compiled lazy routes",
       );
       return route.fulfill({
+        headers: { "Access-Control-Allow-Origin": origin },
         body: wrapped,
         contentType: "application/javascript",
       });
     }
     try {
-      return await route.fulfill({ path: local });
+      return await route.fulfill({
+        path: local,
+        headers: { "Access-Control-Allow-Origin": origin },
+      });
     } catch {
       return route.abort();
     }
