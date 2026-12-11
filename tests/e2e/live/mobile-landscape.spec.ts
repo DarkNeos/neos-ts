@@ -35,10 +35,13 @@ for (const entry of ["landscape", "rotate"] as const) {
     await startAiDuel(page);
     try {
       if (entry === "rotate") await page.setViewportSize(viewport);
-      await expect(page.locator("html")).toHaveAttribute(
-        "data-duel-landscape",
-        "",
-      );
+      await expect
+        .poll(() =>
+          page
+            .locator("html")
+            .evaluate((el) => el.hasAttribute("data-duel-landscape")),
+        )
+        .toBe(viewport.height <= 600);
       const elf = duelCard(page, { code: 15025844, zone: "HAND" }).first();
       await expect(elf).toHaveAttribute("data-card-idle-actions", /SUMMON/);
       await page.screenshot({ path: info.outputPath("live-board.png") });

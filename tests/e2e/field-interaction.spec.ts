@@ -29,7 +29,7 @@ async function setup(page: Page) {
   );
   await page.route("**/*.conf", (route) =>
     route.fulfill({
-      body: "!system 1211 确认\n!system 1295 取消\n!system 1001 手牌\n!system 1002 怪兽区\n!system 1004 墓地\n",
+      body: "!system 1211 确认\n!system 1295 取消\n!system 1001 手牌\n!system 1002 怪兽区\n!system 1004 墓地\n!system 505 请选择要返回手卡的卡\n!system 569 请选择[%ls]的位置\n",
     }),
   );
   await page.route(/\/test-release-v2\.json(?:\?.*)?$/, (route) =>
@@ -216,7 +216,9 @@ test("long pendulum text stays above the monster effect in a short duel drawer",
     );
     const { meta } = cardStore.inner[0];
     meta.data.type = TYPE_MONSTER | TYPE_EFFECT | TYPE_PENDULUM;
-    meta.text.desc = `【灵摆效果】①：${"自己场上有怪兽存在的场合才能发动。".repeat(8)}②：抽一张卡。\n【怪兽效果】①：回复生命值。`;
+    meta.text.desc = `【灵摆效果】①：${"自己场上有怪兽存在的场合才能发动。".repeat(
+      8,
+    )}②：抽一张卡。\n【怪兽效果】①：回复生命值。`;
   });
   await card(page, "a").click();
   const detail = page.getByTestId("duel-card-detail");
@@ -1967,6 +1969,101 @@ test("generic FACEUP equipment and continuous targets stay visible across wire q
   await expect(page.getByTestId("field-relation")).toHaveCount(0);
 });
 
+for (const { label, hasTouch, isMobile, width, height } of [
+  {
+    label: "desktop mouse",
+    hasTouch: false,
+    isMobile: false,
+    width: 1440,
+    height: 900,
+  },
+  {
+    label: "desktop touch",
+    hasTouch: true,
+    isMobile: false,
+    width: 1440,
+    height: 900,
+  },
+  {
+    label: "landscape phone",
+    hasTouch: true,
+    isMobile: true,
+    width: 844,
+    height: 330,
+  },
+]) {
+  test.describe(label, () => {
+    test.use({ hasTouch, isMobile, viewport: { width, height } });
+
+    test("positions and submits zone and return-to-hand prompts", async ({
+      page,
+    }, info) => {
+      await setup(page);
+      const interact = hasTouch ? "tap" : "click";
+      // HINT_SELECTMSG with a card code supplies the zone hint before SELECT_PLACE.
+      await page.evaluate(async () => {
+        const code = [65, 66, 15, 0]; // 1000001, 原卡名 in the fixture database.
+        await window.__wire([2, 3, 0, ...code]);
+        await window.__wire([18, 0, 1, 255, 252, 255, 255]); // Two empty spell/trap zones.
+      });
+      const position = page.getByText("请选择『原卡名』的位置");
+      await expect(position).toBeInViewport({ ratio: 1 });
+      const zoneHint = (await position.boundingBox())!;
+      if (!isMobile) {
+        expect(
+          Math.abs(zoneHint.x + zoneHint.width / 2 - width / 2),
+        ).toBeLessThan(20);
+        expect(zoneHint.y).toBeLessThan(height / 4);
+      }
+      await page.screenshot({ path: info.outputPath("zone.png") });
+      await page
+        .locator(
+          '[data-testid="duel-zone"][data-zone="SZONE"][data-sequence="0"][data-place-selectable="true"]',
+        )
+        [interact]();
+      expect((await sent(page)).at(-1).slice(2)).toEqual([1, 0, 8, 0]);
+
+      await page.evaluate(() => window.__wire([2, 3, 0, 249, 1, 0, 0])); // HINTMSG_RTOHAND (505)
+      await choose(page, "card", { ids: ["b", "c"], cancelable: false });
+      const selection = page.getByTestId("field-selection");
+      const count = selection.getByTestId("field-selection-progress");
+      const submit = selection.getByTestId("field-selection-submit");
+      await expect(selection.getByText("请选择要返回手卡的卡")).toBeInViewport({
+        ratio: 1,
+      });
+      await expect(count).toHaveText("0 / 1");
+      await expect(submit).toBeDisabled();
+      const bar = (await selection.boundingBox())!;
+      if (!isMobile) {
+        expect(Math.abs(bar.x + bar.width / 2 - width / 2)).toBeLessThan(2);
+        expect(bar.y).toBeGreaterThan(height / 2);
+      }
+      await page.screenshot({ path: info.outputPath("selection.png") });
+      await card(page, "c")[interact]();
+      await expect(count).toHaveText("1 / 1");
+      await expect(submit).toBeInViewport({ ratio: 1 });
+      await page.screenshot({ path: info.outputPath("selected.png") });
+      if (hasTouch && !isMobile) {
+        // Move the open selection through the breakpoint and back without losing its target.
+        for (const h of [600, 601, height]) {
+          await page.setViewportSize({ width, height: h });
+          await expect
+            .poll(() =>
+              page
+                .locator("html")
+                .evaluate((el) => el.hasAttribute("data-duel-landscape")),
+            )
+            .toBe(h === 600);
+          await expect(count).toHaveText("1 / 1");
+        }
+      }
+      await submit[interact]();
+      await expect(selection).toBeHidden();
+      expect((await sent(page)).at(-1).slice(2)).toEqual([1, 1, 1]);
+    });
+  });
+}
+
 test.describe("landscape touch board", () => {
   test.use({ hasTouch: true, isMobile: true });
   for (const [width, height, rotate] of [
@@ -1997,10 +2094,14 @@ test.describe("landscape touch board", () => {
         }
       }, width);
       if (rotate) await page.setViewportSize({ width, height });
-      await expect(page.locator("html")).toHaveAttribute(
-        "data-duel-landscape",
-        "",
-      );
+      const compact = height <= 600;
+      await expect
+        .poll(() =>
+          page
+            .locator("html")
+            .evaluate((el) => el.hasAttribute("data-duel-landscape")),
+        )
+        .toBe(compact);
       await page.evaluate(async () => {
         const { chatStore } = await import("/src/stores/index.ts");
         chatStore.sender = 8;
@@ -2010,10 +2111,14 @@ test.describe("landscape touch board", () => {
         .locator(".ant-notification-notice")
         .filter({ hasText: "对局提示" });
       await expect(notice).toBeVisible();
-      const rail = await page.locator(".duel-right-rail").boundingBox();
-      const noticeBox = await notice.boundingBox();
-      expect(noticeBox!.x).toBeGreaterThanOrEqual(rail!.x - 1);
-      expect(noticeBox!.width).toBeLessThanOrEqual(rail!.width + 1);
+      if (compact) {
+        const rail = await page.locator(".duel-right-rail").boundingBox();
+        const noticeBox = await notice.boundingBox();
+        expect(noticeBox!.x).toBeGreaterThanOrEqual(rail!.x - 1);
+        expect(noticeBox!.width).toBeLessThanOrEqual(rail!.width + 1);
+      } else {
+        await expect(notice).toBeInViewport({ ratio: 1 });
+      }
       for (const left of [true, false]) {
         // Exercise both asymmetric safe rectangles even on a rectangular host screen.
         await page.evaluate((left) => {
