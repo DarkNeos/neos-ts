@@ -94,10 +94,10 @@ try {
         },
       });
     }
-    if (url.pathname.endsWith(".cdb")) {
-      if (resourceFailure) return route.fulfill({ status: 503 });
-      return route.fulfill({ body: cards });
-    }
+    // The card database can already be in IndexedDB after the earlier scenarios.
+    if (resourceFailure && url.pathname.endsWith("/sql-wasm.wasm"))
+      return route.fulfill({ status: 503 });
+    if (url.pathname.endsWith(".cdb")) return route.fulfill({ body: cards });
     if (url.pathname.endsWith(".conf"))
       return route.fulfill({ body: "!system 1211 确认" });
     if (url.pathname.endsWith("/version.txt"))
@@ -486,6 +486,9 @@ try {
       path.join(save, "cases.json"),
       JSON.stringify({ release, cases: output }, null, 2),
     );
+} catch (error) {
+  console.error(error.message);
+  throw error;
 } finally {
   await browser.close();
 }
