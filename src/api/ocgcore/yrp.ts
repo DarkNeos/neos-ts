@@ -52,16 +52,23 @@ export function parseYrp(data: ArrayBuffer, decksOnly = false): YGOProYrp {
   if (data.byteLength < 32) throw new Error("录像的卡组数据头不完整");
   const view = new DataView(data);
   const headerLength = view.getUint32(0, true) === 0x32707279 ? 80 : 32;
-  const size = view.getUint32(16, true);
+  const declaredSize = view.getUint32(16, true);
   const flags = view.getUint32(8, true);
+  const isCompressed = (flags & 1) !== 0;
+  // 部分未压缩录像不填写正文长度，直接按文件头之后的实际字节数读取。
+  const size =
+    !isCompressed && declaredSize === 0
+      ? data.byteLength - headerLength
+      : declaredSize;
   if (
+    size <= 0 ||
     size > MAX_YRP_SIZE ||
     data.byteLength < headerLength ||
     data.byteLength > MAX_YRP_SIZE + headerLength
   )
     throw new Error("录像卡组数据大小无效");
   let body: Uint8Array = new Uint8Array(data.slice(headerLength));
-  if (flags & 1) {
+  if (isCompressed) {
     const compressed = new Uint8Array(13 + body.length);
     compressed.set(new Uint8Array(data, 24, 5));
     new DataView(compressed.buffer).setUint32(5, size, true);
@@ -73,7 +80,9 @@ export function parseYrp(data: ArrayBuffer, decksOnly = false): YGOProYrp {
   const normalized = new Uint8Array(headerLength + body.length);
   normalized.set(new Uint8Array(data, 0, headerLength));
   normalized.set(body, headerLength);
-  new DataView(normalized.buffer).setUint32(8, flags & ~1, true);
+  const header = new DataView(normalized.buffer);
+  header.setUint32(8, flags & ~1, true);
+  header.setUint32(16, size, true);
   // 历史服务器卡组附件的 TAG 参数可能为空，提取时以文件头的玩家数为准。
   if (decksOnly && flags & 2) {
     const params = headerLength + 4 * 40 + 12;

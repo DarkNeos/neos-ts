@@ -70,10 +70,14 @@ async function mockResources(page: Page) {
   );
 }
 
-for (const yrp2 of [false, true]) {
-  test(`uploads and plays ${
-    yrp2 ? "YRP2" : "YRP1"
-  } in a Worker, then reuses cached scripts`, async ({ page }, info) => {
+for (const { format, yrp2, compressed } of [
+  { format: "YRP1", yrp2: false, compressed: true },
+  { format: "YRP2", yrp2: true, compressed: true },
+  { format: "raw YRP2 with no declared size", yrp2: true, compressed: false },
+]) {
+  test(`uploads and plays ${format} in a Worker, then reuses cached scripts`, async ({
+    page,
+  }, info) => {
     test.setTimeout(120_000);
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));
@@ -88,9 +92,10 @@ for (const yrp2 of [false, true]) {
     );
     const data = replayFixture({
       yrp2,
-      compressed: true,
+      compressed,
       responses: parsed.responses,
     });
+    if (!compressed) new DataView(data).setUint32(16, 0, true);
     const file = await writeReplayFixture(
       info,
       `local.${yrp2 ? "yrp2" : "yrp"}`,
