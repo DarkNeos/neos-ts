@@ -1,12 +1,19 @@
 import { useConfig } from "@/config";
 
-import type { CaseEvent, DiagnosticCase } from "./cases";
+import { type CaseEvent, createCase, type DiagnosticCase } from "./cases";
+import {
+  forgetFailure,
+  rememberFailure,
+  reportLifetime,
+  savedFailures,
+} from "./outbox";
 
 const release: string = import.meta.env.NEOS_DIAGNOSTICS_RELEASE;
 const minute = 60_000;
-const lifetime = 5 * minute;
+const allowedOrigins = ["https://neos.moecube.com", "https://www.neos.moe"];
 interface Pending {
   owner: DiagnosticCase;
+  release: string;
   data: CaseEvent;
   created: number;
   failures: number;
@@ -57,7 +64,7 @@ async function deliver(item: Pending) {
       signal: controller.signal,
       body: JSON.stringify({
         case_id: item.owner.id,
-        release,
+        release: item.release,
         events: [item.data],
       }),
     });
@@ -69,10 +76,14 @@ async function deliver(item: Pending) {
     active--;
     if (regular) regularBusy = false;
   }
+  if (!retry) forgetFailure(item.owner.id, item.data);
   if (retry) {
     item.failures++;
     item.next = Date.now() + Math.min(minute, 1000 * 2 ** item.failures);
-    if (item.next < item.created + lifetime && pending.length + active < 20)
+    if (
+      item.next < item.created + reportLifetime &&
+      pending.length + active < 20
+    )
       pending.push(item);
   }
   flushDiagnostics();
@@ -84,7 +95,9 @@ export function flushDiagnostics() {
   let wake = Infinity;
   for (const item of [...pending]) {
     const index = pending.indexOf(item);
-    if (now >= item.created + lifetime) {
+    if (index < 0) continue;
+    if (now >= item.created + reportLifetime) {
+      forgetFailure(item.owner.id, item.data);
       pending.splice(index, 1);
       continue;
     }
@@ -93,7 +106,7 @@ export function flushDiagnostics() {
     const budget = windowFor(item, now);
     const due = Math.max(item.next, item.failures ? now : budget.ready);
     if (due > now) {
-      wake = Math.min(wake, due, item.created + lifetime);
+      wake = Math.min(wake, due, item.created + reportLifetime);
       continue;
     }
     pending.splice(index, 1);
@@ -105,16 +118,11 @@ export function flushDiagnostics() {
 }
 
 export function enqueue(owner: DiagnosticCase, event: Omit<CaseEvent, "seq">) {
-  if (
-    !release ||
-    !["https://neos.moecube.com", "https://www.neos.moe"].includes(
-      location.origin,
-    )
-  )
-    return;
+  if (!release || !allowedOrigins.includes(location.origin)) return;
   const now = Date.now();
   const item = {
     owner,
+    release,
     data: { ...event, seq: ++owner.seq },
     created: now,
     next: now,
@@ -137,6 +145,23 @@ export function enqueue(owner: DiagnosticCase, event: Omit<CaseEvent, "seq">) {
     if (discard < 0) return;
     pending.splice(discard, 1);
   }
+  rememberFailure({ id: owner.id, release, created: now, data: item.data });
   pending.push(item);
+  flushDiagnostics();
+}
+
+export function resumeDiagnostics() {
+  const items = savedFailures();
+  if (!allowedOrigins.includes(location.origin)) return;
+  for (const { id, release, data, created } of items) {
+    pending.push({
+      owner: createCase(id),
+      release,
+      data,
+      created,
+      next: Date.now(),
+      failures: 0,
+    });
+  }
   flushDiagnostics();
 }

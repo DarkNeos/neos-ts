@@ -140,8 +140,10 @@ export const connectSrvpro = async (params: {
   roomStore.enteredWithoutCode = !params.replay && !params.passWd;
   roomStore.isSinglePlayer = params.singlePlayer ?? false;
   connectionStore.set("initializing");
+  let initialized = false;
   try {
     await initializeApp();
+    initialized = true;
     if (token !== attempt) return false;
     if (!params.replay && !navigator.onLine)
       throw new Error("当前网络不可用，请联网后重试");
@@ -198,7 +200,7 @@ export const connectSrvpro = async (params: {
     return token === attempt;
   } catch (error) {
     if (token !== attempt) return false;
-    if (!params.replay) failLive("ws_error");
+    if (!params.replay && initialized) failLive("ws_error");
     activeConnection?.close();
     matStore.stopClock();
     connectionStore.set(

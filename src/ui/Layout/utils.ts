@@ -8,6 +8,7 @@ import {
   setCookie,
 } from "@/api";
 import { useConfig } from "@/config";
+import { reportInitializationError } from "@/infra/diagnostics";
 import { readResourceVersion } from "@/infra/resourceVersion";
 import sqliteMiddleWare, { sqliteCmd } from "@/middleware/sqlite";
 import { accountStore, deckStore, initStore, type User } from "@/stores";
@@ -86,6 +87,7 @@ export const initializeApp = (): Promise<void> => {
   if (initialization) return initialization;
   initStore.loading = true;
   initStore.error = "";
+  initStore.diagnosticId = "";
   // 等所有任务结束再允许重试，防止旧任务仍写入状态时开始新一轮初始化。
   // 已成功的资源保留完成标记，下一轮只重试尚未完成的部分。
   // 卡库和分类列表共用一次版本检查，资源重试也保持同一版本。
@@ -107,6 +109,7 @@ export const initializeApp = (): Promise<void> => {
       initStore.ready = true;
     })
     .catch((error) => {
+      initStore.diagnosticId = reportInitializationError(error);
       initStore.error =
         error instanceof Error ? error.message : "初始化失败，请重试";
       throw error;

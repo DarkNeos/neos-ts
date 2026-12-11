@@ -9,7 +9,7 @@ import {
   rememberCase,
   routeCategory,
 } from "./cases";
-import { enqueue, flushDiagnostics } from "./delivery";
+import { enqueue, flushDiagnostics, resumeDiagnostics } from "./delivery";
 
 type Stage = Pick<CaseEvent, "game_no" | "turn" | "phase">;
 interface LiveCase {
@@ -91,6 +91,7 @@ export function pageError(
   record: DiagnosticCase,
   route: DiagnosticRoute,
   event:
+    | "resource_error"
     | "route_error"
     | "render_error"
     | "script_error"
@@ -123,7 +124,18 @@ export function pageError(
   });
 }
 
+export function reportInitializationError(error: unknown) {
+  const route = currentRoute();
+  const attempt = live && !live.connection && !live.failed ? live : undefined;
+  const record =
+    attempt?.record ?? caseFor(route, shown?.record ?? createCase());
+  if (attempt) attempt.failed = true;
+  pageError(record, route, "resource_error", error);
+  return record.id;
+}
+
 export function watchDiagnostics(signal: AbortSignal) {
+  resumeDiagnostics();
   recentCases();
   function globalError(
     event: "script_error" | "unhandled_rejection",

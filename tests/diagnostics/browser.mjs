@@ -70,6 +70,7 @@ try {
   const page = await context.newPage();
   page.setDefaultTimeout(15000);
   if (save) await mkdir(save, { recursive: true });
+  let resourceFailure = false;
   let resumeLeft;
   const holdLeft = new Promise((resolve) => {
     resumeLeft = resolve;
@@ -93,7 +94,10 @@ try {
         },
       });
     }
-    if (url.pathname.endsWith(".cdb")) return route.fulfill({ body: cards });
+    if (url.pathname.endsWith(".cdb")) {
+      if (resourceFailure) return route.fulfill({ status: 503 });
+      return route.fulfill({ body: cards });
+    }
     if (url.pathname.endsWith(".conf"))
       return route.fulfill({ body: "!system 1211 确认" });
     if (url.pathname.endsWith("/version.txt"))
@@ -242,6 +246,48 @@ try {
     return id;
   }
   await page.goto(origin);
+  if (process.env.NEOS_DIAGNOSTICS_FRESH_RELEASE === "1") {
+    assert(online && save);
+    await fault("renderFault", "/build");
+    await page.goto(origin + "/build");
+    const id = await copy(
+      page.getByRole("alert").filter({ has: page.locator("code") }),
+    );
+    await expect
+      .poll(() =>
+        received.some((batch) => batch.case_id === id && batch.status === 409),
+      )
+      .toBe(true);
+    await expect(page).toHaveURL(origin + "/", { timeout: 10000 });
+    await history(id);
+    await writeFile(
+      path.join(save, "awaiting-registration.json"),
+      JSON.stringify({ release, id }),
+    );
+    console.log(
+      "Ready to register the new release after the automatic redirect:",
+      release,
+    );
+    await expect
+      .poll(
+        () =>
+          received.some(
+            (batch) => batch.case_id === id && batch.status === 204,
+          ),
+        { timeout: 200000 },
+      )
+      .toBe(true);
+    const accepted = received.find(
+      (batch) => batch.case_id === id && batch.status === 204,
+    );
+    const rejected = received.find(
+      (batch) => batch.case_id === id && batch.status === 409,
+    );
+    assert.deepEqual(accepted.events, rejected.events);
+    output.registration = id;
+    await fault("renderFault", "");
+    await page.reload();
+  }
   // Global script errors and rejected promises share the displayed page ID.
   await expect(page.getByRole("navigation")).toBeVisible();
   await page.evaluate(() => {
@@ -287,6 +333,19 @@ try {
   await page.goto(origin + "/build");
   await capture("loader", "route_error");
   await fault("loaderFault", "");
+  resourceFailure = true;
+  await page.goto(origin + "/match");
+  const resourceNotice = page.getByTestId("connection-status");
+  const resourceId = await copy(resourceNotice);
+  await delivered(resourceId, "resource_error");
+  output.resource = resourceId;
+  await page.getByTestId("match-mode-custom-room").click();
+  await page.getByTestId("match-modal-join").click();
+  await expect(resourceNotice.locator("code")).not.toHaveText(resourceId);
+  const attemptFailure = await copy(resourceNotice);
+  await delivered(attemptFailure, "resource_error");
+  output.attemptResource = attemptFailure;
+  resourceFailure = false;
   const disconnected = await connect();
   await page.evaluate(() => {
     Object.defineProperty(navigator, "onLine", {
@@ -388,6 +447,11 @@ try {
         name === "loader" ? "RangeError" : "TypeError",
       );
       assert.equal(events[0].phase, undefined);
+    }
+    if (["resource", "attemptResource"].includes(name)) {
+      assert.equal(events.filter((e) => e.error_kind).length, 1);
+      assert(events.some((e) => e.event === "resource_error"));
+      assert(!events.some((e) => e.event === "connection_error"));
     }
     if (["closing", "sendThrow", "disconnect"].includes(name)) {
       const failures = events.filter((e) => e.error_kind);

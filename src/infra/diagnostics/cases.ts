@@ -10,6 +10,9 @@ const routes = [
   "other",
 ] as const;
 export type DiagnosticRoute = (typeof routes)[number];
+export function isDiagnosticRoute(value: unknown): value is DiagnosticRoute {
+  return routes.some((route) => value === route);
+}
 export function routeCategory(path: string): DiagnosticRoute {
   switch (path.split("/")[1]) {
     case "":
@@ -43,6 +46,7 @@ export type DiagnosticEvent =
   | "route_error"
   | "script_error"
   | "unhandled_rejection"
+  | "resource_error"
   | "render_error";
 export type ErrorKind =
   | "TypeError"
@@ -65,9 +69,9 @@ export interface CaseEvent {
   phase?: string;
 }
 
-export function createCase() {
+export function createCase(id: string = uuid()) {
   return {
-    id: uuid(),
+    id,
     seq: 0,
     caught: new WeakSet<object>(),
     regular: [] as number[],
@@ -84,6 +88,9 @@ const historyKey = "neos.diagnostics.recent";
 const week = 7 * 86400000;
 const uuidPattern =
   /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
+export function isCaseId(value: unknown): value is string {
+  return typeof value === "string" && uuidPattern.test(value);
+}
 export function recentCases(): RecentCase[] {
   try {
     const now = Date.now();
@@ -93,7 +100,7 @@ export function recentCases(): RecentCase[] {
     const items: RecentCase[] = records.filter(
       (item) =>
         item &&
-        uuidPattern.test(item.id) &&
+        isCaseId(item.id) &&
         routes.includes(item.route) &&
         Number.isFinite(item.time) &&
         item.time <= now &&

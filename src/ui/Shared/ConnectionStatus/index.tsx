@@ -93,7 +93,7 @@ export const ConnectionStatus = () => {
       root.removeProperty("--connection-notice-bottom");
     };
   }, [visible]);
-  const diagnosticId = activeId();
+  const diagnosticId = init.error ? init.diagnosticId : activeId();
   if (!visible) return null;
   const leave = () => {
     // disconnectSession 会清除训练标记，因此先决定失败或取消后的返回位置。
@@ -130,7 +130,7 @@ export const ConnectionStatus = () => {
           }
           action={
             <Space wrap>
-              {(failed || state.offline) && diagnosticId && (
+              {(failed || state.offline || init.error) && diagnosticId && (
                 <CopyCase id={diagnosticId} />
               )}
               {failed && !replayStore.isReplay && <SaveReplayButton />}

@@ -14,7 +14,7 @@ ORIGINS = {"https://neos.moecube.com", "https://www.neos.moe"}
 RELEASES = Path("/etc/neos-diagnostics/releases")
 ROUTES = {"home", "lobby", "build", "waiting_room", "duel", "side", "other"}
 ERROR_EVENTS = {"render_error", "route_error", "script_error", "unhandled_rejection",
-                "connection_closed", "connection_error"}
+                "connection_closed", "connection_error", "resource_error"}
 EVENTS = ERROR_EVENTS | {"attempt", "room_joined", "game_started", "turn_changed",
                          "phase_changed", "status", "left", "game_ended"}
 KINDS = {"ws_timeout", "ws_closed", "ws_error", "dispatch_error", "other",
