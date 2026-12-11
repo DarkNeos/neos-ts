@@ -666,6 +666,7 @@ test("connection timeout and retry, background return and server disconnect have
   page,
   context,
 }, info) => {
+  await page.addInitScript(() => localStorage.setItem("language", "br"));
   await setup(page);
   await page.clock.install();
   await page.evaluate(async () => {
@@ -708,7 +709,7 @@ test("connection timeout and retry, background return and server disconnect have
   );
   await page.screenshot({ path: info.outputPath("connecting.png") });
   await page.clock.fastForward(15_001);
-  await expect(page.getByTestId("connection-status")).toContainText("连接超时");
+  await expect(page.getByTestId("connection-status")).toContainText("O tempo limite da conexão foi atingido");
   await page.screenshot({ path: info.outputPath("timeout.png") });
   await page.evaluate(() => {
     void window.__connect();
@@ -744,10 +745,10 @@ test("connection timeout and retry, background return and server disconnect have
     document.dispatchEvent(new Event("visibilitychange"));
   });
   await expect(page.getByTestId("connection-status")).toContainText(
-    "已返回对局",
+    "Você voltou ao duelo",
   );
   const status = page.getByTestId("connection-status");
-  const dismiss = status.getByRole("button", { name: "知道了" });
+  const dismiss = status.getByRole("button", { name: "Entendi" });
   await dismiss.hover();
   await expect(dismiss).toHaveCSS("background-color", "rgb(237, 245, 120)");
   await expect(dismiss).toHaveCSS("color", "rgb(25, 43, 48)");
@@ -778,7 +779,7 @@ test("connection timeout and retry, background return and server disconnect have
   await dismiss.click();
   await expect(status).toBeHidden();
   await context.setOffline(true);
-  await expect(status).toContainText("网络不可用");
+  await expect(status).toContainText("Sem acesso à rede");
   await expect(page.getByTestId("session-unavailable")).toBeVisible();
   await page.screenshot({ path: info.outputPath("offline.png") });
   await context.setOffline(false);
@@ -798,12 +799,13 @@ test("connection timeout and retry, background return and server disconnect have
     "data-phase",
     "disconnected",
   );
-  await expect(page.getByRole("button", { name: "返回大厅" })).toBeVisible();
+  await expect(status).toContainText("A conexão foi interrompida. Não é mais possível enviar ações neste duelo.");
+  await expect(page.getByRole("button", { name: "Voltar ao lobby" })).toBeVisible();
   await expect(
     page.getByText("断线前的选择", { exact: true }),
   ).not.toBeVisible();
   await page.screenshot({ path: info.outputPath("disconnected.png") });
-  await page.getByRole("button", { name: "返回大厅" }).click();
+  await page.getByRole("button", { name: "Voltar ao lobby" }).click();
   await expect(page).toHaveURL(/\/match/);
 });
 
@@ -1143,6 +1145,7 @@ async function connectFakeSession(page: Page) {
 test("spectators exit locally without sending a surrender packet", async ({
   page,
 }) => {
+  await page.addInitScript(() => localStorage.setItem("language", "br"));
   await setup(page);
   await connectFakeSession(page);
   await page.evaluate(async () => {
@@ -1150,7 +1153,9 @@ test("spectators exit locally without sending a surrender packet", async ({
     matStore.selfType = 3;
     roomStore.selfType = 100;
   });
-  await expect(page.getByTestId("duel-leave")).toHaveText("退出观战");
+  await page.getByRole("button", { name: "Histórico de ações" }).click();
+  await expect(page.getByTestId("duel-history-drawer")).toContainText("Histórico de ações");
+  await expect(page.getByTestId("duel-leave")).toHaveText("Sair do modo espectador");
   await expect(page.getByTestId("duel-surrender")).toHaveCount(0);
   await page.getByTestId("duel-leave").click();
   await expect(page.getByTestId("match-deck-select")).toBeVisible();
@@ -1161,6 +1166,7 @@ test("spectators exit locally without sending a surrender packet", async ({
 test("server close preserves the result and a downloadable replay after returning to lobby", async ({
   page,
 }) => {
+  await page.addInitScript(() => localStorage.setItem("language", "br"));
   await setup(page);
   await connectFakeSession(page);
   await page.evaluate(async () => {
@@ -1181,7 +1187,7 @@ test("server close preserves the result and a downloadable replay after returnin
   const downloaded = page.waitForEvent("download");
   await page
     .getByRole("dialog")
-    .getByRole("button", { name: "保存录像", exact: true })
+    .getByRole("button", { name: "Salvar replay", exact: true })
     .click();
   const download = await downloaded;
   expect(download.suggestedFilename()).toMatch(/\.neos\.yrp3d$/);
@@ -1190,7 +1196,7 @@ test("server close preserves the result and a downloadable replay after returnin
   for await (const chunk of stream!) chunks.push(chunk);
   expect([...Buffer.concat(chunks)]).toEqual([5, 2, 0, 0, 0, 0, 0]);
   await expect(page.getByTestId("match-deck-select")).toBeVisible();
-  await expect(page.getByTestId("save-replay")).toHaveText("保存上一局录像");
+  await expect(page.getByTestId("save-replay")).toHaveText("Salvar replay do último duelo");
   const secondDownload = page.waitForEvent("download");
   await page.getByTestId("save-replay").click();
   expect((await secondDownload).suggestedFilename()).toBe(

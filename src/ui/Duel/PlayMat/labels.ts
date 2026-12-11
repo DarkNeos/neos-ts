@@ -1,5 +1,4 @@
-// Define the possible language codes (I18N)
-type Language = "en" | "br" | "pt" | "fr" | "ja" | "ko" | "es" | "cn";
+import { getLanguage, type Language } from "@/infra/language";
 
 // Define the structure for the messages (I18N)
 const messages: Record<
@@ -52,71 +51,6 @@ const messages: Record<
     endPhase: "Fase Final",
     unknown: "Desconhecido",
   },
-  pt: {
-    drawPhase: "Compra",
-    standbyPhase: "Fase de Espera",
-    mainPhase1: "Fase Principal 1",
-    battlePhase: "Fase de Batalha",
-    battleStart: "Início da Batalha",
-    battleStep: "Fase da Batalha",
-    damage: "Fase de Dano",
-    damageCalc: "Fase de Dano (Cálculo de Dano)",
-    mainPhase2: "Fase Principal 2",
-    endPhase: "Fase Final",
-    unknown: "Desconhecido",
-  },
-  fr: {
-    drawPhase: "Pioche",
-    standbyPhase: "Phase de Standby",
-    mainPhase1: "Phase Principale 1",
-    battlePhase: "Phase de Bataille",
-    battleStart: "Début de la Bataille",
-    battleStep: "Étape de Bataille",
-    damage: "Étape de Dégâts",
-    damageCalc: "Étape de Dégâts (Calcul des Dégâts)",
-    mainPhase2: "Phase Principale 2",
-    endPhase: "Phase Finale",
-    unknown: "Inconnu",
-  },
-  ja: {
-    drawPhase: "ドロー",
-    standbyPhase: "スタンバイフェイズ",
-    mainPhase1: "メインフェイズ 1",
-    battlePhase: "バトルフェイズ",
-    battleStart: "バトル開始",
-    battleStep: "バトルステップ",
-    damage: "ダメージステップ",
-    damageCalc: "ダメージステップ（ダメージ計算）",
-    mainPhase2: "メインフェイズ 2",
-    endPhase: "エンドフェイズ",
-    unknown: "未知",
-  },
-  ko: {
-    drawPhase: "드로우",
-    standbyPhase: "대기 페이즈",
-    mainPhase1: "메인 페이즈 1",
-    battlePhase: "배틀 페이즈",
-    battleStart: "배틀 시작",
-    battleStep: "배틀 스텝",
-    damage: "데미지 스텝",
-    damageCalc: "데미지 스텝 (데미지 계산)",
-    mainPhase2: "메인 페이즈 2",
-    endPhase: "엔드 페이즈",
-    unknown: "알 수 없음",
-  },
-  es: {
-    drawPhase: "Robo",
-    standbyPhase: "Fase de Espera",
-    mainPhase1: "Fase Principal 1",
-    battlePhase: "Fase de Batalla",
-    battleStart: "Inicio de Batalla",
-    battleStep: "Paso de Batalla",
-    damage: "Paso de Daño",
-    damageCalc: "Paso de Daño (Cálculo de Daño)",
-    mainPhase2: "Fase Principal 2",
-    endPhase: "Fase Final",
-    unknown: "Desconocido",
-  },
   cn: {
     drawPhase: "抽卡阶段",
     standbyPhase: "准备阶段",
@@ -136,9 +70,7 @@ const messages: Record<
   },
 };
 
-// Get the language from localStorage or default to 'cn' (I18N)
-const storedLanguage = localStorage.getItem("language") as Language;
-const language = storedLanguage in messages ? storedLanguage : "cn";
+const language = getLanguage();
 export const drawPhase = messages[language].drawPhase;
 export const standbyPhase = messages[language].standbyPhase;
 export const mainPhase1 = messages[language].mainPhase1;

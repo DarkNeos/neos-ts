@@ -1,3 +1,4 @@
+import i18next from "i18next";
 import { subscribe } from "valtio";
 
 import { getUIContainer, initUIContainer } from "@/container/compat";
@@ -39,7 +40,7 @@ export function checkSessionConnection() {
     replayStore.archive();
     resetDuelDialogs(true);
     matStore.stopClock();
-    connectionStore.set("disconnected", "连接已断开，请返回大厅重新进入");
+    connectionStore.set("disconnected", i18next.t("Match:RejoinDuel"));
   }
 }
 
@@ -59,7 +60,9 @@ function waitForRoom(conn: WebSocketStream, token: number): Promise<void> {
       if (token !== attempt) return finish("已取消连接");
       if (roomStore.errorMsg) return finish(roomStore.errorMsg);
       if (["error", "disconnected", "idle"].includes(connectionStore.phase)) {
-        return finish(connectionStore.message || "连接已关闭");
+        return finish(
+          connectionStore.message || i18next.t("Match:ConnectionClosed"),
+        );
       }
       if (roomStore.joined) finish();
     };
@@ -189,7 +192,9 @@ export const connectSrvpro = async (params: {
     matStore.stopClock();
     connectionStore.set(
       "error",
-      error instanceof Error ? error.message : "连接失败，请重试",
+      error instanceof Error
+        ? error.message
+        : i18next.t("Match:ConnectionFailed"),
     );
     throw error;
   } finally {

@@ -152,15 +152,15 @@ const Workbench = () => {
         const result = await deckDraftStore.select(id, discard);
         if (result === "confirm")
           modal.confirm({
-            title: "当前卡组有未保存的修改",
-            content: "切换卡组会放弃这些修改。",
-            okText: "放弃修改并切换",
-            cancelText: "继续编辑",
+            title: i18n("UnsavedDeck"),
+            content: i18n("SwitchDiscardsEdits"),
+            okText: i18n("DiscardAndSwitch"),
+            cancelText: i18n("KeepEditing"),
             onOk: () => select(true),
           });
       } catch (error) {
         message.error(
-          error instanceof Error ? error.message : "加载卡组失败，请重试",
+          error instanceof Error ? error.message : i18n("LoadDeckRetry"),
         );
       }
     };
@@ -175,22 +175,20 @@ const Workbench = () => {
       if (saved)
         message.success(
           saved.id.startsWith("cloud:")
-            ? "已保存到云端"
+            ? i18n("SavedToCloud")
             : i18n("SaveSuccessful"),
         );
     } catch (error) {
-      message.error(
-        error instanceof Error ? error.message : "保存失败，请重试",
-      );
+      message.error(error instanceof Error ? error.message : i18n("SaveRetry"));
     }
   };
   const saveLocalCopy = async () => {
     try {
       if (await deckDraftStore.saveLocalCopy())
-        message.success("已另存为本地卡组");
+        message.success(i18n("DeckSelect:LocalCopySaved"));
     } catch (error) {
       message.error(
-        error instanceof Error ? error.message : "本地保存失败，请重试",
+        error instanceof Error ? error.message : i18n("SaveLocalRetry"),
       );
     }
   };
@@ -222,12 +220,12 @@ const Workbench = () => {
             onSelectCloud={(id) => void selectEntry(id)}
             onDeleteCloud={async (id) => {
               if (deckDraftStore.state.saving)
-                throw new Error("请等待保存完成后再删除");
+                throw new Error(i18n("WaitForSaveToDelete"));
               await deckLibraryStore.deleteCloud(id);
             }}
             onDelete={async (name) => {
               if (deckDraftStore.state.saving)
-                throw new Error("请等待保存完成后再删除");
+                throw new Error(i18n("WaitForSaveToDelete"));
               await deckStore.delete(name);
               await deckDraftStore.sync();
             }}
@@ -395,14 +393,14 @@ export const DeckEditor: React.FC<{
               data-error={!!saveError}
             >
               {saving
-                ? "正在保存…"
+                ? i18n("Saving")
                 : saveError
-                ? `${saveError}，修改已保留，可重试`
+                ? i18n("SaveErrorWithRetry", { error: saveError })
                 : snapEditDeck.edited
-                ? "未保存的修改"
+                ? i18n("UnsavedChanges")
                 : cloud
-                ? "云端卡组 · 已保存"
-                : "本地卡组"}
+                ? i18n("CloudDeckSaved")
+                : i18n("LocalDeck")}
             </div>
           </div>
           <div className={styles.saveActions}>
@@ -414,10 +412,10 @@ export const DeckEditor: React.FC<{
               loading={saving}
               disabled={loading}
               data-testid="deck-save"
-              aria-label={cloud ? "保存到云端" : "保存到本地"}
+              aria-label={cloud ? i18n("SaveToCloud") : i18n("SaveLocally")}
               onClick={() => onSave()}
             >
-              {cloud ? "保存到云端" : "保存到本地"}
+              {cloud ? i18n("SaveToCloud") : i18n("SaveLocally")}
             </Button>
             {cloud && (
               <Button
@@ -426,7 +424,7 @@ export const DeckEditor: React.FC<{
                 disabled={saving || loading}
                 onClick={onSaveLocal}
               >
-                另存为本地
+                {i18n("DeckSelect:SaveLocalCopy")}
               </Button>
             )}
           </div>

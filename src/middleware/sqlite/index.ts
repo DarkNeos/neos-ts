@@ -13,6 +13,7 @@ import { CardData, CardMeta, CardText } from "@/api/cards";
 import { CardSources } from "@/api/ocgcore/cardSources";
 import { TYPE_LINK } from "@/common";
 import { pfetch } from "@/infra";
+import { getCardResourceLocale } from "@/infra/language";
 import { cachedBinary } from "@/infra/resourceCache";
 
 import { FtsParams, invokeFts } from "./fts";
@@ -81,33 +82,13 @@ export default function <T extends sqliteCmd>(
   return helper(action) as any;
 }
 
-//It currently only supports en-US, es-ES, ja-JP, ko-KR, zh-CN
-// Function to update URLs based on the language
-function updateDbUrls(info: any, language: string): void {
-  const languageMap: { [key: string]: string } = {
-    en: "en-US",
-    br: "en-US",
-    pt: "en-US",
-    fr: "en-US",
-    ja: "ja-JP",
-    ko: "ko-KR",
-    es: "es-ES",
-  };
-
-  const locale = languageMap[language] || "zh-CN";
-  info.releaseDbUrl = info.releaseDbUrl.replace("zh-CN", locale);
-  info.preReleaseDbUrl = info.preReleaseDbUrl.replace("zh-CN", locale);
-}
-
 // FIXME: 应该有个返回值，告诉业务方本次请求的结果，比如初始化DB失败
 function helper<T extends sqliteCmd>(action: sqliteAction<T>) {
   switch (action.cmd) {
     case sqliteCmd.INIT: {
       const info = action.initInfo;
       if (info) {
-        const language = localStorage.getItem("language") || "cn";
-        // Update URLs based on the language
-        updateDbUrls(info, language);
+        const locale = getCardResourceLocale();
 
         const download = (url: string, version?: string) =>
           cachedBinary(url, {
@@ -122,9 +103,11 @@ function helper<T extends sqliteCmd>(action: sqliteAction<T>) {
                 throw new Error("卡片数据库格式无效，请重试");
             },
           });
-        const releasePromise = download(info.releaseDbUrl);
+        const releasePromise = download(
+          info.releaseDbUrl.replace("zh-CN", locale),
+        );
         const preReleasePromise = download(
-          info.preReleaseDbUrl,
+          info.preReleaseDbUrl.replace("zh-CN", locale),
           info.preReleaseDbVersion,
         );
 

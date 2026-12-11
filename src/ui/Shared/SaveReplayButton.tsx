@@ -1,5 +1,6 @@
 import { DownloadOutlined } from "@ant-design/icons";
 import { Button, type ButtonProps } from "antd";
+import { useTranslation } from "react-i18next";
 import { useSnapshot } from "valtio";
 
 import { replayStore } from "@/stores";
@@ -15,10 +16,11 @@ export const SaveReplayButton = ({
   size?: ButtonProps["size"];
   type?: ButtonProps["type"];
 }) => {
+  const { t } = useTranslation("ReplayModal");
   const { recordedCount, lastReplay, isReplay } = useSnapshot(replayStore);
   const canSave = (recordedCount > 0 && !isReplay) || Boolean(lastReplay);
   if (!canSave && !alwaysVisible) return null;
-  const label = previous ? "保存上一局录像" : "保存录像";
+  const label = previous ? t("SavePrevious") : t("SaveReplay");
   return (
     <Button
       aria-label={label}

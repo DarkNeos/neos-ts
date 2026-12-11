@@ -4,14 +4,12 @@ export * from "./I18NSelector";
 import i18next from "i18next";
 import { initReactI18next } from "react-i18next";
 
+import { getLanguage } from "@/infra/language";
+
 /* Import all translation files */
 import translationBrazilian from "./Source/Brazilian/translation.json";
 import translationChinese from "./Source/Chinese/translation.json";
 import translationEnglish from "./Source/English/translation.json";
-import translationFrench from "./Source/French/translation.json";
-import translationJapanese from "./Source/Japanese/translation.json";
-import translationPortuguese from "./Source/Portuguese/translation.json";
-import translationSpanish from "./Source/Spanish/translation.json";
 
 const resources = {
   cn: {
@@ -54,66 +52,6 @@ const resources = {
     SystemSettings: translationEnglish.SystemSettings,
     DeckResults: translationEnglish.DeckResults,
   },
-  es: {
-    Header: translationSpanish.Header,
-    Start: translationSpanish.Start,
-    Match: translationSpanish.Match,
-    BuildDeck: translationSpanish.BuildDeck,
-    Filter: translationSpanish.Filter,
-    CardDetails: translationSpanish.CardDetails,
-    WaitRoom: translationSpanish.WaitRoom,
-    CustomRoomContent: translationSpanish.CustomRoomContent,
-    WatchContent: translationSpanish.WatchContent,
-    DeckSelect: translationSpanish.DeckSelect,
-    Chat: translationSpanish.Chat,
-    MatchModal: translationSpanish.MatchModal,
-    ReplayModal: translationSpanish.ReplayModal,
-    Popover: translationSpanish.Popover,
-    Menu: translationSpanish.Menu,
-    SelectCardModal: translationSpanish.SelectCardModal,
-    SystemSettings: translationSpanish.SystemSettings,
-    DeckResults: translationSpanish.DeckResults,
-  },
-  fr: {
-    Header: translationFrench.Header,
-    Start: translationFrench.Start,
-    Match: translationFrench.Match,
-    BuildDeck: translationFrench.BuildDeck,
-    Filter: translationFrench.Filter,
-    CardDetails: translationFrench.CardDetails,
-    WaitRoom: translationFrench.WaitRoom,
-    CustomRoomContent: translationFrench.CustomRoomContent,
-    WatchContent: translationFrench.WatchContent,
-    DeckSelect: translationFrench.DeckSelect,
-    Chat: translationFrench.Chat,
-    MatchModal: translationFrench.MatchModal,
-    ReplayModal: translationFrench.ReplayModal,
-    Popover: translationFrench.Popover,
-    Menu: translationFrench.Menu,
-    SelectCardModal: translationFrench.SelectCardModal,
-    SystemSettings: translationFrench.SystemSettings,
-    DeckResults: translationFrench.DeckResults,
-  },
-  ja: {
-    Header: translationJapanese.Header,
-    Start: translationJapanese.Start,
-    Match: translationJapanese.Match,
-    BuildDeck: translationJapanese.BuildDeck,
-    Filter: translationJapanese.Filter,
-    CardDetails: translationJapanese.CardDetails,
-    WaitRoom: translationJapanese.WaitRoom,
-    CustomRoomContent: translationJapanese.CustomRoomContent,
-    WatchContent: translationJapanese.WatchContent,
-    DeckSelect: translationJapanese.DeckSelect,
-    Chat: translationJapanese.Chat,
-    MatchModal: translationJapanese.MatchModal,
-    ReplayModal: translationJapanese.ReplayModal,
-    Popover: translationJapanese.Popover,
-    Menu: translationJapanese.Menu,
-    SelectCardModal: translationJapanese.SelectCardModal,
-    SystemSettings: translationJapanese.SystemSettings,
-    DeckResults: translationJapanese.DeckResults,
-  },
   br: {
     Header: translationBrazilian.Header,
     Start: translationBrazilian.Start,
@@ -134,31 +72,11 @@ const resources = {
     SystemSettings: translationBrazilian.SystemSettings,
     DeckResults: translationBrazilian.DeckResults,
   },
-  pt: {
-    Header: translationPortuguese.Header,
-    Start: translationPortuguese.Start,
-    Match: translationPortuguese.Match,
-    BuildDeck: translationPortuguese.BuildDeck,
-    Filter: translationPortuguese.Filter,
-    CardDetails: translationPortuguese.CardDetails,
-    WaitRoom: translationPortuguese.WaitRoom,
-    CustomRoomContent: translationPortuguese.CustomRoomContent,
-    WatchContent: translationPortuguese.WatchContent,
-    DeckSelect: translationPortuguese.DeckSelect,
-    Chat: translationPortuguese.Chat,
-    MatchModal: translationPortuguese.MatchModal,
-    ReplayModal: translationPortuguese.ReplayModal,
-    Popover: translationPortuguese.Popover,
-    Menu: translationPortuguese.Menu,
-    SelectCardModal: translationPortuguese.SelectCardModal,
-    SystemSettings: translationPortuguese.SystemSettings,
-    DeckResults: translationPortuguese.DeckResults,
-  },
 };
 
 i18next.use(initReactI18next).init({
   resources,
-  lng: localStorage.getItem("language") ?? "cn", //default language
+  lng: getLanguage(),
 });
 
 export default i18next;

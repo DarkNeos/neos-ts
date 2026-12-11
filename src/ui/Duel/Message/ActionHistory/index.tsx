@@ -2,6 +2,7 @@ import { RightOutlined } from "@ant-design/icons";
 import { Drawer } from "antd";
 import type { OverlayScrollbarsComponentRef } from "overlayscrollbars-react";
 import React, { useCallback, useEffect, useRef } from "react";
+import { useTranslation } from "react-i18next";
 import { proxy, useSnapshot } from "valtio";
 
 import { fetchStrings, Region, ygopro } from "@/api";
@@ -23,6 +24,7 @@ const store = proxy({ ...defaultStore });
 registerDuelDialogReset(() => Object.assign(store, defaultStore));
 
 export const ActionHistory: React.FC = () => {
+  const { t } = useTranslation("Menu");
   const { isOpen } = useSnapshot(store);
   const { historys } = useSnapshot(historyStore);
   const { selfType } = useSnapshot(matStore);
@@ -66,7 +68,7 @@ export const ActionHistory: React.FC = () => {
       afterOpenChange={(open) => {
         if (open) scrollToBottom();
       }}
-      title="操作历史" // TODO: I18N
+      title={t("History")}
     >
       <ScrollableArea
         ref={scrollRef}
@@ -101,10 +103,13 @@ const HistoryItem: React.FC<History & { viewingPlayer: number }> = ({
   text,
   player,
   chainIndex,
-}) =>
-  operation === HistoryOp.HINT ? (
+}) => {
+  const { t } = useTranslation("Menu");
+  return operation === HistoryOp.HINT ? (
     <div className={styles.note} data-testid="duel-history-hint">
-      <small>{player === viewingPlayer ? "我方" : "对方"}</small>
+      <small>
+        {player === viewingPlayer ? t("HistoryOwn") : t("HistoryOther")}
+      </small>
       {card > 0 && <YgoCard width={30} code={card} />}
       <span>{text}</span>
     </div>
@@ -122,8 +127,8 @@ const HistoryItem: React.FC<History & { viewingPlayer: number }> = ({
       <div className={styles["op-container"]}>
         <div className={styles["op-text"]}>
           {operation === HistoryOp.TARGETED && chainIndex
-            ? `连锁 ${chainIndex} 对象`
-            : Op2Text(operation)}
+            ? t("HistoryTargetChain", { index: chainIndex })
+            : operationText(operation, t)}
         </div>
         {operation === HistoryOp.MOVE ? (
           <img src={`${assetsPath}/arrow.svg`} className={styles["op-icon"]} />
@@ -154,15 +159,17 @@ const HistoryItem: React.FC<History & { viewingPlayer: number }> = ({
       )}
     </div>
   );
+};
 
 const HistoryLocation: React.FC<{
   location: ygopro.CardLocation;
   viewingPlayer: number;
 }> = ({ location, viewingPlayer }) => {
+  const { t } = useTranslation("Menu");
   const { zone, sequence, controller, is_overlay } = location;
   const { MZONE, SZONE } = ygopro.CardZone;
   const opponent = controller !== viewingPlayer;
-  const side = opponent ? "对方" : "我方";
+  const side = opponent ? t("HistoryOther") : t("HistoryOwn");
   const onField = !is_overlay && [MZONE, SZONE].includes(zone);
   const mainRow = onField && sequence < 5;
   const extraRow = onField && zone === MZONE && sequence >= 5 && sequence <= 6;
@@ -173,17 +180,17 @@ const HistoryLocation: React.FC<{
   // 与当前场地视角一致：对方区域从右向左编号。
   const visualIndex = opponent ? slots - 1 - index : index;
   const name = is_overlay
-    ? "超量素材"
+    ? t("HistoryMaterial")
     : zone === SZONE && sequence === 5
-    ? "场地区"
+    ? t("HistoryFieldZone")
     : extraRow
-    ? "额外怪兽区"
+    ? t("HistoryExtraZone")
     : pendulumRow
-    ? "灵摆区"
+    ? t("HistoryPendulumZone")
     : zone2Text(zone);
-  const label = `${side}${name}${
-    slots ? `，从左第 ${visualIndex + 1} 格` : ""
-  }`;
+  const label = slots
+    ? t("HistorySlot", { side, zone: name, index: visualIndex + 1 })
+    : t("HistoryZone", { side, zone: name });
 
   return (
     <div
@@ -212,17 +219,19 @@ function zone2Text(zone: ygopro.CardZone): string {
   return fetchStrings(Region.System, zone + 1000);
 }
 
-// TODO: I18N
-function Op2Text(op: HistoryOp): string {
+function operationText(
+  op: HistoryOp,
+  t: ReturnType<typeof useTranslation<"Menu">>["t"],
+): string {
   switch (op) {
     case HistoryOp.MOVE:
-      return "移动";
+      return t("HistoryMove");
     case HistoryOp.EFFECT:
       return fetchStrings(Region.System, 1150);
     case HistoryOp.TARGETED:
-      return "被取对象";
+      return t("HistoryTargeted");
     case HistoryOp.CONFIRMED:
-      return "展示";
+      return t("HistoryReveal");
     case HistoryOp.ATTACK:
       return fetchStrings(Region.System, 1157);
     case HistoryOp.SUMMON:
@@ -234,7 +243,7 @@ function Op2Text(op: HistoryOp): string {
     case HistoryOp.SET:
       return fetchStrings(Region.System, 1153);
     case HistoryOp.HINT:
-      return "提示";
+      return t("HistoryHint");
   }
 }
 

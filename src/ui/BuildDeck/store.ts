@@ -3,12 +3,10 @@ import { proxy } from "valtio";
 
 import { type CardMeta } from "@/api";
 import { isExtraDeckCard, isToken } from "@/common";
+import { getLanguage, type Language } from "@/infra/language";
 import { Type } from "@/ui/Shared/DeckZone";
 
 import { compareCards, type EditingDeck } from "./utils";
-
-// Define the possible language codes (I18N)
-type Language = "en" | "br" | "pt" | "fr" | "ja" | "ko" | "es" | "cn";
 
 // Define the structure for the messages (I18N)
 const messages: Record<
@@ -35,42 +33,6 @@ const messages: Record<
     exceedsLimit: "Excede o limite",
     cannotAddTokens: "Não é possível adicionar fichas",
   },
-  pt: {
-    cardTypeNotMatch: "O Tipo de Carta não corresponde",
-    exceedsNumberCardsSameName: "Excede o número de cartas com o mesmo nome",
-    limitCards: "Limite de cartas",
-    exceedsLimit: "Excede o limite",
-    cannotAddTokens: "Não é possível adicionar fichas",
-  },
-  fr: {
-    cardTypeNotMatch: "Le Type de Carte ne correspond pas",
-    exceedsNumberCardsSameName: "Dépasse le nombre de cartes avec le même nom",
-    limitCards: "Limite de cartes",
-    exceedsLimit: "Dépasse la limite",
-    cannotAddTokens: "Impossible d'ajouter des jetons",
-  },
-  ja: {
-    cardTypeNotMatch: "カードタイプが一致しません",
-    exceedsNumberCardsSameName: "同名カードの枚数を超えています",
-    limitCards: "カードの制限",
-    exceedsLimit: "制限を超えています",
-    cannotAddTokens: "トークンを追加できません",
-  },
-  ko: {
-    cardTypeNotMatch: "카드 유형이 일치하지 않습니다",
-    exceedsNumberCardsSameName: "동일한 이름의 카드 수를 초과합니다",
-    limitCards: "카드 제한",
-    exceedsLimit: "제한을 초과합니다",
-    cannotAddTokens: "토큰을 추가할 수 없습니다",
-  },
-  es: {
-    cardTypeNotMatch: "El Tipo de Carta no coincide",
-    exceedsNumberCardsSameName:
-      "Supera el número de cartas con el mismo nombre",
-    limitCards: "Límite de cartas",
-    exceedsLimit: "Supera el límite",
-    cannotAddTokens: "No se pueden agregar fichas",
-  },
   cn: {
     cardTypeNotMatch: "卡片种类不符合",
     exceedsNumberCardsSameName: "超过同名卡",
@@ -80,8 +42,7 @@ const messages: Record<
   },
 };
 
-// Get the language from localStorage or default to 'cn' (I18N)
-const language = (localStorage.getItem("language") || "cn") as Language;
+const language = getLanguage();
 const cardTypeNotMatch = messages[language].cardTypeNotMatch;
 const exceedsNumberCardsSameName =
   messages[language].exceedsNumberCardsSameName;
