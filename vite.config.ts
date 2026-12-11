@@ -22,6 +22,18 @@ export default defineConfig({
   optimizeDeps: { include: ["koishipro-core.js"] },
   plugins: [
     {
+      name: "home-screen-manifest",
+      // The manifest's start URL and scope resolve against the player origin, even in CDN builds.
+      transformIndexHtml() {
+        return [
+          {
+            tag: "link",
+            attrs: { rel: "manifest", href: "/neos-assets/manifest.json" },
+          },
+        ];
+      },
+    },
+    {
       name: "diagnostics-release",
       generateBundle() {
         this.emitFile({
