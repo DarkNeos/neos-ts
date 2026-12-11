@@ -1,6 +1,6 @@
 import { Modal, type ModalProps } from "antd";
 import classNames from "classnames";
-import { useRef } from "react";
+import { useCallback, useRef } from "react";
 
 import { useConfig } from "@/config";
 import { useLobbyMotion } from "@/hook/useLobbyMotion";
@@ -20,7 +20,28 @@ export function LobbyDialog({
   ...modal
 }: ModalProps & { flush?: boolean }) {
   const motion = useLobbyMotion();
-  const banner = useRef<HTMLDivElement>(null);
+  const opener = useRef<HTMLElement | null>(null);
+  const titleNode = useRef<HTMLDivElement | null>(null);
+  const focusTitle = useCallback(
+    (title: HTMLDivElement | null) => {
+      titleNode.current = title;
+      if (!modal.open || !title) return;
+      // The portal attaches its container after React assigns child refs.
+      queueMicrotask(() => {
+        if (titleNode.current !== title || !title.getClientRects().length)
+          return;
+        const active = document.activeElement;
+        if (
+          active instanceof HTMLElement &&
+          !title.closest('[role="dialog"]')?.contains(active)
+        ) {
+          opener.current = active;
+          title.focus({ preventScroll: true });
+        }
+      });
+    },
+    [modal.open],
+  );
   const { assetsPath } = useConfig();
   return (
     <Modal
@@ -28,22 +49,24 @@ export function LobbyDialog({
       width={600}
       {...modal}
       transitionName={motion ? modal.transitionName ?? "neos-dialog" : ""}
-      maskTransitionName={motion ? modal.maskTransitionName ?? "ant-fade" : ""}
-      wrapProps={{
-        ...modal.wrapProps,
-        onAnimationStart: (event: React.AnimationEvent<HTMLDivElement>) => {
-          modal.wrapProps?.onAnimationStart?.(event);
-          // rc-dialog records the opener during preparation. Move focus once entry is active.
-          const panel = banner.current?.closest('[role="dialog"]');
-          if (
-            modal.open &&
-            panel === event.target &&
-            !panel.contains(document.activeElement)
-          ) {
-            banner.current?.focus({ preventScroll: true });
-          }
-        },
+      afterClose={() => {
+        // The modal may capture focus after the title already owns it.
+        const trigger = opener.current;
+        opener.current = null;
+        if (
+          trigger?.isConnected &&
+          modal.focusTriggerAfterClose !== false &&
+          modal.mask !== false &&
+          (document.activeElement === document.body ||
+            document.activeElement
+              ?.closest('[role="dialog"]')
+              ?.contains(titleNode.current))
+        ) {
+          trigger.focus({ preventScroll: true });
+        }
+        modal.afterClose?.();
       }}
+      maskTransitionName={motion ? modal.maskTransitionName ?? "ant-fade" : ""}
       rootClassName={classNames(
         styles.root,
         !inPlayRoute() && styles.lobbyRoot,
@@ -51,7 +74,7 @@ export function LobbyDialog({
       )}
       className={classNames(styles.dialog, !flush && styles.padded, className)}
       title={
-        <div className={styles.banner} ref={banner} tabIndex={-1}>
+        <div className={styles.banner} ref={focusTitle} tabIndex={-1}>
           <img src={assetsPath + "/neos-emblem.svg"} alt="" />
           <div>{title}</div>
         </div>
