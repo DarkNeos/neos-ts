@@ -3,6 +3,7 @@ import { useConfig } from "@/config";
 import { type CaseEvent, createCase, type DiagnosticCase } from "./cases";
 import {
   forgetFailure,
+  isFatal,
   rememberFailure,
   reportLifetime,
   savedFailures,
@@ -139,13 +140,15 @@ export function enqueue(owner: DiagnosticCase, event: Omit<CaseEvent, "seq">) {
       return;
     }
   }
+  rememberFailure({ id: owner.id, release, created: now, data: item.data });
   if (pending.length + active >= 20) {
     if (checkpoint(event.event)) return;
-    const discard = pending.findIndex((old) => checkpoint(old.data.event));
+    let discard = pending.findIndex((old) => checkpoint(old.data.event));
+    if (discard < 0 && isFatal(event.event))
+      discard = pending.findIndex((old) => !isFatal(old.data.event));
     if (discard < 0) return;
     pending.splice(discard, 1);
   }
-  rememberFailure({ id: owner.id, release, created: now, data: item.data });
   pending.push(item);
   flushDiagnostics();
 }

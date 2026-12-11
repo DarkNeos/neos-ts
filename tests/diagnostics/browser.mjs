@@ -80,6 +80,21 @@ try {
     const req = route.request();
     const url = new URL(req.url());
     if (req.url() === endpoint) {
+      // Fill the in-memory queue locally without sending the filler to production.
+      if (
+        req.method() === "POST" &&
+        req
+          .postDataJSON()
+          .events.some(
+            (event) =>
+              event.event === "script_error" &&
+              event.error_kind === "SyntaxError",
+          )
+      )
+        return route.fulfill({
+          status: 503,
+          headers: { "Access-Control-Allow-Origin": origin },
+        });
       if (
         req.method() === "POST" &&
         req.postDataJSON().events.some((e) => e.event === "left")
@@ -254,8 +269,23 @@ try {
   await page.goto(origin);
   if (process.env.NEOS_DIAGNOSTICS_FRESH_RELEASE === "1") {
     assert(online && save);
+    await expect(page.getByRole("navigation")).toBeVisible();
+    await page.evaluate(() => {
+      for (let i = 0; i < 20; i++)
+        dispatchEvent(
+          new ErrorEvent("error", {
+            error: new SyntaxError("controlled backlog"),
+          }),
+        );
+    });
+    await expect
+      .poll(() => received.filter((batch) => batch.status === 503).length)
+      .toBeGreaterThanOrEqual(5);
     await fault("renderFault", "/build");
-    await page.goto(origin + "/build");
+    await page.evaluate(() => {
+      history.pushState({}, "", "/build");
+      dispatchEvent(new PopStateEvent("popstate"));
+    });
     const id = await copy(
       page.getByRole("alert").filter({ has: page.locator("code") }),
     );
@@ -297,9 +327,12 @@ try {
   // Global script errors and rejected promises share the displayed page ID.
   await expect(page.getByRole("navigation")).toBeVisible();
   await page.evaluate(() => {
-    setTimeout(() => {
-      throw new ReferenceError("controlled script");
-    }, 0);
+    const repeated = new ReferenceError("controlled script");
+    const fail = () => {
+      throw repeated;
+    };
+    setTimeout(fail, 0);
+    setTimeout(fail, 100);
     void Promise.reject(new RangeError("controlled rejection"));
   });
   await expect
@@ -316,9 +349,11 @@ try {
         ).length,
       { timeout: 20000 },
     )
-    .toBe(2);
-  const scriptCase = received.find((batch) =>
-    batch.events.some((event) => event.event === "script_error"),
+    .toBe(3);
+  const scriptCase = received.find(
+    (batch) =>
+      batch.status === 204 &&
+      batch.events.some((event) => event.event === "script_error"),
   ).case_id;
   await history(scriptCase);
   output.script = scriptCase;
@@ -476,6 +511,7 @@ try {
           .map((event) => [event.route, event.event, event.error_kind])
           .sort(),
         [
+          ["home", "script_error", "ReferenceError"],
           ["home", "script_error", "ReferenceError"],
           ["home", "unhandled_rejection", "RangeError"],
         ],

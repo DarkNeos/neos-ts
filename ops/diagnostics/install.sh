@@ -2,12 +2,27 @@
 # Run as root from the staged directory on the dedicated Debian host.
 set -eu
 cd "$(dirname "$0")"
+# Choose a dedicated group that the existing diagnostics nginx can also use.
+container_groups=$(docker exec neos-diagnostics cat /etc/group)
+container_gid=$(echo "$container_groups" | awk -F: '$1=="neos_ingress"{print $3}')
+host_gid=$(getent group neos_ingress | cut -d: -f3)
+gid=${host_gid:-$container_gid}
+if [ -z "$gid" ]; then
+    gid=$( { getent group; echo "$container_groups"; } | awk -F: '
+        {taken[$3]=1} END {for (i=999;i>=100;i--) if (!(i in taken)) {print i; exit}}')
+fi
+test -n "$gid" && [ -z "$container_gid" -o "$container_gid" = "$gid" ] || {
+    echo 'No compatible diagnostics group ID' >&2; exit 1;
+}
+if echo "$container_groups" | awk -F: -v gid="$gid" '$3==gid && $1!="neos_ingress"{bad=1} END{exit !bad}'; then
+    echo 'Diagnostics GID belongs to another container group' >&2; exit 1
+fi
+if [ -z "$host_gid" ]; then groupadd --gid "$gid" neos_ingress; fi
 for role in neos_collector neos_reader neos_expiry neos_release; do
     if ! getent passwd "$role" >/dev/null; then
         useradd --system --no-create-home --shell /usr/sbin/nologin "$role"
     fi
 done
-getent group neos_ingress >/dev/null || groupadd --system neos_ingress
 aspg() { runuser -u postgres -- "$@"; }
 for role in neos_owner neos_collector neos_reader neos_expiry; do
     if [ "$(aspg psql -XtAc "SELECT count(*) FROM pg_roles WHERE rolname='$role'")" = 0 ]; then

@@ -101,7 +101,12 @@ export function pageError(
 ) {
   if (error && typeof error === "object") {
     if (record.caught.has(error)) return;
-    record.caught.add(error);
+    // React and the window listener can observe one occurrence in the same turn.
+    // Later throws of a cached Error still carry their own stage and sequence.
+    if (event !== "script_error" && event !== "unhandled_rejection") {
+      record.caught.add(error);
+      setTimeout(() => record.caught.delete(error), 0);
+    }
   }
   const kind =
     error instanceof TypeError
@@ -143,6 +148,7 @@ export function watchDiagnostics(signal: AbortSignal) {
   ) {
     const route = currentRoute();
     const record = caseFor(route, shown?.record ?? createCase());
+    if (error && typeof error === "object" && record.caught.has(error)) return;
     // React may report the same exception to its boundary in this turn.
     const stage = record === live?.record ? { ...live.stage } : {};
     setTimeout(() => pageError(record, route, event, error, stage), 0);

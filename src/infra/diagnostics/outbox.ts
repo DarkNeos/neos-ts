@@ -12,6 +12,9 @@ export interface SavedFailure {
 // This short-lived, tab-local outbox is separate from the seven-day ID history.
 // Re-validate stored values before they can become a request after a reload.
 const fatalTypes = new Set(["render_error", "route_error"]);
+export function isFatal(event: CaseEvent["event"]) {
+  return fatalTypes.has(event);
+}
 const kinds = new Set([
   "TypeError",
   "RangeError",
@@ -61,7 +64,7 @@ function valid(value: SavedFailure, now: number) {
     now - value.created < reportLifetime &&
     e &&
     Object.keys(e).every((field) => fields.has(field)) &&
-    fatalTypes.has(e.event) &&
+    isFatal(e.event) &&
     isDiagnosticRoute(e.route) &&
     kinds.has(e.error_kind ?? "") &&
     positive(e.seq) &&
@@ -95,11 +98,10 @@ export function savedFailures(): SavedFailure[] {
   }
 }
 export function rememberFailure(item: SavedFailure) {
-  if (fatalTypes.has(item.data.event))
-    write([...savedFailures(), item].slice(-20));
+  if (isFatal(item.data.event)) write([...savedFailures(), item].slice(-20));
 }
 export function forgetFailure(id: string, data: CaseEvent) {
-  if (fatalTypes.has(data.event))
+  if (isFatal(data.event))
     write(
       savedFailures().filter(
         (item) => item.id !== id || item.data.seq !== data.seq,
