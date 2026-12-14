@@ -59,7 +59,7 @@ test.beforeAll(async () => {
   db.close();
 });
 
-async function setup(page: Page, local = localDeck, alphaYdk = ydk) {
+async function mockLibrary(page: Page, alphaYdk = ydk) {
   const state = {
     decks: [
       { ...cloud("alpha", "同名卡组"), deckYdk: alphaYdk },
@@ -70,7 +70,6 @@ async function setup(page: Page, local = localDeck, alphaYdk = ydk) {
     saveData: "true",
     writes: [] as { path: string; body: any }[],
   };
-  await page.setViewportSize({ width: 1440, height: 1000 });
   await page.route("**/ygopro-super-pre/data/version.txt", (route) =>
     route.fulfill({ body: "1792173550" }),
   );
@@ -133,34 +132,131 @@ async function setup(page: Page, local = localDeck, alphaYdk = ydk) {
       json: { code: 0, data: found },
     });
   });
+  return state;
+}
+
+async function openLibrary(page: Page, decks: (typeof localDeck)[]) {
   await page.goto("/match");
   await expect(page.getByTestId("match-deck-select")).toBeVisible();
   await page.evaluate(
-    async ({ user, local }) => {
+    async ({ user, decks }) => {
       const { initializeApp } = await import("/src/ui/Layout/utils.ts");
       await initializeApp();
       const { accountStore, deckStore } = await import("/src/stores/index.ts");
       const { setCookie, CookieKeys } = await import("/src/api/index.ts");
       await deckStore.reset();
-      await deckStore.add(local);
+      for (const deck of decks) await deckStore.add(deck);
       setCookie(CookieKeys.USER, JSON.stringify(user));
       accountStore.login(user);
       history.pushState({}, "", "/build");
       dispatchEvent(new PopStateEvent("popstate"));
     },
-    { user, local },
+    { user, decks },
   );
-  await expect(entry(page, "cloud:12345:alpha")).toBeVisible();
   await expect(page.getByTestId("deck-save-status")).toBeVisible();
+}
+
+async function setup(page: Page, local = localDeck, alphaYdk = ydk) {
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  const state = await mockLibrary(page, alphaYdk);
+  await openLibrary(page, [local]);
+  await expect(entry(page, "cloud:12345:alpha")).toBeVisible();
   return state;
 }
 
-test.describe("touch deck library search", () => {
+test.describe("touch deck library", () => {
   test.use({
     hasTouch: true,
     isMobile: true,
     viewport: { width: 390, height: 844 },
   });
+  for (const viewport of [
+    { width: 390, height: 844 },
+    { width: 320, height: 568 },
+  ]) {
+    test(`local decks remain readable after a cloud timeout at ${viewport.width}px`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(viewport);
+      await mockLibrary(page);
+      await page.route("**/sync/12345/nodel", (route) =>
+        route.fulfill({
+          json: { code: -1, message: "云卡组请求超时，请稍后重试" },
+        }),
+      );
+      const names = ["Drytron", "Hero", "Sky Striker Ace"];
+      await openLibrary(
+        page,
+        names.map((deckName) => ({ ...localDeck, deckName })),
+      );
+      const cloudGroup = page.getByTestId("deck-library-cloud");
+      const localGroup = page.getByTestId("deck-library-local");
+      const toggle = localGroup.getByRole("button", { name: /本地卡组/ });
+      const rows = localGroup.getByTestId("deck-library-entry");
+      await expect(
+        page.getByRole("textbox", { name: "搜索我的卡组" }),
+      ).toHaveValue("");
+      await expect(cloudGroup).toContainText(
+        "云卡组请求超时，请稍后重试。请点击上方刷新按钮重试。",
+      );
+      await expect(cloudGroup).toContainText("还没有个人云卡组");
+      await expect(rows).toHaveCount(3);
+      await expect(rows.first()).toBeInViewport({ ratio: 1 });
+      await toggle.tap();
+      await expect(toggle).toHaveAttribute("aria-expanded", "false");
+      await toggle.tap();
+      // Check clipping before Playwright can scroll a row into view for a tap.
+      await expect(rows.first()).toBeInViewport({ ratio: 1 });
+      await expect(rows.last()).not.toBeInViewport({ ratio: 1 });
+      const box = (await rows.first().boundingBox())!;
+      const touch = await page.context().newCDPSession(page);
+      const x = box.x + box.width / 2;
+      const y = box.y + box.height / 2;
+      await touch.send("Input.dispatchTouchEvent", {
+        type: "touchStart",
+        touchPoints: [{ x, y }],
+      });
+      for (let step = 1; step <= 8; step++) {
+        await touch.send("Input.dispatchTouchEvent", {
+          type: "touchMove",
+          touchPoints: [{ x, y: y - step * 16 }],
+        });
+      }
+      await touch.send("Input.dispatchTouchEvent", {
+        type: "touchEnd",
+        touchPoints: [],
+      });
+      await expect(rows.nth(1)).toBeInViewport({ ratio: 1 });
+      await expect(rows.last()).toBeInViewport({ ratio: 1 });
+      await rows.last().getByRole("button", { name: names[2] }).tap();
+      await expect(
+        page.locator("header").getByText(names[2], { exact: true }),
+      ).toBeVisible();
+      await expect(nameInput(page)).toHaveValue(names[2]);
+      await expect(
+        cloudGroup.getByRole("button", { name: /我的云卡组/ }),
+      ).toHaveAttribute("aria-expanded", "true");
+    });
+  }
+
+  test("opening Local Decks below a long cloud list reveals the first row", async ({
+    page,
+  }) => {
+    const state = await mockLibrary(page);
+    state.decks = Array.from({ length: 8 }, (_, i) =>
+      cloud(String(i), `云卡组 ${i}`),
+    );
+    await openLibrary(page, [localDeck]);
+    await expect(
+      page.getByTestId("deck-library-cloud").getByTestId("deck-library-entry"),
+    ).toHaveCount(8);
+    const toggle = page.getByRole("button", { name: /本地卡组/ });
+    await toggle.tap();
+    await expect(toggle).toHaveAttribute("aria-expanded", "false");
+    await toggle.tap();
+    await expect(entry(page, "local:同名卡组")).toBeInViewport({ ratio: 1 });
+  });
+
   test("replaces marked Pinyin text when searching the deck library", async ({
     page,
   }) => {

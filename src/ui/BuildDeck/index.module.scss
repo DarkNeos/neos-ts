@@ -435,6 +435,11 @@
   }
   .sider {
     height: clamp(195px, 32vh, 280px);
+    @media (orientation: portrait) {
+      // Keep the toolbar and search outside the scrolling list's height budget.
+      height: auto;
+      --deck-list-max-height: clamp(220px, 28vh, 260px);
+    }
   }
   .deck {
     height: max(590px, 80vh);
