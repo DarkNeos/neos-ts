@@ -304,6 +304,26 @@ test("training suspends background loads and resuming retains the unsaved draft"
   assert.deepEqual(read().main, [3, 2, 1]);
 });
 
+test("training keeps a local rename separate from the saved deck until reset", async () => {
+  const { draft, dependencies, current, edit, read } = setup();
+  current.entry = { id: "local:one", deck: deck() };
+  await draft.sync();
+  const renamed = deck("training", [3, 2, 1]);
+  edit(renamed);
+  draft.suspend();
+  await draft.sync();
+  draft.resume();
+  await draft.sync();
+
+  assert.deepEqual(read(), renamed);
+  assert.equal(dependencies.editor.edited, true);
+  assert.equal(draft.state.entryId, "local:one");
+  assert.deepEqual(draft.state.deck, deck());
+  assert.equal(await draft.reset(), true);
+  assert.deepEqual(read(), deck());
+  assert.equal(dependencies.editor.edited, false);
+});
+
 test("saving a local copy updates identity and its saved baseline together", async () => {
   const { draft, dependencies, edit, read } = setup();
   await draft.sync();
