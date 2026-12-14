@@ -1634,8 +1634,13 @@ test.describe("portrait touch card choices", () => {
     await activate(page, 1000002, 16);
     await expect(links).toHaveCount(1);
     await expectClear();
+    // An inspection opened before this request cannot cover its candidates.
+    await links.first().tap();
+    const inspection = page.locator(".duel-inspection-detail");
+    await expect(inspection).toBeVisible();
     await choose(2);
     await expect(options).toHaveCount(2);
+    await expect(inspection).toBeHidden();
     await expectClear();
     // Simulate a tall control rail that moves the scaled hands up on a tall phone.
     const tallRail = await page.addStyleTag({

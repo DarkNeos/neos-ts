@@ -73,7 +73,7 @@ export const SelectCardsModal: React.FC<SelectCardsModalProps> = ({
   return (
     <NeosModal
       movable
-      rootClassName="duel-card-choice"
+      cardChoice={state.request}
       transitionName=""
       maskTransitionName=""
       title={

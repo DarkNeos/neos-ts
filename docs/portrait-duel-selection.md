@@ -22,7 +22,10 @@ Keep the modal mounted through rotation. A chain link should open its
 inspection drawer even during a choice. Closing the drawer must return to the
 same selection. Keep the full-screen backdrop over the board and toolbar.
 While the choice is expanded, raise only the chain panel and a deliberately
-opened chain inspection above the backdrop. A candidate tap can show its
+opened chain inspection above the backdrop. Limit that elevation to a link
+tapped during the current expanded request. Clear it on minimization,
+replacement or dismissal so an earlier inspection cannot cover a new prompt.
+A candidate tap can show its
 automatic preview when the player minimizes or submits. Other prompts,
 landscape touch duels and desktop windows retain their original layers.
 
