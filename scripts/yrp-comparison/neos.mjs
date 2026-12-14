@@ -230,11 +230,14 @@ function snapshot() {
         ? unavailable
         : address(matStore.chains[active.indexOf(c)]),
       description: unavailable,
-      targets: (c.targets ?? []).map(target),
+      targets: (c.targetLocations ?? []).map(address),
       solved: c.solved,
       resolving: !!c.resolving,
       negated: c.negated ?? null,
-      observations: { building: !!c.building },
+      observations: {
+        building: !!c.building,
+        currentTargets: (c.targets ?? []).map(target),
+      },
     })),
     observations: {
       phaseCommand: matStore.phase.command,

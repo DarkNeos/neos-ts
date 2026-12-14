@@ -13,8 +13,11 @@ export default (
       target.targeted = true;
       const index = context.matStore.chainCards.length;
       const chain = context.matStore.chainCards[index - 1];
-      if (chain)
+      if (chain) {
+        chain.targetLocations ??= [];
+        chain.targetLocations.push({ ...location });
         chain.targets = [...new Set([...(chain.targets ?? []), target.uuid])];
+      }
       context.historyStore.putTargeted(
         context,
         target.code,

@@ -33,6 +33,8 @@ export interface MatState {
     resolving?: boolean;
     cardUuid?: string;
     targets?: string[];
+    /** 按宣言顺序保留选中时的位置，移位和洗牌只改变 UUID 绑定。 */
+    targetLocations?: ygopro.CardLocation[];
     negated?: "activation" | "effect";
   }[];
 

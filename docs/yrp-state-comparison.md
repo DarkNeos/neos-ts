@@ -176,3 +176,23 @@ the resolving highlight.
 Verify the solve boundary and the following batch in the comparison tests,
 exercise the two messages through the browser dispatcher, and compare every
 checkpoint of the original lobby import with the recorded resource set.
+
+## Hand confirmation and chain target addresses in 24761.yrp
+
+The hand differences in this recording first appear on MSG_CONFIRM_CARDS
+immediately before a shuffle. The confirmation handler from #68 retains the
+query data for a known card. Check the alias, rank, link rating and markers
+through both operations using the original recording.
+
+A link's target history describes where each target was selected.
+MSG_BECOME_TARGET carries that address, including the material index when
+the target is an overlay. Store these addresses in message order on the link
+when the dispatcher finds the target. The mat also binds target highlights
+to card UUIDs so they follow moves and unbind on a shuffle. In the report,
+compare the selection addresses under `chainHistory[].targets` and record
+the current bindings under `chainHistory[].observations.currentTargets`.
+Link removal and replay reconstruction follow the existing chain lifecycle.
+
+Verify movement and shuffle through the browser dispatcher. Compare all
+176 checkpoints after syncing #68, then edit a selected address in a passing
+checkpoint and verify that an offline recheck reports the changed slot.
