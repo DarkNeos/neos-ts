@@ -25,15 +25,16 @@ the same refresh again.
 
 The full comparison also exercises a resolving source moving to the Extra
 Deck (record 520) and becoming a material under an Extra Deck host (1120).
-Both moves clear the visible binding. Use the worker's existing batch-end
-chain source lookup for deck destinations including materials. Bind by
-controller, zone, slot and material index while keeping the activation
-address. Live connections and network recordings have no local field query.
+Both moves clear the visible binding. The material destination combines
+LOCATION_EXTRA and LOCATION_OVERLAY. Test the deck bits in the destination
+mask so the existing batch-end lookup covers the host and its materials.
+Bind by controller, zone, slot and material index while keeping the
+activation address. Live connections and network recordings have no local field query.
 
-A later activation negation skips a solved message before the next link
-starts (1264). Verify this transition against the shared chain handling
-when integrating the recording. The raw core queries and comparison rules
-remain the reference.
+At record 1264 an activation negation skips a solved message before the
+next link starts. This recording also exercises the existing
+[negated-link handling](yrp-state-comparison.md#activation-negation-without-a-solve-message).
+The raw core queries and comparison rules remain unchanged by this fix.
 
 ## Verification
 

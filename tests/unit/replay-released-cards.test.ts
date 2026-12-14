@@ -415,6 +415,23 @@ test("a local shuffle observation follows chain order at its batch boundary", ()
   );
 });
 
+test("an empty local chain query survives decoding without adding a solve frame", () => {
+  const bytes = writeYrp3dPackets([
+    { type: 72, payload: Uint8Array.of(1) },
+    { type: 3, payload: new Uint8Array() },
+    { type: 74, payload: new Uint8Array() },
+  ]).slice().buffer;
+  const { frames } = prepareReplayTimeline(
+    bytes,
+    hintLookup,
+    new Map([[1, []]]),
+  );
+  assert.equal(frames.length, 3);
+  assert.equal(frames[0].chainSources, undefined);
+  assert.deepEqual(frames[1].chainSources, []);
+  assert.equal(frames[2].decode().gameMsg, "chain_end");
+});
+
 test("place hints preserve hidden cards, low card passwords and system strings", () => {
   const place = new wire.YGOProMsgSelectPlace()
     .fromPartial({ player: 0, count: 1, flag: 0xfffffcff })

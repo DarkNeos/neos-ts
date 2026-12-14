@@ -302,6 +302,14 @@ export function coreObserver(yrp, write) {
       return event;
     });
     const board = queryField(duel);
+    // A negated activation may never receive MSG_CHAIN_SOLVED. The raw
+    // query still includes it at MSG_CHAIN_SOLVING, then drops its slot.
+    for (const link of links.slice(board.chains.length)) {
+      if (link?.negated === "activation" && link.resolving) {
+        link.solved = true;
+        link.resolving = false;
+      }
+    }
     board.players.forEach((player, i) =>
       Object.assign(player, {
         team: teams[i],

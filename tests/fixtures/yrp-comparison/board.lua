@@ -55,13 +55,30 @@ setup:SetOperation(function(effect)
       elseif equip:IsLocation(8) then
         -- The graveyard still reports the target until this link finishes.
         Duel.SendtoGrave(equip,0x40)
-      else
+      elseif xyz:GetCounter(1)>0 then
+        Duel.ShuffleHand(0) -- the sole card stays in the same slot
         xyz:RemoveCounter(0,1,1,0x40)
         xyz:RemoveCounter(0,1,xyz:GetCounter(1),0x40)
-        Duel.SendtoDeck(xyz,0,1,0x40) -- return the resolving source to Extra
+        Duel.SendtoDeck(xyz,0,1,0x40) -- the resolving Xyz returns to Extra
+        local host=Duel.CreateToken(0,90000101)
+        Duel.SendtoDeck(host,0,1,0x40)
+        Duel.Overlay(host,Group.FromCards(xyz))
       end
     end)
     card:RegisterEffect(effect)
+  end
+  -- Link 4 negates link 3. The engine skips its solve message and
+  -- proceeds straight to link 2, leaving both original triggers active.
+  for i,card in ipairs({other,xyz}) do
+    local quick=Effect.CreateEffect(card)
+    quick:SetType(0x402) -- FIELD | QUICK_F
+    quick:SetRange(4)
+    quick:SetCode(1027) -- EVENT_CHAINING
+    quick:SetCondition(function(e,tp,eg,ep,ev) return ev==i+1 end)
+    quick:SetOperation(function()
+      if i==2 then Duel.NegateActivation(3) end
+    end)
+    card:RegisterEffect(quick)
   end
 end)
 Duel.RegisterEffect(setup,0)
