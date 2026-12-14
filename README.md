@@ -39,19 +39,13 @@ Neos is web version of [Yu-Gi-Oh!](https://www.yugioh-card.com/en/) game written
 
 ## Showcase
 
-[▶ Watch the replay (22 seconds)](https://cdn.jsdelivr.net/gh/DarkNeos/neos-ts@7fc01d881e779584b355d89c881dc2d48e3b6f5c/screenshots/replay.mp4) · [Download MP4](https://raw.githubusercontent.com/DarkNeos/neos-ts/7fc01d881e779584b355d89c881dc2d48e3b6f5c/screenshots/replay.mp4)
+https://github.com/user-attachments/assets/ba9710fb-f289-4c9b-9b2e-915459f6d6ba
 
-Pause to inspect Maiden of White’s effect. Step forward to see Blue-Eyes White Dragon return to the field, then resume at 1.5× speed.
+![Blue-Eyes White Dragon’s details and the attack targeting Maiden of White during the Battle Phase](./screenshots/replay-chain-en.webp)
 
-![Turn 2 of a replay with the attack target on the field, Maiden of White’s effect on the left and Chain Link 1 on the right](./screenshots/replay-chain.webp)
+![The duel lobby with Sky Striker Ace selected, ranked and casual queues, custom rooms and the replay option](./screenshots/duel-lobby-en.webp)
 
-**Duel lobby** — Choose a deck and a game mode, or open a saved replay.
-
-![The duel lobby with Sky Striker Ace selected, ranked and casual queues, custom rooms and the replay option](./screenshots/duel-lobby.webp)
-
-**Deck editor** — Search by card name and read the effects of Sky Striker Ace - Raye alongside your deck.
-
-![Raye’s card details, the Main, Extra and Side Decks, and the results of a Sky Striker search](./screenshots/deck-editor.webp)
+![Raye’s card details, the Main, Extra and Side Decks, and the results of a Sky Striker search](./screenshots/deck-editor-en.webp)
 
 ## Development and field artwork
 

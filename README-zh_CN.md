@@ -39,17 +39,11 @@ Neos是一个基于[TypeScript](https://www.typescriptlang.org/)，[React.js](ht
 
 ## Showcase
 
-[▶ 观看回放操作（22 秒）](https://cdn.jsdelivr.net/gh/DarkNeos/neos-ts@7fc01d881e779584b355d89c881dc2d48e3b6f5c/screenshots/replay.mp4) · [下载 MP4](https://raw.githubusercontent.com/DarkNeos/neos-ts/7fc01d881e779584b355d89c881dc2d48e3b6f5c/screenshots/replay.mp4)
-
-暂停回放，查看「白色少女」发动的效果。单步推进，看看「青眼白龙」如何回到场上，再以 1.5 倍速继续播放。
+https://github.com/user-attachments/assets/ba9710fb-f289-4c9b-9b2e-915459f6d6ba
 
 ![回放第 2 回合，场上的箭头指向攻击对象，左侧显示「白色少女」的效果，右侧显示正在处理的连锁 1](./screenshots/replay-chain.webp)
 
-**决斗大厅** — 选择出战卡组和对战模式，或打开保存的录像。
-
 ![决斗大厅已选中 Sky Striker Ace 卡组，展示竞技匹配、娱乐匹配、自定义房间和录像回放等入口](./screenshots/duel-lobby.webp)
-
-**卡组编辑** — 按卡名搜索「闪刀」，对照当前卡组查看「闪刀姬-零衣」的效果。
 
 ![左侧显示「闪刀姬-零衣」的卡图与效果，中间排列主卡组、额外卡组和副卡组，右侧是搜索结果](./screenshots/deck-editor.webp)
 
