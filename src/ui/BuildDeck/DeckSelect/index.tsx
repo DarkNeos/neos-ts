@@ -77,21 +77,23 @@ export const DeckSelect: React.FC<{
     // A short phone can show the group button while the list extends below the screen.
     const viewport = list.current?.osInstance()?.elements().viewport;
     const screen = window.visualViewport;
-    const screenBottom = screen
-      ? screen.offsetTop + screen.height
-      : window.innerHeight;
-    if (viewport) {
-      const bottom = Math.min(
-        viewport.getBoundingClientRect().bottom,
-        screenBottom,
-      );
-      // Round both edges outwards so WebKit keeps the full last pixel of the row.
-      const clipped =
-        Math.ceil(row.getBoundingClientRect().bottom) - Math.floor(bottom);
-      if (clipped > 0) viewport.scrollTop += clipped;
-    }
-    // A short list may have no scroll range of its own.
-    if (row.getBoundingClientRect().bottom > screenBottom)
+    const screenTop = screen?.offsetTop ?? 0;
+    const screenBottom = screenTop + (screen?.height ?? window.innerHeight);
+    const bounds = viewport?.getBoundingClientRect();
+    const top = Math.max(bounds?.top ?? screenTop, screenTop);
+    const bottom = Math.min(bounds?.bottom ?? screenBottom, screenBottom);
+    const rect = row.getBoundingClientRect();
+    // Only scroll inside the list if it can show the whole row. Round outwards for WebKit.
+    if (
+      viewport &&
+      bottom - top >= Math.ceil(rect.height) &&
+      rect.bottom > bottom
+    )
+      viewport.scrollTop += Math.ceil(rect.bottom) - Math.floor(bottom);
+
+    // The page may also need to move if the list has too little room or scroll range.
+    const visible = row.getBoundingClientRect();
+    if (visible.top < top || visible.bottom > bottom)
       row.scrollIntoView({ block: "nearest", inline: "nearest" });
   }, [library.collapsed]);
 
