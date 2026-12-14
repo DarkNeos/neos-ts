@@ -103,16 +103,25 @@ export const DeckSelect: React.FC<{
       row.scrollIntoView({ block: "center", inline: "nearest" });
   }, [library.collapsed]);
 
-  /** 创建卡组，直接给一个命名，用户可以手动修改，无需modal打断流程 */
+  const addLocalDeck = async (deck: IDeck) => {
+    try {
+      if (await deckStore.add(deck)) return true;
+    } catch {
+      // A failed write must not interrupt other files in the same batch.
+    }
+    message.error(i18n("LocalSaveFailed", { name: deck.deckName }));
+    return false;
+  };
+
   const createNewDeck = async () => {
     const deckName = new Date().toLocaleString();
-    await deckStore.add({
+    const saved = await addLocalDeck({
       deckName,
       main: [],
       extra: [],
       side: [],
     });
-    onSelect(deckName);
+    if (saved) onSelect(deckName);
   };
 
   const showUploadModal = () => {
@@ -130,7 +139,7 @@ export const DeckSelect: React.FC<{
             try {
               const deck = YGOProDeck.fromYdkString(await file.text());
               if (deck.main.length + deck.extra.length + deck.side.length) {
-                return deckStore.add({
+                return addLocalDeck({
                   deckName: file.name.replace(/\.ydk$/i, ""),
                   ...deck,
                 });
@@ -143,50 +152,33 @@ export const DeckSelect: React.FC<{
           }),
         );
 
-        if (results.length)
-          results.every(Boolean)
-            ? message.success(i18n("UploadSuccessful"))
-            : message.error(i18n("SomeUploadsFailed"));
+        if (results.length && results.every(Boolean))
+          message.success(i18n("UploadSuccessful"));
       },
     });
   };
 
-  /** 从剪贴板导入。为什么错误处理这么丑陋... */
-  const importFromClipboard = () => {
-    // 检查浏览器是否支持 Clipboard API
-    if (navigator.clipboard) {
-      // 获取剪贴板内容
-      navigator.clipboard
-        .readText()
-        .then((text) => {
-          const deck = YGOProDeck.fromYdkString(text);
-          if (
-            !(deck.main.length + deck.extra.length + deck.side.length === 0)
-          ) {
-            // YDK解析成功
-            const deckName = new Date().toLocaleString();
-            deckStore
-              .add({
-                deckName,
-                ...deck,
-              })
-              .then((result) => {
-                if (result) {
-                  message.success(i18n("ImportSuccessful", { name: deckName }));
-                  onSelect(deckName);
-                } else {
-                  message.error(i18n("InvalidDeckFormat"));
-                }
-              });
-          } else {
-            message.error(i18n("InvalidDeckFormat"));
-          }
-        })
-        .catch(() => {
-          message.error(i18n("UnableToReadClipboardContent"));
-        });
-    } else {
+  const importFromClipboard = async () => {
+    if (!navigator.clipboard) {
       message.error(i18n("ClipboardUnsupported"));
+      return;
+    }
+    let text: string;
+    try {
+      text = await navigator.clipboard.readText();
+    } catch {
+      message.error(i18n("UnableToReadClipboardContent"));
+      return;
+    }
+    const deck = YGOProDeck.fromYdkString(text);
+    if (!deck.main.length && !deck.extra.length && !deck.side.length) {
+      message.error(i18n("InvalidDeckFormat"));
+      return;
+    }
+    const deckName = new Date().toLocaleString();
+    if (await addLocalDeck({ deckName, ...deck })) {
+      message.success(i18n("ImportSuccessful", { name: deckName }));
+      onSelect(deckName);
     }
   };
 

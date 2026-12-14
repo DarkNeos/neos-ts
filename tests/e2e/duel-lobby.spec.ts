@@ -635,3 +635,67 @@ test.describe("mobile editor menus", () => {
     }
   });
 });
+
+test("a failed local write identifies the deck and preserves the rest of the batch", async ({
+  page,
+}) => {
+  await mockLobbyResources(page);
+  await page.goto("/build", { waitUntil: "domcontentloaded" });
+  await page.getByTestId("deck-library-add").click();
+  await page.getByRole("menuitem", { name: /从本地文件导入/ }).click();
+  const dialog = page.getByRole("dialog");
+  await page.evaluate(() => {
+    const add = IDBObjectStore.prototype.add;
+    IDBObjectStore.prototype.add = function (value, key) {
+      if (key === "quota-probe")
+        throw new DOMException("Full", "QuotaExceededError");
+      return add.call(this, value, key);
+    };
+  });
+  await dialog.locator('input[type="file"]').setInputFiles(
+    ["quota-probe.ydk", "survivor.ydk", "empty.ydk"].map((name) => ({
+      name,
+      mimeType: "text/plain",
+      buffer: Buffer.from(
+        name === "empty.ydk" ? "" : "#main\n89631139\n#extra\n!side",
+      ),
+    })),
+  );
+  await dialog.getByRole("button", { name: "上传", exact: true }).click();
+  await expect(page.getByText(/无法保存卡组「quota-probe」/)).toBeVisible();
+  await expect(page.getByText(/empty\.ydk解析失败/)).toBeVisible();
+  await expect(page.getByText("上传成功")).toHaveCount(0);
+  await expect(dialog).toBeHidden();
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await expect(
+    page.getByTestId("deck-library-entry").filter({ hasText: "survivor" }),
+  ).toHaveCount(1);
+  await expect(
+    page.getByTestId("deck-library-entry").filter({ hasText: "quota-probe" }),
+  ).toHaveCount(0);
+});
+
+test("unavailable refresh and save buttons use the shared disabled appearance", async ({
+  page,
+}) => {
+  await mockLobbyResources(page);
+  await page.goto("/build", { waitUntil: "domcontentloaded" });
+  const refresh = page.getByRole("button", { name: "刷新云卡组" });
+  const save = page.getByTestId("deck-save");
+  await expect(refresh).toBeDisabled();
+  await expect(refresh).toHaveCSS(
+    "background-image",
+    /repeating-linear-gradient/,
+  );
+  await expect(save).toBeEnabled();
+  const active = await save.evaluate(
+    (el) => getComputedStyle(el).backgroundImage,
+  );
+  await page.evaluate(async () => {
+    const { deckDraftStore } = await import("/src/stores/deckDraftStore.ts");
+    deckDraftStore.state.loading = true;
+  });
+  await expect(save).toBeDisabled();
+  await expect(save).toHaveCSS("background-image", /repeating-linear-gradient/);
+  await expect(save).not.toHaveCSS("background-image", active);
+});

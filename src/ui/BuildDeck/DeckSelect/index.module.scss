@@ -27,14 +27,11 @@
 .libraryActions :global(.neos-btn) {
   width: 28px;
   height: 28px;
-  border: 1px solid var(--edge);
-  background: var(--panel);
-  color: var(--ink-light);
-}
-.libraryActions :global(.neos-btn):last-child {
-  background: var(--panel);
-  border-color: var(--edge);
-  color: var(--ink-light);
+  &:where(:enabled) {
+    border-color: var(--edge);
+    background: var(--panel);
+    color: var(--ink-light);
+  }
 }
 .search {
   width: calc(100% - 20px);

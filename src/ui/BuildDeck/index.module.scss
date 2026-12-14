@@ -159,7 +159,6 @@
   gap: 4px;
   max-width: 50%;
   :global(.neos-btn-text) {
-    color: var(--ink-light);
     font-size: 12px;
   }
   :global(.neos-btn-text:not(:disabled):hover) {
@@ -170,17 +169,7 @@
 .saveActions .editorSave {
   height: 34px;
   padding-inline: 13px;
-  background: var(--trim);
-  border: 1px solid var(--accent);
   border-radius: 8px;
-  color: var(--void);
-  font-weight: 750;
-  box-shadow: none;
-  &:global(.neos-btn-primary:not(:disabled):hover) {
-    background: #ffe9ab;
-    color: var(--void);
-    border-color: var(--edge);
-  }
 }
 .editorActions {
   display: flex;
@@ -191,11 +180,13 @@
   :global(.neos-btn) {
     height: 28px;
     padding: 0 9px;
-    border: 1px solid var(--edge);
     border-radius: 8px;
-    background: #0e23445c;
     font-size: 12px;
     font-weight: 600;
+    &:where(:enabled) {
+      border-color: var(--edge);
+      background: #0e23445c;
+    }
   }
   > :last-child {
     margin-inline-start: auto;

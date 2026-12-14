@@ -328,7 +328,7 @@
     "UnpinDeck": "Desafixar deck",
     "Upload": "Enviar",
     "UploadSuccessful": "Envio concluído",
-    "SomeUploadsFailed": "Não foi possível enviar alguns arquivos",
+    "LocalSaveFailed": "Não foi possível salvar “{{- name}}”. Verifique se há um nome duplicado ou falta de espaço.",
     "ImportSuccessful": "Deck “{{- name}}” importado",
     "InvalidDeckFormat": "Não foi possível ler o deck. Verifique o formato.",
     "InvalidDeckFile": "Não foi possível ler “{{- file}}”. Verifique o formato do arquivo.",

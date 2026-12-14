@@ -2030,6 +2030,7 @@ test("effect confirmation is translucent and movable with quoted card names", as
     await expect(
       handle.locator('xpath=ancestor::*[@role="dialog"]'),
     ).not.toHaveClass(/zoom/);
+    await handle.click({ trial: true });
     await handle.focus();
     const before = (await surface.boundingBox())!;
     await handle.press("ArrowRight");
@@ -2130,8 +2131,10 @@ test("all remaining effect dialogs are translucent, movable and keep their respo
       "background-color",
       "rgba(10, 23, 44, 0.76)",
     );
-    const before = (await surface.boundingBox())!;
+    // Wait for the entrance scale to settle before measuring horizontal movement.
+    await handle.click({ trial: true });
     await handle.focus();
+    const before = (await surface.boundingBox())!;
     await handle.press("ArrowRight");
     await expect
       .poll(async () => (await surface.boundingBox())!.x - before.x)
