@@ -414,6 +414,14 @@ test("chain identity follows movement and control changes, and hand, extra and d
     "1",
   );
   await expect(target).toHaveAttribute("data-card-controller", "0");
+  const selectedLocations = () =>
+    page.evaluate(async () => {
+      const { matStore } = await import("/src/stores/index.ts");
+      return matStore.chainCards[0].targetLocations;
+    });
+  await expect
+    .poll(selectedLocations)
+    .toMatchObject([{ controller: 1, zone: 2, sequence: 1 }]);
   for (const [zone, command] of [
     [2, 33],
     [64, 39],
@@ -455,6 +463,9 @@ test("chain identity follows movement and control changes, and hand, extra and d
         }),
       )
       .toEqual({ hint: null, descriptions: {}, source: null, targets: [] });
+    await expect
+      .poll(selectedLocations)
+      .toMatchObject([{ controller: 0, zone: Math.log2(zone), sequence: 0 }]);
   }
 });
 
@@ -498,7 +509,8 @@ test("auxiliary hints preserve the active decision and clock", async ({
   page,
 }) => {
   await setup(page);
-  await send(page, [11, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1]);
+  // Player 0, six empty action lists, battle/end available, no shuffle.
+  await send(page, [11, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0]);
   await page.evaluate(async () => {
     const { matStore } = await import("/src/stores/index.ts");
     matStore.timeLimits.set(0, 180);

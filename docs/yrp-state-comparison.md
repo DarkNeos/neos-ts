@@ -105,8 +105,23 @@ diagnostic metadata and may include a known facedown card. Field orientation,
 explicit reveal flags, display flags and the set-card preview describe different
 aspects of visibility. The comparison also checks the outward-facing identity on
 field slots and hands, and the top card in the main deck, graveyard and banished
-pile. A known set spell/trap can display the replay preview. Raw engine IDs and the lobby's displayed IDs can also
-differ after a prerelease card receives its official code.
+pile. A known set spell/trap can display the replay preview.
+
+### Released card identities
+
+The engine keeps prerelease codes to preserve deck order. The lobby may show
+the official code for the same card. Both snapshots keep their raw values.
+For equality, the runner records the lobby's validated old-to-official
+redirects in `releasedCardCodes`. A redirect must end at a card present in the
+loaded release database. At each address, the comparator uses this table for
+card codes, effective aliases, ordered material codes, chain card codes, and
+numeric rendered identities. Slot order, visibility, stats and other values
+keep their existing comparison rules.
+
+Offline rechecks use the table embedded in the report. Older reports without
+a table retain their original numeric comparisons. The regression fixture
+exercises a prerelease deck through the lobby and rechecks a changed card,
+a changed visible face and reordered cards at their original addresses.
 
 Follow `firstDifference.index` to the checkpoint and use the JSON Pointer in
 `path` to inspect both values. For rendered-card or life comparisons, the
@@ -188,6 +203,17 @@ slot 3 at record 308. The core history stores the address from MSG_BECOME_TARGET
 Compare that address with the location Neos accepted when it bound the target.
 Keep the UUID-based current target addresses in the Neos observations for
 inspection after moves. The mat uses those UUIDs to draw the target indicators.
+
+## Hand confirmation and chain target addresses in 24761.yrp
+
+The hand differences in this recording first appear on MSG_CONFIRM_CARDS
+immediately before a shuffle. The confirmation handler from #68 retains the
+query data for a known card. Check the alias, rank, link rating and markers
+through both operations using the original recording.
+
+At record 175, compare the original target in monster slot 4 while the
+current target binding points to graveyard slot 5. Verify all 176 checkpoints
+and recheck an edited target slot to ensure that a wrong address is reported.
 
 ## Chain targets returned to the deck
 
