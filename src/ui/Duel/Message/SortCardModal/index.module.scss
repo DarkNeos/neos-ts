@@ -59,3 +59,8 @@
   color: #415552;
   font-size: 0.875rem;
 }
+
+:global(html:is([data-duel-portrait], [data-duel-landscape])) {
+  .progress { font-size: 13px; }
+  .order { min-width: 22px; height: 22px; font-size: 14px; }
+}

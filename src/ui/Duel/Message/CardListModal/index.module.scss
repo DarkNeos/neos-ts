@@ -60,3 +60,10 @@
     clip-path: inset(50%);
   }
 }
+
+:global(html[data-duel-landscape]) .drawer {
+  :global(.ant-drawer-body) { padding: 4px; }
+  .entries { flex-flow: row wrap; align-items: flex-start; justify-content: center; }
+  .card { width: 56px; }
+  .name { font-size: 12px; margin-top: 2px; }
+}

@@ -74,6 +74,37 @@
   pointer-events: none;
 }
 
-:global(html[data-duel-landscape]) .drag-handle {
-  font-size: calc(var(--duel-ui-text) + 1px);
+:global(html:is([data-duel-portrait], [data-duel-landscape])) {
+  .drag-handle {
+    font-size: 14px;
+    gap: 3px;
+    padding: 0;
+    line-height: 1.35;
+  }
+  .grip { min-width: 30px; min-height: 34px; }
+  .prompt { overflow-wrap: anywhere; }
+  .modal:global(.ant-modal) { padding: 0 !important; }
+  .modal.mini:global(.ant-modal) {
+    :global(.ant-modal-body), :global(.ant-modal-footer) { display: none; }
+  }
+  :global(.duel-docked) .modal {
+    top: var(--duel-dock-top, 0px) !important;
+    bottom: auto !important;
+    left: auto;
+    right: var(--duel-dock-inset, 0px);
+    width: var(--duel-dock-width) !important;
+    max-width: none;
+    margin: 0;
+
+    :global(.ant-modal-content) {
+      max-height: var(--duel-dock-limit);
+      box-shadow: 0 4px 14px #07141655;
+      background: #f6f8f2;
+    }
+    :global(.ant-modal-header) {
+      max-height: none;
+      overflow: visible;
+    }
+    .prompt { max-height: min(84px, calc(var(--duel-dock-limit) * 0.32)); }
+  }
 }

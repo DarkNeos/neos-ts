@@ -73,6 +73,8 @@ export const SelectCardsModal: React.FC<SelectCardsModalProps> = ({
   return (
     <NeosModal
       movable
+      dock
+      className={styles.choice}
       transitionName=""
       maskTransitionName=""
       title={
@@ -123,6 +125,7 @@ export const SelectCardsModal: React.FC<SelectCardsModalProps> = ({
       }
     >
       <Space
+        className={styles.picker}
         data-testid="duel-select-cards-modal"
         data-select-min={min}
         data-select-max={max}
@@ -269,44 +272,44 @@ export const SelectCardsModal: React.FC<SelectCardsModalProps> = ({
             </CardZoneGroup>
           ))}
         </ScrollableArea>
-        <p>
-          <span>
-            {/* TODO: 这里的字体可以调整下 */}
-            {selecteds.length > 0 ? fetchStrings(Region.System, 212) : ""}
-          </span>
-        </p>
-        <div className={styles["check-group"]}>
-          {selecteds.map((card, i) => (
-            <Tooltip
-              title={card.effectDesc}
-              placement="bottom"
-              key={grouped.length + i}
-            >
-              <button
-                type="button"
-                className={styles.option}
-                data-testid="duel-select-card-selected-option"
-                data-card-code={card.meta.id}
-                data-card-response={card.response}
-                aria-label={`${
-                  card.meta.text.name || "未知卡片"
-                }，已选择，查看详情`}
-                onClick={() => showCardModal(card)}
+        {selecteds.length > 0 && <p>{fetchStrings(Region.System, 212)}</p>}
+        {selecteds.length > 0 && (
+          <div className={styles["check-group"]}>
+            {selecteds.map((card, i) => (
+              <Tooltip
+                title={card.effectDesc}
+                placement="bottom"
+                key={grouped.length + i}
               >
-                <Card
-                  cover={
-                    <YgoCard
-                      code={card.meta.id}
-                      targeted={card.targeted}
-                      className={styles.card}
-                    />
-                  }
-                  className={classnames(styles["check-card"], styles.selected)}
-                />
-              </button>
-            </Tooltip>
-          ))}
-        </div>
+                <button
+                  type="button"
+                  className={styles.option}
+                  data-testid="duel-select-card-selected-option"
+                  data-card-code={card.meta.id}
+                  data-card-response={card.response}
+                  aria-label={`${
+                    card.meta.text.name || "未知卡片"
+                  }，已选择，查看详情`}
+                  onClick={() => showCardModal(card)}
+                >
+                  <Card
+                    cover={
+                      <YgoCard
+                        code={card.meta.id}
+                        targeted={card.targeted}
+                        className={styles.card}
+                      />
+                    }
+                    className={classnames(
+                      styles["check-card"],
+                      styles.selected,
+                    )}
+                  />
+                </button>
+              </Tooltip>
+            ))}
+          </div>
+        )}
       </Space>
     </NeosModal>
   );

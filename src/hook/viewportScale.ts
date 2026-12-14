@@ -16,12 +16,17 @@ export function fitViewport(
   minScale: number,
   layout: ViewportLayout,
   controlsTop = height,
+  upperSpace = INSPECTION_SPACE,
 ) {
-  const rail = layout === "landscapeDuel" ? Math.min(240, width * 0.2) : 0;
+  // Reserve a readable column on narrow phones, without squeezing a square board.
+  const rail =
+    layout === "landscapeDuel"
+      ? Math.min(240, width * 0.28, Math.max(156, width * 0.2))
+      : 0;
   const bottom = Math.min(height, controlsTop);
   const availableHeight =
     layout === "portraitDuel"
-      ? Math.max(1, bottom - 2 * INSPECTION_SPACE)
+      ? Math.max(1, bottom - upperSpace - INSPECTION_SPACE)
       : height;
   const scale = Math.min(
     1,
@@ -29,17 +34,16 @@ export function fitViewport(
     availableHeight /
       (layout === "default" ? designHeight : TOUCH_DUEL_DESIGN_HEIGHT),
   );
+  const halfBoard = (TOUCH_DUEL_DESIGN_HEIGHT * scale) / 2;
   return {
     rail,
     offsetY:
       layout === "portraitDuel"
-        ? Math.min(
-            0,
-            bottom -
-              INSPECTION_SPACE -
-              (TOUCH_DUEL_DESIGN_HEIGHT * scale) / 2 -
-              height / 2,
-          )
+        ? Math.max(
+            upperSpace + halfBoard,
+            Math.min(height / 2, bottom - INSPECTION_SPACE - halfBoard),
+          ) -
+          height / 2
         : 0,
     scale: Number(
       Math.max(layout === "default" ? minScale : 0, scale).toFixed(4),

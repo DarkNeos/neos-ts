@@ -32,6 +32,7 @@ const setViewportScale = ({
   const landscapeDuel = layout === "landscapeDuel";
   const root = document.documentElement;
   root.toggleAttribute("data-duel-landscape", landscapeDuel);
+  root.toggleAttribute("data-duel-portrait", layout === "portraitDuel");
   const visual = window.visualViewport;
   if (landscapeDuel) {
     root.style.setProperty(
@@ -54,6 +55,11 @@ const setViewportScale = ({
     1,
   );
   const controlsTop = root.style.getPropertyValue("--duel-controls-top");
+  // A docked choice moves the inspector to the other side of the board.
+  const players =
+    parseFloat(root.style.getPropertyValue("--duel-player-edge")) || 0;
+  const prompt =
+    parseFloat(root.style.getPropertyValue("--duel-prompt-height")) || 0;
   const { rail, scale, offsetY } = fitViewport(
     viewportWidth,
     viewportHeight,
@@ -62,6 +68,7 @@ const setViewportScale = ({
     minScale,
     layout,
     controlsTop ? parseFloat(controlsTop) : viewportHeight,
+    players + (prompt || 88) + 6,
   );
   if (layout === "portraitDuel") {
     root.style.setProperty("--duel-board-offset-y", `${offsetY}px`);
@@ -70,7 +77,14 @@ const setViewportScale = ({
       `${TOUCH_DUEL_DESIGN_HEIGHT * scale}px`,
     );
   }
-  if (landscapeDuel) root.style.setProperty("--duel-rail", `${rail}px`);
+  if (landscapeDuel) {
+    // A height-limited board leaves additional room to either side.
+    const free = (viewportWidth - designWidth * scale) / 2 - 4;
+    root.style.setProperty(
+      "--duel-rail",
+      `${Math.max(rail, Math.min(300, free))}px`,
+    );
+  }
 
   root.style.setProperty("--neos-adaptive-scale", `${scale}`);
   root.style.setProperty("--neos-adaptive-width", `${viewportWidth / scale}px`);
@@ -131,6 +145,7 @@ export const useAdaptiveViewportScale = (
       landscape.removeEventListener("change", scheduleUpdate);
       document.documentElement.style.removeProperty("--duel-scaled-height");
       document.documentElement.removeAttribute("data-duel-landscape");
+      document.documentElement.removeAttribute("data-duel-portrait");
       window.visualViewport?.removeEventListener("scroll", scheduleUpdate);
       window.removeEventListener("resize", scheduleUpdate);
       window.visualViewport?.removeEventListener("resize", scheduleUpdate);

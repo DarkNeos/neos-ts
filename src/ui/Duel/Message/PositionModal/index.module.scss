@@ -39,3 +39,10 @@
     transform: rotate(-90deg);
   }
 }
+
+:global(html:is([data-duel-portrait], [data-duel-landscape])) .container {
+  grid-auto-columns: minmax(72px, 94px);
+  gap: 5px;
+  padding-block: 4px;
+  img { width: 63%; }
+}

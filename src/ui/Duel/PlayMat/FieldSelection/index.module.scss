@@ -24,10 +24,6 @@
   }
 }
 
-@include utils.portrait-duel-phone {
-  .bar { position: static; transform: none; margin-bottom: 12px; }
-}
-
 :global(html[data-duel-landscape]) {
   .bar {
     position: static;
@@ -58,5 +54,23 @@
     white-space: normal;
     height: auto;
     max-width: min(24rem, 100%);
+  }
+}
+
+@include utils.portrait-duel-phone {
+  .bar {
+    position: static;
+    transform: none;
+    width: 100%;
+    max-width: none;
+    max-height: 22dvh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 5px 8px;
+    gap: 5px;
+    margin-bottom: 4px;
+    font-size: 14px;
+    > span:first-child { max-width: 100%; overflow-wrap: anywhere; }
+    .choices { max-width: 100%; }
   }
 }

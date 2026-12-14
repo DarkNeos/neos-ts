@@ -147,3 +147,17 @@
     font-size: max(23px, calc(12px / var(--neos-adaptive-scale)));
   }
 }
+
+:global(html[data-duel-portrait]) {
+  .turn, .step {
+    font-size: max(13px, calc(8px / var(--neos-adaptive-scale)));
+    line-height: 1;
+  }
+  .button strong { font-size: max(24px, calc(11px / var(--neos-adaptive-scale))); }
+  .button { padding: 12px 0 6px; justify-content: center; }
+  .phases { grid-template-columns: repeat(3, 1fr); }
+  .disc { width: min(72px, 100%); margin: auto; }
+  .disc span { font-size: 12px; }
+  .node::after { display: none; }
+  .nodeMark { height: 16px; line-height: 16px; }
+}

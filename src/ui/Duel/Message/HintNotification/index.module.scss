@@ -81,7 +81,7 @@
   }
 }
 
-:global(html[data-duel-landscape]) .notices {
+:global(html:is([data-duel-portrait], [data-duel-landscape])) .notices {
   min-height: 0;
   max-height: 30%;
   overflow-y: auto;
@@ -102,13 +102,13 @@
   :global(.ant-message-notice-content) {
     width: 100%;
     padding: 4px 6px;
-    font-size: var(--duel-ui-text);
+    font-size: var(--duel-ui-text, 14px);
     overflow-wrap: anywhere;
   }
   :global(.ant-notification-notice-icon) { display: none; }
   :global(.ant-notification-notice-message),
   :global(.ant-notification-notice-description) {
-    font-size: var(--duel-ui-text);
+    font-size: var(--duel-ui-text, 14px);
     line-height: 1.35;
     margin: 0;
   }
@@ -135,8 +135,18 @@
   pointer-events: none;
 }
 
-:global(html[data-duel-landscape]) .waiting {
+:global(html:is([data-duel-portrait], [data-duel-landscape])) .waiting {
   position: static;
   transform: none;
   text-align: center;
+}
+
+:global(html[data-duel-portrait]) .notices {
+  width: 100%;
+  max-height: min(15dvh, 112px);
+  :global(.ant-notification-notice-wrapper),
+  :global(.ant-notification-notice) { width: 100% !important; }
+  :global(.ant-notification-notice-message) { min-height: 36px; }
+  :global(.ant-notification-notice-wrapper) { max-width: 100%; }
+  :global(.ant-notification-notice-description) { padding: 5px 8px; }
 }

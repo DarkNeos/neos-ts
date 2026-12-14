@@ -6,14 +6,20 @@ import { useEffect, useRef, useState } from "react";
 import { LobbyDialog } from "@/ui/Shared/LobbyDialog";
 
 import { cancelOnRightClick } from "../../cancelOnRightClick";
+import { usePanelBounds } from "../../usePanelBounds";
 import styles from "./index.module.scss";
 
 export const NeosModal: React.FC<
-  ModalProps & { movable?: boolean; onRightClickCancel?: () => void }
-> = ({ movable = false, onRightClickCancel, ...props }) => {
+  ModalProps & {
+    dock?: boolean;
+    movable?: boolean;
+    onRightClickCancel?: () => void;
+  }
+> = ({ dock = false, movable = false, onRightClickCancel, ...props }) => {
   const [mini, setMini] = useState(false);
   const [offset, setOffset] = useState({ x: 0, y: 0 });
-  const surface = useRef<HTMLDivElement>(null);
+  const [surface, setSurface] = useState<HTMLDivElement | null>(null);
+  usePanelBounds(dock && props.open ? surface : null, "--duel-prompt-height");
   const drag = useRef<{
     pointerId: number;
     x: number;
@@ -21,7 +27,7 @@ export const NeosModal: React.FC<
   } | null>(null);
 
   const moveBy = (x: number, y: number) => {
-    const rect = surface.current?.getBoundingClientRect();
+    const rect = surface?.getBoundingClientRect();
     if (!rect) return;
     const bounds = document.body.getBoundingClientRect();
     const margin = 8;
@@ -75,6 +81,9 @@ export const NeosModal: React.FC<
       wrapClassName={classNames({ [styles.wrap]: mini })}
       closable={true}
       {...props}
+      rootClassName={classNames(props.rootClassName, {
+        "duel-docked": dock && props.open,
+      })}
       wrapProps={{
         ...props.wrapProps,
         onContextMenu: cancelOnRightClick(
@@ -171,7 +180,7 @@ export const NeosModal: React.FC<
         movable
           ? (node) => (
               <div
-                ref={surface}
+                ref={setSurface}
                 data-testid="duel-movable-selection"
                 style={{
                   transform: `translate(${mini ? 0 : offset.x}px, ${

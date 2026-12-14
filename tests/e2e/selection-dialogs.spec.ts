@@ -1746,3 +1746,138 @@ for (const mode of [
     await expect.poll(() => page.evaluate(() => window.__sent.length)).toBe(2);
   });
 }
+
+test.describe("touch duel decisions", () => {
+  test.use({
+    hasTouch: true,
+    isMobile: true,
+    viewport: { width: 390, height: 797 },
+  });
+
+  test("keeps the full effect question and both answers clear of the inspector", async ({
+    page,
+  }) => {
+    await setup(page);
+    const question =
+      "怪兽召唤成功 是否在怪兽区发动『宣告者的神巫』的诱发类效果？";
+    for (const answer of ["no", "yes"]) {
+      await page.evaluate(async (text) => {
+        const { fetchCard } = await import("/src/api/index.ts");
+        const { showCardModal, displayYesNoModal } = await import(
+          "/src/ui/Duel/Message/index.ts"
+        );
+        showCardModal({ meta: fetchCard(1000001) });
+        void displayYesNoModal(text, false, 1000001);
+      }, question);
+      const prompt = page.getByTestId("duel-selection-prompt");
+      await expect(prompt).toHaveText(question);
+      await expect(page.getByTestId("duel-yesno-card")).toBeInViewport({
+        ratio: 1,
+      });
+      await expect
+        .poll(() =>
+          prompt.evaluate((node) => {
+            const line = parseFloat(getComputedStyle(node).lineHeight);
+            const panel = node
+              .closest(".ant-modal-content")!
+              .getBoundingClientRect();
+            const detail = document
+              .querySelector(".duel-inspection-detail")!
+              .getBoundingClientRect();
+            return (
+              node.scrollHeight <= 2 * line + 1 &&
+              node.scrollHeight === node.clientHeight &&
+              panel.height <= 155 &&
+              panel.bottom < detail.top
+            );
+          }),
+        )
+        .toBe(true);
+      await page.getByTestId("duel-yesno-" + answer).tap();
+      await expect(prompt).toBeHidden();
+    }
+    expect(
+      await page.evaluate(() => window.__sent.map((packet) => packet.slice(3))),
+    ).toEqual([
+      [0, 0, 0, 0],
+      [1, 0, 0, 0],
+    ]);
+  });
+
+  test("inspects a later chain link, rotates and submits the last candidate", async ({
+    page,
+  }) => {
+    await setup(page);
+    await page.evaluate(async () => {
+      const { matStore } = await import("/src/stores/index.ts");
+      const { ygopro } = await import("/src/api/index.ts");
+      const { getUIContainer } = await import("/src/container/compat.ts");
+      const { default: selectCard } = await import(
+        "/src/service/duel/selectCard.ts"
+      );
+      matStore.chainCards = Array.from({ length: 6 }, (_, index) => ({
+        code: 1000001 + index,
+        controller: index % 2,
+        solved: index === 5,
+      }));
+      void selectCard(getUIContainer(), {
+        cancelable: true,
+        min: 1,
+        max: 1,
+        cards: Array.from({ length: 24 }, (_, response) => ({
+          code: 1000001 + (response % 12),
+          response,
+          location: new ygopro.CardLocation({
+            zone: ygopro.CardZone.DECK,
+            controller: 0,
+            sequence: response,
+          }),
+        })),
+      });
+    });
+    const candidate = page.getByTestId("duel-select-card-option").last();
+    const link = page.getByTestId("duel-chain-card").last();
+    await expect(link).toHaveAccessibleName(/连锁 6.*已处理/);
+    await link.tap();
+    await expect(page.getByTestId("duel-card-detail")).toHaveAttribute(
+      "data-card-code",
+      "1000006",
+    );
+    await candidate.tap();
+    await expect(candidate).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByTestId("duel-select-card-progress")).toContainText(
+      "已选 1 张",
+    );
+    for (const [width, height] of [
+      [390, 797],
+      [844, 330],
+      [568, 240],
+    ]) {
+      await page.setViewportSize({ width, height });
+      await expect
+        .poll(() =>
+          page.evaluate(() => {
+            const box = (s: string) =>
+              document.querySelector(s)!.getBoundingClientRect();
+            const picker = box(".ant-modal-content");
+            const chain = box('[data-testid="duel-chain-cards"]');
+            const toolbar = box('[data-testid="duel-toolbar"]');
+            const phase = box('[data-testid="duel-phase-select"]');
+            return (
+              chain.height >= 48 &&
+              (chain.top >= picker.bottom - 1 || chain.right <= picker.left) &&
+              chain.bottom <= toolbar.top + 1 &&
+              (picker.bottom < phase.top || picker.left > phase.right)
+            );
+          }),
+        )
+        .toBe(true);
+      await link.tap();
+      await expect(candidate).toHaveAttribute("aria-pressed", "true");
+    }
+    await page.getByTestId("duel-select-card-submit").tap();
+    expect(
+      await page.evaluate(() => window.__sent.map((packet) => packet.slice(3))),
+    ).toEqual([[1, 23]]);
+  });
+});

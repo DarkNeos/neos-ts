@@ -10,10 +10,13 @@ import { isMe, matStore, replayStore, roomStore } from "@/stores";
 import { remainingTime } from "@/stores/matStore/clock";
 import { settingStore } from "@/stores/settingStore";
 
+import { usePanelBounds } from "../../usePanelBounds";
 import styles from "./index.module.scss";
 import { useClockNow } from "./useClockNow";
 
 export const LifeBar: React.FC = () => {
+  const [players, setPlayers] = useState<HTMLDivElement | null>(null);
+  usePanelBounds(players, "--duel-player-edge");
   const snapInitInfo = useSnapshot(matStore.initInfo);
   const snapPlayer = useSnapshot(roomStore);
   const { isReplay } = useSnapshot(replayStore);
@@ -44,7 +47,7 @@ export const LifeBar: React.FC = () => {
     : snapPlayer.timeLimit ?? -1;
 
   return createPortal(
-    <div className={styles.container}>
+    <div ref={setPlayers} className={styles.container}>
       <LifeBarItem
         active={!isMe(currentPlayer, view)}
         name={snapPlayer.getOpPlayer()?.name ?? "?"}
@@ -109,13 +112,7 @@ const LifeBarItem: React.FC<{
       data-testid="duel-player-life"
       data-player={isMe ? "me" : "op"}
       data-life={life}
-      style={{
-        flexDirection: isMe ? "column-reverse" : "column",
-        overflow: "hidden",
-        display: "flex",
-        gap: "6px",
-        position: "relative",
-      }}
+      className={styles.player}
     >
       <div
         className={classNames(styles["life-bar"], {
@@ -142,6 +139,11 @@ const LifeBarItem: React.FC<{
         >
           {animatedLife}
         </div>
+        {!isReplay && !unlimited && timeLimit >= 0 && (
+          <span className={styles.clock} aria-hidden="true">
+            {timeText}
+          </span>
+        )}
       </div>
       <div
         className={styles["timer-container"]}

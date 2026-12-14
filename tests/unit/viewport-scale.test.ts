@@ -50,3 +50,27 @@ test("portrait phones fit both hands between the inspection panels", () => {
   assert.equal(scale, 0.1563);
   assert.equal(offsetY, -61);
 });
+
+test("a choice and lower chain share portrait space without clipping the hands", () => {
+  for (const [width, height, top, bottom] of [
+    [390, 797, 190, 743],
+    [375, 680, 208, 558],
+    [390, 844, 265, 784],
+  ]) {
+    const fit = fitViewport(
+      width,
+      height,
+      1000,
+      920,
+      0.3,
+      "portraitDuel",
+      bottom,
+      top,
+    );
+    const center = height / 2 + fit.offsetY;
+    const half = fit.scale * 480;
+    assert.ok(center - half >= top - 0.05);
+    assert.ok(center + half <= bottom - 104 + 0.05);
+    assert.ok(fit.scale <= width / 1000);
+  }
+});

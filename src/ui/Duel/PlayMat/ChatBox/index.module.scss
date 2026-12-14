@@ -56,3 +56,22 @@
     }
   }
 }
+
+:global(html:is([data-duel-portrait], [data-duel-landscape])) .chatbox {
+  inset: 0;
+  width: 100% !important;
+  height: 100% !important;
+  .input {
+    padding: 0;
+    align-items: center;
+    flex: none;
+    button { width: 38px; height: 38px; }
+    textarea { max-height: 64px; overflow-y: auto !important; }
+  }
+  .container > :first-child { min-height: 0; }
+  .dialogs {
+    padding: 0;
+    overflow-wrap: anywhere;
+    .item .name { line-height: 1.4; }
+  }
+}

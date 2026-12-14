@@ -17,3 +17,8 @@
     font-family: var(--theme-font);
   }
 }
+
+:global(html:is([data-duel-portrait], [data-duel-landscape])) .end-container {
+  .result { font-size: 24px; }
+  .reason { font-size: 15px; overflow-wrap: anywhere; }
+}

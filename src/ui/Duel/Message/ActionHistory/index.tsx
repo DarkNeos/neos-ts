@@ -51,7 +51,7 @@ export const ActionHistory: React.FC = () => {
       open={isOpen}
       placement="right"
       width="min(340px, calc(100vw - 24px))"
-      rootClassName={`${styles.root} duel-side-drawer duel-translucent-drawer`}
+      rootClassName={`${styles.root} duel-side-drawer duel-translucent-drawer duel-history`}
       data-testid="duel-history-drawer"
       className={styles.drawer}
       mask={false}

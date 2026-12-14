@@ -41,6 +41,8 @@ export const YesNoModal: React.FC = () => {
   return (
     <NeosModal
       movable
+      dock
+      className={styles.question}
       title={[preHintMsg, msg].filter(Boolean).join(" ")}
       open={isOpen}
       onRightClickCancel={confirmOnly ? undefined : () => submit(false)}

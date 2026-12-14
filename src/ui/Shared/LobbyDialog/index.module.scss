@@ -216,3 +216,37 @@ $dialog-ease: cubic-bezier(0.16, 0.84, 0.24, 1);
     transform: scale(0.6) rotate(-14deg);
   }
 }
+
+// Preserve the shared frame, but give the question the entire heading on phones.
+:global(html:is([data-duel-portrait], [data-duel-landscape])) .dialog {
+  .banner {
+    min-height: 42px;
+    padding: 4px 44px 5px 8px;
+    font-size: 15px;
+    line-height: 1.35;
+    background: #1b2b32;
+    box-shadow: inset 0 -2px #dfea53;
+    > img { display: none; }
+    > div { width: 100%; }
+  }
+  :global(.ant-modal-close) {
+    width: 36px;
+    height: 36px;
+    top: 3px;
+    right: 4px;
+  }
+  :global(.ant-modal-footer) {
+    padding: 5px 8px;
+    gap: 6px;
+  }
+  :global(.ant-btn) {
+    font-size: 14px;
+    padding-inline: 10px;
+    min-height: 38px;
+  }
+  &:global(.ant-modal) :global(.ant-modal-body) {
+    font-size: 14px;
+    overscroll-behavior: contain;
+  }
+  &.padded :global(.ant-modal-body) { padding: 6px 8px; }
+}

@@ -148,3 +148,48 @@
   left: 0;
   top: 0;
 }
+
+:global(html:is([data-duel-portrait], [data-duel-landscape])) {
+  .picker {
+    --choice-size: clamp(46px, calc(var(--duel-dock-limit) * 0.29), 58px);
+    gap: 3px !important;
+    display: flex;
+    > :global(.ant-space-item) { min-width: 0; }
+  }
+  .progress, .group-title {
+    font-size: 12px;
+    line-height: 16px;
+    color: #31484d;
+  }
+  .option, .check-card { width: var(--choice-size); }
+  .check-group {
+    display: flex;
+    gap: 6px;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    > * { flex: none; }
+  }
+  .selection-badge { font-size: 11px; inset-inline: 0; line-height: 1.2; }
+  .groups { gap: 6px; }
+  .group-title { margin-bottom: 3px; }
+  .container { min-width: 0; max-width: 100%; }
+}
+
+:global(html:is([data-duel-portrait], [data-duel-landscape])) .choice:global(.ant-modal) {
+  :global(.ant-modal-content) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  :global(.ant-modal-header) { grid-column: 1 / -1; }
+  :global(.ant-modal-footer) {
+    display: grid;
+    align-content: safe center;
+    border-top: none;
+    border-left: 1px solid #c7d1ca;
+    padding: 4px;
+    max-width: 88px;
+    overflow: auto;
+    button { padding-inline: 6px; }
+  }
+}
