@@ -55,6 +55,35 @@ test("lobby reconstruction writes independently readable core and rendered board
         }
     }
   }
+  const released = await compare("released", 0);
+  assert.deepEqual(released.releasedCardCodes, {
+    101000001: 89631139,
+    101000002: 89631139,
+  });
+  const opening = released.checkpoints[0];
+  const slot = opening.coreState.players[0].zones.DECK.findIndex(
+    (card) => card.code === 101000001,
+  );
+  const deck = opening.neosState.players[0].zones.DECK;
+  assert.equal(deck[slot].code, 89631139);
+  assert.equal(deck[slot].observations.ui.code, 89631139);
+  const input = path.join(dir, "opening.json");
+  const report = { ...released, checkpoints: [opening], checkpointCount: 1 };
+  await writeFile(input, JSON.stringify(report));
+  assert.equal(
+    (await invoke("checked", 0, input, "--recheck")).result,
+    "equal",
+  );
+
+  // Swap just the identities in the two occupied slots. Keep their addresses.
+  [deck[0].code, deck[1].code] = [deck[1].code, deck[0].code];
+  await writeFile(input, JSON.stringify(report));
+  const swapped = await invoke("swapped", 1, input, "--recheck");
+  assert.deepEqual(
+    swapped.checkpoints[0].differences.map((d) => d.path),
+    ["/players/0/zones/DECK/0/code", "/players/0/zones/DECK/1/code"],
+  );
+
   const doc = await compare("board", 0, path.join(dir, "board-resources"));
   assert.equal(doc.termination, "win");
   for (const feature of [
@@ -171,6 +200,48 @@ test("lobby reconstruction writes independently readable core and rendered board
   assert.ok(missing.error);
   await writeFile(path.join(dir, "bad.yrp"), Buffer.from("yrp2"));
   assert.equal((await compare("bad", 2)).result, "execution-error");
+});
+
+test("only card identities use release redirects at their own addresses", () => {
+  const old = 101000001,
+    official = 89631139;
+  const redirects = { [old]: official };
+  const board = (code) => ({
+    players: [
+      {
+        life: 8000,
+        observations: { uiLife: 8000 },
+        zones: {
+          HAND: [
+            {
+              code,
+              alias: code,
+              materials: [code],
+              attack: code,
+              observations: { ui: { code, visibleIdentity: code } },
+            },
+          ],
+        },
+      },
+    ],
+    chains: [{ code }],
+    chainHistory: [{ code }],
+  });
+  const core = board(old),
+    neos = board(official);
+  const card = neos.players[0].zones.HAND[0];
+  const at = "/players/0/zones/HAND/0/";
+  assert.deepEqual(differences(core, neos, redirects), [
+    { path: at + "attack", core: old, neos: official },
+  ]);
+  card.attack = old;
+  assert.ok(differences(core, neos).some((d) => d.path === at + "code"));
+  for (const face of ["unknown", 46986414]) {
+    card.observations.ui.visibleIdentity = face;
+    assert.deepEqual(differences(core, neos, redirects), [
+      { path: at + "observations/ui/visibleIdentity", core: old, neos: face },
+    ]);
+  }
 });
 
 test("attack survives the damage-step start and clears on cancellation", async () => {

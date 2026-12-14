@@ -1,11 +1,22 @@
 // JSON Pointer paths identify an exact member of either embedded snapshot.
 const absent = "missing";
-export function differences(core, neos) {
+const cardCodePath =
+  /^\/players\/\d+\/zones\/[^/]+\/\d+\/(code|alias|materials\/\d+|observations\/ui\/(code|visibleIdentity))$/;
+const chainCodePath = /^\/(chains|chainHistory)\/\d+\/code$/;
+
+export function differences(core, neos, releasedCardCodes = {}) {
   const result = [];
   function visit(path, a, b) {
     if (a === undefined) a = absent;
     if (b === undefined) b = absent;
     if (a === b || a === "not-exposed" || b === "not-exposed") return;
+    if (
+      typeof a === "number" &&
+      typeof b === "number" &&
+      (cardCodePath.test(path) || chainCodePath.test(path)) &&
+      (releasedCardCodes[a] ?? a) === (releasedCardCodes[b] ?? b)
+    )
+      return;
     if (
       a &&
       b &&
@@ -67,7 +78,9 @@ export function differences(core, neos) {
 export function compareCheckpoint(checkpoint, index, summary) {
   const { coreState, neosState, response, batch, record } = checkpoint;
   checkpoint.differences =
-    coreState && neosState ? differences(coreState, neosState) : [];
+    coreState && neosState
+      ? differences(coreState, neosState, summary.releasedCardCodes)
+      : [];
   checkpoint.outcome =
     !coreState || !neosState || checkpoint.error
       ? "execution-error"

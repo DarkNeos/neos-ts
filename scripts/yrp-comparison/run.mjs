@@ -282,6 +282,9 @@ async function run({ input, output, resources, port }) {
     const error = await page.evaluate(() => window.importError());
     if (error) throw Error(error);
     if (!spool.length) throw Error("No WASM checkpoints");
+    meta.releasedCardCodes = await page.evaluate(async () =>
+      (await import("/scripts/yrp-comparison/neos.mjs")).releasedCardCodes(),
+    );
     // Surface page and binding failures even if the dispatch loop no longer resolves a seek.
     let timer;
     try {
