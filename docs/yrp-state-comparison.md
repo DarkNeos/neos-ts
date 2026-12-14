@@ -128,7 +128,7 @@ npm run test:replay-comparison
 
 The generated puzzle uses actual engine effects for counter addition, removal
 and clearing, ATK/DEF changes and recovery, a nonzero status bit, Xyz material
-and two mandatory triggers. Its batch-level differences are retained. The
+and two mandatory triggers. All of its checkpoints must agree. The
 `long.yrp` fixture uses `long-resources/` and records 2,400 choices.
 The Chrome regression checks every paired checkpoint in clean replays and
 compares a copy of a passing puzzle checkpoint after independently changing
@@ -136,3 +136,28 @@ ATK, a nested counter and the actual visible card face. A battle regression
 checks the attack declaration across damage-step entry and cancellation. For a small edited report, recompute the differences
 and exit status with `npm run replay:compare -- edited.json --recheck --output checked.json`.
 The offline recheck loads the supplied document into memory.
+
+## Chain resolution checkpoints
+
+At record 50 of 04010.yrp, the core has emitted MSG_CHAIN_SOLVED for
+link 3 and still returns three entries in the field query. The replay
+panel retains the third entry with its solved flag and has two links
+left to resolve. The core can retain a solved entry across subsequent
+batches, including a draw after the last link resolves.
+
+At each existing batch boundary, compare unresolved links in field-query
+order. Use the one-based link number from the core messages to identify a
+solved entry. Keep the full field-query stack under
+`coreState.observations.queriedChains` and compare the solved flags in
+`chainHistory` through chain end. An unannounced entry in the field query
+still participates in the comparison.
+
+The same replay exercises two shared duel handlers. Confirming the identity
+of a known card must preserve its queried stats. Negation can briefly
+highlight a different link while the current link resolves. After that
+feedback only the link with an outstanding MSG_CHAIN_SOLVING should retain
+the resolving highlight.
+
+Verify the solve boundary and the following batch in the comparison tests,
+exercise the two messages through the browser dispatcher, and compare every
+checkpoint of the original lobby import with the recorded resource set.
