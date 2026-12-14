@@ -140,7 +140,12 @@
 
 :global(html:is([data-duel-portrait], [data-duel-landscape])) {
   .picker {
-    --choice-size: clamp(46px, calc(var(--duel-dock-limit) * 0.29), 58px);
+    // Leave room for the heading, count and the check below the art.
+    --choice-size: clamp(
+      36px,
+      (var(--duel-dock-limit) - 93px) * var(--card-ratio),
+      58px
+    );
     gap: 3px !important;
     display: flex;
     > :global(.neos-space-item) {
@@ -172,6 +177,9 @@
     overscroll-behavior-x: contain;
     > * {
       flex: none;
+    }
+    .option:not(:only-child) {
+      max-width: max(36px, (100% - 6px) / 2);
     }
   }
   .selection-badge {

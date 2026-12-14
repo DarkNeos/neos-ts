@@ -10,6 +10,8 @@ import React, {
   type ReactElement,
   type ReactNode,
   useId,
+  useRef,
+  useState,
 } from "react";
 
 import { useI18N } from "@/ui/I18N/I18NContext";
@@ -189,12 +191,22 @@ export function Dropdown({
   children,
   ...props
 }: DropdownProps) {
+  const [visible, setVisible] = useState(false);
+  const dropdown = useRef<{ nativeElement?: HTMLElement }>(null);
+  const changeOpen = (next: boolean) => {
+    if (open === undefined) setVisible(next);
+    onOpenChange?.(next);
+  };
   return (
     <RcDropdown
       prefixCls="neos-dropdown"
+      align={{
+        overflow: { adjustX: true, adjustY: true, shiftX: true, shiftY: true },
+      }}
       {...props}
-      {...(open === undefined ? {} : { visible: open })}
-      onVisibleChange={onOpenChange}
+      ref={dropdown}
+      visible={!disabled && (open ?? visible)}
+      onVisibleChange={changeOpen}
       // Touch devices synthesize a hover before the click, which would close the menu again.
       trigger={
         disabled
@@ -211,7 +223,17 @@ export function Dropdown({
           selectable={false}
           mode="vertical"
           expandIcon={<RightOutlined />}
-          onClick={menu.onClick}
+          onClick={(info) => {
+            // Keyboard selection does not bubble a click to the dropdown.
+            // Restore focus before a dialog opened by the action takes it.
+            changeOpen(false);
+            if (info.domEvent.type === "keydown") {
+              // Prevent Enter from clicking the newly focused trigger again.
+              info.domEvent.preventDefault();
+              dropdown.current?.nativeElement?.focus({ preventScroll: true });
+            }
+            menu.onClick?.(info);
+          }}
         >
           {title && <Menu.ItemGroup title={title} />}
           {actions(menu.items)}

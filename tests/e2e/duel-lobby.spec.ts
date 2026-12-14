@@ -560,3 +560,78 @@ test("closing successive lobby dialogs leaves no visible mask", async ({
     await expect(mask).toHaveCount(0);
   }
 });
+
+test("keyboard menu selection hands focus to the import dialog or returns it to the trigger", async ({
+  page,
+}) => {
+  await mockLobbyResources(page);
+  await page.goto("/build", { waitUntil: "domcontentloaded" });
+  const add = page.getByTestId("deck-library-add");
+  await add.click({ trial: true });
+  await add.press("Enter");
+  const items = page.getByRole("menuitem");
+  await expect(items).toHaveCount(3);
+  await items.first().click({ trial: true });
+  await page.keyboard.press("Tab");
+  await expect(items.first()).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await expect(
+    page.getByRole("menuitem", { name: /从本地文件导入/ }),
+  ).toBeFocused();
+  await page.keyboard.press("Enter");
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toBeVisible();
+  await expect(items).toHaveCount(0);
+  await page.keyboard.press("Tab");
+  await expect(dialog.locator(":focus")).toHaveCount(1);
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(add).toBeFocused();
+
+  const sort = page.getByRole("button", { name: /排列/ });
+  await sort.press("Enter");
+  const newest = page.getByRole("menuitem", { name: "从新到旧" });
+  await newest.click({ trial: true });
+  await page.keyboard.press("Tab");
+  await expect(newest).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(items).toHaveCount(0);
+  await expect(sort).toBeFocused();
+});
+
+test.describe("mobile editor menus", () => {
+  test.use({ isMobile: true, hasTouch: true });
+  test("short viewports can tap the last sort and the first filter item", async ({
+    page,
+  }) => {
+    await mockLobbyResources(page);
+    await page.goto("/build", { waitUntil: "domcontentloaded" });
+    for (const [width, height] of [
+      [844, 390],
+      [874, 274],
+      [320, 568],
+    ]) {
+      await page.setViewportSize({ width, height });
+      const sort = page.getByRole("button", { name: /排列/ });
+      await sort.tap();
+      const last = page.getByRole("menuitem").last();
+      await last.scrollIntoViewIfNeeded();
+      await expect(last).toBeInViewport({ ratio: 0.95 });
+      await last.tap();
+      await expect(last).toBeHidden();
+      await page.getByRole("button", { name: /筛选/ }).first().tap();
+      const dialog = page.getByRole("dialog", { name: "卡片筛选" });
+      const level = dialog.getByRole("combobox", { name: "星级" });
+      await level.tap();
+      const first = page.getByRole("option").first();
+      await expect(first).toBeInViewport({ ratio: 0.95 });
+      await first.tap();
+      await expect(dialog.locator(".neos-select-selection-item")).toHaveCount(
+        1,
+      );
+      await page.keyboard.press("Escape");
+      await dialog.getByRole("button", { name: "取消" }).tap();
+      await expect(dialog).toBeHidden();
+    }
+  });
+});

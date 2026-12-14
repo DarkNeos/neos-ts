@@ -172,10 +172,8 @@
   }
   .chat:global(.neos-notification-notice) {
     padding: 0;
-    [role="alert"] {
-      display: flex;
-      align-items: center;
-    }
+    display: flex;
+    align-items: center;
     :global(.neos-notification-notice-message) {
       padding: 4px;
       min-height: 36px;
@@ -193,7 +191,7 @@
       inset: 0 0 auto auto;
       width: 36px;
       height: 36px;
-      color: #1b2b32;
+      color: var(--ink-light);
     }
   }
 }

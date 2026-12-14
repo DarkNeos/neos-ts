@@ -2093,7 +2093,7 @@ test.describe("touch duel decisions", () => {
     await candidate.tap();
     await expect(candidate).toHaveAttribute("aria-pressed", "true");
     await expect(page.getByTestId("duel-select-card-progress")).toContainText(
-      "已选 1 张",
+      "1 / 1",
     );
     for (const [width, height] of [
       [390, 797],

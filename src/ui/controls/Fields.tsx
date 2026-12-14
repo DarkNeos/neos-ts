@@ -156,6 +156,9 @@ export function Select<T>({
   return (
     <RcSelect<T>
       prefixCls="neos-select"
+      dropdownAlign={{
+        overflow: { adjustX: true, adjustY: true, shiftX: true, shiftY: true },
+      }}
       className={cx(className, size && "neos-select-" + size)}
       dropdownClassName={popupClassName}
       dropdownMatchSelectWidth={popupMatchSelectWidth}
