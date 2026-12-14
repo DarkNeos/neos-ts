@@ -1,3 +1,5 @@
+@use "/src/styles/utils.scss";
+
 .modal {
   position: fixed;
   left: 0;
@@ -76,4 +78,72 @@
 
 :global(html[data-duel-landscape]) .drag-handle {
   font-size: calc(var(--duel-ui-text) + 1px);
+}
+
+@include utils.portrait-duel-phone {
+  :global(.duel-card-choice) {
+    // The backdrop still blocks the field, but links below the hand are tappable.
+    :global(.ant-modal-mask),
+    :global(.ant-modal-wrap) {
+      bottom: calc(100dvh - var(--duel-hand-bottom));
+    }
+
+    .modal.movable:not(.mini) {
+      --choice-top: max(8px, env(safe-area-inset-top));
+      // Keep the opponent's life visible when there is room for a full row below it.
+      @media (min-height: 760px) and (max-aspect-ratio: 1/2) {
+        --choice-top: calc(max(12px, env(safe-area-inset-top)) + 82px);
+      }
+      --choice-height: min(144px, var(--duel-hand-top) - var(--choice-top));
+      top: var(--choice-top) !important;
+      bottom: auto !important;
+      width: auto !important;
+      max-width: none;
+      margin: 0 8px;
+      padding: 0 !important;
+
+      :global(.ant-modal-content) {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        grid-template-rows: auto minmax(0, 1fr);
+        max-height: var(--choice-height);
+        background: #f6f8f2;
+      }
+      :global(.ant-modal-header) {
+        grid-column: 1 / -1;
+      }
+      :global(.ant-modal-close) {
+        top: 2px;
+        right: 3px;
+        width: 32px;
+        height: 32px;
+      }
+      :global(.ant-modal-body) {
+        padding: 3px 6px;
+        overscroll-behavior: contain;
+      }
+      :global(.ant-modal-footer) {
+        align-content: safe center;
+        gap: 3px;
+        padding: 3px;
+        max-width: 84px;
+        overflow-y: auto;
+        border: 0;
+        :global(.ant-btn) {
+          width: 100%;
+          min-height: 32px;
+          padding: 2px 6px;
+          font-size: 13px;
+        }
+      }
+      .drag-handle {
+        font-size: 13px;
+        line-height: 16px;
+        padding: 0;
+      }
+      .prompt {
+        max-height: 32px;
+      }
+    }
+  }
 }

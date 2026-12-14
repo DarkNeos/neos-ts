@@ -33,6 +33,7 @@ import styles from "./index.module.scss";
 
 const defaultStore = {
   isOpen: false,
+  fromChain: false,
   meta: {
     id: 0,
     data: {},
@@ -101,7 +102,12 @@ export const CardModal = () => {
           {node}
         </div>
       )}
-      rootClassName="duel-translucent-drawer duel-inspection-detail"
+      rootClassName={classnames(
+        "duel-translucent-drawer duel-inspection-detail",
+        {
+          [styles.chainDetail]: snap.fromChain,
+        },
+      )}
       className={classnames(styles.drawer, {
         [styles["field-selection"]]: selectingOnField,
       })}
@@ -266,9 +272,11 @@ export const showCardModal = (
     uuid?: string;
     location?: Parameters<typeof cardStore.find>[0];
   },
+  source?: "chain",
 ) => {
   if (isGraveInspectionBlocked(card.location, matStore)) return;
   store.isOpen = true;
+  store.fromChain = source === "chain";
   store.meta = card?.meta ?? defaultStore.meta;
   store.counters = card?.counters ?? defaultStore.counters;
   // 选卡窗口可公开牌堆卡号，场上同一位置的数据可能仍是未知卡或旧卡。

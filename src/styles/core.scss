@@ -168,6 +168,16 @@ html[data-neos-animation="disabled"] {
 
 // Bound the portals themselves so their wrappers cannot intercept field taps.
 @include utils.portrait-duel-phone {
+  body {
+    --hand-edge: calc(var(--duel-scaled-height) / 2 + 4px);
+    --duel-hand-top: calc(50dvh + var(--duel-board-offset-y) - var(--hand-edge));
+    --duel-hand-bottom: calc(50dvh + var(--duel-board-offset-y) + var(--hand-edge));
+    // The player panels occupy the first 136px next to the 12px safe inset.
+    --duel-panel-left: calc(max(12px, env(safe-area-inset-left)) + 136px + 6px);
+    --duel-panel-right: max(8px, env(safe-area-inset-right));
+    --duel-panel-bottom: calc(100dvh - var(--duel-controls-top, 100dvh) + 4px);
+  }
+
   .duel-mat {
     translate: 0 calc(var(--duel-board-offset-y, 0px) / var(--neos-adaptive-scale));
   }
@@ -186,10 +196,8 @@ html[data-neos-animation="disabled"] {
 
   .duel-inspection-detail,
   .duel-inspection-list {
-    --hand-edge: calc(var(--duel-scaled-height) / 2 + 4px);
-    // The player panels occupy the first 136px next to the 12px safe inset.
-    left: calc(max(12px, env(safe-area-inset-left)) + 136px + 6px);
-    right: max(8px, env(safe-area-inset-right));
+    left: var(--duel-panel-left);
+    right: var(--duel-panel-right);
 
     .ant-drawer-content-wrapper {
       width: 100% !important;
@@ -212,20 +220,20 @@ html[data-neos-animation="disabled"] {
 
   .duel-inspection-detail {
     top: max(8px, env(safe-area-inset-top));
-    bottom: calc(50% - var(--duel-board-offset-y) + var(--hand-edge));
+    bottom: calc(100dvh - var(--duel-hand-top));
     // Tall phones can fit a full-width inspector below the opponent's life.
     @media (min-height: 700px) and (max-aspect-ratio: 1/2) {
       left: max(8px, env(safe-area-inset-left));
       top: min(
         calc(max(12px, env(safe-area-inset-top)) + 82px),
-        calc(50% + var(--duel-board-offset-y) - var(--hand-edge) - 88px)
+        calc(var(--duel-hand-top) - 88px)
       );
     }
   }
 
   .duel-inspection-list {
-    top: calc(50% + var(--duel-board-offset-y) + var(--hand-edge));
-    bottom: calc(100% - var(--duel-controls-top, 100%) + 4px) !important;
+    top: var(--duel-hand-bottom);
+    bottom: var(--duel-panel-bottom) !important;
   }
 }
 

@@ -73,6 +73,7 @@ export const SelectCardsModal: React.FC<SelectCardsModalProps> = ({
   return (
     <NeosModal
       movable
+      rootClassName="duel-card-choice"
       transitionName=""
       maskTransitionName=""
       title={
@@ -123,6 +124,7 @@ export const SelectCardsModal: React.FC<SelectCardsModalProps> = ({
       }
     >
       <Space
+        className={styles.choices}
         data-testid="duel-select-cards-modal"
         data-select-min={min}
         data-select-max={max}
@@ -140,7 +142,7 @@ export const SelectCardsModal: React.FC<SelectCardsModalProps> = ({
           aria-live="polite"
           aria-atomic="true"
         >
-          {selectionProgress}
+          <span>{selectionProgress}</span>
           {mustSelects.length > 0 && `，另有 ${mustSelects.length} 张必选`}
           {state.valid ? " · 可以确认" : " · 请按要求选择卡片"}
         </p>

@@ -1,3 +1,5 @@
+@use "/src/styles/utils.scss";
+
 .dialog {
   max-width: calc(100vw - 24px);
   color-scheme: light;
@@ -214,5 +216,15 @@ $dialog-ease: cubic-bezier(0.16, 0.84, 0.24, 1);
   from {
     opacity: 0;
     transform: scale(0.6) rotate(-14deg);
+  }
+}
+
+@include utils.portrait-duel-phone {
+  :global(.duel-card-choice) .banner {
+    padding: 2px 40px 4px 4px;
+    min-height: 38px;
+    img {
+      display: none;
+    }
   }
 }

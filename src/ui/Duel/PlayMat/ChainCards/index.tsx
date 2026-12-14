@@ -63,7 +63,7 @@ export const ChainCards = () => {
                     (card) =>
                       card.uuid === entry.cardUuid && card.code === entry.code,
                   );
-                  showCardModal(card ?? { meta });
+                  showCardModal(card ?? { meta }, "chain");
                 }}
               >
                 <span className={styles.thumbnail}>

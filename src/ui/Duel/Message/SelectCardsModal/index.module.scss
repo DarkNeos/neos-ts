@@ -1,3 +1,5 @@
+@use "/src/styles/utils.scss";
+
 .groups {
   display: flex;
   flex-direction: column;
@@ -147,4 +149,58 @@
   position: absolute;
   left: 0;
   top: 0;
+}
+
+@include utils.portrait-duel-phone {
+  .choices:global(.ant-space) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 68px;
+    gap: 4px !important;
+    align-items: center;
+
+    > :global(.ant-space-item) {
+      min-width: 0;
+      grid-column: 1 / -1;
+      &:first-child {
+        grid-column: 2;
+        grid-row: 1;
+      }
+      &:nth-child(2) {
+        grid-column: 1;
+        grid-row: 1;
+      }
+    }
+  }
+
+  .progress {
+    font-size: 11px;
+    line-height: 14px;
+    color: #485d58;
+    span {
+      display: block;
+      font-weight: 700;
+      color: #1b2b32;
+    }
+  }
+  .check-group {
+    // Reserve the title and padding, then keep a single swipeable row.
+    --candidate-width: clamp(
+      32px,
+      (var(--choice-height) - 48px) * var(--card-ratio),
+      6.25rem
+    );
+    display: flex;
+    gap: 6px;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+  }
+  .option,
+  .check-card {
+    flex: none;
+    width: var(--candidate-width);
+  }
+  .selection-badge {
+    font-size: 9px;
+    line-height: 12px;
+  }
 }
