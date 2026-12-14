@@ -45,20 +45,26 @@ window.addEventListener(
   browserEventOptions,
 );
 
-function preventLockedZoom(event: Event) {
-  if (!document.querySelector("[data-native-pinch-zoom]"))
-    event.preventDefault();
-}
-
 for (const type of ["gesturestart", "gesturechange"]) {
-  window.addEventListener(type, preventLockedZoom, browserEventOptions);
+  window.addEventListener(
+    type,
+    (event) => {
+      if (
+        !navigator.maxTouchPoints ||
+        !document.querySelector("[data-native-pinch-zoom]")
+      ) {
+        event.preventDefault();
+      }
+    },
+    browserEventOptions,
+  );
 }
 
 window.addEventListener(
   "wheel",
   (event) => {
     // Chromium 将触控板捏合转换为带 Ctrl 的滚轮事件，普通滚动保持可用。
-    if (event.ctrlKey) preventLockedZoom(event);
+    if (event.ctrlKey) event.preventDefault();
   },
   browserEventOptions,
 );

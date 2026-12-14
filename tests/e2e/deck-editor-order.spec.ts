@@ -1,4 +1,4 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
 import initSqlJs from "sql.js";
 
 // 同名副本和多行主卡组共同覆盖按位置拖动，避免只按卡片密码操作。
@@ -406,8 +406,8 @@ test.describe("portrait deck search", () => {
     const width = await cardWidth();
 
     // Touch coordinates are relative to the visible viewport after a pinch.
-    const inputCenter = () =>
-      input.evaluate((el) => {
+    const center = (target: Locator) =>
+      target.evaluate((el) => {
         const rect = el.getBoundingClientRect();
         return {
           x: Math.round(
@@ -422,7 +422,7 @@ test.describe("portrait deck search", () => {
       count: number,
       expected: number,
     ) => {
-      const point = await inputCenter();
+      const point = await center(input);
       await page.touchscreen.tap(point.x, point.y);
       await expect(input).toBeFocused();
       expect(await scale()).toBeCloseTo(expected);
@@ -442,21 +442,49 @@ test.describe("portrait deck search", () => {
 
     // Send native touchscreen pinches through Chrome's input pipeline.
     const session = await context.newCDPSession(page);
-    const pinch = async (scaleFactor: number) =>
-      session.send("Input.synthesizePinchGesture", {
-        ...(await inputCenter()),
-        scaleFactor,
-        gestureSourceType: "touch",
-      });
-    await pinch(1.8);
+    await session.send("Input.synthesizePinchGesture", {
+      ...(await center(input)),
+      scaleFactor: 1.8,
+      gestureSourceType: "touch",
+    });
     await expect.poll(scale).toBeGreaterThan(initial * 1.5);
     const zoomed = await scale();
-    await searchAtScale("排序测试卡 1000001", 1, zoomed);
+    await searchAtScale("排序测试卡", 23, zoomed);
     await page.screenshot({ path: info.outputPath("search-zoomed.png") });
-    await pinch(0.4);
+    // Start on distinct draggable cards so each target receives one touch.
+    const results = page.locator('[data-card-source="search"]');
+    await results
+      .nth(11)
+      .evaluate((el) =>
+        el.scrollIntoView({ block: "center", inline: "center" }),
+      );
+    const first = await center(results.nth(2));
+    const second = await center(results.nth(20));
+    await session.send("Input.dispatchTouchEvent", {
+      type: "touchStart",
+      touchPoints: [first, second],
+    });
+    for (let step = 1; step <= 8; step++) {
+      const dx = ((second.x - first.x) * step) / 18;
+      const dy = ((second.y - first.y) * step) / 18;
+      await session.send("Input.dispatchTouchEvent", {
+        type: "touchMove",
+        touchPoints: [
+          { x: first.x + dx, y: first.y + dy },
+          { x: second.x - dx, y: second.y - dy },
+        ],
+      });
+    }
+    await session.send("Input.dispatchTouchEvent", {
+      type: "touchEnd",
+      touchPoints: [],
+    });
     await expect.poll(scale).toBeCloseTo(initial);
     expect(await cardWidth()).toBeCloseTo(width);
     await page.screenshot({ path: info.outputPath("search-restored.png") });
+    for (const zone of ["main", "extra", "side"] as const) {
+      await expectOrder(page, zone, initialDeck[zone]);
+    }
     await session.detach();
   });
 });
