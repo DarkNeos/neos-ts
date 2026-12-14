@@ -249,6 +249,9 @@ html[data-duel-portrait] {
 html:is([data-duel-portrait], [data-duel-landscape]) {
   // A docked question leaves inspection and the current chain interactive.
   .duel-docked {
+    // Contain the movable dialog's desktop z-index below a later phase picker.
+    position: relative;
+    z-index: 999;
     .ant-modal-mask { display: none; }
     .ant-modal-wrap { pointer-events: none; }
     .ant-modal-content { pointer-events: auto; }

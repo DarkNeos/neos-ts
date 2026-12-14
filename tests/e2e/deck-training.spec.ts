@@ -478,7 +478,27 @@ test.describe("portrait training inspection", () => {
     );
     await stack.tap();
     await page.getByTestId("duel-action-sp_summon").tap();
-    await page.getByTestId("duel-select-card-submit").tap();
+    const confirmSummon = page.getByTestId("duel-select-card-submit");
+    await expect(confirmSummon).toBeEnabled();
+    // A phase picker opened over a pending summon must own the next tap.
+    await page.setViewportSize({ width: 568, height: 240 });
+    await page.getByTestId("duel-phase-select").tap();
+    await page.getByTestId("duel-phase-end").tap({ trial: true });
+    await expect
+      .poll(() =>
+        confirmSummon.evaluate((button) => {
+          const { x, y, width, height } = button.getBoundingClientRect();
+          return button.contains(
+            document.elementFromPoint(x + width / 2, y + height / 2),
+          );
+        }),
+      )
+      .toBe(false);
+    await page
+      .getByTestId("duel-phase-picker")
+      .getByRole("button", { name: /取\s*消/ })
+      .tap();
+    await confirmSummon.tap();
     await expect(list).toBeVisible();
     await page.setViewportSize({ width: 375, height: 812 });
     await expect
