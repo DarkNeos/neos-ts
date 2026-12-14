@@ -72,6 +72,7 @@ const setViewportScale = ({
     controlsTop ? parseFloat(controlsTop) : viewportHeight,
     players + (prompt || (inField ? 0 : 88)) + 6,
     prompt ? "dock" : inField ? "field" : undefined,
+    inField && root.hasAttribute("data-duel-inspecting"),
   );
   if (layout === "portraitDuel") {
     root.style.setProperty("--duel-board-offset-y", `${offsetY}px`);

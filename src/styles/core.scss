@@ -253,6 +253,8 @@ html:is([data-duel-portrait], [data-duel-landscape]) {
     position: relative;
     z-index: 999;
     .ant-modal-mask { display: none; }
+    // Skip rc-dialog's two focus guards only while Tab may leave the dock.
+    .ant-modal > [aria-hidden="true"][tabindex="0"] { display: none; }
     .ant-modal-wrap { pointer-events: none; }
     .ant-modal-content { pointer-events: auto; }
   }

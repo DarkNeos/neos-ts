@@ -154,8 +154,32 @@
 @media (max-height: 640px) {
   :global(html[data-duel-portrait]) .notices {
     max-height: 38px;
-    :global(.ant-notification-notice-content) { display: flex; align-items: center; }
-    :global(.ant-notification-notice-message) { padding: 4px; flex: none; max-width: 35%; }
-    :global(.ant-notification-notice-description) { padding-right: 32px; max-height: 36px; }
+    display: grid;
+    grid-auto-rows: max-content;
+    grid-template-columns: minmax(0, 1fr);
+    .waiting { order: 1; }
+    .chat:global(.ant-notification-notice) {
+      padding: 0;
+      [role="alert"] { display: flex; align-items: center; }
+      :global(.ant-notification-notice-message) {
+        padding: 4px;
+        min-height: 36px;
+        flex: none;
+        max-width: 35%;
+        border: 0;
+      }
+      :global(.ant-notification-notice-description) {
+        min-width: 0;
+        padding: 0 38px 0 6px;
+        max-height: 36px;
+        line-height: 18px;
+      }
+      :global(.ant-notification-notice-close) {
+        inset: 0 0 auto auto;
+        width: 36px;
+        height: 36px;
+        color: #1b2b32;
+      }
+    }
   }
 }

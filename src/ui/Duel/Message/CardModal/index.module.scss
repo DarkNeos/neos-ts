@@ -240,6 +240,7 @@
   // Leave a full line of effect text beside the close target on a short rail.
   @container card-inspector (max-height: 88px) {
     :global(.ant-drawer-header) {
+      flex: none;
       min-height: 0;
       padding: 0 38px 0 3px;
       border-bottom-width: 1px;

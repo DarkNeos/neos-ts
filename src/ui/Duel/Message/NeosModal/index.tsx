@@ -1,10 +1,11 @@
 import { MinusOutlined, UpOutlined } from "@ant-design/icons";
 import classNames from "classnames";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { LobbyDialog } from "@/ui/Shared/LobbyDialog";
 
-import { cancelOnRightClick } from "../../cancelOnRightClick";
+import { cancelOnRightClick, isSecondaryClick } from "../../cancelOnRightClick";
+import { isTouchDuel } from "../../useDecisionPriority";
 import { usePanelBounds } from "../../usePanelBounds";
 import styles from "./index.module.scss";
 
@@ -67,6 +68,26 @@ export const NeosModal: React.FC<
     };
   }, []);
 
+  // rc-dialog always sets aria-modal. A touch dock leaves the rest of the
+  // duel available, including when rotating into or out of a tablet layout.
+  useLayoutEffect(() => {
+    if (!dock || !surface || !props.open) return;
+    const dialog = surface.closest('[role="dialog"]');
+    if (!dialog) return;
+    const root = document.documentElement;
+    const sync = () =>
+      dialog.setAttribute("aria-modal", String(!isTouchDuel()));
+    const observer = new MutationObserver(sync);
+    observer.observe(root, {
+      attributeFilter: ["data-duel-portrait", "data-duel-landscape"],
+    });
+    sync();
+    return () => {
+      observer.disconnect();
+      dialog.setAttribute("aria-modal", "true");
+    };
+  }, [dock, surface, props.open]);
+
   const cancel =
     props.open && !props.cancelButtonProps?.disabled
       ? onRightClickCancel
@@ -75,15 +96,20 @@ export const NeosModal: React.FC<
     if (!dock || mini || !cancel || !surface) return;
     // The touch dock lets the board receive pointer events. A mouse on the
     // same device should still cancel a visible request from the field.
-    const board = document.getElementById("root");
-    const onBoardContextMenu = () => {
-      const root = document.documentElement;
+    const board = document.querySelector<HTMLElement>(".duel-mat");
+    const onBoardContextMenu = (event: MouseEvent) => {
       if (
-        (root.hasAttribute("data-duel-portrait") ||
-          root.hasAttribute("data-duel-landscape")) &&
-        getComputedStyle(surface).visibility === "visible"
+        !isTouchDuel() ||
+        !isSecondaryClick(event) ||
+        (event.target instanceof Element &&
+          event.target.closest("button, [role=button]")) ||
+        getComputedStyle(surface).visibility !== "visible"
       )
-        cancel();
+        return;
+      // main.tsx prevents the browser menu during capture on every route.
+      // Handled controls stop propagation, so defaultPrevented is not a guard.
+      event.preventDefault();
+      cancel();
     };
     board?.addEventListener("contextmenu", onBoardContextMenu);
     return () => board?.removeEventListener("contextmenu", onBoardContextMenu);

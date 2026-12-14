@@ -102,6 +102,26 @@ test("a choice and lower chain share portrait space without clipping the hands",
   }
 });
 
+test("an empty inspector leaves the field its first 216 pixels", () => {
+  for (const available of [175, 220, 250, 264, 300]) {
+    const top = 48;
+    const fit = fitViewport(
+      320,
+      480,
+      1000,
+      920,
+      0.3,
+      "portraitDuel",
+      top + available,
+      top,
+      "field",
+    );
+    assert.ok(
+      fit.scale * TOUCH_DUEL_DESIGN_HEIGHT >= Math.min(216, available) - 0.05,
+    );
+  }
+});
+
 test("a docked choice uses the spare portrait height before reducing the board", () => {
   for (const bottom of [374, 425, 440]) {
     const top = 196;

@@ -1,13 +1,14 @@
 import { LeftOutlined } from "@ant-design/icons";
 import { Divider, Drawer, Space, Tag } from "antd";
 import classnames from "classnames";
-import React, { useEffect } from "react";
+import React, { useEffect, useLayoutEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { proxy, useSnapshot } from "valtio";
 
 import { type CardMeta, fetchStrings, getCardDisplayName, Region } from "@/api";
 import { quoteCardName, splitPendulumDescription } from "@/api/cardText";
 import { isGraveInspectionBlocked } from "@/api/duelHints";
+import { DUEL_CONTROLS_RESIZED } from "@/hook/viewportScale";
 import {
   cardStore,
   type CardType,
@@ -70,6 +71,17 @@ export const CardModal = () => {
     liveCard && hasIncompleteSummon(liveCard as CardType);
 
   const { isOpen } = snap;
+  const open = isOpen && !graveBlocked && !cardLeftBoard;
+  useLayoutEffect(() => {
+    if (!open) return;
+    const root = document.documentElement;
+    root.setAttribute("data-duel-inspecting", "");
+    window.dispatchEvent(new Event(DUEL_CONTROLS_RESIZED));
+    return () => {
+      root.removeAttribute("data-duel-inspecting");
+      window.dispatchEvent(new Event(DUEL_CONTROLS_RESIZED));
+    };
+  }, [open]);
   // 优先读取对局中的实时数据，使已打开的详情同步显示改名、属性和指示物。
   const meta = liveCard?.meta ?? snap.meta;
   const text = meta.text;
@@ -90,7 +102,7 @@ export const CardModal = () => {
     <Drawer
       // 查看卡片时保留选卡按钮的焦点，便于继续用键盘选择。
       autoFocus={false}
-      open={isOpen && !graveBlocked && !cardLeftBoard}
+      open={open}
       placement="left"
       onClose={() => (store.isOpen = false)}
       drawerRender={(node) => (

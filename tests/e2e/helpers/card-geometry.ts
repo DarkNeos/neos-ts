@@ -41,6 +41,9 @@ export async function expectReadableInspector(
   inspector: Locator,
   lineHeight: number,
 ) {
+  await expect(inspector.getByTestId("duel-card-name")).toBeInViewport({
+    ratio: 0.95,
+  });
   const reader = inspector.locator(".ant-drawer-body");
   await expect
     .poll(() =>

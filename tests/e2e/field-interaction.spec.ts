@@ -2429,7 +2429,12 @@ test.describe("small touch duels", () => {
       chatStore.sender = 8;
       chatStore.message = "正在确认发动条件，请稍候。";
     });
-    await expect(page.locator(".ant-notification-notice")).toBeVisible();
+    const notice = page.locator(".ant-notification-notice");
+    await expect(
+      notice.locator(".ant-notification-notice-description"),
+    ).toBeInViewport({ ratio: 0.95 });
+    const close = notice.locator(".ant-notification-notice-close");
+    await expect(close).toBeInViewport({ ratio: 0.95 });
     for (const id of ["a", "b", "c", "d", "e", "mine", "theirs"]) {
       const target = card(page, id);
       await expect
@@ -2437,6 +2442,8 @@ test.describe("small touch duels", () => {
         .toBeGreaterThan(20);
       await target.tap({ trial: true });
     }
+    await close.tap();
+    await expect(notice).toBeHidden();
     await page.getByTestId("duel-chain-card").tap();
     await expect(page.getByTestId("duel-card-detail")).toBeVisible();
     await page.getByTestId("duel-select-card-option").last().tap();

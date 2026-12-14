@@ -18,6 +18,7 @@ export function fitViewport(
   controlsTop = height,
   upperSpace = INSPECTION_SPACE,
   decision?: "dock" | "field",
+  inspecting = false,
 ) {
   // Reserve a readable column on narrow phones, without squeezing a square board.
   const rail =
@@ -28,9 +29,12 @@ export function fitViewport(
   // On a short phone a choice takes priority over an empty inspector.
   // Keep the field usable, then allocate whatever remains to reading the card.
   if (decision === "field") {
-    // In this mode the inspector is above the board and gets spare space first.
-    // Leave room for the close button and a scrolling line above the hand.
-    upperSpace += Math.min(88, Math.max(60, bottom - upperSpace - 216));
+    // Only an explicitly opened inspector can claim a line above the hand
+    // when there is too little spare room for both the text and its close button.
+    upperSpace += Math.min(
+      88,
+      Math.max(inspecting ? 44 : 0, bottom - upperSpace - 216),
+    );
   }
   const lowerSpace = decision
     ? Math.min(INSPECTION_SPACE, Math.max(0, bottom - upperSpace - 216))

@@ -1894,6 +1894,49 @@ test.describe("touch duel decisions", () => {
     await expect(closeHistory).toBeHidden();
   });
 
+  test("docked questions let keyboard users leave and ignore touch context menus", async ({
+    page,
+  }) => {
+    await setup(page);
+    await page.evaluate(async () => {
+      const { displayYesNoModal } = await import(
+        "/src/ui/Duel/Message/index.ts"
+      );
+      void displayYesNoModal("是否发动？");
+    });
+    const dock = page.locator(".duel-docked");
+    const yes = page.getByTestId("duel-yesno-yes");
+    await expect(yes).toBeVisible();
+    await page.locator(".duel-mat").evaluate((el) =>
+      el.dispatchEvent(
+        new PointerEvent("contextmenu", {
+          pointerType: "touch",
+          button: 2,
+          bubbles: true,
+          cancelable: true,
+        }),
+      ),
+    );
+    await page
+      .getByTestId("duel-toolbar")
+      .dispatchEvent("contextmenu", { button: 2 });
+    await expect(yes).toBeVisible();
+    expect(await page.evaluate(() => window.__sent)).toEqual([]);
+    await expect(dock.getByRole("dialog")).toHaveAttribute(
+      "aria-modal",
+      "false",
+    );
+    await yes.focus();
+    await page.keyboard.press("Tab");
+    await expect(dock.locator(":focus")).toHaveCount(0);
+    await page.setViewportSize({ width: 1280, height: 860 });
+    await expect(dock.getByRole("dialog")).toHaveAttribute(
+      "aria-modal",
+      "true",
+    );
+    await yes.click();
+  });
+
   test("a new decision takes priority over an open history in landscape", async ({
     page,
   }) => {

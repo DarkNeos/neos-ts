@@ -14,13 +14,17 @@ export function useDecisionPriority(request: object | number | undefined) {
   }, [request]);
 }
 
+export function isTouchDuel() {
+  const root = document.documentElement;
+  return (
+    root.hasAttribute("data-duel-landscape") ||
+    root.hasAttribute("data-duel-portrait")
+  );
+}
+
 export function focusReader(reader: "history" | "chat" | "inspection-list") {
   const root = document.documentElement;
   const previous = root.dataset.duelReader;
   root.dataset.duelReader = reader;
-  return (
-    previous !== reader &&
-    (root.hasAttribute("data-duel-landscape") ||
-      root.hasAttribute("data-duel-portrait"))
-  );
+  return previous !== reader && isTouchDuel();
 }
