@@ -1564,6 +1564,171 @@ test("long chains remain scrollable and readable in a short viewport", async ({
   await page.screenshot({ path: info.outputPath("chain-cards-mobile.png") });
 });
 
+test.describe("portrait touch card choices", () => {
+  test.use({ hasTouch: true, isMobile: true });
+
+  test("keeps both hands clear and allows scrolling, inspection and submission", async ({
+    page,
+  }) => {
+    await setup(page);
+    await page.setViewportSize({ width: 390, height: 797 });
+    await send(page, [50, ...u32(1000001), 0, 0, 0, 0, 0, 2, 0, 1, ...u32(0)]);
+    const hand = (player: number) =>
+      page.locator(
+        `[data-testid="duel-card"][data-card-zone="HAND"][data-card-controller="${player}"]`,
+      );
+    const panel = page.getByTestId("duel-chain-cards");
+    const links = page.getByTestId("duel-chain-card");
+    const selection = page.getByTestId("duel-movable-selection");
+    const submit = page.getByTestId("duel-select-card-submit");
+    const options = page.getByTestId("duel-select-card-option");
+    const progress = page.getByTestId("duel-select-card-progress");
+    const choose = (count: number) =>
+      send(page, [
+        15,
+        0,
+        0,
+        1,
+        1,
+        count,
+        ...Array.from({ length: count }, (_, i) => [
+          ...u32(1000001 + (i % 4)),
+          0,
+          1,
+          i,
+          0,
+        ]).flat(),
+      ]);
+    const expectClear = async () => {
+      await expect
+        .poll(async () => {
+          const [top, bottom, opponent, own, toolbar, life] = await Promise.all(
+            [
+              selection,
+              panel,
+              hand(1),
+              hand(0),
+              page.getByTestId("duel-toolbar"),
+              page.locator(
+                '[data-testid="duel-player-life"][data-player="me"]',
+              ),
+            ].map(async (el) =>
+              (await el.isVisible()) ? el.boundingBox() : null,
+            ),
+          );
+          return !!(
+            own &&
+            opponent &&
+            toolbar &&
+            life &&
+            (!top || (top.y >= 0 && top.y + top.height <= opponent.y)) &&
+            (!bottom ||
+              (bottom.y >= own.y + own.height &&
+                bottom.x >= life.x + life.width &&
+                bottom.y + bottom.height <= toolbar.y))
+          );
+        })
+        .toBe(true);
+    };
+
+    await activate(page, 1000002, 16);
+    await expect(links).toHaveCount(1);
+    await expectClear();
+    // An inspection opened before this request cannot cover its candidates.
+    await links.first().tap();
+    const inspection = page.locator(".duel-inspection-detail");
+    await expect(inspection).toBeVisible();
+    await choose(2);
+    await expect(options).toHaveCount(2);
+    await expect(inspection).toBeHidden();
+    await expectClear();
+    // Simulate a tall control rail that moves the scaled hands up on a tall phone.
+    const tallRail = await page.addStyleTag({
+      content: ".duel-right-rail { min-height: 340px; }",
+    });
+    await expect
+      .poll(async () => (await hand(1).boundingBox())!.y)
+      .toBeLessThan(130);
+    await expectClear();
+    await expect(options.first()).toBeInViewport({ ratio: 1 });
+    await expect(submit).toBeInViewport({ ratio: 1 });
+    await tallRail.evaluate((style) => style.remove());
+    await expect
+      .poll(async () => (await hand(1).boundingBox())!.y)
+      .toBeGreaterThan(180);
+    // The full-screen modal should still shield the toolbar, including surrender.
+    const toolbarHit = () =>
+      page.getByTestId("duel-surrender").evaluate((button) => {
+        const { x, y, width, height } = button.getBoundingClientRect();
+        return button.contains(
+          document.elementFromPoint(x + width / 2, y + height / 2),
+        );
+      });
+    await expect.poll(toolbarHit).toBe(false);
+    await expect(progress).toContainText("已选 0 张");
+    await options.first().tap();
+    await expect(progress).toContainText("已选 1 张");
+    await links.first().tap();
+    await expect(page.getByTestId("duel-card-detail")).toHaveAttribute(
+      "data-card-code",
+      "1000002",
+    );
+    await page.locator(".duel-inspection-detail .ant-drawer-close").tap();
+    await expect(options.first()).toHaveAttribute("aria-pressed", "true");
+    await submit.tap();
+    await expect(selection).toBeHidden();
+    await expectClear();
+    await expect.poll(toolbarHit).toBe(true);
+    await links.first().tap();
+    // A chain inspection outside a choice must not outrank later prompts.
+    await expect(page.locator(".duel-inspection-detail")).toHaveCSS(
+      "z-index",
+      "1000",
+    );
+    await page.locator(".duel-inspection-detail .ant-drawer-close").tap();
+    for (let i = 0; i < 5; i++) await activate(page, 1000003, 32);
+    await send(page, [73, 6]);
+    await send(page, [72, 5]);
+    await expect(links.last()).toContainText("已处理");
+    await expect(links.nth(4)).toContainText("处理中");
+    await choose(12);
+    await expect(options).toHaveCount(12);
+    await page.setViewportSize({ width: 320, height: 568 });
+    await expectClear();
+    await links.last().tap();
+    await expect(page.getByTestId("duel-card-name")).toContainText(
+      "连锁卡片 3",
+    );
+    await page.locator(".duel-inspection-detail .ant-drawer-close").tap();
+    await options.last().tap();
+    await expect(submit).toBeInViewport({ ratio: 1 });
+    await page.setViewportSize({ width: 844, height: 390 });
+    await expect(page.locator("html")).toHaveAttribute(
+      "data-duel-landscape",
+      "",
+    );
+    await expect(options.last()).toHaveAttribute("aria-pressed", "true");
+    await submit.tap();
+    await expect
+      .poll(() =>
+        page.evaluate(() => window.__sent.map((msg) => msg.slice(-2))),
+      )
+      .toEqual([
+        [1, 0],
+        [1, 11],
+      ]);
+    await send(page, [74]);
+    await page.setViewportSize({ width: 375, height: 667 });
+    await choose(2);
+    await expect(options).toHaveCount(2);
+    await expect(panel).toBeHidden();
+    await expectClear();
+    await options.first().tap();
+    await submit.tap();
+    await expect(selection).toBeHidden();
+  });
+});
+
 test.describe("landscape touch chain typography", () => {
   test.use({ hasTouch: true, isMobile: true });
 

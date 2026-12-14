@@ -1,3 +1,5 @@
+@use "/src/styles/utils.scss";
+
 .panel {
   position: fixed;
   right: max(12px, env(safe-area-inset-right));
@@ -197,5 +199,74 @@
     flex-basis: 100%;
     font-size: var(--duel-ui-text);
     font-weight: 600;
+  }
+}
+
+@include utils.portrait-duel-phone {
+  :global(body:has(.duel-card-choice .ant-modal-mask)) {
+    // The fixed body anchors the rail. Remove its stacking context so only
+    // the chain can receive taps above the full-screen selection backdrop.
+    :global(.duel-right-rail) {
+      position: absolute;
+      z-index: auto;
+    }
+    .panel {
+      z-index: 1101;
+    }
+  }
+
+  // Stay out of the toolbar flow. Its measured top already bounds this panel.
+  .panel {
+    inset: var(--duel-hand-bottom) var(--duel-panel-right)
+      var(--duel-panel-bottom) var(--duel-panel-left);
+    transform: none;
+    width: auto;
+    height: fit-content;
+    max-height: calc(100dvh - var(--duel-hand-bottom) - var(--duel-panel-bottom));
+    margin-block: auto;
+    line-height: 1.25;
+  }
+  .heading {
+    flex: none;
+    padding: 3px 6px;
+  }
+  .cards {
+    gap: 4px;
+    padding: 3px;
+  }
+  .cards > li {
+    flex: none;
+  }
+  .card {
+    align-items: center;
+    min-height: 44px;
+    padding: 3px;
+    gap: 5px;
+  }
+  .thumbnail {
+    width: 30px;
+    > .badge {
+      left: 0;
+      top: 0;
+      width: 24px;
+      height: 24px;
+      --chain-number-size: 15px;
+    }
+  }
+  .info {
+    flex-flow: row wrap;
+    gap: 2px 6px;
+    strong {
+      display: none;
+    }
+    > span:not(.name) {
+      white-space: nowrap;
+    }
+  }
+  .name {
+    order: -1;
+    flex-basis: 100%;
+    font-weight: 600;
+    font-size: 13px;
   }
 }

@@ -198,6 +198,17 @@
 }
 
 @include utils.portrait-duel-phone {
+  :global(body:has(.duel-card-choice .ant-modal-mask)) {
+    // Candidate taps preview the card once the choice is minimized or submitted.
+    :global(.duel-inspection-detail):not(.chainDetail) {
+      visibility: hidden;
+    }
+    // Only an explicit chain inspection should cover the pending choice.
+    .chainDetail:global(.ant-drawer) {
+      z-index: 1101;
+    }
+  }
+
   :global(.duel-inspection-detail) .drawer {
     inset: 0;
     width: 100% !important;

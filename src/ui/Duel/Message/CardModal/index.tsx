@@ -1,7 +1,7 @@
 import { LeftOutlined } from "@ant-design/icons";
 import { Divider, Drawer, Space, Tag } from "antd";
 import classnames from "classnames";
-import React, { useEffect } from "react";
+import React, { useEffect, useLayoutEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { proxy, useSnapshot } from "valtio";
 
@@ -33,6 +33,7 @@ import styles from "./index.module.scss";
 
 const defaultStore = {
   isOpen: false,
+  aboveChoice: false,
   meta: {
     id: 0,
     data: {},
@@ -52,6 +53,19 @@ const defaultStore = {
 
 const store = proxy({ ...defaultStore });
 registerDuelDialogReset(() => Object.assign(store, defaultStore));
+
+// Only a chain tapped during this expanded request may cover its candidates.
+let choiceExpanded = false;
+export function useChoiceInspectionLayer(request?: object) {
+  useLayoutEffect(() => {
+    if (!request) return;
+    choiceExpanded = true;
+    return () => {
+      choiceExpanded = false;
+      store.aboveChoice = false;
+    };
+  }, [request]);
+}
 
 export const CardModal = () => {
   const { t: i18n } = useTranslation("CardDetails");
@@ -101,7 +115,12 @@ export const CardModal = () => {
           {node}
         </div>
       )}
-      rootClassName="duel-translucent-drawer duel-inspection-detail"
+      rootClassName={classnames(
+        "duel-translucent-drawer duel-inspection-detail",
+        {
+          [styles.chainDetail]: snap.aboveChoice,
+        },
+      )}
       className={classnames(styles.drawer, {
         [styles["field-selection"]]: selectingOnField,
       })}
@@ -266,9 +285,11 @@ export const showCardModal = (
     uuid?: string;
     location?: Parameters<typeof cardStore.find>[0];
   },
+  source?: "chain",
 ) => {
   if (isGraveInspectionBlocked(card.location, matStore)) return;
   store.isOpen = true;
+  store.aboveChoice = source === "chain" && choiceExpanded;
   store.meta = card?.meta ?? defaultStore.meta;
   store.counters = card?.counters ?? defaultStore.counters;
   // 选卡窗口可公开牌堆卡号，场上同一位置的数据可能仍是未知卡或旧卡。

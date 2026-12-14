@@ -6,12 +6,18 @@ import { useEffect, useRef, useState } from "react";
 import { LobbyDialog } from "@/ui/Shared/LobbyDialog";
 
 import { cancelOnRightClick } from "../../cancelOnRightClick";
+import { useChoiceInspectionLayer } from "../CardModal";
 import styles from "./index.module.scss";
 
 export const NeosModal: React.FC<
-  ModalProps & { movable?: boolean; onRightClickCancel?: () => void }
-> = ({ movable = false, onRightClickCancel, ...props }) => {
+  ModalProps & {
+    movable?: boolean;
+    cardChoice?: object;
+    onRightClickCancel?: () => void;
+  }
+> = ({ movable = false, cardChoice, onRightClickCancel, ...props }) => {
   const [mini, setMini] = useState(false);
+  useChoiceInspectionLayer(props.open && !mini ? cardChoice : undefined);
   const [offset, setOffset] = useState({ x: 0, y: 0 });
   const surface = useRef<HTMLDivElement>(null);
   const drag = useRef<{
@@ -75,6 +81,9 @@ export const NeosModal: React.FC<
       wrapClassName={classNames({ [styles.wrap]: mini })}
       closable={true}
       {...props}
+      rootClassName={classNames(props.rootClassName, {
+        "duel-card-choice": cardChoice,
+      })}
       wrapProps={{
         ...props.wrapProps,
         onContextMenu: cancelOnRightClick(

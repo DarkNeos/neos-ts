@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { fitViewport } from "../../src/hook/viewportScale.ts";
+import {
+  fitViewport,
+  TOUCH_DUEL_DESIGN_HEIGHT,
+} from "../../src/hook/viewportScale.ts";
 
 test("short touch duels fit the visible height even below the usual scale floor", () => {
   assert.deepEqual(fitViewport(790, 240, 1000, 920, 0.3, "landscapeDuel"), {
@@ -49,4 +52,28 @@ test("portrait phones fit both hands between the inspection panels", () => {
   );
   assert.equal(scale, 0.1563);
   assert.equal(offsetY, -61);
+});
+
+test("portrait choices and chains retain a usable row on both sides of the scaled hands", () => {
+  for (const [width, height, toolbar] of [
+    [320, 568, 514],
+    [390, 664, 610],
+    [390, 797, 743],
+    [390, 844, 756],
+  ]) {
+    const { scale, offsetY } = fitViewport(
+      width,
+      height,
+      1000,
+      920,
+      0.3,
+      "portraitDuel",
+      toolbar,
+    );
+    const center = height / 2 + offsetY;
+    const halfBoard = (TOUCH_DUEL_DESIGN_HEIGHT * scale) / 2;
+    // Four pixels separate each panel from the hand. Allow for scale rounding.
+    assert.ok(center - halfBoard - 4 >= 99.9);
+    assert.ok(toolbar - 4 - (center + halfBoard + 4) >= 95.9);
+  }
 });
