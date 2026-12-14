@@ -15,6 +15,11 @@ normal hand move, using the current count and sequence after transfers
 between players. Use the animation setting and replay rate for each leg.
 Keep the hand within its own end of the board for either perspective.
 
+A draw can move from deck depth 7 to hand slot 2 at the same depth. Use
+the known code to set the resting face independently of spring updates.
+Release that override during reveal, focus and shuffle animations so the
+card turns from its visible starting face without a one-frame jump.
+
 The handler owns the slot update. Change a slot's identity while its back is
 visible and keep its UUID, sequence and controller. A zero code stays hidden.
 Never infer a permutation from matching card names or invent a new order.
@@ -36,5 +41,7 @@ Use deterministic browser messages to check the exact order, hidden and
 duplicate cards, the timing of the face change, prompt ordering and skip or
 reset behavior. Close a socket during the cut after a transfer and check
 that the remaining cards are hidden and evenly spaced. Repeat with animation
-disabled. Check the motion in isolation and replay the managed fixtures
+disabled. Draw five cards from a ten-card deck and one more, checking
+the third face before and after cutting with animation on and off.
+Check the motion in isolation and replay the managed fixtures
 without changing checkpoint expectations.
