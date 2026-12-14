@@ -50,3 +50,27 @@ the four choices at batch 78 and the activation from hand in batch 79. All
 371 boards must match through response 140 at record 504. The first turn's
 unchanged hand shuffle adds one refresh on current main, so batch 78 ends at
 record 121 instead of the original report's 120.
+
+## A valid index followed by a rejected chain response
+
+In 22032.yrp the command at response 55 requests activation 1. Both
+script versions accept that index. The November 16 recording places
+57312333 first, then 101307008 in hand and 101307053 in the graveyard.
+Without the first entry the index selects 101307053. Player 1 can chain
+40366668 immediately, but the next response, `01 01`, selects a card.
+Both core 1.5.5 and 2.0.1 then reject it. Using just the eight prerelease
+scripts from package 29.34 still produces the rejection.
+
+Reuse the dated script reader above. Preserve the response bytes and
+the core's validation of each prompt. The unit fixture uses three
+synthetic graveyard actions with the real WASM engine. Only the middle
+action asks for a card. Mock the known digest for that fixture, then
+check that the same two inputs reach a chain prompt on the historical
+date and produce a retry under the later rule.
+
+Use the unmodified December 14 resources in the lobby comparison to
+exercise the real script digest. Checkpoint 168 asks player 0 to choose
+between 101307006 and 101307007. At checkpoint 171 player 1 can chain
+40366668 from hand slot 0. At response 81 the fourth activation is
+card 66011101. Verify all 1,542 paired boards through response 619 at
+record 2076.
