@@ -20,10 +20,7 @@ export async function mdproRequest<T>(
       headers,
       body: options.body ? JSON.stringify(options.body) : undefined,
       signal: controller.signal,
-      credentials: "omit",
-      referrerPolicy: "no-referrer",
-      cache: "no-store",
-      redirect: "error",
+      redirect: "follow",
     });
     const result: MdproResp<T> | undefined = await response
       .json()

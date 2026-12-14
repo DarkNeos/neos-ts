@@ -7,11 +7,6 @@
 实际部署使用本地的 `wrangler.jsonc` 和 `wrangler.beta.jsonc`，这两个文件已加入
 `.gitignore`，真实域名只保存在本地配置中。
 
-云卡组默认请求玩家站点下的 `/api/mdpro3/`。发布前请按
-[MDPro 部署说明](mdpro-deck-transport.md#serving-a-build) 为该路径配置独立的后端路由，
-或将生产配置的 `mdproServer` 指向已验证并允许跨域的 HTTPS 卡组服务。
-仅使用下方静态资源模板时，SPA 回退无法提供云卡组接口。
-
 ## 首次部署
 
 部署工具要求 Node.js 22 或更高版本。
