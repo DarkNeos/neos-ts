@@ -97,7 +97,9 @@ export function queryAction(card: wire.CardQuery): G.MsgUpdateData.Action {
     base_defense: card.baseDefense ?? -1,
     reason: card.reason ?? -1,
     reason_card: packedLocation(card.reasonCard),
-    equip_card: card.equipCard && cardLocation(card.equipCard),
+    equip_card: card.equipCard?.location
+      ? cardLocation(card.equipCard)
+      : undefined,
     target_cards: card.targetCards?.map(cardLocation) ?? [],
     overlay_cards: card.overlayCards ?? [],
     counters: new Map(card.counters?.map(({ type, count }) => [type, count])),

@@ -902,6 +902,17 @@ test("reads optional places, debug messages, tag counts, chain links and both ex
   assert.equal(requiresCoreResponse(133), false);
 });
 
+test("distinguishes an explicit empty equip address from an omitted query field", () => {
+  const action = (hex: string) =>
+    game(Buffer.from(hex.replaceAll(" ", ""), "hex")).update_data.actions[0];
+  const empty = action("06 00 10 0c000000 00400000 00000000");
+  assert.equal(empty.queryFlags, wire.OcgcoreCommonConstants.QUERY_EQUIP_CARD);
+  assert.equal(empty.equip_card, undefined);
+  const partial = action("07 00 10 00 0c000000 01000000 2a000000");
+  assert.equal(partial.queryFlags, wire.OcgcoreCommonConstants.QUERY_CODE);
+  assert.equal(partial.equip_card, undefined);
+});
+
 test("encodes host-only CTOS messages, bounded chat, and unsigned room errors", () => {
   const c = (value: any) => Buffer.from(encodeCtos(value));
   for (const [cmd, id] of [

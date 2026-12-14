@@ -276,9 +276,13 @@ async function renderWithScripts(
             update.player = player;
             update.location = location;
             update.cards = cards;
-            // 原生四字节空位转换成显式清除，定位重建时也能清理旧卡。
-            for (const card of cards)
+            for (const card of cards) {
+              // 原生四字节空位转换成显式清除，定位重建时也能清理旧卡。
               if (card.queryLength === 4) card.queryLength = 8;
+              // 全量查询在未装备时省略该位。补回后编码为空地址，避免被当作局部更新。
+              else if (card.flags)
+                card.flags |= OcgcoreCommonConstants.QUERY_EQUIP_CARD;
+            }
             const raw = update.toPayload();
             const key = `${player}:${location}`;
             const previous = snapshots.get(key);
@@ -338,10 +342,8 @@ async function renderWithScripts(
           }
           if (id === YGOProMsgMove.identifier) {
             const { current } = new YGOProMsgMove().fromPayload(message);
-            if (
-              current.location === LOCATION_DECK ||
-              current.location === LOCATION_EXTRA
-            )
+            // Materials include their host's zone alongside LOCATION_OVERLAY.
+            if (current.location & (LOCATION_DECK | LOCATION_EXTRA))
               observeSources = true;
           }
         }
