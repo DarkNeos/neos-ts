@@ -65,6 +65,22 @@ test("lobby reconstruction writes independently readable core and rendered board
     "multiLink",
   ])
     assert.equal(doc.coverage.features[feature], "compared");
+  const solved = doc.checkpoints.find((point) =>
+    point.events.some((event) => event.id === 73 && event.bytes[0] === 2),
+  );
+  assert.ok(solved);
+  assert.equal(solved.coreState.observations.queriedChains.length, 2);
+  for (const side of [solved.coreState, solved.neosState]) {
+    assert.deepEqual(
+      side.chainHistory.map((link) => link.solved),
+      [false, true],
+    );
+    assert.deepEqual(
+      side.chains.map((link) => link.code),
+      [side.chainHistory[0].code],
+    );
+  }
+
   const amounts = doc.checkpoints.map(
     (c) => c.coreState.players[0].zones.MZONE[2]?.counters["1"] ?? 0,
   );
