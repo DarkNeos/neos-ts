@@ -49,6 +49,7 @@ export async function collectPrivateActions(
       .filter(visible)
       .map((element) => ({
         uuid: attr(element, "data-card-uuid"),
+        fieldLabel: attr(element, "aria-label"),
         code: attr(element, "data-card-code"),
         controller: attr(element, "data-card-controller"),
         zone: attr(element, "data-card-zone"),
@@ -144,12 +145,10 @@ export async function collectPrivateActions(
   const builder = new ActionBuilder();
 
   for (const card of raw.cards) {
-    if (raw.fieldSelection && card.selectable) {
+    if (raw.fieldSelection && card.selectable && card.fieldLabel) {
       builder.add({
         kind: "select_card",
-        llmDescription: `Select ${knownCardName(card)} in ${describeZone(
-          card,
-        )}.`,
+        llmDescription: `Select ${knownCardName(card)} (${card.fieldLabel}).`,
         selector: cardSelector(card),
         debug: card,
       });

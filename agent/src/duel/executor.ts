@@ -61,17 +61,24 @@ export async function executePrivateAction(
         .click({ timeout: config.actionTimeoutMs });
       break;
 
-    case "select_card":
+    case "select_card": {
+      // An incremental board click completes this request. A confirmation
+      // appearing after the click may already belong to the next packet.
+      const incremental = await page
+        .locator('[data-testid="field-selection"][data-select-single="true"]')
+        .isVisible();
       await page
         .locator(requiredActionValue(action.selector, action.kind, "selector"))
         .last()
         .click({ timeout: config.actionTimeoutMs });
+      if (incremental) break;
       await clickIfVisible(
         page,
         '[data-testid="duel-select-card-submit"]:visible:enabled, [data-testid="field-selection"][data-select-single="false"] [data-testid="field-selection-submit"]:visible:enabled',
         config,
       );
       break;
+    }
 
     case "select_option":
       await page

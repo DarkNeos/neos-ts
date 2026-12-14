@@ -1040,7 +1040,8 @@ test("mixed targets keep both same-name field copies and the grave candidate at 
 }, info) => {
   await setup(page);
   await page.evaluate(async () => {
-    const { cardStore } = await import("/src/stores/index.ts");
+    const { cardStore, matStore } = await import("/src/stores/index.ts");
+    matStore.selfType = 2;
     const { ygopro } = await import("/src/api/index.ts");
     cardStore.inner.push(window.__make("grave", 0, 0, ygopro.CardZone.GRAVE));
   });
@@ -1051,6 +1052,21 @@ test("mixed targets keep both same-name field copies and the grave candidate at 
       values: [{ response: 7 }, { response: 0 }, { response: 3 }],
     });
     await expect(field.getByTestId("duel-select-card-option")).toHaveCount(1);
+    if (i === 0) {
+      const actions = await collectPrivateActions(
+        page,
+        await observeDuel(page),
+      );
+      for (const [uuid, side] of [
+        ["op", "我方"],
+        ["c", "对方"],
+      ]) {
+        const choice = actions.find(
+          (action) => action.selector?.includes(`data-card-uuid="${uuid}"`),
+        );
+        expect(choice?.llmDescription).toContain(side);
+      }
+    }
     if (id === "grave")
       await field.getByTestId("duel-select-card-option").click();
     else await card(page, id).click();
@@ -1110,6 +1126,48 @@ test("same-slot chain effects keep their individual response when switching betw
     actionTimeoutMs: 3000,
   } as Parameters<typeof executePrivateAction>[2]);
   expect((await sent(page))[0].slice(3)).toEqual([8, 0, 0, 0]);
+});
+
+test("one incremental Agent click cannot confirm the next prompt", async ({
+  page,
+}) => {
+  await setup(page);
+  await choose(page, "unselect", { ids: ["a", "b"] });
+  await expect(page.getByTestId("field-selection")).toBeVisible();
+  await page.evaluate(async () => {
+    const { getUIContainer } = await import("/src/container/compat.ts");
+    const { displaySelectActionsModal } = await import(
+      "/src/ui/Duel/Message/SelectActionsModal/index.tsx"
+    );
+    const ws = getUIContainer().conn.ws;
+    const send = ws.send.bind(ws);
+    ws.send = (data) => {
+      send(data);
+      ws.send = send;
+      queueMicrotask(() => {
+        void displaySelectActionsModal({
+          min: 1,
+          max: 1,
+          selectables: [
+            {
+              meta: { id: 1000001, data: {}, text: { name: "下次选择" } },
+              response: 5,
+            },
+          ],
+        });
+      });
+    };
+  });
+  const actions = await collectPrivateActions(page, await observeDuel(page));
+  const candidate = actions.find(
+    (action) => action.selector?.includes('data-card-uuid="b"'),
+  )!;
+  await executePrivateAction(page, candidate, {
+    dryRun: false,
+    actionTimeoutMs: 3000,
+  } as Parameters<typeof executePrivateAction>[2]);
+  await expect(page.getByTestId("duel-select-card-submit")).toBeEnabled();
+  expect((await sent(page)).map((bytes) => bytes.slice(3))).toEqual([[1, 1]]);
 });
 
 test("counter payment removes only the clicked copy and keeps server order", async ({

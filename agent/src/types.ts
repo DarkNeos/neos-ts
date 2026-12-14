@@ -133,6 +133,7 @@ export interface DuelObservation {
 }
 
 export interface RawActionCard {
+  fieldLabel?: string | null;
   uuid: string | null;
   code: string | null;
   controller: string | null;
