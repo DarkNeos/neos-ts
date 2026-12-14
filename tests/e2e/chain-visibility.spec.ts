@@ -1706,10 +1706,11 @@ test.describe("portrait touch card choices", () => {
     await expect.poll(toolbarHit).toBe(true);
     await links.first().tap();
     // A chain inspection outside a choice must not outrank later prompts.
-    await expect(page.locator(".duel-inspection-detail")).toHaveCSS(
-      "z-index",
-      "1000",
-    );
+    await expect
+      .poll(() =>
+        inspection.evaluate((node) => Number(getComputedStyle(node).zIndex)),
+      )
+      .toBeLessThan(1000);
     await page.locator(".duel-inspection-detail .ant-drawer-close").tap();
     for (let i = 0; i < 5; i++) await activate(page, 1000003, 32);
     await send(page, [73, 6]);

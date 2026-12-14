@@ -175,7 +175,6 @@ html[data-neos-animation="disabled"] {
   .duel-right-rail {
     position: fixed;
     inset: auto 8px max(8px, env(safe-area-inset-bottom));
-    z-index: 999;
     display: flex;
     align-items: center;
     flex-direction: column;
@@ -255,13 +254,16 @@ html:is([data-duel-portrait], [data-duel-landscape]) {
     .ant-modal-content { pointer-events: auto; }
   }
   .ant-dropdown-menu-item { min-height: 38px; }
+  // Keep the toolbar and readers below Ant's modal mask (1000) and menus.
+  .duel-right-rail { z-index: 995; }
+  .duel-translucent-drawer { z-index: 996; }
   // Readers share a column in landscape and the lower area in portrait.
   @each $reader in chat, history, inspection-list {
-    &[data-duel-reader="#{$reader}"] .duel-#{$reader} { z-index: 1060; }
+    &[data-duel-reader="#{$reader}"] .duel-#{$reader} { z-index: 998; }
   }
   .duel-history, .duel-chat {
     // These transient readers take the pile's place until dismissed.
-    z-index: 1050;
+    z-index: 997;
     .ant-drawer-content-wrapper { right: 0; height: 100% !important; }
     .ant-drawer-body { padding: 4px 6px; }
   }
@@ -330,7 +332,6 @@ html[data-duel-landscape] {
 
   .duel-right-rail {
     position: absolute;
-    z-index: 999;
     inset: 0 0 0 auto;
     width: var(--duel-rail);
     display: flex;

@@ -2380,6 +2380,12 @@ test.describe("landscape touch board", () => {
         window.__wire([11, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0]),
       );
       await page.screenshot({ path: info.outputPath("touch-board.png") });
+      if (compact) {
+        await page.getByRole("button", { name: "操作历史" }).tap();
+        await expect(
+          page.locator(".duel-history .ant-drawer-close"),
+        ).toBeVisible();
+      }
       await page.getByTestId("duel-phase-select").tap();
       await page.getByTestId("duel-phase-end").tap();
       expect((await sent(page)).at(-1).slice(3)).toEqual([7, 0, 0, 0]);
