@@ -1808,6 +1808,28 @@ test.describe("touch duel decisions", () => {
     ]);
   });
 
+  test("a new decision takes priority over an open history in landscape", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 568, height: 240 });
+    await setup(page);
+    await page.getByRole("button", { name: "操作历史" }).tap();
+    const history = page.locator(".duel-history .ant-drawer-close");
+    await expect(history).toBeVisible();
+    await page.evaluate(async () => {
+      const { displayYesNoModal } = await import(
+        "/src/ui/Duel/Message/index.ts"
+      );
+      void displayYesNoModal("是否发动？", false, 1000001);
+    });
+    await expect(history).toBeHidden();
+    await page.getByTestId("duel-yesno-no").tap();
+    await history.tap();
+    expect(
+      await page.evaluate(() => window.__sent.map((packet) => packet.slice(3))),
+    ).toEqual([[0, 0, 0, 0]]);
+  });
+
   test("inspects a later chain link, rotates and submits the last candidate", async ({
     page,
   }) => {

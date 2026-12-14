@@ -17,7 +17,7 @@ export function fitViewport(
   layout: ViewportLayout,
   controlsTop = height,
   upperSpace = INSPECTION_SPACE,
-  docked = false,
+  decision?: "dock" | "field",
 ) {
   // Reserve a readable column on narrow phones, without squeezing a square board.
   const rail =
@@ -25,9 +25,13 @@ export function fitViewport(
       ? Math.min(240, width * 0.28, Math.max(156, width * 0.2))
       : 0;
   const bottom = Math.min(height, controlsTop);
-  // On a short phone a docked choice takes priority over an empty inspector.
+  // On a short phone a choice takes priority over an empty inspector.
   // Keep the field usable, then allocate whatever remains to reading the card.
-  const lowerSpace = docked
+  if (decision === "field") {
+    // In this mode the inspector is above the board and gets spare space first.
+    upperSpace += Math.min(88, Math.max(0, bottom - upperSpace - 216));
+  }
+  const lowerSpace = decision
     ? Math.min(INSPECTION_SPACE, Math.max(0, bottom - upperSpace - 216))
     : INSPECTION_SPACE;
   const availableHeight =

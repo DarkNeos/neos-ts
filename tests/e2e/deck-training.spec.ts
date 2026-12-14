@@ -461,9 +461,16 @@ test.describe("portrait training inspection", () => {
       ]),
     );
     await expect(stack).toHaveAttribute("data-card-idle-actions", /SP_SUMMON/);
+    await page.setViewportSize({ width: 812, height: 375 });
+    await expect(page.locator("html")).toHaveAttribute(
+      "data-duel-landscape",
+      "",
+    );
     await stack.tap();
     await page.getByTestId("duel-action-sp_summon").tap();
     await page.getByTestId("duel-select-card-submit").tap();
+    await expect(list).toBeVisible();
+    await page.setViewportSize({ width: 375, height: 812 });
     await expect
       .poll(() => sent(session, CTOS_RESPONSE).at(-1)?.readInt32LE(3))
       .toBe(1);

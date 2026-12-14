@@ -87,7 +87,7 @@ test("a docked choice uses the spare portrait height before reducing the board",
       "portraitDuel",
       bottom,
       top,
-      true,
+      "dock",
     );
     const half = scale * 480;
     const center = 240 + offsetY;

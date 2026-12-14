@@ -205,7 +205,7 @@ html[data-neos-animation="disabled"] {
 
   .duel-inspection-detail {
     top: var(--duel-player-edge, 44px);
-    bottom: calc(50% - var(--duel-board-offset-y) + var(--hand-edge));
+    bottom: min(calc(50% - var(--duel-board-offset-y) + var(--hand-edge)), calc(100% - var(--duel-player-edge, 44px) - 88px));
   }
 
   // Keep a selected card readable beside a pile, even with a choice open.
@@ -275,8 +275,15 @@ html[data-duel-landscape] {
   --duel-dock-width: var(--duel-rail);
   --duel-detail-start: calc(var(--duel-op-height, 32px) + 4px);
   --duel-dock-limit: min(235px, calc(var(--duel-surface-height) - 48px));
-  body:has(:is(.duel-chat, .duel-side-drawer).ant-drawer-open) .duel-docked {
-    visibility: hidden;
+  // The latest decision wins over a previously open reader. The player can
+  // still inspect a pile or open chat during that decision, then return to it.
+  &[data-duel-decision] {
+    @each $reader in chat, history, inspection-list {
+      &:not([data-duel-decision="#{$reader}"]) .duel-#{$reader},
+      &[data-duel-decision="#{$reader}"] body:has(.duel-#{$reader}.ant-drawer-open) .duel-docked {
+        visibility: hidden;
+      }
+    }
   }
   body:has(.duel-docked) {
     .duel-right-rail { top: calc(var(--duel-prompt-height, 0px) + 4px); }

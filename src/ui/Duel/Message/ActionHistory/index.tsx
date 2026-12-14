@@ -12,6 +12,7 @@ import { registerDuelDialogReset } from "@/stores/duelDialogs";
 import { ScrollableArea, YgoCard } from "@/ui/Shared";
 
 import { cancelOnRightClick } from "../../cancelOnRightClick";
+import { focusReader } from "../../useDecisionPriority";
 import styles from "./index.module.scss";
 
 const { assetsPath } = useConfig();
@@ -247,4 +248,7 @@ function operationText(
   }
 }
 
-export const displayActionHistory = () => (store.isOpen = true);
+export const displayActionHistory = () => {
+  focusReader("history");
+  store.isOpen = true;
+};

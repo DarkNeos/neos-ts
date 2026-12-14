@@ -2444,6 +2444,28 @@ test.describe("small touch duels", () => {
     expect((await sent(page))[0].slice(3)).toEqual([1, 1]);
   });
 
+  test("mixed field choices keep a target tappable on a short portrait screen", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 320, height: 480 });
+    await setup(page);
+    await page.evaluate(async () => {
+      const { cardStore, matStore } = await import("/src/stores/index.ts");
+      const { ygopro } = await import("/src/api/index.ts");
+      cardStore.inner.push(window.__make("grave", 0, 0, ygopro.CardZone.GRAVE));
+      matStore.chainCards = [{ code: 1000001, controller: 1, solved: false }];
+    });
+    await choose(page, "card", { ids: ["a", "grave"] });
+    const candidate = card(page, "a");
+    await expect(page.getByTestId("field-selection")).toBeVisible();
+    await expect
+      .poll(async () => (await candidate.boundingBox())?.height)
+      .toBeGreaterThan(22);
+    await candidate.tap();
+    await page.getByTestId("field-selection-submit").tap();
+    expect((await sent(page))[0].slice(3)).toEqual([1, 0]);
+  });
+
   test("scrolls a long off-field effect and counter payment without losing the toolbar", async ({
     page,
   }) => {

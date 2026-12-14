@@ -7,6 +7,7 @@ import { proxy, useSnapshot } from "valtio";
 import { IconFont, ScrollableArea, useChat } from "@/ui/Shared";
 
 import { cancelOnRightClick } from "../../cancelOnRightClick";
+import { focusReader } from "../../useDecisionPriority";
 import styles from "./index.module.scss";
 
 const store = proxy({ open: false });
@@ -79,4 +80,6 @@ const DialogItem: React.FC<ChatItem> = ({ name, content }) => (
   </div>
 );
 
-export const openChatBox = () => (store.open = !store.open);
+export const openChatBox = () => {
+  store.open = focusReader("chat") || !store.open;
+};

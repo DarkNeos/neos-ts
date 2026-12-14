@@ -8,6 +8,7 @@ import { matStore } from "@/stores";
 import { DuelChoice } from "@/stores/duelChoice";
 import { YgoCard } from "@/ui/Shared";
 
+import { useDecisionPriority } from "../../useDecisionPriority";
 import { NeosModal } from "../NeosModal";
 import styles from "./index.module.scss";
 
@@ -30,6 +31,7 @@ const localStore = proxy<YesNoModalProps>({ ...defaultProps });
 
 export const YesNoModal: React.FC = () => {
   const { isOpen, msg, code, confirmOnly, requestId } = useSnapshot(localStore);
+  useDecisionPriority(isOpen ? requestId : undefined);
   const hint = useSnapshot(matStore.hint);
 
   const preHintMsg = hint?.esHint || "";

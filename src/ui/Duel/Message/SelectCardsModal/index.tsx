@@ -15,6 +15,7 @@ import type { CardSelectionOption as Option } from "@/stores/cardSelectionTypes"
 export type { CardSelectionOption as Option } from "@/stores/cardSelectionTypes";
 import { ScrollableArea, YgoCard } from "@/ui/Shared";
 
+import { useDecisionPriority } from "../../useDecisionPriority";
 import { groupBy } from "../../utils";
 import { showCardModal } from "../CardModal";
 import { NeosModal } from "../NeosModal";
@@ -28,6 +29,7 @@ export const SelectCardsModal: React.FC<SelectCardsModalProps> = ({
   process,
 }) => {
   const state = useSnapshot(process.state);
+  useDecisionPriority(state.request);
   const hint = useSnapshot(matStore.hint);
   const { t: i18n } = useTranslation("SelectCardModal");
   useEffect(() => {

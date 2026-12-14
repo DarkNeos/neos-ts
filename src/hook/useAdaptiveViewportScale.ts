@@ -60,6 +60,8 @@ const setViewportScale = ({
     parseFloat(root.style.getPropertyValue("--duel-player-edge")) || 0;
   const prompt =
     parseFloat(root.style.getPropertyValue("--duel-prompt-height")) || 0;
+  // A field action occupies the lower rail rather than the modal dock.
+  const inField = root.hasAttribute("data-duel-decision") && !prompt;
   const { rail, scale, offsetY } = fitViewport(
     viewportWidth,
     viewportHeight,
@@ -68,8 +70,8 @@ const setViewportScale = ({
     minScale,
     layout,
     controlsTop ? parseFloat(controlsTop) : viewportHeight,
-    players + (prompt || 88) + 6,
-    prompt > 0,
+    players + (prompt || (inField ? 0 : 88)) + 6,
+    prompt ? "dock" : inField ? "field" : undefined,
   );
   if (layout === "portraitDuel") {
     root.style.setProperty("--duel-board-offset-y", `${offsetY}px`);
