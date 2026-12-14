@@ -34,10 +34,17 @@ export async function generate(directory: string) {
   db.run(
     "INSERT INTO datas VALUES (90000163,3,0,0,4,0,0,0,0,0,0); INSERT INTO texts VALUES (90000163,'Hand Trap','')",
   );
+  db.run(
+    "INSERT INTO datas VALUES (57312333,3,0,0,2,0,0,0,0,0,0); INSERT INTO texts VALUES (57312333,'Test Activations','')",
+  );
   resources.databases.release = db.export().slice().buffer as ArrayBuffer;
   db.close();
   const zip = await JSZip.loadAsync(resources.scripts[0]);
 
+  zip.file(
+    "script/c57312333.lua",
+    await readFile(new URL("activation-order.lua", import.meta.url)),
+  );
   zip.file("script/c90000101.lua", "function c90000101.initial_effect(c) end");
   const archive = () => {
     for (const item of Object.values(zip.files))
@@ -65,6 +72,20 @@ export async function generate(directory: string) {
       101000003: 12345678,
     }),
   };
+  const actions = new YGOProYrp().fromYrp(
+    new Uint8Array(
+      replayFixture({
+        yrp2: true,
+        host: [57312333, 89631139, 46986414],
+        responses: [Uint8Array.of(5, 0, 1, 0), Uint8Array.of(1, 1)],
+      }),
+    ),
+  );
+  actions.header!.headerVersion = 1;
+  actions.header!.hash = 1794808641;
+  files["historical.yrp"] = actions.toYrp().slice().buffer;
+  actions.header!.hash = Date.parse("2026-12-01T00:00:00Z") / 1000;
+  files["modern.yrp"] = actions.toYrp().slice().buffer;
   const yrp = new YGOProYrp().fromYrp(
     new Uint8Array(files["zero.yrp"] as ArrayBuffer),
   );

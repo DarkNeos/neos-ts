@@ -44,6 +44,7 @@ import {
   resolveYrpDecks,
   yrpHasPossibleReleasedCard,
 } from "./replayReleasedCards";
+import { withReplayScriptHistory } from "./replayScriptHistory";
 import { yrp1DuelSeed } from "./replaySeed";
 import type { ReplayResources } from "./replayWorker";
 import { yrpDecks } from "./yrp";
@@ -146,7 +147,10 @@ export async function renderYrp(
       }
     }
     const reader = createPreReleaseScriptReader(
-      createReleasedCardScriptReader(scripts, resolveCode),
+      createReleasedCardScriptReader(
+        withReplayScriptHistory(scripts, yrp.header),
+        resolveCode,
+      ),
       preReleaseCardIds,
       resources.preReleaseScriptsUrl,
       progress,

@@ -91,6 +91,29 @@ test("lobby reconstruction writes independently readable core and rendered board
     }
   }
 
+  const historical = await compare("historical", 0);
+  const modern = await compare("modern", 2);
+  for (const [doc, expected] of [
+    [historical, [1, 2]],
+    [modern, [2]],
+  ]) {
+    const idle = doc.checkpoints.find(
+      (point) => point.coreState.prompt?.kind === "SelectIdleCmd",
+    );
+    assert.deepEqual(
+      idle.coreState.prompt.activatableCards.map((card) => card.desc),
+      expected,
+    );
+  }
+  assert.equal(historical.termination, "responses-exhausted");
+  const chain = historical.checkpoints.at(-1);
+  assert.equal(chain.response, 2);
+  assert.equal(chain.coreState.prompt.kind, "SelectChain");
+  for (const side of [chain.coreState, chain.neosState])
+    assert.equal(side.players[0].life, 7500);
+  // The same recorded activation is out of range under the updated rule.
+  assert.match(modern.error, /录像操作与当前内核或脚本不匹配/);
+
   const released = await compare("released", 0);
   assert.deepEqual(released.releasedCardCodes, {
     101000001: 89631139,
