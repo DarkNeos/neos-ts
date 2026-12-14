@@ -14,7 +14,6 @@ import {
   selectFieldChainCard,
   setHandCardToSpellTrapZone,
   startAiDuel,
-  surrenderAndClosePage,
 } from "../helpers/live";
 
 const DECK = path.resolve(
@@ -88,7 +87,7 @@ test.describe("live select_chain interaction", () => {
       await expect(
         duelCard(page, { controller, code: JAR_OF_GREED, zone: "GRAVE" }),
       ).toHaveCount(2, { timeout: 60000 });
-      await surrenderAndClosePage(page);
+      await page.close();
     });
   }
 });
