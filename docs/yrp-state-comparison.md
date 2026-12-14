@@ -227,3 +227,25 @@ on the link. Exercise MSG_MOVE into the deck through the socket dispatcher
 in Chrome and check both the historical location and the live binding.
 For YRP playback, compare all three records from the lobby import against
 ocgcore using the same card database and scripts.
+
+## Chain sources returned to the deck
+
+The graveyard card targeted by link 2 in 20767.yrp also activated link 1.
+At record 121 the move into the deck clears both UUID bindings. The target
+marker should disappear, but the local engine still identifies the source
+of link 1 in deck slot 0.
+
+Use the same batch-end field query that identifies a chain source after a
+hand shuffle when a move returns a card to the main deck or the deck is
+shuffled. The local replay timeline carries the source addresses by chain
+number, so playback and seeking can recover the UUID at the new slot.
+At record 134 the deck is shuffled while link 1 is still active. Refresh
+the shuffled player's deck even when the bytes match the previous query,
+as the shuffle handler clears card data in every slot. Live
+and recorded network packets still clear hidden bindings. The trigger and
+the target history keep their original addresses.
+
+Exercise a resolving source moving from the graveyard to the deck in the
+synthetic lobby comparison. For the original recording, check the first
+link's source on both sides at checkpoint 74 (batch 75, response 24, record
+121) and check the second link's target history at the same boundary.

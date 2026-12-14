@@ -33,6 +33,8 @@ setup:SetOperation(function(effect)
         Duel.SendtoHand(Group.FromCards(copy,other),1,0x40)
         Duel.ShuffleHand(1)
         Duel.SendtoGrave(other,0x40)
+        Duel.SendtoDeck(other,1,1,0x40) -- bottom
+        Duel.ShuffleDeck(1)
         xyz:AddCounter(1,3)
         for _,stat in ipairs({100,104}) do -- UPDATE_ATTACK / UPDATE_DEFENSE
           local statEffect=Effect.CreateEffect(card)
