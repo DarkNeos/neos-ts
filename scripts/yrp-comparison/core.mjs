@@ -327,6 +327,10 @@ export function coreObserver(yrp, write) {
       responses: yrp.responses.length,
       coreState: {
         ...board,
+        // The field query can retain a link after MSG_CHAIN_SOLVED, even
+        // across more batches. Its stack slots use the original link numbers.
+        chains: board.chains.filter((_, i) => !links[i]?.solved),
+        observations: { queriedChains: board.chains },
         disabledField,
         deckReversed,
         turn,

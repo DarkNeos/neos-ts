@@ -256,14 +256,23 @@ test("list names and proper summon status follow live query data", async ({
   page,
 }) => {
   await setup(page);
+  // Query a changed name and summon status, then confirm the known identity.
+  await send(page, [
+    7,
+    0,
+    16,
+    0,
+    ...u32(16),
+    ...u32(0x80004),
+    ...u32(1000002),
+    ...u32(8),
+  ]);
+  await send(page, [31, 0, 0, 1, ...u32(1000003), 0, 16, 0]);
   await page.evaluate(async () => {
-    const { cardStore } = await import("/src/stores/index.ts");
     const { ygopro } = await import("/src/api/index.ts");
     const { displayCardListModal } = await import(
       "/src/ui/Duel/Message/CardListModal/index.tsx"
     );
-    cardStore.inner[2].meta.data.alias = 1000002;
-    cardStore.inner[2].status = 8;
     displayCardListModal({
       isZone: true,
       zone: ygopro.CardZone.GRAVE,
@@ -305,9 +314,12 @@ test("chain targets retain separate numbers and highlight both ends, with distin
   await expect(
     page.locator('[data-testid="field-relation"][data-kind="chain"]'),
   ).toHaveCount(2);
+  await send(page, [72, 2]);
   await send(page, [75, 1]);
   await send(page, [76, 2]);
   const chains = page.getByTestId("duel-chain-card");
+  await expect(chains.nth(0)).toHaveAttribute("data-resolving", "false");
+  await expect(chains.nth(1)).toHaveAttribute("data-resolving", "true");
   await expect(chains.nth(0)).toContainText("发动无效");
   await expect(chains.nth(1)).toContainText("效果无效");
   await send(page, [73, 2]);

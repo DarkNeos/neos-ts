@@ -76,8 +76,10 @@ export default async (container: Container, event: DuelEvent) => {
     matStore.hint.esHint = text;
     historyStore.putHint(container.context, entry.controller, text, entry.code);
     playEffect(AudioActionType.SOUND_INFO);
-    const wasResolving = entry.resolving;
-    entry.resolving = true;
-    if (!wasResolving) await presentationDelay(duelAnimation.chain.solving);
+    if (!entry.resolving) {
+      entry.resolving = true;
+      await presentationDelay(duelAnimation.chain.solving);
+      entry.resolving = false;
+    }
   }
 };
