@@ -148,6 +148,8 @@ Duel.RegisterEffect(setup,0)
     .setScriptReader(await ZipScriptReader(...resources.scripts));
   // Move player 1's chain source, then leave player 0's three cards in order.
   yrp.header!.seedSequence[0] = 35;
+  // A second copy of the resolving Xyz already occupies Extra Deck slot 0.
+  yrp.hostDeck!.extra = [90000101];
   const { duel } = createDuelFromYrp(wrapper, yrp);
   try {
     let ended = false;

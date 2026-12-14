@@ -284,29 +284,55 @@ test("lobby reconstruction writes independently readable core and rendered board
     ),
   );
 
-  const extra = doc.checkpoints.find(
-    (point) => point.coreState.chains[0]?.source?.zone === "EXTRA",
+  const extraIndex = doc.checkpoints.findIndex((point) =>
+    point.events.some(
+      ({ from, to }) => from?.zone === "MZONE" && to?.zone === "EXTRA",
+    ),
   );
-  assert.ok(extra);
-  assert.deepEqual(
-    extra.neosState.chains[0].source,
-    extra.coreState.chains[0].source,
-  );
-
-  const attached = doc.checkpoints.find((point) =>
+  const attachedIndex = doc.checkpoints.findIndex((point) =>
     point.events.some(
       (event) => event.to?.zone === "EXTRA" && event.to.material === 0,
     ),
   );
-  assert.ok(attached);
+  assert.ok(extraIndex > 0);
+  assert.ok(attachedIndex > extraIndex + 1);
+  const activation = { controller: 0, zone: "MZONE", slot: 2 };
+  const extraSource = { controller: 0, zone: "EXTRA", slot: 1 };
+  const extra = doc.checkpoints[extraIndex];
+  for (const key of ["coreState", "neosState"]) {
+    assert.deepEqual(
+      doc.checkpoints[extraIndex - 1][key].chains[0].source,
+      activation,
+    );
+    assert.deepEqual(
+      extra[key].players[0].zones.EXTRA.map((card) => card.code),
+      [90000101, 90000101],
+    );
+    for (const point of doc.checkpoints.slice(extraIndex, attachedIndex)) {
+      const link = point[key].chains[0];
+      assert.equal(link.code, 90000101);
+      assert.deepEqual(link.source, extraSource);
+      assert.deepEqual(link.trigger, activation);
+    }
+  }
+
+  const wrongSource = structuredClone(extra.neosState);
+  wrongSource.chains[0].source = null;
+  assert.deepEqual(differences(extra.coreState, wrongSource), [
+    { path: "/chains/0/source", core: extraSource, neos: null },
+  ]);
+  wrongSource.chains[0].source = { ...extraSource, slot: 0 };
+  assert.deepEqual(differences(extra.coreState, wrongSource), [
+    { path: "/chains/0/source/slot", core: 1, neos: 0 },
+  ]);
+
+  const attached = doc.checkpoints[attachedIndex];
   for (const side of [attached.coreState, attached.neosState]) {
     assert.deepEqual(side.chains[0].source, {
-      controller: 0,
-      zone: "EXTRA",
-      slot: 0,
+      ...extraSource,
       material: 0,
     });
-    assert.deepEqual(side.chains[0].trigger, extra.coreState.chains[0].trigger);
+    assert.deepEqual(side.chains[0].trigger, activation);
   }
 
   const amounts = doc.checkpoints.map(
