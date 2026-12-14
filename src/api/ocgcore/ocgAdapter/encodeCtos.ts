@@ -45,7 +45,7 @@ export function encodeCtos(
       message = new wire.YGOProCtosJoinGame().fromPartial({
         version: command.ctos_join_game.version,
         gameid: command.ctos_join_game.gameid,
-        pass: command.ctos_join_game.passwd.slice(0, 19),
+        pass: command.ctos_join_game.passwd,
       });
       break;
     case "ctos_update_deck":
