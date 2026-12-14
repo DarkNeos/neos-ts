@@ -163,6 +163,12 @@ export const DeckDatabase: React.FC = () => {
         <Input
           data-testid="deck-search-input"
           placeholder={i18n("KeywordsPlaceholder")}
+          onMouseDown={(event) => {
+            // iOS revealing a field can reset a pinch zoom even with 16px text.
+            if (event.button === 0 && (window.visualViewport?.scale ?? 1) > 1) {
+              event.currentTarget.focus({ preventScroll: true });
+            }
+          }}
           variant="borderless"
           suffix={
             <Button

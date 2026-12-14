@@ -202,7 +202,7 @@ const Workbench = () => {
   };
 
   return (
-    <section className={styles.studio}>
+    <section className={styles.studio} data-native-pinch-zoom>
       <header className={styles.masthead}>
         <h1>{i18n("StudioTitle")}</h1>
         <div className={styles.draftSummary}>

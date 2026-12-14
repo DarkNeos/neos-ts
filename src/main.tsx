@@ -39,19 +39,26 @@ const browserEventOptions = {
 };
 
 // 只取消浏览器默认行为，继续传递游戏需要的右键和触摸事件。
-for (const type of ["contextmenu", "gesturestart", "gesturechange"]) {
-  window.addEventListener(
-    type,
-    (event) => event.preventDefault(),
-    browserEventOptions,
-  );
+window.addEventListener(
+  "contextmenu",
+  (event) => event.preventDefault(),
+  browserEventOptions,
+);
+
+function preventLockedZoom(event: Event) {
+  if (!document.querySelector("[data-native-pinch-zoom]"))
+    event.preventDefault();
+}
+
+for (const type of ["gesturestart", "gesturechange"]) {
+  window.addEventListener(type, preventLockedZoom, browserEventOptions);
 }
 
 window.addEventListener(
   "wheel",
   (event) => {
     // Chromium 将触控板捏合转换为带 Ctrl 的滚轮事件，普通滚动保持可用。
-    if (event.ctrlKey) event.preventDefault();
+    if (event.ctrlKey) preventLockedZoom(event);
   },
   browserEventOptions,
 );

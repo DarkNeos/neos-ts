@@ -15,13 +15,15 @@ const initialDeck = {
 };
 type Zone = "main" | "extra" | "side";
 let database: Buffer;
+let preReleaseDatabase: Buffer;
 
 test.beforeAll(async () => {
   const SQL = await initSqlJs();
   const db = new SQL.Database();
   db.run(
-    "CREATE TABLE datas (id INTEGER, type INTEGER, alias INTEGER DEFAULT 0); CREATE TABLE texts (id INTEGER, name TEXT, desc TEXT);",
+    "CREATE TABLE datas (id INTEGER, type INTEGER, alias INTEGER DEFAULT 0, setcode INTEGER DEFAULT 0); CREATE TABLE texts (id INTEGER, name TEXT, desc TEXT);",
   );
+  preReleaseDatabase = Buffer.from(db.export());
   for (const [base, count, type] of [
     [1000001, 20, 1],
     [2000001, 3, 0x41],
@@ -43,7 +45,11 @@ test.beforeEach(async ({ page }) => {
     route.fulfill({ body: "1792173550" }),
   );
   await page.route(/\.cdb(?:\?.*)?$/, (route) =>
-    route.fulfill({ body: database }),
+    route.fulfill({
+      body: route.request().url().includes("test-release.cdb")
+        ? preReleaseDatabase
+        : database,
+    }),
   );
   await page.route("**/*.conf", (route) =>
     route.fulfill({ body: "!system 1211 确认" }),
@@ -71,6 +77,7 @@ test.beforeEach(async ({ page }) => {
   }, initialDeck);
   await expect(page.getByTestId("deck-start-training")).toBeEnabled();
   await expectOrder(page, "main", initialDeck.main);
+  await expect(page.getByTestId("route-veil")).toBeHidden();
 });
 
 const zone = (page: Page, type: Zone) =>
@@ -374,4 +381,82 @@ test("an expanded rail and settings stay above open card details", async ({
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
   await expect(detail).toBeVisible();
+});
+
+test.describe("portrait deck search", () => {
+  test.use({
+    viewport: { width: 390, height: 844 },
+    deviceScaleFactor: 3,
+    isMobile: true,
+    hasTouch: true,
+  });
+
+  test("keeps the player's scale when searching before and after a pinch", async ({
+    page,
+    context,
+  }, info) => {
+    const input = page.getByTestId("deck-search-input");
+    await input.evaluate((el) => el.scrollIntoView({ block: "center" }));
+    await expect(input).toHaveCSS("font-size", "16px");
+    const scale = () => page.evaluate(() => visualViewport!.scale);
+    const initial = await scale();
+    const card = cards(page, "main").first();
+    const cardWidth = () =>
+      card.evaluate((el) => el.getBoundingClientRect().width);
+    const width = await cardWidth();
+
+    // Touch coordinates are relative to the visible viewport after a pinch.
+    const inputCenter = () =>
+      input.evaluate((el) => {
+        const rect = el.getBoundingClientRect();
+        return {
+          x: Math.round(
+            rect.left + rect.width / 2 - visualViewport!.offsetLeft,
+          ),
+          y: Math.round(rect.top + rect.height / 2 - visualViewport!.offsetTop),
+        };
+      });
+
+    const searchAtScale = async (
+      query: string,
+      count: number,
+      expected: number,
+    ) => {
+      const point = await inputCenter();
+      await page.touchscreen.tap(point.x, point.y);
+      await expect(input).toBeFocused();
+      expect(await scale()).toBeCloseTo(expected);
+      await input.fill(query);
+      await input.press("Enter");
+      await expect(page.locator('[data-card-source="search"]')).toHaveCount(
+        count,
+      );
+      expect(await scale()).toBeCloseTo(expected);
+      await input.blur();
+      expect(await scale()).toBeCloseTo(expected);
+      expect(await cardWidth()).toBeCloseTo(width);
+    };
+
+    await searchAtScale("排序测试卡 100000", 9, initial);
+    await page.screenshot({ path: info.outputPath("search-initial.png") });
+
+    // Send native touchscreen pinches through Chrome's input pipeline.
+    const session = await context.newCDPSession(page);
+    const pinch = async (scaleFactor: number) =>
+      session.send("Input.synthesizePinchGesture", {
+        ...(await inputCenter()),
+        scaleFactor,
+        gestureSourceType: "touch",
+      });
+    await pinch(1.8);
+    await expect.poll(scale).toBeGreaterThan(initial * 1.5);
+    const zoomed = await scale();
+    await searchAtScale("排序测试卡 1000001", 1, zoomed);
+    await page.screenshot({ path: info.outputPath("search-zoomed.png") });
+    await pinch(0.4);
+    await expect.poll(scale).toBeCloseTo(initial);
+    expect(await cardWidth()).toBeCloseTo(width);
+    await page.screenshot({ path: info.outputPath("search-restored.png") });
+    await session.detach();
+  });
 });
