@@ -289,3 +289,25 @@ query bytes have not changed. Invalidate that player's hand snapshot on
 shuffle so the usual zone refresh restores the queried values. That extra
 update advances subsequent record numbers by one. Compare by batch and
 response across builds when a refresh adds a record.
+
+## Three cards in the same order after a hand shuffle
+
+At checkpoint 169 of 21221.yrp (batch 170, response 62) the engine shuffles
+player 0's hand and deck. The three hand cards stay in their previous slots.
+The shared shuffle handler clears temporary properties and restores database
+values. Even when the next hand query is byte-for-byte identical, playback
+needs a fresh MSG_UPDATE_DATA to recover the engine's alias, rank, link
+rating and link markers. Zero is a queried value for the last three fields.
+The extra refresh moves the end of this batch from record 234 to 235.
+
+The local YRP engine already invalidates the shuffled player's cached hand
+snapshot before the batch refresh. Keep that correction in the local engine.
+Matching cards by code in the shared handler could carry attributes across
+different copies and leak hidden information in live duels or YRP3D playback.
+
+Exercise the unchanged three-card order in the synthetic lobby comparison.
+Check the values before the shuffle, at the end of the batch and at the
+following checkpoint. Include an alias that differs from its printed code.
+Check that a reset alias and missing zero-valued properties still produce
+individual differences. Compare the original lobby import at all 1,385
+checkpoints using batch and response to account for added refresh records.

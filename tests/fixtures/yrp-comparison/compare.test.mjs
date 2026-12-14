@@ -215,6 +215,52 @@ test("lobby reconstruction writes independently readable core and rendered board
   );
   assert.ok(single);
   assert.equal(single.neosState.players[0].zones.HAND[0].rank, 0);
+
+  const handIndex = doc.checkpoints.findIndex((point) =>
+    point.events.some(
+      ({ id, bytes }) => id === 33 && bytes[0] === 0 && bytes[1] === 3,
+    ),
+  );
+  assert.ok(handIndex > 0);
+  const handShuffle = doc.checkpoints[handIndex];
+  assert.deepEqual(
+    handShuffle.events.map((event) => event.id),
+    [33, 32],
+  );
+  for (const index of [handIndex - 1, handIndex, handIndex + 1]) {
+    const { coreState, neosState } = doc.checkpoints[index];
+    for (const side of [coreState, neosState]) {
+      const hand = side.players[0].zones.HAND;
+      assert.deepEqual(
+        hand.map(({ code, alias, rank, link, linkMarkers }) => [
+          code,
+          alias,
+          rank,
+          link,
+          linkMarkers,
+        ]),
+        [
+          [89631139, 89631139, 0, 0, 0],
+          [46986414, 46986414, 0, 0, 0],
+          [90000102, 46986414, 0, 0, 0],
+        ],
+      );
+    }
+  }
+
+  const cleared = structuredClone(handShuffle.neosState);
+  const card = cleared.players[0].zones.HAND[0];
+  card.alias = 0;
+  delete card.rank;
+  delete card.link;
+  delete card.linkMarkers;
+  assert.deepEqual(
+    differences(handShuffle.coreState, cleared).map((diff) => diff.path),
+    ["alias", "rank", "link", "linkMarkers"].map(
+      (field) => "/players/0/zones/HAND/0/" + field,
+    ),
+  );
+
   const extra = doc.checkpoints.find(
     (point) => point.coreState.chains[0]?.source?.zone === "EXTRA",
   );

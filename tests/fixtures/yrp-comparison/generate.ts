@@ -29,6 +29,9 @@ export async function generate(directory: string) {
     "INSERT INTO datas VALUES (90000101,3,0,0,8388641,1100,800,4,1,1,0); INSERT INTO texts VALUES (90000101,'Test Xyz','')",
   );
   db.run(
+    "INSERT INTO datas VALUES (90000102,3,46986414,0,17,2500,2100,8,8192,16,0); INSERT INTO texts VALUES (90000102,'Alternate Print','')",
+  );
+  db.run(
     "INSERT INTO datas VALUES (90000163,3,0,0,4,0,0,0,0,0,0); INSERT INTO texts VALUES (90000163,'Hand Trap','')",
   );
   resources.databases.release = db.export().slice().buffer as ArrayBuffer;
@@ -134,6 +137,8 @@ Duel.RegisterEffect(setup,0)
   wrapper
     .setCardReader(reader)
     .setScriptReader(await ZipScriptReader(...resources.scripts));
+  // Move player 1's chain source, then leave player 0's three cards in order.
+  yrp.header!.seedSequence[0] = 35;
   const { duel } = createDuelFromYrp(wrapper, yrp);
   try {
     let ended = false;
