@@ -218,10 +218,13 @@ test.describe("touch deck library", () => {
       ).toBe(searchTop);
       await expect(rows.last()).not.toBeInViewport({ ratio: 1 });
       if (browserName === "chromium") {
-        const box = (await rows.first().boundingBox())!;
+        // Start in the middle of the scrollable list, away from the phone's bottom edge.
+        const list = page
+          .getByTestId("deck-library-sidebar")
+          .locator("[data-overlayscrollbars-viewport]");
+        const box = (await list.boundingBox())!;
         const touch = await page.context().newCDPSession(page);
-        // Start over the name, away from the preceding tap on the group button.
-        const x = box.x + box.width / 4;
+        const x = box.x + box.width / 2;
         const y = box.y + box.height / 2;
         await touch.send("Input.dispatchTouchEvent", {
           type: "touchStart",

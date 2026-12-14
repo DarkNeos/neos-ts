@@ -85,8 +85,10 @@ export const DeckSelect: React.FC<{
         viewport.getBoundingClientRect().bottom,
         screenBottom,
       );
-      const clipped = row.getBoundingClientRect().bottom - bottom;
-      if (clipped > 0) viewport.scrollTop += Math.ceil(clipped);
+      // Round both edges outwards so WebKit keeps the full last pixel of the row.
+      const clipped =
+        Math.ceil(row.getBoundingClientRect().bottom) - Math.floor(bottom);
+      if (clipped > 0) viewport.scrollTop += clipped;
     }
     // A short list may have no scroll range of its own.
     if (row.getBoundingClientRect().bottom > screenBottom)
