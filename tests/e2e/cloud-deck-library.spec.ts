@@ -849,6 +849,28 @@ for (const id of ["local:同名卡组", "cloud:12345:alpha"]) {
   });
 }
 
+test("first load and manual refresh fetch the signed-in player's list from the player origin", async ({
+  page,
+}) => {
+  const list = `/api/mdpro3/sync/${user.id}/nodel`;
+  const first = page.waitForRequest(list);
+  const state = await setup(page);
+  const group = page.getByTestId("deck-library-cloud");
+  await expect(group).toContainText("云端备用卡组");
+  state.decks.push(cloud("new", "刷新后新增"));
+  const refreshed = page.waitForRequest(list);
+  await page.getByRole("button", { name: "刷新云卡组", exact: true }).click();
+  await expect(group).toContainText("刷新后新增");
+  await expect(group).toContainText("云端备用卡组");
+  await expect(group.getByRole("status")).toHaveCount(0);
+  for (const request of await Promise.all([first, refreshed])) {
+    expect(request.method()).toBe("GET");
+    expect(request.headers().token).toBe(user.token);
+    expect(await request.headerValue("cookie")).toBeNull();
+    expect(await request.headerValue("referer")).toBeNull();
+  }
+});
+
 test("personal decks appear automatically, preserve identity and restore selection, pins and groups offline", async ({
   page,
 }) => {

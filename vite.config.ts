@@ -8,6 +8,8 @@ import sassDts from "vite-plugin-sass-dts";
 import path from "path";
 import arraybuffer from "vite-plugin-arraybuffer";
 
+import { relayDecks } from "./ops/mdpro/relay";
+
 // Register the emitted manifest before distributing this exact browser build.
 const release = "neos-" + randomUUID();
 // https://vitejs.dev/config/
@@ -21,6 +23,15 @@ export default defineConfig({
   // Worker 按需加载内核，提前预打包可避免首次播放时触发整页刷新。
   optimizeDeps: { include: ["koishipro-core.js"] },
   plugins: [
+    {
+      name: "mdpro-decks",
+      configureServer(server) {
+        server.middlewares.use(relayDecks);
+      },
+      configurePreviewServer(server) {
+        server.middlewares.use(relayDecks);
+      },
+    },
     {
       name: "home-screen-manifest",
       // The manifest's start URL and scope resolve against the player origin, even in CDN builds.
