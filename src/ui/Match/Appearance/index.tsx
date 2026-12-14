@@ -1,5 +1,4 @@
 import { SearchOutlined } from "@ant-design/icons";
-import { Button, Empty, Input } from "antd";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useSnapshot } from "valtio";
@@ -10,6 +9,7 @@ import {
   type SleeveSlot,
   sleeveUrl,
 } from "@/stores/appearanceStore";
+import { Button, Empty, Input } from "@/ui/controls";
 import { LobbyDialog } from "@/ui/Shared/LobbyDialog";
 
 import styles from "./index.module.scss";
@@ -84,7 +84,7 @@ export const Appearance = ({
             role="group"
             aria-label={t("SleeveTitle")}
           >
-            {!options.length && <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} />}
+            {!options.length && <Empty />}
             {options.map((sleeve) => (
               <button
                 type="button"

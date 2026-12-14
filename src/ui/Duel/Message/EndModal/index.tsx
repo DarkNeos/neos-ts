@@ -1,4 +1,3 @@
-import { App } from "antd";
 import React, { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
@@ -8,6 +7,7 @@ import { fetchStrings, Region } from "@/api";
 import { getUIContainer } from "@/container/compat";
 import { replayStore, resetUniverse, roomStore, trainingStore } from "@/stores";
 import { createDuelDialog } from "@/stores/duelDialogs";
+import { useFeedback } from "@/ui/controls";
 import { disconnectSession } from "@/ui/Match/util";
 
 import { NeosModal } from "../NeosModal";
@@ -29,7 +29,7 @@ export const endModalStore = proxy({ ...defaultProps });
 export const EndModal: React.FC = () => {
   const { t } = useTranslation("ReplayModal");
   const container = getUIContainer();
-  const { message } = App.useApp();
+  const { message } = useFeedback();
   const { isOpen, isWin, reason } = useSnapshot(endModalStore);
   const { isReplay } = useSnapshot(replayStore);
   const [saving, setSaving] = useState(false);

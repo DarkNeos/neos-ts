@@ -11,19 +11,7 @@ import {
   StepForwardFilled,
   SwapOutlined,
 } from "@ant-design/icons";
-import {
-  App,
-  Button,
-  Divider,
-  Dropdown,
-  type DropdownProps,
-  type MenuProps,
-  Select,
-  Space,
-  theme,
-  Tooltip,
-} from "antd";
-import { cloneElement, useEffect, useRef } from "react";
+import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { useSnapshot } from "valtio";
@@ -39,6 +27,15 @@ import {
   roomStore,
   trainingStore,
 } from "@/stores";
+import {
+  Button,
+  Dropdown,
+  type DropdownProps,
+  type MenuProps,
+  Select,
+  Tooltip,
+  useFeedback,
+} from "@/ui/controls";
 import { disconnectSession } from "@/ui/Match/util";
 import { IconFont } from "@/ui/Shared";
 import { LiveCaseButton } from "@/ui/Shared/Diagnostics";
@@ -51,8 +48,6 @@ import { openChatBox } from "../ChatBox";
 import { allChain, availableChain, ignoreChain, smartChain } from "../labels";
 import { PhaseControl } from "../PhaseControl";
 import styles from "./index.module.scss";
-
-const { useToken } = theme;
 
 const REPLAY_ADVANCE_EVENT = "neos:replay-advance";
 
@@ -153,7 +148,7 @@ export const Menu = () => {
   const container = getUIContainer();
   const { t: i18n } = useTranslation("Menu");
   const { t: trainingText } = useTranslation("BuildDeck");
-  const { message } = App.useApp();
+  const { message } = useFeedback();
   const navigate = useNavigate();
   const { selfType } = useSnapshot(matStore);
   const room = useSnapshot(roomStore);
@@ -384,40 +379,7 @@ const ReplayControl: React.FC = () => {
 const DropdownWithTitle: React.FC<DropdownProps & { title?: string }> = (
   props,
 ) => {
-  const { token } = useToken();
-  const contentStyle = {
-    backgroundColor: token.colorBgElevated,
-    color: token.colorText,
-    borderRadius: token.borderRadiusLG,
-    boxShadow: token.boxShadowSecondary,
-  };
-  const menuStyle = {
-    boxShadow: "none",
-  };
-  return (
-    <Dropdown
-      {...props}
-      dropdownRender={(menu) => (
-        <div style={contentStyle}>
-          {props.title && (
-            <>
-              <Space style={{ padding: "12px 16px", fontSize: 12 }}>
-                {props.title}
-              </Space>
-              <Divider style={{ margin: 0 }} />
-            </>
-          )}
-          {cloneElement(menu as React.ReactElement, {
-            style: menuStyle,
-          })}
-        </div>
-      )}
-      arrow
-      trigger={["click"]}
-    >
-      {props.children}
-    </Dropdown>
-  );
+  return <Dropdown {...props} trigger={["click"]} />;
 };
 
 const ChainIcon: React.FC<{ chainSetting: ChainSetting }> = ({

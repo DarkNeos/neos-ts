@@ -1,9 +1,9 @@
 import { DownOutlined } from "@ant-design/icons";
-import { Button, Drawer, Input } from "antd";
 import React from "react";
 import { useTranslation } from "react-i18next";
 import { proxy, useSnapshot } from "valtio";
 
+import { Button, ChatInput, Drawer } from "@/ui/controls";
 import { IconFont, ScrollableArea, useChat } from "@/ui/Shared";
 
 import { cancelOnRightClick } from "../../cancelOnRightClick";
@@ -50,8 +50,7 @@ export const ChatBox: React.FC = () => {
           ))}
         </ScrollableArea>
         <div className={styles.input}>
-          <Input.TextArea
-            variant="borderless"
+          <ChatInput
             value={input}
             onChange={(event) => setInput(event.target.value)}
             autoSize
@@ -91,7 +90,7 @@ function isChatCovered() {
   const drawer = document
     .elementsFromPoint(left + width / 2, top + height / 2)
     .find((element) =>
-      element.closest(".duel-translucent-drawer.ant-drawer-open"),
+      element.closest(".duel-translucent-drawer.neos-drawer-open"),
     );
   return !!drawer?.closest(".duel-history, .duel-inspection-list");
 }

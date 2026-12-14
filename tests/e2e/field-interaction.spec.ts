@@ -678,7 +678,7 @@ test("incomplete summon hints appear only before detail text and update with que
   const entry = list.getByTestId("duel-card-list-entry").first();
   await page.keyboard.press("Tab");
   await entry.focus();
-  await expect(entry).toHaveCSS("outline-color", "rgb(49, 95, 100)");
+  await expect(entry).toHaveCSS("outline-color", "rgb(115, 225, 255)");
   await expect(entry).toBeInViewport({ ratio: 1 });
   await entry.hover(); // Wait for the drawer to settle and the card to receive pointer events.
   await expect(entry).toBeFocused();
@@ -687,7 +687,7 @@ test("incomplete summon hints appear only before detail text and update with que
   const detail = page.getByTestId("duel-card-detail");
   const hint = detail.getByTestId("card-summon-incomplete");
   await expect(hint).toHaveText("未正规登场");
-  await expect(hint).toHaveCSS("color", "rgb(128, 87, 27)");
+  await expect(hint).toHaveCSS("color", "rgb(255, 218, 130)");
   expect(
     await hint.evaluate((node) => node.nextElementSibling?.textContent),
   ).toContain("卡片效果文本");
@@ -1031,7 +1031,18 @@ test("field card selection replaces a single choice, collects multiple choices a
   await choose(page, "card", { ids: ["a", "b"] });
   const field = page.getByTestId("field-selection");
   await expect(field).toBeVisible();
-  await field.getByTestId("duel-select-card-option").click();
+  const handChoice = field.getByTestId("duel-select-card-option");
+  await handChoice.click();
+  await expect(handChoice).toHaveAttribute("aria-pressed", "true");
+  await expect(handChoice.locator(".neos-btn-icon")).toBeVisible();
+  await expect(handChoice).toHaveCSS("color", "rgb(8, 15, 28)");
+  await page.mouse.move(0, 0);
+  await expect(handChoice).toHaveCSS("color", "rgb(8, 15, 28)");
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Shift+Tab");
+  await expect(handChoice).toBeFocused();
+  await expect(handChoice).toHaveCSS("color", "rgb(8, 15, 28)");
+  await page.screenshot({ path: info.outputPath("mixed-hand-selection.png") });
   await expect(card(page, "a")).toHaveAttribute("data-card-selectable", "true");
   await field.getByTestId("field-selection-submit").click();
   expect((await sent(page)).at(-1).slice(2)).toEqual([1, 1, 1]);
@@ -1479,9 +1490,9 @@ test("overlay candidates keep their identity and can be unselected without bindi
   await expect(card(page, "a")).toHaveAttribute("data-card-selected", "false");
   const option = modal(page).getByTestId("duel-select-card-option");
   await expect(option).toHaveAttribute("data-card-code", "89631139");
-  await expect(option.locator(".ant-pro-checkcard")).toHaveCSS(
+  await expect(option.locator(".neos-choice")).toHaveCSS(
     "border-top-color",
-    "rgb(223, 234, 83)",
+    "rgb(255, 218, 130)",
   );
   await option.click();
   await page.locator('[data-testid="duel-select-card-submit"]:visible').click();
@@ -1839,7 +1850,7 @@ test("disconnect clears field selection without submitting and phase banners no 
     "data-phase",
     "DP",
   );
-  await expect(page.locator(".ant-message-notice")).toHaveCount(0);
+  await expect(page.locator(".neos-message-notice")).toHaveCount(0);
 });
 
 test("xyz materials stay attached to their own host without temporary field flights", async ({
@@ -2300,7 +2311,7 @@ test.describe("landscape touch board", () => {
         chatStore.message = "对局提示";
       });
       const notice = page
-        .locator(".ant-notification-notice")
+        .locator(".neos-notification-notice")
         .filter({ hasText: "对局提示" });
       await expect(notice).toBeVisible();
       if (compact) {
@@ -2385,7 +2396,7 @@ test.describe("landscape touch board", () => {
       if (compact) {
         await page.getByRole("button", { name: "操作历史" }).tap();
         await expect(
-          page.locator(".duel-history .ant-drawer-close"),
+          page.locator(".duel-history .neos-drawer-close"),
         ).toBeVisible();
       }
       await page.getByTestId("duel-phase-select").tap();
@@ -2429,11 +2440,11 @@ test.describe("small touch duels", () => {
       chatStore.sender = 8;
       chatStore.message = "正在确认发动条件，请稍候。";
     });
-    const notice = page.locator(".ant-notification-notice");
+    const notice = page.locator(".neos-notification-notice");
     await expect(
-      notice.locator(".ant-notification-notice-description"),
+      notice.locator(".neos-notification-notice-description"),
     ).toBeInViewport({ ratio: 0.95 });
-    const close = notice.locator(".ant-notification-notice-close");
+    const close = notice.locator(".neos-notification-notice-close");
     await expect(close).toBeInViewport({ ratio: 0.95 });
     for (const id of ["a", "b", "c", "d", "e", "mine", "theirs"]) {
       const target = card(page, id);
@@ -2454,7 +2465,7 @@ test.describe("small touch duels", () => {
     );
     await card(page, "extra").tap();
     await page.getByTestId("duel-card-list-entry").last().tap();
-    await page.locator(".duel-inspection-list .ant-drawer-close").tap();
+    await page.locator(".duel-inspection-list .neos-drawer-close").tap();
     await page.getByTestId("duel-select-card-submit").tap();
     expect((await sent(page))[0].slice(3)).toEqual([1, 1]);
   });
@@ -2482,7 +2493,7 @@ test.describe("small touch duels", () => {
     await expect
       .poll(async () => {
         const detail = (await page
-          .locator(".duel-inspection-detail .ant-drawer-content")
+          .locator(".duel-inspection-detail .neos-drawer-content")
           .boundingBox())!;
         return detail.y + detail.height <= (await opponent.boundingBox())!.y;
       })

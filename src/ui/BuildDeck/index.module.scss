@@ -1,3 +1,4 @@
+@use "/src/styles/glass";
 @use "../../styles/lobby";
 @include lobby.reveal-keyframes;
 
@@ -7,13 +8,13 @@
   display: flex;
   flex-direction: column;
   padding: clamp(12px, 1.7vw, 30px);
-  color: #1a2428;
+  color: var(--ink-light);
   font-family: system-ui, sans-serif;
-  color-scheme: light;
-  --ink: #1b292f;
-  --paper: #fbfcf8;
-  --line: #c4cdca;
-  --accent: #e2ee4d;
+
+  --ink: var(--ink-light);
+  --paper: var(--panel);
+  --line: var(--edge);
+  --accent: var(--gold);
 }
 .masthead {
   display: flex;
@@ -23,19 +24,17 @@
   gap: 12px;
   padding: 0 0 12px;
   margin-bottom: 12px;
-  border-bottom: 3px solid #263235;
+  border-bottom: 1px solid var(--rim);
   @include lobby.reveal(0);
   h1 {
     margin: 0;
     font: 850 clamp(26px, 2.9vw, 48px) / 1.1 system-ui;
     letter-spacing: -0.055em;
-    @include lobby.reveal(1, wipe, 0.74s);
+    @include lobby.reveal(1, wipe, 0.44s);
   }
 }
-.draftSummary {
-  @include lobby.reveal(2);
-}
-.sider {
+// Keep transforms and backdrop filters off the fixed inspector’s ancestors.
+.sider > :first-child {
   @include lobby.reveal(2);
 }
 .content > :nth-child(1) {
@@ -43,26 +42,6 @@
 }
 .content > :nth-child(2) {
   @include lobby.reveal(4);
-}
-.draftSummary {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  max-width: 48%;
-  padding: 5px 10px;
-  border-left: 3px solid var(--ink);
-  background: #e0e5db;
-  span {
-    font-size: 12px;
-    color: #465455;
-    white-space: nowrap;
-  }
-  strong {
-    font-size: clamp(14px, 1.35vw, 23px);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
 }
 .layout {
   display: grid;
@@ -85,17 +64,16 @@
   min-width: 0;
   min-height: 0;
   overflow: hidden;
-  border: 1px solid var(--line);
-  background: var(--paper);
 }
 .sider {
-  border-top: 3px solid var(--ink);
+  border-radius: 16px;
 }
-.deck {
-  border-color: #28373e;
+.deck,
+.select {
+  @include glass.pane(16px, 16px);
 }
 .select {
-  border-top: 3px solid #5e9ba3;
+  border-top-color: #98eeff9e;
 }
 .container {
   width: 100%;
@@ -107,21 +85,21 @@
 }
 .content > .container {
   grid-column: 1/-1;
-  background: #263239;
-  color: #fff;
+  background: #22457b54;
+  color: var(--ink-light);
 }
 .container > :global([data-overlayscrollbars]) {
   flex: 1;
   min-height: 0;
 }
 .deck .container {
-  background: #203038;
-  color: #edf2ec;
+  background: #0e23445c;
+  color: var(--ink-light);
 }
 .editorHeader {
   container: deck-editor / inline-size;
   flex: none;
-  background: #f1f3ed;
+  background: #22457b54;
   color: var(--ink);
 }
 .draftBar {
@@ -130,9 +108,9 @@
   align-items: center;
   gap: 10px;
   padding: 10px 14px;
-  background: #1b2a32;
-  color: #fff;
-  border-top: 3px solid var(--accent);
+  background: #22457b54;
+  color: var(--ink-light);
+  border-bottom: 1px solid var(--rim);
 }
 .draftIdentity {
   min-width: 0;
@@ -142,29 +120,29 @@
   max-width: 100%;
   width: 100%;
   background: transparent;
-  color: #fff;
+  color: var(--ink-light);
   border: 1px solid transparent;
   border-radius: 0;
   padding: 0 3px;
-  :global(.ant-input) {
+  :global(.neos-input) {
     font: 750 clamp(16px, 1.5vw, 25px) / 1.3 system-ui;
     color: inherit;
     background: transparent;
     text-overflow: ellipsis;
   }
-  :global(.ant-input-prefix) {
-    color: #b1c4c7;
+  :global(.neos-input-prefix) {
+    color: var(--ink-light);
     font-size: 14px;
     margin-right: 8px;
   }
   &:hover,
   &:focus-within {
-    border-color: #86999e;
+    border-color: var(--edge);
   }
 }
 .saveStatus {
   margin: 3px 0 0 4px;
-  color: #c2d0cc;
+  color: var(--ink-light);
   font: 500 11px/1.45 system-ui;
   &::before {
     content: "";
@@ -172,11 +150,11 @@
     width: 6px;
     height: 6px;
     margin: 0 7px 1px 0;
-    background: #a2c6b5;
+    background: var(--hover);
     border-radius: 50%;
   }
   &[data-error="true"] {
-    color: #ffbfac;
+    color: var(--ink-light);
   }
 }
 .saveActions {
@@ -186,29 +164,18 @@
   justify-content: flex-end;
   gap: 4px;
   max-width: 50%;
-  :global(.ant-btn-text) {
-    color: #ecf2e9;
+  :global(.neos-btn-text) {
     font-size: 12px;
   }
-  :global(.ant-btn-text:not(:disabled):hover) {
-    color: #fff;
-    background: #33464c;
+  :global(.neos-btn-text:not(:disabled):hover) {
+    color: var(--ink-light);
+    background: #0e23445c;
   }
 }
 .saveActions .editorSave {
   height: 34px;
   padding-inline: 13px;
-  background: var(--accent);
-  border: 1px solid var(--accent);
-  border-radius: 2px;
-  color: #182323;
-  font-weight: 750;
-  box-shadow: none;
-  &:global(.ant-btn-primary:not(:disabled):hover) {
-    background: #f2ff77;
-    color: #142325;
-    border-color: #f2ff77;
-  }
+  border-radius: 8px;
 }
 .editorActions {
   display: flex;
@@ -216,14 +183,16 @@
   flex-wrap: wrap;
   gap: 5px;
   padding: 7px 12px 0;
-  :global(.ant-btn) {
+  :global(.neos-btn) {
     height: 28px;
     padding: 0 9px;
-    border: 1px solid #c2cbc6;
-    border-radius: 2px;
-    background: #fbfcf7;
+    border-radius: 8px;
     font-size: 12px;
     font-weight: 600;
+    &:where(:enabled) {
+      border-color: var(--edge);
+      background: #0e23445c;
+    }
   }
   > :last-child {
     margin-inline-start: auto;
@@ -249,32 +218,31 @@
 }
 .editorFilters > div {
   min-width: 0;
-  border: 1px solid #c2cbc6;
-  background: #e2e7e1;
+  border: 1px solid var(--edge);
+  background: #22457b54;
   > span {
-    color: #52605e;
+    color: var(--muted);
     font-size: 11px;
     font-weight: 650;
   }
-  :global(.ant-select-selector) {
+  :global(.neos-select-selector) {
     border: 0 !important;
-    border-left: 1px solid #c2cbc6 !important;
+    border-left: 1px solid var(--edge) !important;
     box-shadow: none !important;
     border-radius: 0;
   }
   &:last-child {
     max-width: 100%;
-    :global(.ant-select) {
+    :global(.neos-select) {
       min-width: 80px;
       max-width: min(145px, 45vw);
     }
   }
 }
-.editorTraining :global(.ant-btn-primary) {
-  background: #23444b;
+.editorTraining :global(.neos-btn-primary) {
   font-weight: 700;
 }
-.editorTraining :global(.ant-btn-text) {
+.editorTraining :global(.neos-btn-text) {
   font-size: 11px;
 }
 .deck-zone {
@@ -282,8 +250,8 @@
   flex-direction: column;
   min-height: 100%;
   --card-grid: 10;
-  background: linear-gradient(110deg, #1c2b32, #283940);
-  color: #ecf2ed;
+  background: linear-gradient(110deg, #06102754, #24427b38);
+  color: var(--ink-light);
   [data-deck-zone] {
     padding: 10px 12px 14px;
     border-bottom: 1px solid #63757c75;
@@ -296,7 +264,7 @@
   flex: none;
   gap: 2px;
   padding: 6px 8px;
-  background: #e0e6e1;
+  background: #06112b55;
   border-bottom: 1px solid var(--line);
   button {
     display: flex;
@@ -308,18 +276,18 @@
     padding: 5px;
     border: 0;
     background: transparent;
-    color: #53605f;
+    color: var(--muted);
     font: 700 13px/1.2 system-ui;
     cursor: pointer;
   }
   button[aria-pressed="true"] {
-    background: #23353b;
-    color: white;
+    background: #0e23445c;
+    color: var(--ink-light);
     box-shadow: inset 0 -3px #a6dce2;
   }
   button:not([aria-pressed="true"]):hover {
-    background: #f4f6ef;
-    color: #142025;
+    background: var(--hover);
+    color: var(--ink-light);
   }
 }
 .title.database-title {
@@ -330,16 +298,16 @@
       font-size: 16px;
     }
   }
-  :global(.ant-input-affix-wrapper) {
-    border: 1px solid #b9c5c2;
-    border-radius: 2px;
-    background: #fff;
+  :global(.neos-input-affix-wrapper) {
+    border: 1px solid var(--edge);
+    border-radius: 8px;
+    background: #0e23445c;
     padding: 3px 5px 3px 10px;
   }
-  :global(.ant-input-suffix button) {
+  :global(.neos-input-suffix button) {
     width: 28px;
     height: 28px;
-    background: #e5eae3;
+    background: #22457b54;
     color: var(--ink);
   }
 }
@@ -356,7 +324,7 @@
     width: auto;
     min-height: 28px;
     padding: 3px 8px;
-    border: 1px solid #c9d2cf;
+    border: 1px solid var(--edge);
     font: 600 12px/1.2 system-ui;
   }
   > div {
@@ -370,20 +338,20 @@
 }
 .resultCount,
 .search-count {
-  color: #4b5d60;
   font:
     650 11px/1.25 ui-monospace,
     monospace;
 }
 .resultCount {
+  color: var(--muted);
   margin-left: auto;
 }
 .search-cards-container {
   height: 100%;
-  color: #253136;
+  color: var(--ink-light);
 }
 .search-cards-container [data-card-code] {
-  color: #ebf0ec;
+  color: var(--ink-light);
 }
 @container deck-editor (max-width:410px) {
   .draftBar {
@@ -421,11 +389,6 @@
   }
   .masthead {
     padding: 2px 2px 12px;
-  }
-  .draftSummary {
-    gap: 5px;
-    padding: 5px;
-    flex-wrap: wrap;
   }
   .layout,
   .content {

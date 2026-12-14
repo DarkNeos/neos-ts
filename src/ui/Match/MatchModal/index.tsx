@@ -1,4 +1,3 @@
-import { App, Button, Input, Select } from "antd";
 import React, { ChangeEvent, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useLocation, useNavigate } from "react-router-dom";
@@ -9,6 +8,7 @@ import { sendChat } from "@/api";
 import { useConfig } from "@/config";
 import { normalizeWebSocketAddress, WebSocketStream } from "@/infra";
 import { accountStore, roomStore } from "@/stores";
+import { Button, Input, Select, useFeedback } from "@/ui/controls";
 import { LobbyDialog } from "@/ui/Shared/LobbyDialog";
 
 import { connectSrvpro, disconnectSession } from "../util";
@@ -39,7 +39,7 @@ const defaultProps: Props = {
 export const matchStore = proxy<Props>(defaultProps);
 
 export const MatchModal: React.FC = ({}) => {
-  const { message } = App.useApp();
+  const { message } = useFeedback();
   const { open } = useSnapshot(matchStore);
   const { user } = useSnapshot(accountStore);
   const { joined, errorMsg } = useSnapshot(roomStore);

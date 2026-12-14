@@ -13,6 +13,7 @@ import translationEnglish from "./Source/English/translation.json";
 
 const resources = {
   cn: {
+    Pagination: translationChinese.Pagination,
     Diagnostics: translationChinese.Diagnostics,
     Header: translationChinese.Header,
     Start: translationChinese.Start,
@@ -34,6 +35,7 @@ const resources = {
     DeckResults: translationChinese.DeckResults,
   },
   en: {
+    Pagination: translationEnglish.Pagination,
     Diagnostics: translationEnglish.Diagnostics,
     Header: translationEnglish.Header,
     Start: translationEnglish.Start,
@@ -55,6 +57,7 @@ const resources = {
     DeckResults: translationEnglish.DeckResults,
   },
   br: {
+    Pagination: translationBrazilian.Pagination,
     Diagnostics: translationBrazilian.Diagnostics,
     Header: translationBrazilian.Header,
     Start: translationBrazilian.Start,

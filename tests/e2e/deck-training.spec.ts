@@ -471,12 +471,12 @@ test.describe("portrait training inspection", () => {
     await entries.last().tap();
     await expect(detail).toContainText("训练效果 4");
     await page
-      .locator(".duel-inspection-detail .ant-drawer-close")
+      .locator(".duel-inspection-detail .neos-drawer-close")
       .tap({ trial: true });
     await chat.tap();
     await draft.tap();
     await expect(draft).toHaveValue("未发送的草稿");
-    await page.locator(".duel-chat .ant-drawer-close").tap();
+    await page.locator(".duel-chat .neos-drawer-close").tap();
     await acknowledge.tap();
     await expect(acknowledge).toBeHidden();
 
@@ -1154,7 +1154,7 @@ test("single-player server selection can be cancelled before and during connecti
   await page.goto("/match");
   await page.getByTestId("match-mode-single-player").click();
   const dialog = page.getByRole("dialog", { name: "单人模式" });
-  await dialog.locator(".ant-modal-close").click();
+  await dialog.locator(".neos-modal-close").click();
   await expect(dialog).not.toBeVisible();
   expect(sessions).toHaveLength(0);
   await page.getByTestId("match-mode-single-player").click();
@@ -1168,7 +1168,7 @@ test("single-player server selection can be cancelled before and during connecti
   await expect(
     dialog.getByRole("combobox", { name: "AI 对手" }),
   ).toBeDisabled();
-  await dialog.locator(".ant-modal-close").click();
+  await dialog.locator(".neos-modal-close").click();
   await expect(dialog).not.toBeVisible();
   await expect.poll(() => sessions[0].closed).toBe(true);
   await expect(page).toHaveURL(/\/match$/);

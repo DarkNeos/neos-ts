@@ -21,10 +21,10 @@ async function openLocalReplay(page: Page, file: string) {
   await Promise.race([
     page.waitForURL(/\/duel/, { timeout: 30_000 }),
     page
-      .locator(".ant-message-error")
+      .locator(".neos-message-error")
       .waitFor({ state: "visible", timeout: 30_000 })
       .then(async () => {
-        throw new Error(await page.locator(".ant-message-error").innerText());
+        throw new Error(await page.locator(".neos-message-error").innerText());
       }),
   ]);
 }
@@ -308,7 +308,7 @@ test("banlist selection updates editor and search badges and remembers each envi
   const select = page.getByTestId("banlist-select");
   const environment = page.getByTestId("deck-environment-select");
   const visibleOptions = page.locator(
-    ".ant-select-dropdown:not(.ant-select-dropdown-hidden) .ant-select-item-option-content",
+    ".neos-select-dropdown:not(.neos-select-dropdown-hidden) .neos-select-item-option-content",
   );
   await select.click();
   await expect(visibleOptions).toHaveText(["Current", "Historical"]);

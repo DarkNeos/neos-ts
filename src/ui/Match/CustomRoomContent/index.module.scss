@@ -1,24 +1,24 @@
 .tabs {
-  :global(.ant-tabs-nav) {
+  :global(.neos-tabs-nav) {
     margin-bottom: 15px;
   }
-  :global(.ant-tabs-tab) {
+  :global(.neos-tabs-tab) {
     margin: 0 !important;
     padding: 10px 16px;
     font-weight: 650;
-    border: 1px solid #c6d0c8;
-    background: #e9eee7;
+    border: 1px solid var(--edge);
+    background: var(--raised);
   }
-  :global(.ant-tabs-tab-active) {
-    background: #22363b;
-    border-color: #22363b;
+  :global(.neos-tabs-tab-active) {
+    background: var(--hover);
+    border-color: var(--hover);
   }
-  :global(.ant-tabs-tab-active .ant-tabs-tab-btn) {
-    color: #fff !important;
+  :global(.neos-tabs-tab-active .neos-tabs-tab-btn) {
+    color: var(--ink-light) !important;
     text-shadow: none;
   }
-  :global(.ant-tabs-ink-bar) {
-    background: #dce74f;
+  :global(.neos-tabs-ink-bar) {
+    background: var(--gold);
     height: 3px !important;
   }
 }
@@ -33,17 +33,17 @@
   gap: 14px;
   min-height: 74px;
   padding: 12px 16px;
-  color: #f4f7ec;
+  color: var(--ink-light);
   background:
     repeating-linear-gradient(120deg, transparent 0 7px, #ffffff09 7px 8px)
       right/40% 100% no-repeat,
     #23383f;
-  border-left: 4px solid #dcea54;
+  border-left: 4px solid var(--gold);
   button {
     flex-shrink: 0;
     background: transparent;
-    border-color: #809396;
-    color: white;
+    border-color: var(--edge);
+    color: var(--ink-light);
   }
 }
 .passLabel {
@@ -70,11 +70,11 @@
   min-width: 0;
   align-content: start;
   gap: 5px;
-  color: #344644;
+  color: var(--ink-light);
   font-size: 13px;
   font-weight: 650;
 }
-.parameters :global(.ant-select) {
+.parameters :global(.neos-select) {
   width: 100%;
   margin-top: 5px;
 }
@@ -88,8 +88,8 @@
   flex-wrap: wrap;
   gap: 8px 16px;
   padding: 12px;
-  background: #e9eee7;
-  border-block: 1px solid #ccd5ce;
+  background: var(--raised);
+  border-block: 1px solid var(--edge);
 }
 .actions {
   display: flex;

@@ -2,7 +2,7 @@
   composes: viewport from "../StatusBanner.module.scss";
   z-index: 3000;
 
-  :global(.ant-alert) {
+  :global(.neos-alert) {
     --status-accent: #dfea53;
     display: grid;
     grid-template-columns: auto minmax(0, 1fr) auto;
@@ -15,28 +15,28 @@
     background: #1b2b32;
     box-shadow: 0 4px 16px #0714164d;
   }
-  :global(.ant-alert-warning) {
+  :global(.neos-alert-warning) {
     --status-accent: #ffc17d;
   }
-  :global(.ant-alert-icon) {
+  :global(.neos-alert-icon) {
     margin: 0;
     color: var(--status-accent);
     font-size: 18px;
   }
-  :global(.ant-alert-message) {
+  :global(.neos-alert-message) {
     color: #f6f8f2;
     font:
       600 14px/1.5 system-ui,
       sans-serif;
     overflow-wrap: anywhere;
   }
-  :global(.ant-alert-action) {
+  :global(.neos-alert-action) {
     margin: 0;
     &:not(:has(button)) {
       display: none;
     }
   }
-  :global(.ant-btn) {
+  :global(.neos-btn) {
     min-height: 36px;
     height: auto;
     white-space: normal;
@@ -47,13 +47,13 @@
     }
   }
   @media (max-width: 520px) {
-    :global(.ant-alert) {
+    :global(.neos-alert) {
       grid-template-columns: auto minmax(0, 1fr);
     }
-    :global(.ant-alert-action) {
+    :global(.neos-alert-action) {
       grid-column: 2;
     }
-    :global(.ant-btn) {
+    :global(.neos-btn) {
       min-height: 44px;
     }
   }
@@ -61,13 +61,13 @@
 
 // A diagnostic ID plus the replay and exit actions can take the entire row.
 :global(html:is([data-duel-portrait], [data-duel-landscape])) .status {
-  :global(.ant-alert:has(code)) {
+  :global(.neos-alert:has(code)) {
     grid-template-columns: auto minmax(0, 1fr);
-    :global(.ant-alert-action) {
+    :global(.neos-alert-action) {
       grid-column: 1 / -1;
       min-width: 0;
     }
-    :global(.ant-space-item) { min-width: 0; }
+    :global(.neos-space-item) { min-width: 0; }
     code { color: #f6f8f2; }
   }
 }

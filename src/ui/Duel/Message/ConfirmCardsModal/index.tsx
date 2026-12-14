@@ -1,9 +1,9 @@
-import { Button } from "antd";
 import { useEffect } from "react";
 import { proxy, useSnapshot } from "valtio";
 
 import type { CardType } from "@/stores";
 import { createDuelDialog } from "@/stores/duelDialogs";
+import { Button } from "@/ui/controls";
 import { ScrollableArea, YgoCard } from "@/ui/Shared";
 
 import { showCardModal } from "../CardModal";

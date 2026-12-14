@@ -1,9 +1,9 @@
-import { App, Button, Space, Tag } from "antd";
 import { useTranslation } from "react-i18next";
 import { proxy, useSnapshot } from "valtio";
 
 import { deckStore, replayStore } from "@/stores";
 import { downloadDeckAsYDK } from "@/ui/BuildDeck/utils";
+import { Button, Space, Tag, useFeedback } from "@/ui/controls";
 import { cancelOnRightClick } from "@/ui/Duel/cancelOnRightClick";
 
 import { LobbyDialog } from "./LobbyDialog";
@@ -17,7 +17,7 @@ export const ReplayDecks = ({ rightClickCancelable = false }) => {
   const { open } = useSnapshot(state);
   const { decks, deckError } = useSnapshot(replayStore);
   const { t } = useTranslation("ReplayModal");
-  const { message } = App.useApp();
+  const { message } = useFeedback();
   return (
     <LobbyDialog
       title={t("ReplayDecksTitle")}

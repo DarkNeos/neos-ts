@@ -1,5 +1,4 @@
 // 表示形式选择弹窗
-import { Button } from "antd";
 import React from "react";
 import { proxy, useSnapshot } from "valtio";
 
@@ -7,6 +6,7 @@ import { getCardImgUrl, sendSelectPositionResponse, ygopro } from "@/api";
 import { getUIContainer } from "@/container/compat";
 import { getLanguage, type Language } from "@/infra/language";
 import { DuelChoice } from "@/stores/duelChoice";
+import { Button } from "@/ui/controls";
 
 import { NeosModal } from "../NeosModal";
 import styles from "./index.module.scss";

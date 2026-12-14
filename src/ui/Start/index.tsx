@@ -37,13 +37,10 @@ export const Component: React.FC = () => {
         <div className={styles.intro}>
           <img
             className={styles.wordmark}
-            src={`${assetsPath}/neos-logo.svg#ink`}
+            src={`${assetsPath}/neos-logo.svg`}
             alt="NEOS"
           />
           <h1>{t("Title")}</h1>
-          <p>{t("Details")}</p>
-        </div>
-        <div className={styles.dock}>
           <button
             type="button"
             className={styles.enter}
@@ -65,14 +62,6 @@ export const Component: React.FC = () => {
               </span>
             )}
           </button>
-          <div className={styles.clients}>
-            <span>{t("CompatibleClients")}</span>
-            <ul>
-              {["YGOPro", "YGOPro2", "YGOMobile", "KoishiPro"].map((client) => (
-                <li key={client}>{client}</li>
-              ))}
-            </ul>
-          </div>
         </div>
       </div>
     </div>

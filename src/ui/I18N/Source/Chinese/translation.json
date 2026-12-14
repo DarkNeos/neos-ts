@@ -1,4 +1,11 @@
 {
+  "Pagination": {
+    "Pages": "分页",
+    "Previous": "上一页",
+    "Next": "下一页",
+    "BackThree": "向前 3 页",
+    "ForwardThree": "向后 3 页"
+  },
   "Diagnostics": {
     "Case": "诊断编号",
     "Copy": "复制诊断编号",
@@ -323,7 +330,7 @@
     "UnpinDeck": "取消置顶",
     "Upload": "上传",
     "UploadSuccessful": "上传成功",
-    "SomeUploadsFailed": "部分文件上传失败",
+    "LocalSaveFailed": "无法保存卡组「{{- name}}」，请检查同名卡组和存储空间。",
     "ImportSuccessful": "导入成功，卡组名为：{{- name}}",
     "InvalidDeckFormat": "解析失败，请检查格式是否正确。",
     "InvalidDeckFile": "{{- file}}解析失败，请检查格式是否正确。",

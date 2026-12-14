@@ -41,7 +41,7 @@ for (const viewport of [
       await expect(training.getByTestId("training-hand-size")).toBeVisible();
       await expect(training.getByRole("alert")).toHaveCSS(
         "background-color",
-        "rgb(230, 237, 229)",
+        "rgb(25, 51, 76)",
       );
       await page.screenshot({ path: info.outputPath("training.png") });
       await training.getByRole("button", { name: "Close" }).click();

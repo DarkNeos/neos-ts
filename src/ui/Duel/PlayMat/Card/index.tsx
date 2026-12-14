@@ -1,5 +1,4 @@
 import { animated, to, useSpring } from "@react-spring/web";
-import { Dropdown, type MenuProps } from "antd";
 import classnames from "classnames";
 import React, {
   type CSSProperties,
@@ -26,6 +25,7 @@ import { appearanceStore, sleeveUrl } from "@/stores/appearanceStore";
 import { fieldInteraction, handleFieldClick } from "@/stores/fieldCards";
 import { fieldInspection } from "@/stores/fieldInspection";
 import { settingStore } from "@/stores/settingStore";
+import { Dropdown, type MenuProps } from "@/ui/controls";
 import { showCardModal as displayCardModal } from "@/ui/Duel/Message/CardModal";
 import { YgoCard } from "@/ui/Shared";
 

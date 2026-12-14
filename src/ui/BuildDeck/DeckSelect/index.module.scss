@@ -1,10 +1,13 @@
+@use "/src/styles/glass";
+
 .deck-select {
   height: 100%;
   min-height: 0;
   display: flex;
   flex-direction: column;
-  background: #f8faf5;
-  color: #233034;
+  @include glass.pane(16px, 16px);
+  border-top-color: #98eeff9e;
+  color: var(--ink-light);
 }
 .libraryHeader {
   display: flex;
@@ -24,25 +27,22 @@
   flex: none;
   gap: 2px;
 }
-.libraryActions :global(.ant-btn) {
+.libraryActions :global(.neos-btn) {
   width: 28px;
   height: 28px;
-  border: 1px solid #c7ceca;
-  background: #fff;
-  color: #26383c;
-}
-.libraryActions :global(.ant-btn):last-child {
-  background: #25373c;
-  border-color: #25373c;
-  color: #fff;
+  &:where(:enabled) {
+    border-color: var(--edge);
+    background: var(--panel);
+    color: var(--ink-light);
+  }
 }
 .search {
   width: calc(100% - 20px);
   margin: 0 10px 10px;
   flex: none;
   min-height: 32px;
-  border-color: #c2cbc6;
-  background: white;
+  border-color: var(--edge);
+  background: var(--panel);
   font-size: 12px;
   @media (any-pointer: coarse) {
     font-size: 16px;
@@ -51,7 +51,7 @@
 .libraryList {
   flex: 1;
   min-height: 0;
-  border-top: 1px solid #c6cfca;
+  border-top: 1px solid var(--edge);
 }
 .groupTitle {
   display: flex;
@@ -60,9 +60,9 @@
   gap: 6px;
   padding: 10px 9px;
   border: 0;
-  border-bottom: 1px solid #d2d9d2;
-  background: #e9ede6;
-  color: #273638;
+  border-bottom: 1px solid var(--edge);
+  background: var(--raised);
+  color: var(--ink-light);
   cursor: pointer;
   text-align: left;
   font: 700 12px/1.25 system-ui;
@@ -71,8 +71,8 @@
     min-width: 20px;
     padding: 2px 4px;
     text-align: center;
-    background: #fafcf5;
-    border: 1px solid #c3cdc5;
+    background: var(--panel);
+    border: 1px solid var(--edge);
     font:
       650 10px/1.2 ui-monospace,
       monospace;
@@ -85,14 +85,18 @@
   min-height: 41px;
   margin: 2px 5px;
   padding: 2px 4px;
-  border-bottom: 1px solid #dde3db;
+  border-bottom: 1px solid var(--edge);
   &:hover {
-    background: #e8ede6;
+    background: var(--hover);
   }
   &[data-selected="true"] {
-    background: #25393f;
-    color: white;
-    box-shadow: inset 3px 0 #deeb51;
+    .deckName::before {
+      content: "✓ ";
+      color: var(--gold);
+    }
+    background: var(--raised);
+    color: var(--ink-light);
+    box-shadow: inset 3px 0 var(--gold);
     border-color: transparent;
   }
   .btns {
@@ -111,8 +115,8 @@
     color: inherit;
   }
   &[data-selected="true"] .btns button:hover {
-    background: #496167;
-    color: #fff;
+    background: var(--panel);
+    color: var(--ink-light);
   }
 }
 .deckName {
@@ -132,13 +136,13 @@
   font: 600 13px/1.4 system-ui;
 }
 .pinned {
-  color: #9c7710 !important;
+  color: var(--gold) !important;
 }
 .item[data-selected="true"] .pinned {
-  color: #e8f277 !important;
+  color: var(--gold) !important;
 }
 .status {
   margin: 5px 10px 12px;
-  color: #616d6c;
+  color: var(--muted);
   font: 500 12px/1.5 system-ui;
 }

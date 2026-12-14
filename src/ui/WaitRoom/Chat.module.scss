@@ -11,31 +11,31 @@
   display: flex;
   align-items: end;
   gap: 6px;
-  border-top: 1px solid #c4cfc7;
-  background: #e7ece4;
+  border-top: 1px solid var(--edge);
+  background: var(--raised);
   padding: 10px;
 }
 .input textarea {
-  color: #203436;
-  background: #fff;
-  border: 1px solid #abb9b2;
+  color: var(--ink-light);
+  background: var(--panel);
+  border: 1px solid var(--edge);
 }
 .item {
   margin: 0 14px;
   padding: 9px 0;
-  border-bottom: 1px solid #dbe2db;
+  border-bottom: 1px solid var(--edge);
   overflow-wrap: anywhere;
 }
 .name {
   font-weight: 750;
-  color: #274449;
+  color: var(--ink-light);
 }
 .time {
   font:
     11px ui-monospace,
     monospace;
   margin-left: 8px;
-  color: #5c6b67;
+  color: var(--muted);
 }
 .content {
   margin-top: 3px;
@@ -43,5 +43,5 @@
 }
 .empty {
   margin: 18px;
-  color: #60706c;
+  color: var(--muted);
 }

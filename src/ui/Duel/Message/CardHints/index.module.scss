@@ -2,7 +2,7 @@
   display: flex;
   flex-direction: column;
   gap: 4px;
-  color: #304547;
+  color: var(--ink-light);
   font: 12px/1.4 var(--theme-font);
   overflow-wrap: anywhere;
   margin: 6px 0;
@@ -11,12 +11,12 @@
     display: none;
   }
   [data-complete="true"] {
-    color: #28623c;
+    color: #92f2ca;
   }
   [data-complete="false"] {
-    color: #794c08;
+    color: var(--gold);
   }
   [data-chain-index] {
-    color: #62418d;
+    color: #deb1ff;
   }
 }

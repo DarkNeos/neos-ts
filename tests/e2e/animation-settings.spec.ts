@@ -21,7 +21,7 @@ test("animation checkbox defaults on for old settings, ignores system motion and
     await page.getByRole("tab", { name: /^动画/ }).click();
   };
   const closeSettings = async () => {
-    await page.locator(".ant-modal-wrap").click({ position: { x: 5, y: 5 } });
+    await page.locator(".neos-modal-wrap").click({ position: { x: 5, y: 5 } });
     await expect(page.getByRole("dialog")).toHaveCount(0);
   };
   await openAnimations();
@@ -103,7 +103,7 @@ test.describe("touch settings", () => {
     await page.getByRole("button", { name: "账号菜单" }).tap();
     await page.getByRole("menuitem", { name: "系统设置" }).tap();
     const dialog = page.getByRole("dialog", { name: "系统设置" });
-    const header = dialog.locator(".ant-modal-header");
+    const header = dialog.locator(".neos-modal-header");
     await header.tap({ position: { x: 200, y: 24 }, timeout: 2000 });
     await expect(page.getByRole("menu")).toBeHidden();
     await dialog.getByRole("tab", { name: "语言" }).tap();

@@ -11,7 +11,6 @@ import {
   SkinOutlined,
   TrophyOutlined,
 } from "@ant-design/icons";
-import { App, Button } from "antd";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { LoaderFunction, useNavigate } from "react-router-dom";
@@ -32,6 +31,7 @@ import { AudioActionType, changeScene } from "@/infra/audio";
 import { accountStore, resetUniverse, roomStore } from "@/stores";
 import { connectionStore } from "@/stores/connectionStore";
 import { deckLibraryStore } from "@/stores/deckLibraryStore";
+import { Button, useFeedback } from "@/ui/controls";
 import { DeckLibraryPicker } from "@/ui/Shared/DeckLibraryPicker";
 import { LobbyDialog } from "@/ui/Shared/LobbyDialog";
 import { SaveReplayButton } from "@/ui/Shared/SaveReplayButton";
@@ -57,7 +57,7 @@ export const loader: LoaderFunction = () => {
 };
 
 export const Component: React.FC = () => {
-  const { message } = App.useApp();
+  const { message } = useFeedback();
   const { selectedDeck } = useSnapshot(deckLibraryStore);
   const { joined } = useSnapshot(roomStore);
   const { phase: connectionPhase } = useSnapshot(connectionStore);
@@ -226,9 +226,6 @@ export const Component: React.FC = () => {
     <>
       <div className={styles.container}>
         <div className={styles.wrap}>
-          <div className={styles.masthead} aria-hidden="true">
-            <img src={`${assetsPath}/neos-logo.svg#ink`} alt="" />
-          </div>
           <header className={styles.header}>
             <h1>{i18n("LobbyTitle")}</h1>
             <div className={styles.deckTools}>
@@ -322,7 +319,6 @@ export const Component: React.FC = () => {
               aria-label={i18n("SelectedDeck")}
             >
               <div className={styles.deckIdentity}>
-                <span>{i18n("SelectedDeck")}</span>
                 <h2>{selectedDeck.deckName}</h2>
               </div>
               <dl className={styles.counts}>
@@ -467,6 +463,7 @@ const Mode = ({ title, desc, icon, onClick, testId, art }: ModeProps) => (
   <button
     type="button"
     className={styles.mode}
+    aria-description={desc}
     data-testid={testId}
     onClick={onClick}
   >
@@ -477,7 +474,6 @@ const Mode = ({ title, desc, icon, onClick, testId, art }: ModeProps) => (
       {icon}
     </span>
     <span className={styles.title}>{title}</span>
-    <span className={styles.desc}>{desc}</span>
     <ArrowRightOutlined className={styles.arrow} aria-hidden="true" />
   </button>
 );

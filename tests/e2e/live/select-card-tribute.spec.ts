@@ -53,6 +53,9 @@ test.describe("live select_card tribute interaction", () => {
     await clickCardAction(page, tributeSummon, "summon");
 
     await selectCardsFromModal(page, [MYSTICAL_ELF]);
+    // Visible field candidates are staged until the player confirms the selection.
+    const confirm = page.getByTestId("field-selection-submit");
+    if (await confirm.isVisible()) await confirm.click();
     await resolveSummonPlacement(page, {
       cardCode: SUMMONED_SKULL,
       controller,

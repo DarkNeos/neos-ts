@@ -1,5 +1,4 @@
 import { SearchOutlined } from "@ant-design/icons";
-import { Button, Checkbox, Input, List, Pagination } from "antd";
 import React, { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { proxy, useSnapshot } from "valtio";
@@ -10,6 +9,7 @@ import { isDeclarable, isToken } from "@/common";
 import { getUIContainer } from "@/container/compat";
 import { emptySearchConditions } from "@/middleware/sqlite/fts";
 import { DuelChoice } from "@/stores/duelChoice";
+import { Button, Checkbox, Input, Pagination } from "@/ui/controls";
 import { ScrollableArea, YgoCard } from "@/ui/Shared";
 
 import { NeosModal } from "../NeosModal";
@@ -150,10 +150,9 @@ export const AnnounceModal: React.FC = () => {
           </span>
         </div>
         <ScrollableArea key={page} maxHeight="50vh">
-          <List
-            dataSource={visibleCards}
-            renderItem={(item) => (
-              <List.Item
+          <ul className="neos-list">
+            {visibleCards.map((item) => (
+              <li
                 key={item.id}
                 className={styles.row}
                 data-testid="duel-announce-card-option"
@@ -180,9 +179,9 @@ export const AnnounceModal: React.FC = () => {
                     </span>
                   </span>
                 </Checkbox>
-              </List.Item>
-            )}
-          />
+              </li>
+            ))}
+          </ul>
         </ScrollableArea>
         {cardList.length > PAGE_SIZE && (
           <Pagination
@@ -191,8 +190,6 @@ export const AnnounceModal: React.FC = () => {
             total={cardList.length}
             pageSize={PAGE_SIZE}
             onChange={setPage}
-            showSizeChanger={false}
-            showLessItems
           />
         )}
       </div>

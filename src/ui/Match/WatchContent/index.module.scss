@@ -15,23 +15,23 @@
   align-items: center;
   gap: 10px;
   padding: 11px 12px;
-  border: 1px solid #c8d2ca;
-  background: #fff;
-  color: #23383d;
+  border: 1px solid var(--edge);
+  background: var(--panel);
+  color: var(--ink-light);
   text-align: start;
   cursor: pointer;
   font: inherit;
   &:hover {
-    border-color: #688381;
-    background: #eef3ed;
+    border-color: var(--signal);
+    background: var(--raised);
   }
   &[aria-pressed="true"] {
-    background: #23393f;
-    color: #fff;
-    box-shadow: inset 4px 0 #dee953;
+    background: var(--hover);
+    color: var(--ink-light);
+    box-shadow: inset 4px 0 var(--gold);
   }
   &:focus-visible {
-    outline: 2px solid #34707a;
+    outline: 2px solid var(--signal);
     outline-offset: -3px;
   }
 }
@@ -55,19 +55,19 @@
   gap: 8px;
   font-weight: 650;
   overflow-wrap: anywhere;
-  :global(.ant-avatar) {
+  :global(.neos-avatar) {
     flex: none;
     width: 28px;
     height: 28px;
     line-height: 28px;
-    color: #284247;
-    background: #dce5df;
+    color: var(--ink-light);
+    background: var(--raised);
   }
 }
 .mode {
   font-size: 11px;
-  background: #e4eae4;
-  color: #385358;
+  background: var(--raised);
+  color: var(--muted);
   padding: 2px 6px;
 }
 @media (max-width: 520px) {
@@ -84,7 +84,7 @@
   .player {
     gap: 4px;
     font-size: 13px;
-    :global(.ant-avatar) {
+    :global(.neos-avatar) {
       width: 23px;
       height: 23px;
       line-height: 23px;

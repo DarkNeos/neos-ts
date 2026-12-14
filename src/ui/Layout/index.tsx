@@ -11,7 +11,6 @@ import {
   TeamOutlined,
   UserOutlined,
 } from "@ant-design/icons";
-import { Avatar, Button, Dropdown } from "antd";
 import classNames from "classnames";
 import React, { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -31,11 +30,13 @@ import {
 } from "@/api";
 import { useConfig } from "@/config";
 import { useAdaptiveViewportScale } from "@/hook";
+import { useLobbyMotion } from "@/hook/useLobbyMotion";
 import { DUEL_DESIGN_HEIGHT } from "@/hook/viewportScale";
 import { routeCategory } from "@/infra/diagnostics/cases";
 import { accountStore } from "@/stores";
 import { deckLibraryStore } from "@/stores/deckLibraryStore";
 import { mdproDeckStore } from "@/stores/mdproDeckStore";
+import { Avatar, Button, Dropdown } from "@/ui/controls";
 import { PageDiagnostics, RecentDiagnostics } from "@/ui/Shared/Diagnostics";
 
 import { setCssProperties } from "../Duel/PlayMat/css";
@@ -43,7 +44,7 @@ import { SettingDialog } from "../Setting";
 import { ConnectionStatus } from "../Shared/ConnectionStatus";
 import styles from "./index.module.scss";
 import { RailGlyph } from "./RailGlyph";
-import { useRouteVeil } from "./routeVeil";
+import { ENTRANCE_HOLD_MS, isLobbyPage, useRouteVeil } from "./routeVeil";
 import { getLoginStatus, handleSSOLogin, initializeApp } from "./utils";
 
 const NeosConfig = useConfig();
@@ -79,6 +80,15 @@ const HeaderBtn: React.FC<
     </Element>
   );
 };
+
+const ShutterEmblem = () => (
+  <>
+    <i className={styles.veilTrace} />
+    <div className={styles.veilMark}>
+      <img src={`${NeosConfig.assetsPath}/neos-emblem.svg`} alt="" />
+    </div>
+  </>
+);
 
 let entranceShown = false;
 
@@ -123,31 +133,36 @@ export const Component = () => {
       disabled: !logined,
     },
   ];
-  const lobbyPage =
-    ["/", "/build", "/build/", "/match"].includes(pathname) ||
-    pathname.startsWith("/match/");
-  const [entrance, setEntrance] = useState(() => !entranceShown);
-  useEffect(() => {
-    entranceShown = true;
-    if (!entrance) return;
-    const timeout = window.setTimeout(() => setEntrance(false), 1300);
-    return () => window.clearTimeout(timeout);
-  }, [entrance]);
-  const entranceVisible = lobbyPage && entrance;
+  const lobbyPage = isLobbyPage(pathname);
+  const motion = useLobbyMotion();
+  const [entrance, setEntrance] = useState(
+    () => !entranceShown && lobbyPage && motion,
+  );
+  const entranceVisible = entrance && lobbyPage && motion;
 
   const {
     outlet,
     outletSection,
     locationKey,
     phase,
+    onTransitionEnd,
     revealBase,
     closeMs,
     openMs,
-  } = useRouteVeil(pathname, routerLocation.key, entranceVisible);
+  } = useRouteVeil(pathname, routerLocation.key, entranceVisible, motion);
   const transitioning = phase !== "idle";
   useEffect(() => {
-    if (transitioning) setEntrance(false);
-  }, [transitioning]);
+    entranceShown = true;
+    if (!entranceVisible || transitioning) {
+      setEntrance(false);
+      return;
+    }
+    const timeout = window.setTimeout(
+      () => setEntrance(false),
+      ENTRANCE_HOLD_MS + openMs,
+    );
+    return () => window.clearTimeout(timeout);
+  }, [entranceVisible, transitioning, openMs]);
   useAdaptiveViewportScale(
     /^\/duel\/?$/.test(pathname) ? DUEL_VIEWPORT_SCALE : DEFAULT_VIEWPORT_SCALE,
   );
@@ -243,11 +258,14 @@ export const Component = () => {
           className={styles.entrance}
           aria-hidden="true"
           data-testid="site-entrance"
+          style={
+            {
+              "--entrance-hold": `${ENTRANCE_HOLD_MS}ms`,
+              "--veil-open": `${openMs}ms`,
+            } as React.CSSProperties
+          }
         >
-          <div className={styles.shutter}>
-            <img src={`${NeosConfig.assetsPath}/neos-emblem.svg`} alt="" />
-            <i />
-          </div>
+          <ShutterEmblem />
         </div>
       )}
       {!pathnamesHideHeader.includes(pathname) && (
@@ -268,7 +286,7 @@ export const Component = () => {
             <picture>
               <source
                 media="(max-width: 767px)"
-                srcSet={`${NeosConfig.assetsPath}/neos-logo.svg#ink`}
+                srcSet={`${NeosConfig.assetsPath}/neos-logo.svg`}
               />
               <img
                 src={`${NeosConfig.assetsPath}/neos-emblem.svg`}
@@ -367,6 +385,7 @@ export const Component = () => {
       <div
         className={styles.veil}
         data-phase={phase}
+        onTransitionEnd={onTransitionEnd}
         style={
           {
             "--veil-close": `${closeMs}ms`,
@@ -376,10 +395,7 @@ export const Component = () => {
         aria-hidden="true"
         data-testid={transitioning ? "route-veil" : undefined}
       >
-        <i className={styles.veilTrace} />
-        <div className={styles.veilMark}>
-          <img src={`${NeosConfig.assetsPath}/neos-emblem.svg`} alt="" />
-        </div>
+        <ShutterEmblem />
       </div>
       {lobbyPage && <div className={styles.lobbyBackdrop} aria-hidden="true" />}
       <RecentDiagnostics

@@ -9,7 +9,7 @@ test.beforeAll(async () => {
   const SQL = await initSqlJs();
   const db = new SQL.Database();
   db.run(
-    "CREATE TABLE datas (id INTEGER, type INTEGER, alias INTEGER DEFAULT 0); CREATE TABLE texts (id INTEGER, name TEXT, desc TEXT);",
+    "CREATE TABLE datas (id INTEGER, type INTEGER, alias INTEGER DEFAULT 0, setcode INTEGER DEFAULT 0); CREATE TABLE texts (id INTEGER, name TEXT, desc TEXT);",
   );
   db.run(
     "INSERT INTO datas (id, type) VALUES (1000001, 1); INSERT INTO texts VALUES (1000001, '圣月之魔导士 恩底弥翁', '');",
@@ -99,7 +99,7 @@ test("keyboard selection keeps focus while inspecting cards and submits once", a
   await openSelection(page);
   const options = page.getByTestId("duel-select-card-option");
   const progress = page.getByTestId("duel-select-card-progress");
-  await expect(progress).toHaveText("已选 0 张 · 请按要求选择卡片");
+  await expect(progress).toHaveText("0 / 1");
   await options.first().click({ trial: true });
   await options.first().focus();
   await page.keyboard.press("Space");
@@ -107,7 +107,7 @@ test("keyboard selection keeps focus while inspecting cards and submits once", a
   await expect(options.first()).toBeFocused();
   await expect(options.first()).toHaveAttribute("aria-pressed", "true");
   await expect(options.first()).toHaveAccessibleName("Card 0，候选 1");
-  await expect(progress).toHaveText("已选 1 张 · 可以确认");
+  await expect(progress).toHaveText("1 / 1");
   await expect.poll(() => page.evaluate(() => window.__selected)).toBeNull();
 
   await page.keyboard.press("Tab");
@@ -117,7 +117,7 @@ test("keyboard selection keeps focus while inspecting cards and submits once", a
   await expect(options.nth(1)).toHaveAttribute("aria-pressed", "true");
   await page.keyboard.press("Enter");
   await expect(options.nth(1)).toHaveAttribute("aria-pressed", "false");
-  await expect(progress).toHaveText("已选 0 张 · 请按要求选择卡片");
+  await expect(progress).toHaveText("0 / 1");
 
   // 跨区域时先经过可用方向键滚动的容器，再进入该区域的卡片。
   await page.keyboard.press("Tab");
@@ -142,12 +142,12 @@ test("multiple card selection exposes its count and non-color selected markers",
   await options.first().click({ trial: true });
   await options.first().focus();
   await page.keyboard.press("Space");
-  await expect(progress).toHaveText("已选 1 张 · 请按要求选择卡片");
+  await expect(progress).toHaveText("1 / 2");
   await expect(submit).toBeDisabled();
   await page.keyboard.press("Tab");
   await page.keyboard.press("Space");
-  await expect(progress).toHaveText("已选 2 张 · 可以确认");
-  await expect(options.filter({ hasText: "本次已选" })).toHaveCount(2);
+  await expect(progress).toHaveText("2 / 2");
+  await expect(options.getByTestId("duel-select-card-mark")).toHaveCount(2);
   await expect(submit).toBeEnabled();
   await submit.focus();
   await page.keyboard.press("Enter");
@@ -165,10 +165,10 @@ test("single selection replaces the previous card within and across zones", asyn
   const options = page.getByTestId("duel-select-card-option");
   await options.nth(0).click();
   await options.nth(1).click();
-  await expect(options.nth(0).locator(".ant-pro-checkcard")).not.toHaveClass(
+  await expect(options.nth(0).locator(".neos-choice")).not.toHaveClass(
     /checked/,
   );
-  await expect(options.nth(1).locator(".ant-pro-checkcard")).toHaveClass(
+  await expect(options.nth(1).locator(".neos-choice")).toHaveClass(
     /checked/,
   );
   await expect(
@@ -288,7 +288,7 @@ for (const viewport of [
     await expect(submit).toBeDisabled();
     await groups.nth(2).getByTestId("duel-select-card-option").first().click();
     await expect(submit).toBeEnabled();
-    await expect(groups.locator(".ant-pro-checkcard-checked")).toHaveCount(3);
+    await expect(groups.locator(".neos-choice-checked")).toHaveCount(3);
     await page.screenshot({
       path: info.outputPath("mixed-zone-selection.png"),
     });
@@ -475,7 +475,7 @@ for (const width of [1440, 390, 320]) {
     await expect(
       items.nth(3).getByTestId("duel-history-location"),
     ).toHaveAttribute("aria-label", "我方怪兽区，从左第 4 格");
-    await expect(page.locator(".ant-drawer-content-wrapper")).toHaveCSS(
+    await expect(page.locator(".neos-drawer-content-wrapper")).toHaveCSS(
       "transform",
       "none",
     );
@@ -750,8 +750,8 @@ test("connection timeout and retry, background return and server disconnect have
   const status = page.getByTestId("connection-status");
   const dismiss = status.getByRole("button", { name: "Entendi" });
   await dismiss.hover();
-  await expect(dismiss).toHaveCSS("background-color", "rgb(237, 245, 120)");
-  await expect(dismiss).toHaveCSS("color", "rgb(25, 43, 48)");
+  await expect(dismiss).toHaveCSS("background-color", "rgb(255, 233, 171)");
+  await expect(dismiss).toHaveCSS("color", "rgb(8, 15, 28)");
   await page.setViewportSize({ width: 390, height: 844 });
   await page.evaluate(async () => {
     const { chatStore } = await import("/src/stores/index.ts");
@@ -760,7 +760,7 @@ test("connection timeout and retry, background return and server disconnect have
       "发牌姬：遇到了口吐芬芳的低素质玩家？欢迎带截图来社区举报！";
   });
   const notification = page
-    .locator(".ant-notification-notice")
+    .locator(".neos-notification-notice")
     .filter({ hasText: "欢迎带截图来社区举报" });
   await expect
     .poll(async () => {
@@ -821,17 +821,17 @@ test("duel feedback remains readable and closable over the board", async ({
     matStore.error = "请重新选择卡片";
   });
   const toast = page
-    .locator(".ant-message-notice-content")
+    .locator(".neos-message-notice-content")
     .filter({ hasText: "请重新选择卡片" });
   const chat = page
-    .locator(".ant-notification-notice")
+    .locator(".neos-notification-notice")
     .filter({ hasText: "欢迎带截图来社区举报" });
-  await expect(toast).toHaveCSS("background-color", "rgb(27, 43, 50)");
-  await expect(chat).toHaveCSS("background-color", "rgb(246, 248, 242)");
+  await expect(toast).toHaveCSS("background-color", "rgb(16, 31, 50)");
+  await expect(chat).toHaveCSS("background-color", "rgb(16, 31, 50)");
   await expect(chat.getByText("System", { exact: true })).toBeVisible();
-  await expect(chat.locator(".ant-notification-notice-message")).toHaveCSS(
+  await expect(chat.locator(".neos-notification-notice-message")).toHaveCSS(
     "background-color",
-    "rgb(27, 43, 50)",
+    "rgb(25, 51, 76)",
   );
   await chat.hover();
   await page.screenshot({
@@ -851,7 +851,7 @@ test("duel feedback remains readable and closable over the board", async ({
   const error = page
     .getByRole("alert")
     .filter({ hasText: "Unimplemented message" });
-  await expect(error).toHaveCSS("background-color", "rgb(250, 238, 233)");
+  await expect(error).toHaveCSS("background-color", "rgb(66, 38, 50)");
   await page.screenshot({ path: info.outputPath("duel-error.png") });
   await error.getByRole("button").click();
   await expect(page).toHaveURL(/\/match/);
@@ -880,7 +880,7 @@ test("multi-card prompts still keep multiple selections", async ({ page }) => {
   const options = page.getByTestId("duel-select-card-option");
   await options.nth(0).click();
   await options.nth(1).click();
-  await expect(options.locator(".ant-pro-checkcard-checked")).toHaveCount(2);
+  await expect(options.locator(".neos-choice-checked")).toHaveCount(2);
   await page.locator('[data-testid="duel-select-card-submit"]:visible').click();
   expect(await page.evaluate(() => window.__sent.at(-1).slice(3))).toEqual([
     2, 0, 1,
@@ -1230,7 +1230,7 @@ test("saving at the result waits for server decks and keeps them after disconnec
   });
   await expect(page.getByTestId("duel-end-modal")).toBeVisible();
   const downloaded = page.waitForEvent("download");
-  const save = page.getByRole("dialog").locator("button.ant-btn-primary");
+  const save = page.getByRole("dialog").locator("button.neos-btn-primary");
   await save.click();
   await expect(save).toHaveClass(/loading/);
   const decks = [
@@ -1514,7 +1514,7 @@ test("available chain mode asks at non-hint timings and preserves forced effects
   // Waiting past the phase animation duration must never decline an effect.
   await page.waitForTimeout(800);
   expect(await sent()).toEqual([]);
-  await expect(modal.locator(".ant-pro-checkcard-checked")).toHaveCount(1);
+  await expect(modal.locator(".neos-choice-checked")).toHaveCount(1);
   await expect(
     page.locator('[data-testid="duel-select-card-submit"]:visible'),
   ).toBeEnabled();
@@ -1563,7 +1563,7 @@ test("available chain mode asks at non-hint timings and preserves forced effects
       expect(await sent()).toEqual([]);
       if (count > 1)
         await modal.getByTestId("duel-select-card-option").first().click();
-      await expect(modal.locator(".ant-pro-checkcard-checked")).toHaveCount(1);
+      await expect(modal.locator(".neos-choice-checked")).toHaveCount(1);
       await expect(page.getByTestId("duel-select-card-submit")).toBeEnabled();
       await page.getByTestId("duel-select-card-submit").click();
       await expect.poll(sent).toEqual([[5, 0, 1, 7, 0, 0, 0]]);
@@ -1939,9 +1939,9 @@ test("translucent selection can move within the viewport and still submit after 
   await handle.click({ trial: true });
   const initial = (await surface.boundingBox())!;
   const alpha = await surface
-    .locator(".ant-modal-content")
+    .locator(".neos-modal-content")
     .evaluate((node) => getComputedStyle(node).backgroundColor);
-  expect(alpha).toBe("rgba(246, 248, 242, 0.86)");
+  expect(alpha).toBe("rgba(10, 23, 44, 0.76)");
   const grip = (await handle.boundingBox())!;
   await page.mouse.move(grip.x + 20, grip.y + 10);
   await page.mouse.down();
@@ -1966,8 +1966,10 @@ test("translucent selection can move within the viewport and still submit after 
   await expect
     .poll(async () => Math.abs((await surface.boundingBox())!.x - initial.x))
     .toBeLessThan(1);
-  await surface.locator(".ant-modal-close").click();
-  await surface.locator(".ant-modal-close").click();
+  await surface.locator(".neos-modal-close").click();
+  await expect(page.locator(".neos-modal-mask:visible")).toHaveCount(0);
+  await surface.locator(".neos-modal-close").click();
+  await expect(page.locator(".neos-modal-mask:visible")).toHaveCount(1);
   await page.getByTestId("duel-select-card-option").nth(1).click();
   await page.locator('[data-testid="duel-select-card-submit"]:visible').click();
   await expect.poll(() => page.evaluate(() => window.__selected)).toEqual([1]);
@@ -2021,13 +2023,14 @@ test("effect confirmation is translucent and movable with quoted card names", as
       await expect(handle).toContainText("在怪兽区");
       await expect(handle).not.toContainText("『怪兽区』");
     }
-    await expect(surface.locator(".ant-modal-content")).toHaveCSS(
+    await expect(surface.locator(".neos-modal-content")).toHaveCSS(
       "background-color",
-      "rgba(246, 248, 242, 0.86)",
+      "rgba(10, 23, 44, 0.76)",
     );
     await expect(
       handle.locator('xpath=ancestor::*[@role="dialog"]'),
     ).not.toHaveClass(/zoom/);
+    await handle.click({ trial: true });
     await handle.focus();
     const before = (await surface.boundingBox())!;
     await handle.press("ArrowRight");
@@ -2124,12 +2127,14 @@ test("all remaining effect dialogs are translucent, movable and keep their respo
     await expect(
       handle.locator('xpath=ancestor::*[@role="dialog"]'),
     ).not.toHaveClass(/zoom/);
-    await expect(surface.locator(".ant-modal-content")).toHaveCSS(
+    await expect(surface.locator(".neos-modal-content")).toHaveCSS(
       "background-color",
-      "rgba(246, 248, 242, 0.86)",
+      "rgba(10, 23, 44, 0.76)",
     );
-    const before = (await surface.boundingBox())!;
+    // Wait for the entrance scale to settle before measuring horizontal movement.
+    await handle.click({ trial: true });
     await handle.focus();
+    const before = (await surface.boundingBox())!;
     await handle.press("ArrowRight");
     await expect
       .poll(async () => (await surface.boundingBox())!.x - before.x)

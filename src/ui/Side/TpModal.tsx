@@ -1,10 +1,10 @@
-import { Button } from "antd";
 import React from "react";
 import { useSnapshot } from "valtio";
 
 import { sendTpResult } from "@/api";
 import { getUIContainer } from "@/container/compat";
 import { SideStage, sideStore } from "@/stores";
+import { Button } from "@/ui/controls";
 import { LobbyDialog } from "@/ui/Shared/LobbyDialog";
 
 import styles from "./TpModal.module.scss";

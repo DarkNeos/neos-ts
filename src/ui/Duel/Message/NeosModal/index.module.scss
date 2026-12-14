@@ -1,3 +1,6 @@
+@use "/src/styles/glass";
+@use "/src/styles/utils.scss";
+
 .modal {
   position: fixed;
   left: 0;
@@ -14,12 +17,12 @@
   bottom: 0 !important;
   margin: 0 auto;
 
-  :global(.ant-modal-body),
-  :global(.ant-modal-footer) {
+  :global(.neos-modal-body),
+  :global(.neos-modal-footer) {
     display: none;
   }
 
-  :global(.ant-modal-header) {
+  :global(.neos-modal-header) {
     margin-bottom: 0;
   }
 
@@ -29,8 +32,8 @@
     white-space: nowrap;
   }
 }
-.movable:global(.ant-modal) :global(.ant-modal-content) {
-  background: rgba(246, 248, 242, 0.86);
+.movable:global(.neos-modal) :global(.neos-modal-content) {
+  @include glass.pane(16px, 11px, var(--field-glass));
 }
 .drag-handle {
   font:
@@ -47,7 +50,7 @@
     cursor: grabbing;
   }
   &:focus-visible {
-    outline: 2px solid #edf578;
+    outline: 2px solid var(--signal);
     outline-offset: 4px;
   }
 }
@@ -66,7 +69,7 @@
   min-width: 24px;
   min-height: 32px;
   touch-action: none;
-  color: #e2ec51;
+  color: var(--gold);
   flex-shrink: 0;
 }
 
@@ -86,11 +89,21 @@
     padding: 0;
     line-height: 1.35;
   }
-  .grip { min-width: 30px; min-height: 34px; }
-  .prompt { overflow-wrap: anywhere; }
-  .modal:global(.ant-modal) { padding: 0 !important; }
-  .modal.mini:global(.ant-modal) {
-    :global(.ant-modal-body), :global(.ant-modal-footer) { display: none; }
+  .grip {
+    min-width: 30px;
+    min-height: 34px;
+  }
+  .prompt {
+    overflow-wrap: anywhere;
+  }
+  .modal:global(.neos-modal) {
+    padding: 0 !important;
+  }
+  .modal.mini:global(.neos-modal) {
+    :global(.neos-modal-body),
+    :global(.neos-modal-footer) {
+      display: none;
+    }
   }
   :global(.duel-docked) .modal {
     top: var(--duel-dock-top, 0px) !important;
@@ -101,15 +114,17 @@
     max-width: none;
     margin: 0;
 
-    :global(.ant-modal-content) {
+    :global(.neos-modal-content) {
       max-height: var(--duel-dock-limit);
       box-shadow: 0 4px 14px #07141655;
-      background: #f6f8f2;
+      background: var(--field-glass);
     }
-    :global(.ant-modal-header) {
+    :global(.neos-modal-header) {
       max-height: none;
       overflow: visible;
     }
-    .prompt { max-height: min(84px, calc(var(--duel-dock-limit) * 0.32)); }
+    .prompt {
+      max-height: min(84px, calc(var(--duel-dock-limit) * 0.32));
+    }
   }
 }

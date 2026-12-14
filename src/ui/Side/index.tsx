@@ -1,5 +1,4 @@
 import { CheckOutlined, UndoOutlined } from "@ant-design/icons";
-import { App, Button, Space } from "antd";
 import { HTML5toTouch } from "rdndmb-html5-to-touch";
 import React, { useEffect, useState } from "react";
 import { DndProvider } from "react-dnd-multi-backend";
@@ -12,6 +11,7 @@ import { isExtraDeckCard } from "@/common";
 import { getUIContainer } from "@/container/compat";
 import { AudioActionType, changeScene } from "@/infra/audio";
 import { IDeck, roomStore, SideStage, sideStore } from "@/stores";
+import { Button, Space, useFeedback } from "@/ui/controls";
 
 import { CardDetail } from "../BuildDeck/CardDetail";
 import {
@@ -33,7 +33,7 @@ export const loader: LoaderFunction = async () => {
 export const Component: React.FC = () => {
   const { t } = useTranslation("BuildDeck");
   const container = getUIContainer();
-  const { message } = App.useApp();
+  const { message } = useFeedback();
   const initialDeck = sideStore.getSideDeck();
   const { stage } = useSnapshot(sideStore);
   const { errorMsg, lflist } = useSnapshot(roomStore);

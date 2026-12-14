@@ -44,12 +44,12 @@ export async function expectReadableInspector(
   await expect(inspector.getByTestId("duel-card-name")).toBeInViewport({
     ratio: 0.95,
   });
-  const reader = inspector.locator(".ant-drawer-body");
+  const reader = inspector.locator(".neos-drawer-body");
   await expect
     .poll(() =>
       reader.evaluate((body) => {
         const content = body
-          .closest(".ant-drawer-content")!
+          .closest(".neos-drawer-content")!
           .getBoundingClientRect();
         const box = body.getBoundingClientRect();
         const style = getComputedStyle(body);
@@ -66,5 +66,5 @@ export async function expectReadableInspector(
     body.scrollTop = body.scrollHeight;
   });
   await expect(reader.locator("img").last()).toBeInViewport();
-  await inspector.locator(".ant-drawer-close").tap({ trial: true });
+  await inspector.locator(".neos-drawer-close").tap({ trial: true });
 }

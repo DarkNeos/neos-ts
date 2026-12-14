@@ -369,7 +369,7 @@ async function expectList(page: Page, codes: number[]) {
   await expect
     .poll(() =>
       drawer(page)
-        .locator(".ant-space-item img")
+        .locator(".neos-space-item img")
         .evaluateAll((images) =>
           images.map((img) =>
             Number((img as HTMLImageElement).src.match(/\/(\d+)\.webp/)?.[1]),
@@ -413,7 +413,7 @@ for (const controller of [0, 1]) {
     }, controller);
     await expectList(page, [base, base + 2, base + 1]);
     await drawer(page)
-      .locator(".ant-space-item img")
+      .locator(".neos-space-item img")
       .first()
       .locator("..")
       .click();

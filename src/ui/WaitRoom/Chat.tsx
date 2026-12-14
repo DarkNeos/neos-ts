@@ -1,6 +1,6 @@
-import { Button, Input } from "antd";
 import { useTranslation } from "react-i18next";
 
+import { Button, ChatInput } from "@/ui/controls";
 import { IconFont, ScrollableArea, useChat } from "@/ui/Shared";
 
 import styles from "./Chat.module.scss";
@@ -29,8 +29,7 @@ export const Chat: React.FC = () => {
         ))}
       </ScrollableArea>
       <div className={styles.input}>
-        <Input.TextArea
-          variant="borderless"
+        <ChatInput
           data-testid="waitroom-chat-input"
           value={input}
           onChange={(event) => setInput(event.target.value)}

@@ -1,4 +1,3 @@
-import { Button, InputNumber } from "antd";
 import { proxy, useSnapshot } from "valtio";
 
 import {
@@ -16,6 +15,7 @@ import {
   resetFieldPrompt,
   resolveFieldCard,
 } from "@/stores/fieldCards";
+import { Button, InputNumber } from "@/ui/controls";
 import { YgoCard } from "@/ui/Shared";
 
 import fieldStyles from "../../PlayMat/FieldSelection/index.module.scss";

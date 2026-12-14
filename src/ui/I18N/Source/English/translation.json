@@ -1,4 +1,11 @@
 {
+  "Pagination": {
+    "Pages": "Pagination",
+    "Previous": "Previous page",
+    "Next": "Next page",
+    "BackThree": "Back 3 pages",
+    "ForwardThree": "Forward 3 pages"
+  },
   "Diagnostics": {
     "Case": "Case ID",
     "Copy": "Copy case ID",
@@ -323,7 +330,7 @@
     "UnpinDeck": "Unpin deck",
     "Upload": "Upload",
     "UploadSuccessful": "Upload complete",
-    "SomeUploadsFailed": "Some files couldn't be uploaded",
+    "LocalSaveFailed": "Could not save “{{- name}}”. Check for a duplicate name or insufficient storage.",
     "ImportSuccessful": "Imported deck “{{- name}}”",
     "InvalidDeckFormat": "Couldn't read the deck. Check the file format.",
     "InvalidDeckFile": "Couldn't read “{{- file}}”. Check the file format.",

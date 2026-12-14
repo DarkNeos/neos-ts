@@ -1,3 +1,4 @@
+@use "/src/styles/glass";
 :global(#root):has(.lobbyNav) {
   --lobby-rail: clamp(62px, 4.7vw, 84px);
 }
@@ -12,8 +13,9 @@
   flex-flow: column nowrap;
   overflow: hidden;
   padding: clamp(12px, 2vh, 24px) 0;
-  background: #fff;
-  color: #191b1d;
+  @include glass.pane(0, 20px, var(--field-glass));
+  border-width: 0;
+  color: var(--ink-light);
   border-right: 1px solid #ffffff50;
   font:
     650 14px/1.15 system-ui,
@@ -34,6 +36,9 @@
   flex: none;
   height: clamp(45px, 7vh, 72px);
   img {
+    @media (min-width: 768px) {
+      filter: invert(1);
+    }
     display: block;
     width: clamp(38px, 3.1vw, 56px);
     height: auto;
@@ -51,7 +56,7 @@
   align-items: center;
   height: clamp(40px, 5.7vh, 60px);
   margin-right: 8px;
-  color: #666c70;
+  color: var(--muted);
   text-decoration: none;
   overflow: hidden;
   transition: color 0.25s ease;
@@ -61,14 +66,15 @@
     position: absolute;
     inset: 0;
     z-index: -1;
-    background: linear-gradient(90deg, transparent 72%, #d8ee4524 100%), #e9eae8;
+    background: linear-gradient(90deg, transparent 72%, #ffda8224 100%),
+      var(--hover);
     transform: scaleX(0);
     transform-origin: left;
     transition: transform 0.38s cubic-bezier(0.16, 0.84, 0.24, 1);
   }
   &:global(.active),
   &:not(.disabled):hover {
-    color: #151719;
+    color: var(--ink-light);
     &::after {
       transform: none;
     }
@@ -85,10 +91,12 @@
     position: absolute;
     inset: 0 auto 0 0;
     width: 4px;
-    background: #171a1c;
-    box-shadow: 2px 0 0 #d8ee45;
+    background: var(--raised);
+    box-shadow: 2px 0 0 var(--gold);
     transform-origin: center;
-    animation: railMarker 0.46s cubic-bezier(0.16, 0.84, 0.24, 1) both;
+    @media (prefers-reduced-motion: no-preference) {
+      animation: railMarker 0.24s cubic-bezier(0.16, 0.84, 0.24, 1) both;
+    }
   }
   &.disabled {
     color: #b9bdbc;
@@ -127,7 +135,7 @@
 .utilities {
   width: 38px;
   margin-left: calc((var(--lobby-rail) - 38px) / 2);
-  background: #f0f1ee;
+  background: var(--raised);
   border-radius: 24px;
   padding-block: 4px;
   overflow: hidden;
@@ -147,7 +155,7 @@
   border: none;
   padding: 0 8px;
   border-radius: 0;
-  color: #52595a;
+  color: var(--muted);
   background: transparent;
   cursor: pointer;
   font: inherit;
@@ -158,7 +166,7 @@
     display: grid;
     place-items: center;
   }
-  :global(.ant-avatar) {
+  :global(.neos-avatar) {
     background: #424849;
     color: #fff;
     font-size: 13px;
@@ -170,8 +178,8 @@
     transition: transform 0.3s cubic-bezier(0.16, 0.84, 0.24, 1);
   }
   &:hover {
-    background: #dfe2df;
-    color: #111;
+    background: var(--hover);
+    color: var(--ink-light);
     > :first-child {
       transform: scale(1.1);
     }
@@ -183,7 +191,7 @@
     left: 13px;
     right: 13px;
     height: 1px;
-    background: #d5d8d4;
+    background: var(--edge);
   }
 }
 .switcher {
@@ -196,7 +204,7 @@
   margin: 14px 0 0 calc((var(--lobby-rail) - 40px) / 2);
   background: repeating-linear-gradient(-48deg, #222 0 3px, #151515 3px 7px);
   border: 0;
-  border-bottom: 2px solid #d8ee45;
+  border-bottom: 2px solid var(--gold);
   color: #fff;
   cursor: pointer;
   font-size: 18px;
@@ -204,7 +212,7 @@
     border-color 0.25s ease,
     color 0.25s ease;
   &:hover {
-    color: #d8ee45;
+    color: var(--gold);
     border-bottom-color: #fff;
   }
 }
@@ -237,64 +245,19 @@
     @include rail-open;
   }
 }
-.menuPopup {
-  :global(.ant-dropdown-menu) {
-    min-width: 185px;
-    padding: 6px;
-    border: 1px solid #22292e;
-    border-top: 4px solid #15191c;
-    background: #f8f9f5;
-    border-radius: 0;
-    box-shadow: 4px 5px 0 #1b252a26;
-  }
-  :global(.ant-dropdown-menu .ant-dropdown-menu-item) {
-    border-radius: 0;
-    color: #21282c;
-    padding: 9px 12px;
-    font:
-      650 13px/1.4 system-ui,
-      sans-serif;
-    :global(.ant-dropdown-menu-item-icon) {
-      color: #515c63;
-      font-size: 16px;
-    }
-    svg {
-      width: 16px;
-      height: 16px;
-    }
-    transition:
-      background-color 0.22s ease,
-      box-shadow 0.28s cubic-bezier(0.16, 0.84, 0.24, 1),
-      padding 0.28s cubic-bezier(0.16, 0.84, 0.24, 1);
-    &:hover,
-    &:focus-visible,
-    &:global(.ant-dropdown-menu-item-active) {
-      background: #e4e9e4;
-      box-shadow:
-        inset 3px 0 #161b1d,
-        inset 5px 0 #d8ee45;
-      padding-inline-start: 16px;
-    }
-    &:global(.ant-dropdown-menu-item-disabled) {
-      color: #818785;
-    }
-    &:global(.ant-dropdown-menu-item-danger) {
-      color: #a02c21;
-      border-top: 1px solid #ccd1ce;
-    }
-  }
+.menuPopup :global(.neos-dropdown-menu) {
+  min-width: 185px;
+  font-weight: 650;
 }
 .main {
   flex: 1;
 }
 .lobbyBackdrop {
   position: absolute;
-  inset: 0 0 0 var(--lobby-rail);
+  inset: 0;
   z-index: -1;
   pointer-events: none;
-  background: radial-gradient(ellipse at 10% 0%, #d8f2f5, transparent 50%),
-    repeating-linear-gradient(90deg, transparent 0 63px, #49596809 63px 64px),
-    #f1f2ed;
+  @include glass.scenery;
 }
 @media (max-width: 767px) {
   :global(#root):has(.lobbyNav) {
@@ -312,7 +275,7 @@
     align-items: center;
     padding: 0 12px;
     border: 0;
-    border-bottom: 1px solid #c2c7c6;
+    border-bottom: 1px solid var(--edge);
     transition: none;
   }
   .brand {
@@ -337,113 +300,25 @@
   }
   .mobileMenu {
     display: inline-flex;
-    color: #111;
+    color: var(--ink-light);
     font-size: 19px;
-  }
-  .lobbyBackdrop {
-    top: var(--header-height);
   }
 }
 @media (prefers-reduced-motion: reduce) {
   .lobbyNav,
-  .lobbyNav * {
+  .lobbyNav *,
+  .lobbyNav *::before,
+  .lobbyNav *::after {
     transition: none;
   }
 }
 
-.entrance {
-  position: absolute;
-  inset: 0;
-  z-index: 12;
-  pointer-events: none;
-  overflow: hidden;
-  background: repeating-linear-gradient(
-      90deg,
-      transparent 0 79px,
-      #65716f16 79px 80px
-    ),
-    #f5f6f0;
-  animation: openShutter 1.24s cubic-bezier(0.61, 0.01, 0.22, 1) both;
-  display: grid;
-  place-items: center;
-  &::before,
-  &::after {
-    content: "";
-    position: absolute;
-    left: 0;
-    right: 0;
-    top: 50%;
-    height: 1px;
-    background: #9da6a1;
-  }
-  &::after {
-    height: 4px;
-    background: #11191e;
-    transform-origin: left;
-    animation: traceLine 0.72s cubic-bezier(0.2, 0.6, 0.2, 1) both;
-  }
-}
-.shutter {
-  position: relative;
-  z-index: 1;
-  width: 120px;
-  height: 145px;
-  display: grid;
-  place-items: center;
-  background: #f5f6f0;
-  img {
-    width: 70px;
-  }
-  i {
-    position: absolute;
-    height: 5px;
-    width: 35px;
-    bottom: 15px;
-    background: repeating-linear-gradient(
-      120deg,
-      #141a1d 0 3px,
-      transparent 3px 5px
-    );
-  }
-}
-@keyframes traceLine {
-  from {
-    transform: scaleX(0);
-  }
-  to {
-    transform: scaleX(1);
-  }
-}
-@keyframes openShutter {
-  0%,
-  55% {
-    clip-path: inset(0);
-    opacity: 1;
-  }
-  92%,
-  100% {
-    clip-path: inset(0 0 100% 0);
-    opacity: 1;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .entrance {
-    display: none;
-  }
-}
-:global(html[data-neos-animation="disabled"]) .entrance {
-  display: none;
-}
-
-// Keep the panels mounted so interrupted navigation reverses their current transform.
+// The two panes meet on an opaque seam, so a route can commit behind them.
+// The reflections travel with the panes. No full-screen backdrop filter.
+$part: cubic-bezier(0.62, 0, 0.2, 1);
+.entrance,
 .veil {
   position: absolute;
-  inset: 0 0 0 var(--lobby-rail, 0px);
-  z-index: 7;
-  pointer-events: auto;
-  &[data-phase="idle"] {
-    visibility: hidden;
-  }
   overflow: hidden;
   display: grid;
   place-items: center;
@@ -451,141 +326,192 @@
   &::after {
     content: "";
     position: absolute;
-    left: 0;
-    right: 0;
-    height: 50.5%;
-    background: repeating-linear-gradient(
-        90deg,
-        transparent 0 79px,
-        #65716f16 79px 80px
+    inset-inline: 0;
+    height: calc(50% + 0.5px);
+    background:
+      linear-gradient(
+          90deg,
+          transparent 4%,
+          #79e6ff,
+          white 50%,
+          #79e6ff,
+          transparent 96%
+        )
+        center var(--seam) / 100% 1px no-repeat,
+      radial-gradient(
+        ellipse 60% 54% at 50% var(--seam),
+        #49dcff35,
+        transparent
       ),
-      #f5f6f0;
+      radial-gradient(
+        ellipse 120% 110% at 50% var(--seam),
+        #24519375,
+        transparent
+      ),
+      var(--reflection),
+      var(--void);
+    transform: translateY(var(--travel));
+    box-shadow: 0 0 16px #58ccff55;
   }
   &::before {
+    --seam: 100%;
+    --travel: -101%;
     top: 0;
-    transform: translateY(-101%);
-    box-shadow: inset 0 -1px #9da6a1;
   }
   &::after {
+    --seam: 0%;
+    --travel: 101%;
     bottom: 0;
-    transform: translateY(101%);
-    box-shadow: inset 0 1px #9da6a1;
   }
 }
+
 .veilTrace {
   position: absolute;
   z-index: 1;
-  left: 0;
-  right: 0;
-  top: 50%;
-  height: 4px;
-  margin-top: -2px;
-  overflow: hidden;
-  background: #11191e;
-  box-shadow: 0 4px 0 -1px #d8ee45;
-  transform-origin: left;
-  opacity: 0;
+  width: min(90%, 650px);
+  height: 2px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    var(--gold) 28%,
+    white 50%,
+    var(--gold) 72%,
+    transparent
+  );
+  box-shadow: 0 0 14px #ffda8280;
 }
 .veilMark {
   position: relative;
   z-index: 2;
   display: grid;
   place-items: center;
-  width: 70px;
-  height: 84px;
-  background: #f5f6f0;
-  opacity: 0;
+  width: clamp(76px, 13vmin, 116px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--reflection), linear-gradient(145deg, #25587d, #0c1931 65%);
+  border: 1px solid #abedffaf;
+  box-shadow:
+    inset 0 1px 8px #abedff59,
+    0 0 0 6px #071329ad,
+    0 0 40px #4cdfff7a;
   img {
-    width: 40px;
+    width: 56%;
+    filter: invert(1);
+  }
+  &::before,
+  &::after {
+    content: "";
+    position: absolute;
+    border-radius: inherit;
+  }
+  &::before {
+    inset: -19%;
+    background: repeating-conic-gradient(#b8f4ff 0 1deg, transparent 1deg 6deg);
+    mask-image: radial-gradient(
+      closest-side,
+      transparent 83%,
+      black 84% 91%,
+      transparent 92%
+    );
+  }
+  &::after {
+    inset: -16%;
+    border: 2px solid transparent;
+    border-block-color: var(--gold);
+    animation: calibrate 0.5s ease-out backwards;
   }
 }
 
-.veil[data-phase="closing"],
-.veil[data-phase="covered"] {
+.entrance {
+  inset: 0;
+  z-index: 12;
+  pointer-events: none;
   &::before,
   &::after {
-    transform: none;
+    animation: parting var(--veil-open) var(--entrance-hold) $part backwards;
   }
-  .veilTrace {
-    animation: veilTraceDraw 0.34s 0.1s cubic-bezier(0.2, 0.6, 0.2, 1) both;
-    // Scan that keeps running while the next page is still loading.
-    &::after {
-      content: "";
-      position: absolute;
-      inset: 0 auto 0 0;
-      width: 16%;
-      background: linear-gradient(90deg, transparent, #d8ee45, transparent);
-      transform: translateX(-100%);
-      animation: veilScan 1.15s 0.44s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+  .veilTrace,
+  .veilMark {
+    animation:
+      illuminate 0.2s ease-out backwards,
+      dissolve 0.16s var(--entrance-hold) ease-in forwards;
+  }
+}
+.veil {
+  inset: 0 0 0 var(--lobby-rail, 0px);
+  z-index: 7;
+  &[data-phase="idle"] {
+    visibility: hidden;
+    .veilMark::after {
+      animation: none;
     }
   }
-  .veilMark {
-    animation: veilMarkIn 0.32s 0.14s cubic-bezier(0.2, 0.8, 0.3, 1.2) both;
-  }
-}
-
-.veil[data-phase="closing"] {
-  &::before,
-  &::after {
-    transition: transform var(--veil-close) cubic-bezier(0.65, 0, 0.35, 1);
-  }
-}
-.veil[data-phase="opening"] {
-  &::before,
-  &::after {
-    transition: transform var(--veil-open) cubic-bezier(0.76, 0, 0.18, 1);
-  }
+  .veilMark,
   .veilTrace {
-    animation: veilTraceOut 0.34s ease-in backwards;
+    opacity: 0;
+    transform: scale(0.84);
+    transition:
+      opacity 0.12s ease-in,
+      transform 0.12s ease-in;
   }
-  .veilMark {
-    animation: veilMarkOut 0.3s ease-in backwards;
+  &[data-phase="closing"],
+  &[data-phase="covered"] {
+    &::before,
+    &::after {
+      transform: none;
+    }
+    .veilMark,
+    .veilTrace {
+      opacity: 1;
+      transform: none;
+      transition:
+        opacity 0.14s ease-out,
+        transform 0.18s ease-out;
+      transition-delay: 0.09s;
+    }
+    .veilMark::before {
+      animation: bearing 12s 0.45s linear infinite;
+    }
+  }
+  &[data-phase="closing"] {
+    &::before,
+    &::after {
+      transition: transform var(--veil-close) cubic-bezier(0.55, 0, 0.3, 1);
+    }
+  }
+  &[data-phase="opening"] {
+    &::before,
+    &::after {
+      transition: transform var(--veil-open) $part;
+    }
   }
 }
 
-@keyframes veilTraceDraw {
+@keyframes parting {
   from {
-    opacity: 1;
-    transform: scaleX(0);
-  }
-  to {
-    opacity: 1;
     transform: none;
   }
 }
-@keyframes veilTraceOut {
-  from {
-    opacity: 1;
-    transform: none;
-  }
-  to {
-    opacity: 0;
-    transform: scaleY(0.25);
-  }
-}
-@keyframes veilScan {
-  to {
-    transform: translateX(625%);
-  }
-}
-@keyframes veilMarkIn {
+@keyframes illuminate {
   from {
     opacity: 0;
     transform: scale(0.86);
   }
-  to {
-    opacity: 1;
-    transform: none;
-  }
 }
-@keyframes veilMarkOut {
-  from {
-    opacity: 1;
-    transform: none;
-  }
+@keyframes dissolve {
   to {
     opacity: 0;
-    transform: translateY(-14px) scale(0.96);
+    transform: scale(0.84);
+  }
+}
+@keyframes calibrate {
+  from {
+    transform: rotate(-52deg);
+  }
+}
+@keyframes bearing {
+  to {
+    transform: rotate(1turn);
   }
 }
 @media (max-width: 767px) {
@@ -594,12 +520,16 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .veil {
+  .veil,
+  .entrance {
     display: none;
   }
 }
-:global(html[data-neos-animation="disabled"]) .veil {
-  display: none;
+:global(html[data-neos-animation="disabled"]) {
+  .veil,
+  .entrance {
+    display: none;
+  }
 }
 
 @media (min-width: 768px) and (hover: none) {

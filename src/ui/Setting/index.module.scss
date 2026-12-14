@@ -1,18 +1,18 @@
 $ease: cubic-bezier(0.16, 0.84, 0.24, 1);
 .tabs {
   min-height: 320px;
-  :global(.ant-tabs-nav) {
+  :global(.neos-tabs-nav) {
     margin: 0 !important;
-    background: #e9ede6;
+    background: #05153354;
   }
-  :global(.ant-tabs-tab) {
+  :global(.neos-tabs-tab) {
     margin: 0 !important;
     padding: 15px 16px !important;
-    color: #455458;
+    color: var(--muted);
     font:
       650 13px/1.35 system-ui,
       sans-serif;
-    border-bottom: 1px solid #cbd4cd;
+    border-bottom: 1px solid var(--edge);
     position: relative;
     isolation: isolate;
     transition:
@@ -24,13 +24,13 @@ $ease: cubic-bezier(0.16, 0.84, 0.24, 1);
       position: absolute;
       inset: 0;
       z-index: -1;
-      background: #dbe2d9;
+      background: var(--hover);
       transform: scaleX(0);
       transform-origin: left;
       transition: transform 0.36s $ease;
     }
-    &:not(:global(.ant-tabs-tab-active)):hover {
-      color: #15232a;
+    &:not(:global(.neos-tabs-tab-active)):hover {
+      color: var(--ink-light);
       &::before {
         transform: none;
       }
@@ -39,53 +39,53 @@ $ease: cubic-bezier(0.16, 0.84, 0.24, 1);
       }
     }
   }
-  :global(.ant-tabs-tab-btn) {
+  :global(.neos-tabs-tab-btn) {
     display: flex;
     align-items: center;
     gap: 9px;
     white-space: normal;
     text-align: left;
   }
-  :global(.ant-tabs-tab-btn .anticon) {
+  :global(.neos-tabs-tab-btn .anticon) {
     margin: 0;
     font-size: 16px;
     transition:
       transform 0.3s $ease,
       color 0.3s ease;
   }
-  :global(.ant-tabs-tab-active) {
-    background: #263940;
+  :global(.neos-tabs-tab-active) {
+    background: #0617315e;
   }
-  :global(.ant-tabs-tab-active .ant-tabs-tab-btn) {
-    color: #fafcf5 !important;
+  :global(.neos-tabs-tab-active .neos-tabs-tab-btn) {
+    color: var(--ink-light) !important;
     text-shadow: none;
   }
-  :global(.ant-tabs-tab-active .anticon) {
-    color: #e0eb55;
+  :global(.neos-tabs-tab-active .anticon) {
+    color: var(--gold);
   }
-  :global(.ant-tabs-ink-bar) {
-    background: #d9e74c;
+  :global(.neos-tabs-ink-bar) {
+    background: var(--gold);
   }
-  &:global(.ant-tabs-left) > :global(.ant-tabs-nav) {
+  &:global(.neos-tabs-left) > :global(.neos-tabs-nav) {
     flex: 0 0 155px;
-    border-right: 1px solid #bcc8c2;
-    :global(.ant-tabs-ink-bar) {
+    border-right: 1px solid var(--edge);
+    :global(.neos-tabs-ink-bar) {
       left: 0;
       right: auto;
       width: 3px;
     }
   }
-  &:global(.ant-tabs-left) > :global(.ant-tabs-content-holder) {
+  &:global(.neos-tabs-left) > :global(.neos-tabs-content-holder) {
     border: none;
   }
-  :global(.ant-tabs-content-holder .ant-tabs-tabpane) {
+  :global(.neos-tabs-content-holder .neos-tabs-tabpane) {
     padding: 16px;
   }
   // Inactive panes are display:none, so this replays on every tab switch.
-  :global(.ant-tabs-tabpane-active) {
+  :global(.neos-tabs-tabpane-active) {
     animation: paneIn 0.42s $ease backwards;
   }
-  :global(.ant-tabs-tabpane-active) .controls > * {
+  :global(.neos-tabs-tabpane-active) .controls > * {
     animation: paneIn 0.46s $ease backwards;
     @for $i from 1 through 6 {
       &:nth-child(#{$i}) {
@@ -106,17 +106,19 @@ $ease: cubic-bezier(0.16, 0.84, 0.24, 1);
 }
 .row {
   padding: 13px 15px;
-  background: #fff;
-  border: 1px solid #c8d2cb;
+  border-radius: 12px;
+  box-shadow: inset 0 1px 1px #fff1;
+  background: #0617315e;
+  border: 1px solid var(--edge);
   transition:
     border-color 0.3s ease,
     box-shadow 0.35s $ease;
   &:hover,
   &:focus-within {
-    border-color: #8fa39b;
-    box-shadow: inset 3px 0 #dce94e;
+    border-color: var(--edge);
+    box-shadow: inset 3px 0 var(--gold);
   }
-  :global(.ant-select) {
+  :global(.neos-select) {
     width: 100%;
   }
 }
@@ -125,7 +127,7 @@ $ease: cubic-bezier(0.16, 0.84, 0.24, 1);
   align-items: center;
   gap: 9px;
   cursor: pointer;
-  color: #243337;
+  color: var(--ink-light);
   font:
     700 14px/1.4 system-ui,
     sans-serif;
@@ -136,10 +138,11 @@ $ease: cubic-bezier(0.16, 0.84, 0.24, 1);
     height: 22px;
     min-width: 38px;
     margin: 0 0 0 auto;
-    border: 1px solid #84928d;
-    border-radius: 2px;
+    border: 1px solid var(--edge);
+    border-radius: 14px;
     cursor: pointer;
-    background: #e4e9e3;
+    background: #08163399;
+    box-shadow: var(--well);
     &::before {
       content: "";
       position: absolute;
@@ -147,19 +150,22 @@ $ease: cubic-bezier(0.16, 0.84, 0.24, 1);
       left: 3px;
       width: 14px;
       height: 14px;
-      background: #697976;
+      background: var(--muted);
+      border-radius: 50%;
+      box-shadow: 0 1px 4px #040e25aa;
       transition: transform 0.16s ease;
     }
     &:checked {
-      border-color: #2b4146;
-      background: #293f45;
+      border-color: var(--edge);
+      background: var(--hover);
     }
     &:checked::before {
-      background: #e2ec57;
+      background: var(--trim);
+      box-shadow: 0 0 7px #ffc35b88;
       transform: translateX(16px);
     }
     &:focus-visible {
-      outline: 2px solid #277480;
+      outline: 2px solid var(--signal);
       outline-offset: 3px;
     }
   }
@@ -169,12 +175,13 @@ $ease: cubic-bezier(0.16, 0.84, 0.24, 1);
   place-items: center;
   width: 24px;
   height: 24px;
-  background: #edf1ea;
-  color: #35565b;
+  border-radius: 8px;
+  background: #0617315e;
+  color: var(--muted);
 }
 .level {
   margin: 10px 0 0 33px;
-  --track: #365e66;
+  --track: var(--signal);
   &[data-muted] {
     --track: #869b96;
   }
@@ -188,26 +195,26 @@ $ease: cubic-bezier(0.16, 0.84, 0.24, 1);
     background: linear-gradient(
         to right,
         var(--track) var(--fill),
-        #d5dfd7 var(--fill)
+        var(--edge) var(--fill)
       )
       center / 100% 4px no-repeat;
     &::-webkit-slider-thumb {
       appearance: none;
       width: 12px;
       height: 12px;
-      background: #fff;
+      background: #0617315e;
       border: 2px solid var(--track);
-      border-radius: 1px;
+      border-radius: 50%;
     }
     &::-moz-range-thumb {
       width: 9px;
       height: 9px;
-      background: #fff;
+      background: #0617315e;
       border: 2px solid var(--track);
-      border-radius: 1px;
+      border-radius: 50%;
     }
     &:focus-visible {
-      outline: 2px solid #277480;
+      outline: 2px solid var(--signal);
       outline-offset: 2px;
     }
     &:disabled {
@@ -220,12 +227,12 @@ $ease: cubic-bezier(0.16, 0.84, 0.24, 1);
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  color: #52635e;
+  color: var(--muted);
   font:
     550 12px/1.4 system-ui,
     sans-serif;
   output {
-    color: #334e53;
+    color: var(--muted);
     font:
       700 12px/1.3 ui-monospace,
       monospace;
@@ -234,35 +241,35 @@ $ease: cubic-bezier(0.16, 0.84, 0.24, 1);
 .fieldLabel {
   display: block;
   margin-bottom: 9px;
-  color: #223438;
+  color: var(--ink-light);
   font:
     700 14px/1.4 system-ui,
     sans-serif;
 }
 .hint {
   margin: 8px 0 0;
-  color: #53655f;
+  color: var(--muted);
   font-size: 12px;
   line-height: 1.55;
 }
 @media (max-width: 575px) {
   .tabs {
     min-height: 0;
-    :global(.ant-tabs-nav-list) {
+    :global(.neos-tabs-nav-list) {
       min-width: 100%;
     }
-    :global(.ant-tabs-tab) {
+    :global(.neos-tabs-tab) {
       flex: 1 0 auto;
       justify-content: center;
       padding: 10px 7px !important;
     }
-    :global(.ant-tabs-tab-btn) {
+    :global(.neos-tabs-tab-btn) {
       gap: 4px;
     }
-    :global(.ant-tabs-tab-btn .anticon) {
+    :global(.neos-tabs-tab-btn .anticon) {
       font-size: 13px;
     }
-    :global(.ant-tabs-content-holder .ant-tabs-tabpane) {
+    :global(.neos-tabs-content-holder .neos-tabs-tabpane) {
       padding: 10px;
     }
   }
@@ -274,8 +281,8 @@ $ease: cubic-bezier(0.16, 0.84, 0.24, 1);
   .toggle input::before {
     transition: none;
   }
-  .tabs :global(.ant-tabs-tabpane-active),
-  .tabs :global(.ant-tabs-tabpane-active) .controls > * {
+  .tabs :global(.neos-tabs-tabpane-active),
+  .tabs :global(.neos-tabs-tabpane-active) .controls > * {
     animation: none;
   }
 }

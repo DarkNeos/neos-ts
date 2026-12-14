@@ -1,4 +1,3 @@
-import { Drawer, Space } from "antd";
 import React from "react";
 import { proxy, useSnapshot } from "valtio";
 
@@ -6,6 +5,7 @@ import { getCardDisplayName, ygopro } from "@/api";
 import { isGraveInspectionBlocked } from "@/api/duelHints";
 import { cardStore, CardType, matStore } from "@/stores";
 import { registerDuelDialogReset } from "@/stores/duelDialogs";
+import { Drawer, Space } from "@/ui/controls";
 import { YgoCard } from "@/ui/Shared";
 
 import { cancelOnRightClick } from "../../cancelOnRightClick";

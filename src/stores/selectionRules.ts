@@ -19,6 +19,10 @@ const levels = (card: SelectionValue) => {
   return [...new Set([first, card.level2 || first])];
 };
 
+export function tributeContribution(cards: readonly SelectionValue[]): number {
+  return cards.reduce((sum, card) => sum + (card.tributeValue ?? 1), 0);
+}
+
 export function validSelection(
   selected: readonly SelectionValue[],
   mandatory: readonly SelectionValue[],
@@ -28,9 +32,7 @@ export function validSelection(
   // 解放的 min 表示需要的贡献值，max 表示最多选择的实际卡片张数。
   if (rules.selectionKind === "tribute")
     return (
-      selected.length <= rules.max &&
-      selected.reduce((sum, card) => sum + (card.tributeValue ?? 1), 0) >=
-        rules.min
+      selected.length <= rules.max && tributeContribution(selected) >= rules.min
     );
   if (rules.selectionKind !== "sum" && !rules.totalLevels)
     return selected.length >= rules.min && selected.length <= rules.max;
@@ -76,10 +78,7 @@ export function canCompleteSelection(
       : rules.max;
   if (selected.length >= maxCount) return false;
   if (rules.selectionKind === "tribute") {
-    const contribution = selected.reduce(
-      (sum, card) => sum + (card.tributeValue ?? 1),
-      0,
-    );
+    const contribution = tributeContribution(selected);
     const available = remaining
       .map((card) => card.tributeValue ?? 1)
       .sort((a, b) => b - a)

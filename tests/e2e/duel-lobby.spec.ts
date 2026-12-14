@@ -71,11 +71,11 @@ test("sign-in returns to the lobby and both home actions work after reload", asy
   await expect(page.getByRole("button", { name: /MC娱乐匹配/ })).toBeVisible();
   await page.getByTestId("match-deck-select").click();
   await page
-    .locator(".ant-select-item-option")
+    .locator(".neos-select-item-option")
     .filter({ hasText: "Hero" })
     .click();
   await expect(page.getByTestId("match-deck-select")).toContainText("Hero");
-  await expect(page.locator(".ant-select-dropdown:visible")).toHaveCount(0);
+  await expect(page.locator(".neos-select-dropdown:visible")).toHaveCount(0);
   const deckPreview = page.getByRole("region", { name: "当前出战卡组" });
   await expect(deckPreview.getByRole("heading")).toHaveText("Hero");
   await expect(deckPreview.locator("dd")).toHaveCount(3);
@@ -324,6 +324,44 @@ test("navigation during the first entrance keeps the pending editor covered", as
   }
 });
 
+test("reducing motion releases the glass shutter during a pending navigation", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  const release = await delayDeckEditor(page);
+  try {
+    await page.goto("/match/" + fixtureLogin, {
+      waitUntil: "domcontentloaded",
+    });
+    const entrance = page.getByTestId("site-entrance");
+    await expect(entrance).toBeVisible();
+    const paneColor = (el: Element) =>
+      getComputedStyle(el, "::before").backgroundColor;
+    const background = await page
+      .locator("html")
+      .evaluate((el) => getComputedStyle(el).backgroundColor);
+    expect(await entrance.evaluate(paneColor)).toBe(background);
+    await expect(entrance).toBeHidden();
+
+    await page.locator('nav a[href="/build"]').press("Enter");
+    const veil = page.getByTestId("route-veil");
+    await expect(veil).toBeVisible();
+    expect(await veil.evaluate(paneColor)).toBe(background);
+    await expect(page.locator("main")).toHaveJSProperty("inert", true);
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await expect(veil).toBeHidden();
+    await expect(page.locator("main")).toHaveJSProperty("inert", false);
+    release();
+    await expect(page.getByTestId("deck-start-training")).toBeVisible();
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await expect(entrance).toHaveCount(0);
+    await expect(veil).toBeHidden();
+    await expect(page.locator("main")).toHaveJSProperty("inert", false);
+  } finally {
+    release();
+  }
+});
+
 test("the closed shutter blocks replay and the rail can cancel or finish navigation", async ({
   page,
 }, info) => {
@@ -361,6 +399,7 @@ test("the closed shutter blocks replay and the rail can cancel or finish navigat
     await page.keyboard.press("Escape");
     await expect(dialog).toBeHidden();
     await expect(replay).toBeFocused();
+    await expect(page.locator(".neos-modal-mask:visible")).toHaveCount(0);
     const slow = sampleShutter(page);
     await build.click();
     await waitClosed();
@@ -454,14 +493,27 @@ test("replay deck extraction takes focus and keeps the field sharp", async ({
   await page
     .locator("input[type=file]")
     .setInputFiles(path.resolve("tests/e2e/fixtures/replays/1/replay.yrp3d"));
+  const shutter = await page.locator("main").evaluateHandle((main) => {
+    const activity: boolean[] = [];
+    const observer = new MutationObserver(() => activity.push(main.inert));
+    observer.observe(main, { attributes: true, attributeFilter: ["inert"] });
+    return { activity, observer };
+  });
   await page.getByRole("button", { name: /开始回放/ }).click();
   await expect(page).toHaveURL(/\/duel/);
   const trigger = page.getByTestId("replay-extract-decks");
+  await expect(trigger).toBeVisible();
+  expect(
+    await shutter.evaluate(({ activity, observer }) => {
+      observer.disconnect();
+      return activity;
+    }),
+  ).not.toContain(true);
   await expect(page.getByTestId("route-veil")).toBeHidden();
   await trigger.press("Enter");
   const dialog = page.getByRole("dialog", { name: "提取录像卡组" });
   await expect(dialog.locator(":focus")).toHaveCount(1);
-  await expect(page.locator(".ant-modal-mask:visible")).toHaveCSS(
+  await expect(page.locator(".neos-modal-mask:visible")).toHaveCSS(
     "backdrop-filter",
     "none",
   );
@@ -471,4 +523,272 @@ test("replay deck extraction takes focus and keeps the field sharp", async ({
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
   await expect(trigger).toBeFocused();
+});
+
+test("the deck filter keeps keyboard selection until cleared and restores focus", async ({
+  page,
+}) => {
+  await mockLobbyResources(page);
+  await page.goto("/build", { waitUntil: "domcontentloaded" });
+  const trigger = page.getByRole("button", { name: /筛选/ }).first();
+  await trigger.click();
+  const dialog = page.getByRole("dialog", { name: "卡片筛选" });
+  const level = dialog.getByRole("combobox", { name: "星级" });
+  await level.click();
+  await level.press("ArrowDown");
+  await level.press("Enter");
+  const item = dialog.locator(".neos-select-selection-item");
+  await expect(item).toHaveCount(1);
+  await level.press("Escape");
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole("button", { name: "确定" }).click();
+  await expect(trigger).toBeFocused();
+  await trigger.press("Enter");
+  await expect(item).toHaveCount(1);
+  await dialog.getByRole("button", { name: "清空" }).click();
+  await expect(item).toHaveCount(0);
+  await dialog.getByRole("button", { name: "确定" }).click();
+  await trigger.click();
+  await expect(item).toHaveCount(0);
+  await dialog.getByRole("button", { name: "取消" }).click();
+  await expect(trigger).toBeFocused();
+});
+
+test("navigation dismisses the editor's unsaved deck confirmation", async ({
+  page,
+}) => {
+  await mockLobbyResources(page);
+  await page.goto("/match", { waitUntil: "domcontentloaded" });
+  const edit = page.getByRole("button", { name: /卡组编辑/ });
+  await edit.click();
+  const name = page.getByPlaceholder("请输入卡组名字");
+  await expect(name).toHaveValue("Drytron");
+  await name.click();
+  await name.fill("未保存草稿");
+  await expect(page.getByTestId("deck-save-status")).toHaveText("未保存的修改");
+  await page.getByRole("button", { name: "Hero", exact: true }).click();
+  const confirm = page.getByRole("button", {
+    name: "放弃修改并切换",
+    exact: true,
+  });
+  await expect(confirm).toBeVisible();
+  await page.goBack();
+  await expect(edit).toBeVisible();
+  await expect(confirm).toHaveCount(0);
+  await edit.click();
+  await expect(name).toHaveValue("未保存草稿");
+});
+
+test("sorted counts stay legible after choosing a deck search order", async ({
+  page,
+}, info) => {
+  await mockLobbyResources(page);
+  await page.goto("/build", { waitUntil: "domcontentloaded" });
+  const sort = page.getByRole("button", { name: /排列/ });
+  await sort.click();
+  await page.getByText("从新到旧", { exact: true }).click();
+  await page.mouse.move(0, 0);
+  const count = sort.locator("span").filter({ hasText: /^\(\d+\)$/ });
+  await expect(count).toHaveCSS("color", "rgb(8, 15, 28)");
+  await sort.focus();
+  await expect(count).toHaveCSS("color", "rgb(8, 15, 28)");
+  await sort.hover();
+  await expect(count).toHaveCSS("color", "rgb(8, 15, 28)");
+  await page.screenshot({ path: info.outputPath("sort-count.png") });
+});
+
+test("closing successive lobby dialogs leaves no visible mask", async ({
+  page,
+}) => {
+  await mockLobbyResources(page);
+  await page.goto("/match", { waitUntil: "domcontentloaded" });
+  const mask = page.locator(".neos-modal-mask:visible");
+  for (const mode of ["replay", "custom-room", "single-player", "appearance"]) {
+    await page.getByTestId("match-mode-" + mode).click();
+    await expect(mask).toHaveCount(1);
+    await page.getByRole("dialog").locator(".neos-modal-close").click();
+    await expect(page.getByRole("dialog")).toBeHidden();
+    await expect(mask).toHaveCount(0);
+  }
+});
+
+test("Enter follows account links once from the row and from its anchor", async ({
+  page,
+}) => {
+  await mockLobbyResources(page);
+  await page.goto("/match", { waitUntil: "domcontentloaded" });
+  const trigger = page.getByRole("button", { name: "账号菜单" });
+  const clicks = await page.evaluateHandle(() => {
+    const links: string[] = [];
+    document.addEventListener(
+      "click",
+      (event) => {
+        const link =
+          event.target instanceof Element &&
+          event.target.closest('[role="menuitem"] a[href]');
+        if (link) {
+          event.preventDefault();
+          links.push(link.textContent ?? "");
+        }
+      },
+      true,
+    );
+    return links;
+  });
+  const labels = ["个人中心", "萌卡社区", "决斗数据库"];
+  for (const [index, name] of labels.entries()) {
+    await trigger.press("Enter");
+    const row = page.getByRole("menuitem", { name });
+    const first = page.getByRole("menuitem", { name: labels[0] });
+    await first.click({ trial: true });
+    await page.keyboard.press("Tab");
+    await expect(first).toBeFocused();
+    for (let n = 1; n <= index; n++) {
+      await page.keyboard.press("ArrowDown");
+      await expect(page.getByRole("link", { name: labels[n] })).toBeFocused();
+    }
+    await page.keyboard.press("Enter");
+    await expect(row).toBeHidden();
+    await expect(trigger).toBeFocused();
+    expect(await clicks.jsonValue()).toEqual(labels.slice(0, index + 1));
+  }
+});
+
+test("keyboard menu selection hands focus to the import dialog or returns it to the trigger", async ({
+  page,
+}) => {
+  await mockLobbyResources(page);
+  await page.goto("/build", { waitUntil: "domcontentloaded" });
+  const add = page.getByTestId("deck-library-add");
+  await add.click({ trial: true });
+  await add.press("Enter");
+  const items = page.getByRole("menuitem");
+  await expect(items).toHaveCount(3);
+  await items.first().click({ trial: true });
+  await page.keyboard.press("Tab");
+  await expect(items.first()).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await expect(
+    page.getByRole("menuitem", { name: /从本地文件导入/ }),
+  ).toBeFocused();
+  await page.keyboard.press("Enter");
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toBeVisible();
+  await expect(items).toHaveCount(0);
+  await page.keyboard.press("Tab");
+  await expect(dialog.locator(":focus")).toHaveCount(1);
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(add).toBeFocused();
+
+  const sort = page.getByRole("button", { name: /排列/ });
+  await sort.press("Enter");
+  const newest = page.getByRole("menuitem", { name: "从新到旧" });
+  await newest.click({ trial: true });
+  await page.keyboard.press("Tab");
+  await expect(newest).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(items).toHaveCount(0);
+  await expect(sort).toBeFocused();
+});
+
+test.describe("mobile editor menus", () => {
+  test.use({ isMobile: true, hasTouch: true });
+  test("short viewports can tap the last sort and the first filter item", async ({
+    page,
+  }) => {
+    await mockLobbyResources(page);
+    await page.goto("/build", { waitUntil: "domcontentloaded" });
+    for (const [width, height] of [
+      [844, 390],
+      [874, 274],
+      [320, 568],
+    ]) {
+      await page.setViewportSize({ width, height });
+      const sort = page.getByRole("button", { name: /排列/ });
+      await sort.tap();
+      const last = page.getByRole("menuitem").last();
+      await last.scrollIntoViewIfNeeded();
+      await expect(last).toBeInViewport({ ratio: 0.95 });
+      await last.tap();
+      await expect(last).toBeHidden();
+      await page.getByRole("button", { name: /筛选/ }).first().tap();
+      const dialog = page.getByRole("dialog", { name: "卡片筛选" });
+      const level = dialog.getByRole("combobox", { name: "星级" });
+      await level.tap();
+      const first = page.getByRole("option").first();
+      await expect(first).toBeInViewport({ ratio: 0.95 });
+      await first.tap();
+      await expect(dialog.locator(".neos-select-selection-item")).toHaveCount(
+        1,
+      );
+      await page.keyboard.press("Escape");
+      await dialog.getByRole("button", { name: "取消" }).tap();
+      await expect(dialog).toBeHidden();
+    }
+  });
+});
+
+test("a failed local write identifies the deck and preserves the rest of the batch", async ({
+  page,
+}) => {
+  await mockLobbyResources(page);
+  await page.goto("/build", { waitUntil: "domcontentloaded" });
+  await page.getByTestId("deck-library-add").click();
+  await page.getByRole("menuitem", { name: /从本地文件导入/ }).click();
+  const dialog = page.getByRole("dialog");
+  await page.evaluate(() => {
+    const add = IDBObjectStore.prototype.add;
+    IDBObjectStore.prototype.add = function (value, key) {
+      if (key === "quota-probe")
+        throw new DOMException("Full", "QuotaExceededError");
+      return add.call(this, value, key);
+    };
+  });
+  await dialog.locator('input[type="file"]').setInputFiles(
+    ["quota-probe.ydk", "survivor.ydk", "empty.ydk"].map((name) => ({
+      name,
+      mimeType: "text/plain",
+      buffer: Buffer.from(
+        name === "empty.ydk" ? "" : "#main\n89631139\n#extra\n!side",
+      ),
+    })),
+  );
+  await dialog.getByRole("button", { name: "上传", exact: true }).click();
+  await expect(page.getByText(/无法保存卡组「quota-probe」/)).toBeVisible();
+  await expect(page.getByText(/empty\.ydk解析失败/)).toBeVisible();
+  await expect(page.getByText("上传成功")).toHaveCount(0);
+  await expect(dialog).toBeHidden();
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await expect(
+    page.getByTestId("deck-library-entry").filter({ hasText: "survivor" }),
+  ).toHaveCount(1);
+  await expect(
+    page.getByTestId("deck-library-entry").filter({ hasText: "quota-probe" }),
+  ).toHaveCount(0);
+});
+
+test("unavailable refresh and save buttons use the shared disabled appearance", async ({
+  page,
+}) => {
+  await mockLobbyResources(page);
+  await page.goto("/build", { waitUntil: "domcontentloaded" });
+  const refresh = page.getByRole("button", { name: "刷新云卡组" });
+  const save = page.getByTestId("deck-save");
+  await expect(refresh).toBeDisabled();
+  await expect(refresh).toHaveCSS(
+    "background-image",
+    /repeating-linear-gradient/,
+  );
+  await expect(save).toBeEnabled();
+  const active = await save.evaluate(
+    (el) => getComputedStyle(el).backgroundImage,
+  );
+  await page.evaluate(async () => {
+    const { deckDraftStore } = await import("/src/stores/deckDraftStore.ts");
+    deckDraftStore.state.loading = true;
+  });
+  await expect(save).toBeDisabled();
+  await expect(save).toHaveCSS("background-image", /repeating-linear-gradient/);
+  await expect(save).not.toHaveCSS("background-image", active);
 });

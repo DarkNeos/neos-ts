@@ -1,23 +1,35 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import {
+  type TransitionEvent,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { useNavigation, useOutlet } from "react-router-dom";
-
-import { useLobbyMotion } from "@/hook/useLobbyMotion";
 
 const routeSection = (pathname: string) => pathname.split("/")[1];
 const lobbySections = new Set(["", "match", "build"]);
-const CLOSE_MS = 340;
-const HOLD_MS = 90;
-const OPEN_MS = 560;
+export const isLobbyPage = (path: string) =>
+  lobbySections.has(routeSection(path));
+export const ENTRANCE_HOLD_MS = 340;
+const CLOSE_MS = 240;
+const HOLD_MS = 48;
+const OPEN_MS = 360;
+const REVEAL_MS = 40;
 
-interface RouteVeil {
-  phase: "closing" | "covered" | "opening";
-  closedAt: number;
+type Phase = "idle" | "closing" | "covered" | "opening";
+
+function afterTravel(phase: Phase): Phase {
+  if (phase === "closing") return "covered";
+  if (phase === "opening") return "idle";
+  return phase;
 }
 
 export function useRouteVeil(
   pathname: string,
   locationKey: string,
   entranceVisible: boolean,
+  motionEnabled: boolean,
 ) {
   const outlet = useOutlet();
   const navigation = useNavigation();
@@ -25,10 +37,15 @@ export function useRouteVeil(
   const loading =
     navigation.state === "loading" &&
     routeSection(navigation.location.pathname) !== section;
-  const motion = useLobbyMotion();
-  const previousSection = useRef(section);
-  const [veil, setVeil] = useState<RouteVeil | null>(null);
-  const [revealBase, setRevealBase] = useState(entranceVisible ? 0.74 : 0.2);
+  const motion =
+    motionEnabled &&
+    isLobbyPage(pathname) &&
+    (navigation.state !== "loading" ||
+      isLobbyPage(navigation.location.pathname));
+  const [phase, setPhase] = useState<Phase>("idle");
+  const [revealBase, setRevealBase] = useState(
+    entranceVisible ? ENTRANCE_HOLD_MS / 1000 : 0,
+  );
 
   const [presentedSection, setPresentedSection] = useState(section);
   const lastOutlet = useRef({ outlet, locationKey });
@@ -37,7 +54,6 @@ export function useRouteVeil(
   const holdOutlet =
     motion &&
     presentedSection !== section &&
-    lobbySections.has(section) &&
     lobbySections.has(presentedSection);
   useLayoutEffect(() => {
     if (!holdOutlet) {
@@ -47,52 +63,59 @@ export function useRouteVeil(
   }, [holdOutlet, outlet, locationKey, section]);
 
   useLayoutEffect(() => {
-    const committed = previousSection.current !== section;
-    previousSection.current = section;
     if (!motion) {
-      setVeil(null);
+      setPhase("idle");
       setRevealBase(0);
-    } else if (loading || committed) {
-      const now = performance.now();
+    } else if (loading || holdOutlet) {
       // Reuse the current close when a loader commits or its target changes.
-      const close: RouteVeil =
-        veil && veil.phase !== "opening"
-          ? veil
-          : {
-              phase: entranceVisible ? "covered" : "closing",
-              closedAt: now + (entranceVisible ? 0 : CLOSE_MS),
-            };
-      setVeil(close);
-      if (committed) {
-        setRevealBase(
-          (Math.max(0, close.closedAt - now) + HOLD_MS) / 1000 + 0.12,
-        );
-      }
+      setPhase((current) => {
+        if (current === "covered" || current === "closing") return current;
+        return entranceVisible ? "covered" : "closing";
+      });
     }
-  }, [section, loading, motion, entranceVisible, veil]);
+  }, [loading, motion, entranceVisible, holdOutlet]);
 
-  // Both the remaining travel and the pending route must finish before opening.
+  // Mounting the editor can occupy a frame. Follow the actual pane instead of
+  // counting that work as part of its travel. Both halves move together.
+  function onTransitionEnd(event: TransitionEvent<HTMLDivElement>) {
+    if (
+      event.target === event.currentTarget &&
+      event.propertyName === "transform" &&
+      event.nativeEvent.pseudoElement === "::before"
+    ) {
+      setPhase(afterTravel);
+    }
+  }
+
   useEffect(() => {
-    if (!veil || loading) return;
-    const opening = veil.phase === "opening";
-    const wait = opening
-      ? OPEN_MS
-      : Math.max(0, veil.closedAt - performance.now()) + HOLD_MS;
-    const timer = window.setTimeout(() => {
-      if (!opening && holdOutlet) {
-        setPresentedSection(section);
-        setRevealBase(0.12);
-      }
-      setVeil(opening ? null : { ...veil, phase: "opening" });
-    }, wait);
+    if (phase !== "closing" && phase !== "opening") return;
+    // Some browsers drop transitionend when travel is interrupted.
+    const duration = phase === "closing" ? CLOSE_MS : OPEN_MS;
+    const timer = window.setTimeout(
+      () => setPhase(afterTravel),
+      duration + 120,
+    );
     return () => window.clearTimeout(timer);
-  }, [loading, veil, section, holdOutlet]);
+  }, [phase]);
+
+  useEffect(() => {
+    if (phase !== "covered" || loading) return;
+    const timer = window.setTimeout(() => {
+      if (holdOutlet) {
+        setPresentedSection(section);
+        setRevealBase(REVEAL_MS / 1000);
+      }
+      setPhase("opening");
+    }, HOLD_MS);
+    return () => window.clearTimeout(timer);
+  }, [loading, phase, section, holdOutlet]);
 
   return {
     outletSection: holdOutlet ? presentedSection : section,
     outlet: holdOutlet ? lastOutlet.current.outlet : outlet,
     locationKey: holdOutlet ? lastOutlet.current.locationKey : locationKey,
-    phase: veil?.phase ?? "idle",
+    phase,
+    onTransitionEnd,
     revealBase,
     closeMs: CLOSE_MS,
     openMs: OPEN_MS,

@@ -1,3 +1,4 @@
+@use "/src/styles/glass";
 @use "/src/styles/utils.scss";
 
 .bar {
@@ -14,11 +15,9 @@
   max-width: 85vw;
   width: max-content;
   padding: 10px 16px;
-  border: 1px solid #a5b4ae;
-  background: #f6f8f2;
-  color: #1b2b32;
-  box-shadow: inset 4px 0 #dfea53;
-  border-radius: 2px;
+  @include glass.pane(15px, 10px, var(--field-glass));
+  color: var(--ink-light);
+  border-inline-start: 3px solid var(--gold);
   > span:first-child {
     max-width: 45vw;
   }
@@ -30,8 +29,14 @@
   :global(.duel-right-rail):has(> .bar) {
     overflow-y: auto;
     scroll-padding-bottom: 48px;
-    > :global(.duel-chain-panel) { min-height: 72px; }
-    > :last-child { position: sticky; bottom: 0; right: auto; }
+    > :global(.duel-chain-panel) {
+      min-height: 72px;
+    }
+    > :last-child {
+      position: sticky;
+      bottom: 0;
+      right: auto;
+    }
   }
   .bar {
     position: static;
@@ -40,7 +45,9 @@
     max-width: none;
     // Leave a scrollable link and the toolbar reachable even with a long effect.
     min-height: 64px;
-    max-height: calc(var(--duel-surface-height) - 130px - var(--duel-notice-space));
+    max-height: calc(
+      var(--duel-surface-height) - 130px - var(--duel-notice-space)
+    );
     overflow-y: auto;
     overflow-wrap: anywhere;
     flex-shrink: 0;
@@ -85,7 +92,12 @@
     gap: 5px;
     margin-bottom: 4px;
     font-size: 14px;
-    > span:first-child { max-width: 100%; overflow-wrap: anywhere; }
-    .choices { max-width: 100%; }
+    > span:first-child {
+      max-width: 100%;
+      overflow-wrap: anywhere;
+    }
+    .choices {
+      max-width: 100%;
+    }
   }
 }

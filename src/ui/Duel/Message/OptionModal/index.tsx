@@ -1,5 +1,3 @@
-import { CheckCard } from "@ant-design/pro-components";
-import { Button } from "antd";
 import { useEffect, useState } from "react";
 import { proxy, useSnapshot } from "valtio";
 
@@ -7,10 +5,12 @@ import { type CardMeta, sendSelectOptionResponse } from "@/api";
 import { getUIContainer } from "@/container/compat";
 import { matStore } from "@/stores";
 import { DuelChoice } from "@/stores/duelChoice";
+import { Button } from "@/ui/controls";
 import { ScrollableArea, YgoCard } from "@/ui/Shared";
 
 import { NeosModal } from "../NeosModal";
 import styles from "./index.module.scss";
+import { toggleOption } from "./toggleOption";
 
 type Options = { info: string; response: number; card?: CardMeta }[];
 
@@ -62,56 +62,44 @@ export const OptionModal = () => {
       <div data-testid="duel-option-modal" data-option-min={min}>
         {hint.esHint && <p className={styles.hint}>{hint.esHint}</p>}
         <ScrollableArea maxHeight="50vh" className={styles.container}>
-          <CheckCard.Group
-            bordered
-            multiple={min !== 1}
-            value={min === 1 ? selecteds[0] : selecteds}
-            className={styles["check-card-group"]}
-            onChange={(value) =>
-              setSelecteds(
-                Array.isArray(value)
-                  ? (value as number[])
-                  : typeof value === "number"
-                  ? [value]
-                  : [],
-              )
-            }
-          >
+          <div className={styles["check-card-group"]}>
             {options.map((option) => (
-              <div
+              <button
+                type="button"
                 key={option.response}
+                className={styles["check-card"]}
+                aria-pressed={selecteds.includes(option.response)}
+                onClick={() =>
+                  setSelecteds((previous) =>
+                    toggleOption(previous, option.response, min),
+                  )
+                }
                 data-testid="duel-option-item"
                 data-option-response={option.response}
                 data-option-text={option.info}
                 onDoubleClick={() => onQuickSelect(option.response)}
               >
-                <CheckCard
-                  className={styles["check-card"]}
-                  description={
-                    <div className={styles.content}>
-                      {option.card && (
-                        <div
-                          className={styles.source}
-                          data-testid="duel-option-card"
-                          data-card-code={option.card.id}
-                        >
-                          <YgoCard code={option.card.id} width="3.5rem" />
-                          <div>
-                            <span>效果来源</span>
-                            <strong>
-                              {option.card.text.name || option.card.id}
-                            </strong>
-                          </div>
-                        </div>
-                      )}
-                      <div className={styles.description}>{option.info}</div>
+                <div className={styles.content}>
+                  {option.card && (
+                    <div
+                      className={styles.source}
+                      data-testid="duel-option-card"
+                      data-card-code={option.card.id}
+                    >
+                      <YgoCard code={option.card.id} width="3.5rem" />
+                      <div>
+                        <span>效果来源</span>
+                        <strong>
+                          {option.card.text.name || option.card.id}
+                        </strong>
+                      </div>
                     </div>
-                  }
-                  value={option.response}
-                />
-              </div>
+                  )}
+                  <div className={styles.description}>{option.info}</div>
+                </div>
+              </button>
             ))}
-          </CheckCard.Group>
+          </div>
         </ScrollableArea>
       </div>
     </NeosModal>

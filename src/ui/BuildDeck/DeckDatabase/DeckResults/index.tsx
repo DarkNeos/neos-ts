@@ -3,7 +3,6 @@ import {
   MoreOutlined,
   UserOutlined,
 } from "@ant-design/icons";
-import { App, Dropdown, Pagination } from "antd";
 import React, { memo, useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { type INTERNAL_Snapshot as Snapshot, useSnapshot } from "valtio";
@@ -13,6 +12,7 @@ import { useConfig } from "@/config";
 import { accountStore } from "@/stores";
 import { deckDraftStore } from "@/stores/deckDraftStore";
 import { mdproDeckStore } from "@/stores/mdproDeckStore";
+import { Dropdown, Pagination, useFeedback } from "@/ui/controls";
 import { IconFont, Loading } from "@/ui/Shared";
 
 import styles from "./index.module.scss";
@@ -22,7 +22,7 @@ const { assetsPath } = useConfig();
 export const DeckResults: React.FC = memo(() => {
   const snap = useSnapshot(mdproDeckStore.state);
   const { user } = useSnapshot(accountStore);
-  const { message } = App.useApp();
+  const { message } = useFeedback();
   const { t: i18n } = useTranslation("DeckResults");
   useEffect(() => {
     mdproDeckStore.setAccount(user);
@@ -54,9 +54,6 @@ export const DeckResults: React.FC = memo(() => {
                 onChange={onChangePage}
                 total={snap.total}
                 pageSize={mdproDeckStore.pageSize}
-                showLessItems
-                showSizeChanger={false}
-                hideOnSinglePage
               />
             </div>
           </div>
@@ -79,7 +76,7 @@ const MdproDeckBlock: React.FC<{
   deck: Snapshot<MdproDeckLike>;
   onlyMine: boolean;
 }> = ({ deck, onlyMine }) => {
-  const { message, modal } = App.useApp();
+  const { message, modal } = useFeedback();
   const deleting = useRef(false);
   const { t } = useTranslation("BuildDeck");
   const fallback = `${assetsPath}/deck-cases/DeckCase0001_L.png`;

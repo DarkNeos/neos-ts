@@ -1,4 +1,3 @@
-import { Button, Modal } from "antd";
 import { Component, type PropsWithChildren, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -14,6 +13,7 @@ import {
   type DiagnosticRoute,
   recentCases,
 } from "@/infra/diagnostics/cases";
+import { Button, Modal } from "@/ui/controls";
 import styles from "@/ui/RouteError.module.scss";
 
 export function CopyCase({ id }: { id: string }) {

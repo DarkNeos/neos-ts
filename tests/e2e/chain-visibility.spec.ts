@@ -135,7 +135,7 @@ test("minimized chain prompt stays reachable after resizing the window", async (
   const effect = [0, 0, ...u32(1000002), 1, 16, 0, 0, ...u32(0)];
   await send(page, [16, 0, 1, 1, ...u32(0), ...u32(0), ...effect]);
   const dialog = page.getByRole("dialog").filter({ hasText: "是否要进行连锁" });
-  const toggle = dialog.locator(".ant-modal-close");
+  const toggle = dialog.locator(".neos-modal-close");
   await expect(dialog).toBeVisible();
   await page.setViewportSize({ width: 640, height: 450 });
   await toggle.click();
@@ -194,7 +194,7 @@ for (const forced of [false, true]) {
       ]);
       const modal = page.getByTestId("duel-select-cards-modal");
       await expect(modal).toBeVisible();
-      await expect(page.locator(".ant-modal-title:visible")).toContainText(
+      await expect(page.locator(".neos-modal-title:visible")).toContainText(
         text,
         { timeout: 2000 },
       );
@@ -1567,6 +1567,114 @@ test("long chains remain scrollable and readable in a short viewport", async ({
 test.describe("portrait touch card choices", () => {
   test.use({ hasTouch: true, isMobile: true });
 
+  test("switches tribute candidates without covering artwork or losing the chain", async ({
+    page,
+  }) => {
+    await setup(page);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await activate(page, 1000002, 16);
+    await page.evaluate(async () => {
+      const { matStore } = await import("/src/stores/index.ts");
+      matStore.hint.esSelectHint = "请选择要解放的卡";
+    });
+    await send(page, [
+      15,
+      0,
+      0,
+      1,
+      1,
+      2,
+      ...u32(1000001),
+      0,
+      1,
+      0,
+      0,
+      ...u32(1000002),
+      0,
+      1,
+      1,
+      0,
+    ]);
+    const candidates = page.getByTestId("duel-select-card-option");
+    const submit = page.getByTestId("duel-select-card-submit");
+    const progress = page.getByTestId("duel-select-card-progress");
+    await expect(progress).toContainText("0 / 1");
+    await expect(submit).toBeDisabled();
+    for (const index of [0, 1]) {
+      // A visible Safari URL bar leaves a shorter portrait viewport.
+      if (index === 1) await page.setViewportSize({ width: 402, height: 714 });
+      const card = candidates.nth(index);
+      await card.tap();
+      await expect(card).toHaveAttribute("aria-pressed", "true");
+      await expect(candidates.nth(1 - index)).toHaveAttribute(
+        "aria-pressed",
+        "false",
+      );
+      await expect(progress).toContainText("1 / 1");
+      await expect(submit).toBeEnabled();
+      const detail = page.getByTestId("duel-card-detail");
+      await expect(detail).toHaveAttribute(
+        "data-card-code",
+        String(1000001 + index),
+      );
+      await expect(detail).toBeVisible();
+      await expect
+        .poll(() =>
+          detail.evaluate(
+            (el) => el.closest(".neos-drawer-body")!.clientHeight,
+          ),
+        )
+        .toBeGreaterThanOrEqual(32);
+      const chain = page.getByTestId("duel-chain-card");
+      await expect(chain).toHaveCount(1);
+      await expect(chain).toBeInViewport();
+      const art = await card.locator("img").first().boundingBox();
+      const mark = await page
+        .getByTestId("duel-select-card-mark")
+        .boundingBox();
+      expect(mark!.y).toBeGreaterThanOrEqual(art!.y + art!.height);
+      await expect(page.getByTestId("duel-select-card-mark")).toBeInViewport();
+    }
+    for (const [width, height] of [
+      [375, 667],
+      [320, 568],
+      [412, 735],
+      [874, 274],
+      [667, 375],
+      [844, 390],
+      [390, 844],
+    ]) {
+      await page.setViewportSize({ width, height });
+      await expect(page.getByTestId("duel-select-card-mark")).toBeInViewport({
+        ratio: 0.95,
+      });
+      await expect(page.getByTestId("duel-chain-card")).toBeInViewport();
+      await expect(submit).toBeInViewport();
+      if (width > height) {
+        const detail = page.getByTestId("duel-card-detail");
+        await page.locator(".duel-inspection-detail .neos-drawer-close").tap();
+        await expect(detail).toBeHidden();
+        await page.getByTestId("duel-chain-card").tap();
+        await expect(detail).toBeVisible();
+        await expect(detail).toHaveAttribute("data-card-code", "1000002");
+        await expect(candidates.last()).toHaveAttribute("aria-pressed", "true");
+        await submit.tap({ trial: true });
+      }
+      await expect
+        .poll(() =>
+          page
+            .getByTestId("duel-card-detail")
+            .evaluate((el) => el.closest(".neos-drawer-body")!.clientHeight),
+        )
+        .toBeGreaterThanOrEqual(32);
+    }
+    await submit.tap();
+    await expect(candidates).toHaveCount(0);
+    expect(
+      await page.evaluate(() => window.__sent.map((msg) => msg.slice(-2))),
+    ).toEqual([[1, 1]]);
+  });
+
   test("keeps both hands clear and allows scrolling, inspection and submission", async ({
     page,
   }) => {
@@ -1649,7 +1757,7 @@ test.describe("portrait touch card choices", () => {
       .poll(async () => {
         const own = await hand(0).boundingBox();
         const detail = await inspection
-          .locator(".ant-drawer-content")
+          .locator(".neos-drawer-content")
           .boundingBox();
         return !!(own && detail && detail.y >= own.y + own.height);
       })
@@ -1690,15 +1798,15 @@ test.describe("portrait touch card choices", () => {
         );
       });
     await expect.poll(toolbarHit).toBe(false);
-    await expect(progress).toContainText("已选 0 张");
+    await expect(progress).toContainText("0 / 1");
     await options.first().tap();
-    await expect(progress).toContainText("已选 1 张");
+    await expect(progress).toContainText("1 / 1");
     await links.first().tap();
     await expect(page.getByTestId("duel-card-detail")).toHaveAttribute(
       "data-card-code",
       "1000002",
     );
-    await page.locator(".duel-inspection-detail .ant-drawer-close").tap();
+    await page.locator(".duel-inspection-detail .neos-drawer-close").tap();
     await expect(options.first()).toHaveAttribute("aria-pressed", "true");
     await submit.tap();
     await expect(selection).toBeHidden();
@@ -1711,7 +1819,7 @@ test.describe("portrait touch card choices", () => {
         inspection.evaluate((node) => Number(getComputedStyle(node).zIndex)),
       )
       .toBeLessThan(1000);
-    await page.locator(".duel-inspection-detail .ant-drawer-close").tap();
+    await page.locator(".duel-inspection-detail .neos-drawer-close").tap();
     for (let i = 0; i < 5; i++) await activate(page, 1000003, 32);
     await send(page, [73, 6]);
     await send(page, [72, 5]);
@@ -1725,7 +1833,7 @@ test.describe("portrait touch card choices", () => {
     await expect(page.getByTestId("duel-card-name")).toContainText(
       "连锁卡片 3",
     );
-    await page.locator(".duel-inspection-detail .ant-drawer-close").tap();
+    await page.locator(".duel-inspection-detail .neos-drawer-close").tap();
     await options.last().tap();
     await expect(submit).toBeInViewport({ ratio: 1 });
     await page.setViewportSize({ width: 844, height: 390 });

@@ -21,7 +21,6 @@ import {
 } from "@/api";
 import PlayerState = ygopro.StocHsPlayerChange.State;
 import SelfType = ygopro.StocTypeChange.SelfType;
-import { App, Avatar, Button, Skeleton, Space, Typography } from "antd";
 import classNames from "classnames";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -41,6 +40,7 @@ import {
   trainingStore,
 } from "@/stores";
 import { deckLibraryStore } from "@/stores/deckLibraryStore";
+import { Avatar, Button, Space, useFeedback } from "@/ui/controls";
 import { matchStore } from "@/ui/Match/MatchModal";
 import { disconnectSession } from "@/ui/Match/util";
 import { IconFont } from "@/ui/Shared";
@@ -96,7 +96,7 @@ const ActiveRoom: React.FC = () => {
   const container = getUIContainer();
   const { t: i18n } = useTranslation("WaitRoom");
   const { t: trainingText } = useTranslation("BuildDeck");
-  const { message } = App.useApp();
+  const { message } = useFeedback();
   const { user } = useSnapshot(accountStore);
   const [collapsed, setCollapsed] = useState(false);
   const { selectedDeck, selectingId } = useSnapshot(deckLibraryStore);
@@ -319,8 +319,8 @@ const ActiveRoom: React.FC = () => {
                     align="center"
                     data-testid="training-waitroom"
                   >
-                    <Typography.Text>{training.deck.deckName}</Typography.Text>
-                    <Typography.Text type="secondary">
+                    <span>{training.deck.deckName}</span>
+                    <span className="neos-secondary">
                       {trainingText(
                         training.first ? "TrainingFirst" : "TrainingSecond",
                       )}
@@ -329,7 +329,7 @@ const ActiveRoom: React.FC = () => {
                       })}`}
                       {training.noShuffle &&
                         ` · ${trainingText("TrainingNoShuffle")}`}
-                    </Typography.Text>
+                    </span>
                   </Space>
                 ) : (
                   <Controller onDeckChange={onDeckSelected} />
@@ -340,9 +340,9 @@ const ActiveRoom: React.FC = () => {
                     align="center"
                     className={styles.actions}
                   >
-                    <Typography.Text data-testid="training-auto-start">
+                    <span data-testid="training-auto-start">
                       <LoadingOutlined /> {trainingText("TrainingAutoStart")}
-                    </Typography.Text>
+                    </span>
                     <Button
                       data-testid="training-return-editor"
                       onClick={() => {
@@ -453,7 +453,7 @@ const MoraAvatar: React.FC<{ mora?: Mora }> = ({ mora }) => (
         icon={<IconFont type={`icon-hand-${mora}`} />}
       />
     ) : (
-      <Skeleton.Avatar active size={48} />
+      <Avatar size={48} />
     )}
   </div>
 );

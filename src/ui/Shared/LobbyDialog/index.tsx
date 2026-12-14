@@ -1,9 +1,9 @@
-import { Modal, type ModalProps } from "antd";
 import classNames from "classnames";
 import { useLayoutEffect, useState } from "react";
 
 import { useConfig } from "@/config";
 import { useLobbyMotion } from "@/hook/useLobbyMotion";
+import { Modal, type ModalProps } from "@/ui/controls";
 
 import styles from "./index.module.scss";
 
@@ -40,7 +40,7 @@ export function LobbyDialog({
       transitionName={
         motion ? modal.transitionName ?? (modal.open ? "" : "neos-dialog") : ""
       }
-      maskTransitionName={motion ? modal.maskTransitionName ?? "ant-fade" : ""}
+      maskTransitionName={motion ? modal.maskTransitionName : ""}
       rootClassName={classNames(
         styles.root,
         !inPlayRoute() && styles.lobbyRoot,

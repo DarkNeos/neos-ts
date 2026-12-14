@@ -15,10 +15,10 @@
 
 .container {
   height: 100%;
-  color: #1e2b30;
-  background: #f6f8f2;
-  border: 1px solid #a5b4ae;
-  border-top: 3px solid #315f64;
+  color: var(--ink-light);
+  background: var(--panel);
+  border: 1px solid var(--edge);
+  border-top: 3px solid var(--edge);
   padding: 1rem;
   display: flex;
   flex-direction: column;
@@ -59,5 +59,5 @@
 }
 
 .content {
-  color: white;
+  color: var(--ink-light);
 }

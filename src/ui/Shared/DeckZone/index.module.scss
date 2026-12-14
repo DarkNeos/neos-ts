@@ -51,7 +51,7 @@
     content: "";
     width: 5px;
     height: 13px;
-    background: #e6ef59;
+    background: var(--gold);
     transform: skew(-13deg);
   }
   &::after {
