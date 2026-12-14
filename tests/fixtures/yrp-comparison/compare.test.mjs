@@ -90,6 +90,28 @@ test("lobby reconstruction writes independently readable core and rendered board
     ["/chains/0/code", "/chainHistory/1/solved"],
   );
 
+  const shuffleIndex = doc.checkpoints.findIndex((point) =>
+    point.events.some((event) => event.id === 33),
+  );
+  assert.ok(shuffleIndex > 0);
+  const shuffled = doc.checkpoints[shuffleIndex];
+  const { code, source, trigger } = shuffled.coreState.chains[0];
+  assert.equal(source.zone, "HAND");
+  assert.equal(
+    shuffled.coreState.players[source.controller].zones.HAND.filter(
+      (card) => card.code === code,
+    ).length,
+    2,
+  );
+  assert.notDeepEqual(
+    source,
+    doc.checkpoints[shuffleIndex - 1].coreState.chains[0].source,
+  );
+  const moved = doc.checkpoints[shuffleIndex + 1];
+  assert.equal(moved.coreState.chains[0].source.zone, "GRAVE");
+  assert.deepEqual(moved.neosState.chains[0].trigger, trigger);
+  assert.deepEqual(moved.neosState.chainHistory[1].targets, [trigger]);
+
   const amounts = doc.checkpoints.map(
     (c) => c.coreState.players[0].zones.MZONE[2]?.counters["1"] ?? 0,
   );
