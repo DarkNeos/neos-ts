@@ -88,10 +88,12 @@ function isChatCovered() {
   if (!input) return false;
   if (getComputedStyle(input).visibility === "hidden") return true;
   const { left, top, width, height } = input.getBoundingClientRect();
-  const target = document.elementFromPoint(left + width / 2, top + height / 2);
-  return !!target?.closest(
-    ".duel-history.ant-drawer-open, .duel-inspection-list.ant-drawer-open",
-  );
+  const drawer = document
+    .elementsFromPoint(left + width / 2, top + height / 2)
+    .find((element) =>
+      element.closest(".duel-translucent-drawer.ant-drawer-open"),
+    );
+  return !!drawer?.closest(".duel-history, .duel-inspection-list");
 }
 
 export const openChatBox = () => {

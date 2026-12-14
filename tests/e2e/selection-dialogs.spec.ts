@@ -1911,6 +1911,16 @@ test.describe("touch duel decisions", () => {
     await draft.tap({ trial: true });
     await chat.tap();
     await expect(draft).toBeHidden();
+
+    // A sticky touch tooltip used to cover the center of the input here.
+    await page.setViewportSize({ width: 844, height: 330 });
+    await chat.tap();
+    await draft.tap();
+    await history.tap();
+    await closeHistory.tap({ trial: true });
+    await chat.tap();
+    await draft.tap();
+    await expect(draft).toHaveValue("未发送的草稿");
   });
 
   test("docked questions let keyboard users leave and ignore touch context menus", async ({

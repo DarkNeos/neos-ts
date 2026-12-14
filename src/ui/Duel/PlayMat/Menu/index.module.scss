@@ -143,6 +143,9 @@
 }
 
 :global(html:is([data-duel-portrait], [data-duel-landscape])) {
+  // Touch browsers keep hover labels above the input after a tap.
+  .readerTip { display: none; }
+
   .chain-control {
     left: calc(50% - 2 * (var(--block-width) + var(--col-gap)));
     top: 50%;
