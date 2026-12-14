@@ -94,9 +94,11 @@ export const Component = () => {
   // 根据是否登录，显示内容
   const { user } = useSnapshot(accountStore);
   const logined = Boolean(user);
+  // 同名账号切换或令牌更新时也要重新读取个人卡组。
+  const { id: accountId, token: accountToken } = user ?? {};
   useEffect(() => {
-    void deckLibraryStore.setAccount(user);
-  }, [user]);
+    void deckLibraryStore.setAccount(accountStore.user);
+  }, [accountId, accountToken]);
 
   const { pathname } = routerLocation;
   const navigate = useNavigate();

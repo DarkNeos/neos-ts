@@ -29,7 +29,10 @@ must stop the request.
 Keep browser cookies, referrers and unrelated headers out of the relay.
 Disable caching and redirects, including on errors. Never retry writes.
 Keep the existing API envelopes, timeout, account ownership, in-flight
-deduplication, session checks, and per-account IndexedDB cache.
+deduplication, session checks, and per-account IndexedDB cache. Read the
+account ID and token during layout rendering so Valtio tracks them even
+when the displayed username stays the same. The existing store decides
+whether a session change requires a fresh list.
 
 ## Verification
 
