@@ -173,9 +173,11 @@ test.describe("touch deck library", () => {
   for (const viewport of [
     { width: 390, height: 844 },
     { width: 320, height: 568 },
+    { width: 320, height: 417 },
   ]) {
-    test(`local decks remain readable after a cloud timeout at ${viewport.width}px`, async ({
+    test(`local decks remain readable after a cloud timeout at ${viewport.width}x${viewport.height}`, async ({
       page,
+      browserName,
     }) => {
       await page.setViewportSize(viewport);
       await mockLibrary(page);
@@ -193,39 +195,52 @@ test.describe("touch deck library", () => {
       const localGroup = page.getByTestId("deck-library-local");
       const toggle = localGroup.getByRole("button", { name: /本地卡组/ });
       const rows = localGroup.getByTestId("deck-library-entry");
-      await expect(
-        page.getByRole("textbox", { name: "搜索我的卡组" }),
-      ).toHaveValue("");
+      const search = page.getByRole("textbox", { name: "搜索我的卡组" });
+      await expect(search).toHaveValue("");
       await expect(cloudGroup).toContainText(
         "云卡组请求超时，请稍后重试。请点击上方刷新按钮重试。",
       );
       await expect(cloudGroup).toContainText("还没有个人云卡组");
       await expect(rows).toHaveCount(3);
-      await expect(rows.first()).toBeInViewport({ ratio: 1 });
+      // On very short screens the first row needs the explicit expansion to reveal it.
+      if (viewport.height !== 417)
+        await expect(rows.first()).toBeInViewport({ ratio: 1 });
       await toggle.tap();
       await expect(toggle).toHaveAttribute("aria-expanded", "false");
+      const searchTop = await search.evaluate(
+        (el) => el.getBoundingClientRect().top,
+      );
       await toggle.tap();
       // Check clipping before Playwright can scroll a row into view for a tap.
       await expect(rows.first()).toBeInViewport({ ratio: 1 });
+      expect(
+        await search.evaluate((el) => el.getBoundingClientRect().top),
+      ).toBe(searchTop);
       await expect(rows.last()).not.toBeInViewport({ ratio: 1 });
-      const box = (await rows.first().boundingBox())!;
-      const touch = await page.context().newCDPSession(page);
-      const x = box.x + box.width / 2;
-      const y = box.y + box.height / 2;
-      await touch.send("Input.dispatchTouchEvent", {
-        type: "touchStart",
-        touchPoints: [{ x, y }],
-      });
-      for (let step = 1; step <= 8; step++) {
+      if (browserName === "chromium") {
+        const box = (await rows.first().boundingBox())!;
+        const touch = await page.context().newCDPSession(page);
+        // Start over the name, away from the preceding tap on the group button.
+        const x = box.x + box.width / 4;
+        const y = box.y + box.height / 2;
         await touch.send("Input.dispatchTouchEvent", {
-          type: "touchMove",
-          touchPoints: [{ x, y: y - step * 16 }],
+          type: "touchStart",
+          touchPoints: [{ x, y }],
         });
+        for (let step = 1; step <= 8; step++) {
+          await touch.send("Input.dispatchTouchEvent", {
+            type: "touchMove",
+            touchPoints: [{ x, y: y - step * 16 }],
+          });
+        }
+        await touch.send("Input.dispatchTouchEvent", {
+          type: "touchEnd",
+          touchPoints: [],
+        });
+        await touch.detach();
+      } else {
+        await rows.last().scrollIntoViewIfNeeded();
       }
-      await touch.send("Input.dispatchTouchEvent", {
-        type: "touchEnd",
-        touchPoints: [],
-      });
       await expect(rows.nth(1)).toBeInViewport({ ratio: 1 });
       await expect(rows.last()).toBeInViewport({ ratio: 1 });
       await rows.last().getByRole("button", { name: names[2] }).tap();
