@@ -1839,6 +1839,27 @@ test.describe("touch duel decisions", () => {
     ]);
   });
 
+  test("brings the requested portrait panel forward without losing a chat draft", async ({
+    page,
+  }) => {
+    await setup(page);
+    const history = page.getByRole("button", { name: "操作历史" });
+    const chat = page.getByRole("button", { name: "聊天室" });
+    const closeHistory = page.locator(".duel-history .ant-drawer-close");
+    const draft = page.locator(".duel-chat textarea");
+    await history.tap();
+    await chat.tap();
+    await draft.fill("未发送的草稿");
+    await history.tap();
+    await closeHistory.tap({ trial: true });
+    await chat.tap();
+    await draft.tap();
+    await expect(draft).toHaveValue("未发送的草稿");
+    await page.locator(".duel-chat .ant-drawer-close").tap();
+    await closeHistory.tap();
+    await expect(closeHistory).toBeHidden();
+  });
+
   test("a new decision takes priority over an open history in landscape", async ({
     page,
   }) => {

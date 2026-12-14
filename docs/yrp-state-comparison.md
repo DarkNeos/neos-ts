@@ -250,6 +250,26 @@ synthetic lobby comparison. For the original recording, check the first
 link's source on both sides at checkpoint 74 (batch 75, response 24, record
 121) and check the second link's target history at the same boundary.
 
+## Chain sources returned to an occupied Extra Deck
+
+In 20597.yrp, link 1 resolves from player 0's monster slot 2. At batch 470
+(response 197), card 5559570 returns to Extra Deck slot 10. Its source
+must stay there through batch 486, while the trigger remains at monster
+slot 2. Compare all 615 lobby checkpoints with the local engine, including
+the solve and chain end that follow the return.
+
+The local YRP engine already observes moves into either deck. After the
+shared move handler clears the binding, the replay dispatcher restores it
+from the queried address for that link. This also works during seeking.
+Live and YRP3D packets have no such observation and keep their existing
+hidden-card handling.
+
+Start the synthetic board with a copy of the resolving Xyz in Extra Deck
+slot 0. Check the source at slot 1 on return, when its material leaves,
+and when another copy enters the pile. Then follow it as a material under
+the new host. This distinguishes the moving card from the first matching
+code. Recheck the return with a missing source and with the wrong copy.
+
 ## Activation negation without a solve message
 
 In 09560.yrp the engine announces that link 1 was negated, then starts
@@ -289,3 +309,25 @@ query bytes have not changed. Invalidate that player's hand snapshot on
 shuffle so the usual zone refresh restores the queried values. That extra
 update advances subsequent record numbers by one. Compare by batch and
 response across builds when a refresh adds a record.
+
+## Three cards in the same order after a hand shuffle
+
+At checkpoint 169 of 21221.yrp (batch 170, response 62) the engine shuffles
+player 0's hand and deck. The three hand cards stay in their previous slots.
+The shared shuffle handler clears temporary properties and restores database
+values. Even when the next hand query is byte-for-byte identical, playback
+needs a fresh MSG_UPDATE_DATA to recover the engine's alias, rank, link
+rating and link markers. Zero is a queried value for the last three fields.
+The extra refresh moves the end of this batch from record 234 to 235.
+
+The local YRP engine already invalidates the shuffled player's cached hand
+snapshot before the batch refresh. Keep that correction in the local engine.
+Matching cards by code in the shared handler could carry attributes across
+different copies and leak hidden information in live duels or YRP3D playback.
+
+Exercise the unchanged three-card order in the synthetic lobby comparison.
+Check the values before the shuffle, at the end of the batch and at the
+following checkpoint. Include an alias that differs from its printed code.
+Check that a reset alias and missing zero-valued properties still produce
+individual differences. Compare the original lobby import at all 1,385
+checkpoints using batch and response to account for added refresh records.

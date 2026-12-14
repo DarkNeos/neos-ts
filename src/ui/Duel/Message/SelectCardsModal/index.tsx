@@ -76,6 +76,7 @@ export const SelectCardsModal: React.FC<SelectCardsModalProps> = ({
     <NeosModal
       movable
       dock
+      rootClassName="duel-card-choice"
       className={styles.choice}
       transitionName=""
       maskTransitionName=""

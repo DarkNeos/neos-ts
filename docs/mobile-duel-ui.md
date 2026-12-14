@@ -17,7 +17,7 @@ The effect prompt for Diviner of the Herald fits only a few characters per line 
 
 ## Ownership and compatibility
 
-The socket dispatcher awaits the existing selection handlers. The effect handler resolves the localized string and opens YesNoModal. Card selections use the same SelectCardsModal for protocol and idle requests. Keep the request IDs, original response indices, validity checks and event handlers. The viewport hook owns board scale. The toolbar and prompt report their unscaled occupied area. The shared modal owns drag, scrolling and minimization. No change to wire data, timing, card transforms or replay skipping. The board layout changes apply to portrait touch phones and short landscape touch screens. Yes/no prompts also omit the lobby emblem and any empty card row in narrow windows where touch layout is inactive. Other desktop dialogs keep their lobby presentation.
+The dispatcher waits for yes/no and effect answers. Card and chain selection keep their existing dispatch behavior. The effect handler resolves the localized string and opens YesNoModal. Card selections use the same SelectCardsModal for protocol and idle requests. Keep the request IDs, original response indices, validity checks and event handlers. The viewport hook owns board scale. The toolbar and prompt report their unscaled occupied area. The shared modal owns drag, scrolling and minimization. No change to wire data, timing, card transforms or replay skipping. The board layout changes apply to portrait touch phones and short landscape touch screens. Yes/no prompts also omit the lobby emblem and any empty card row in narrow windows where touch layout is inactive. Other desktop dialogs keep their lobby presentation.
 
 ## Verification
 

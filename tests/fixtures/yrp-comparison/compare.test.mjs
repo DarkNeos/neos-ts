@@ -55,20 +55,19 @@ test("lobby reconstruction writes independently readable core and rendered board
         }
     }
   }
-  const handCost = await compare(
-    "hand-cost",
-    0,
-    path.join(dir, "hand-cost-resources"),
-  );
-  assert.equal(handCost.termination, "responses-exhausted");
-  const hintIndex = handCost.checkpoints.findIndex((point) =>
-    point.events.some((event) => event.id === 2 && event.bytes[0] === 4),
-  );
-  assert.ok(hintIndex > 0);
-  const hint = handCost.checkpoints[hintIndex];
-  const paid = handCost.checkpoints[hintIndex + 1];
-  assert.equal(paid.batch, hint.batch + 1);
-  assert.equal(paid.events[0].id, 100);
+  async function compareActivationCost(name) {
+    const doc = await compare(name, 0, path.join(dir, name + "-resources"));
+    assert.equal(doc.termination, "responses-exhausted");
+    const index = doc.checkpoints.findIndex((point) =>
+      point.events.some((event) => event.id === 2 && event.bytes[0] === 4),
+    );
+    assert.ok(index > 0);
+    const [before, hint, paid] = doc.checkpoints.slice(index - 1, index + 2);
+    assert.equal(paid.batch, hint.batch + 1);
+    assert.equal(paid.events[0].id, 100);
+    return { before, hint, paid };
+  }
+  const { hint, paid } = await compareActivationCost("hand-cost");
   for (const [point, life] of [
     [hint, 8000],
     [paid, 7000],
@@ -78,6 +77,17 @@ test("lobby reconstruction writes independently readable core and rendered board
       assert.equal(side.chains[1].code, 90000163);
       assert.equal(side.players[0].life, life);
       assert.equal(side.players[0].zones.MZONE[2].attack, 3300);
+    }
+  }
+
+  const setTurn = await compareActivationCost("set-turn-cost");
+  for (const point of [setTurn.before, setTurn.hint, setTurn.paid]) {
+    assert.equal(point.response, 1);
+    for (const side of [point.coreState, point.neosState]) {
+      assert.equal(side.chains[0].code, 90000163);
+      assert.equal(side.chains[0].trigger.zone, "SZONE");
+      assert.equal(side.players[0].zones.MZONE[0].attack, 3600);
+      assert.equal(side.players[0].life, point === setTurn.paid ? 7500 : 8000);
     }
   }
 
@@ -228,29 +238,101 @@ test("lobby reconstruction writes independently readable core and rendered board
   );
   assert.ok(single);
   assert.equal(single.neosState.players[0].zones.HAND[0].rank, 0);
-  const extra = doc.checkpoints.find(
-    (point) => point.coreState.chains[0]?.source?.zone === "EXTRA",
+
+  const handIndex = doc.checkpoints.findIndex((point) =>
+    point.events.some(
+      ({ id, bytes }) => id === 33 && bytes[0] === 0 && bytes[1] === 3,
+    ),
   );
-  assert.ok(extra);
+  assert.ok(handIndex > 0);
+  const handShuffle = doc.checkpoints[handIndex];
   assert.deepEqual(
-    extra.neosState.chains[0].source,
-    extra.coreState.chains[0].source,
+    handShuffle.events.map((event) => event.id),
+    [33, 32],
+  );
+  for (const index of [handIndex - 1, handIndex, handIndex + 1]) {
+    const { coreState, neosState } = doc.checkpoints[index];
+    for (const side of [coreState, neosState]) {
+      const hand = side.players[0].zones.HAND;
+      assert.deepEqual(
+        hand.map(({ code, alias, rank, link, linkMarkers }) => [
+          code,
+          alias,
+          rank,
+          link,
+          linkMarkers,
+        ]),
+        [
+          [89631139, 89631139, 0, 0, 0],
+          [46986414, 46986414, 0, 0, 0],
+          [90000102, 46986414, 0, 0, 0],
+        ],
+      );
+    }
+  }
+
+  const cleared = structuredClone(handShuffle.neosState);
+  const card = cleared.players[0].zones.HAND[0];
+  card.alias = 0;
+  delete card.rank;
+  delete card.link;
+  delete card.linkMarkers;
+  assert.deepEqual(
+    differences(handShuffle.coreState, cleared).map((diff) => diff.path),
+    ["alias", "rank", "link", "linkMarkers"].map(
+      (field) => "/players/0/zones/HAND/0/" + field,
+    ),
   );
 
-  const attached = doc.checkpoints.find((point) =>
+  const extraIndex = doc.checkpoints.findIndex((point) =>
+    point.events.some(
+      ({ from, to }) => from?.zone === "MZONE" && to?.zone === "EXTRA",
+    ),
+  );
+  const attachedIndex = doc.checkpoints.findIndex((point) =>
     point.events.some(
       (event) => event.to?.zone === "EXTRA" && event.to.material === 0,
     ),
   );
-  assert.ok(attached);
+  assert.ok(extraIndex > 0);
+  assert.ok(attachedIndex > extraIndex + 1);
+  const activation = { controller: 0, zone: "MZONE", slot: 2 };
+  const extraSource = { controller: 0, zone: "EXTRA", slot: 1 };
+  const extra = doc.checkpoints[extraIndex];
+  for (const key of ["coreState", "neosState"]) {
+    assert.deepEqual(
+      doc.checkpoints[extraIndex - 1][key].chains[0].source,
+      activation,
+    );
+    assert.deepEqual(
+      extra[key].players[0].zones.EXTRA.map((card) => card.code),
+      [90000101, 90000101],
+    );
+    for (const point of doc.checkpoints.slice(extraIndex, attachedIndex)) {
+      const link = point[key].chains[0];
+      assert.equal(link.code, 90000101);
+      assert.deepEqual(link.source, extraSource);
+      assert.deepEqual(link.trigger, activation);
+    }
+  }
+
+  const wrongSource = structuredClone(extra.neosState);
+  wrongSource.chains[0].source = null;
+  assert.deepEqual(differences(extra.coreState, wrongSource), [
+    { path: "/chains/0/source", core: extraSource, neos: null },
+  ]);
+  wrongSource.chains[0].source = { ...extraSource, slot: 0 };
+  assert.deepEqual(differences(extra.coreState, wrongSource), [
+    { path: "/chains/0/source/slot", core: 1, neos: 0 },
+  ]);
+
+  const attached = doc.checkpoints[attachedIndex];
   for (const side of [attached.coreState, attached.neosState]) {
     assert.deepEqual(side.chains[0].source, {
-      controller: 0,
-      zone: "EXTRA",
-      slot: 0,
+      ...extraSource,
       material: 0,
     });
-    assert.deepEqual(side.chains[0].trigger, extra.coreState.chains[0].trigger);
+    assert.deepEqual(side.chains[0].trigger, activation);
   }
 
   const amounts = doc.checkpoints.map(

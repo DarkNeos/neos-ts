@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { fitViewport } from "../../src/hook/viewportScale.ts";
+import {
+  fitViewport,
+  TOUCH_DUEL_DESIGN_HEIGHT,
+} from "../../src/hook/viewportScale.ts";
 
 test("short touch duels fit the visible height even below the usual scale floor", () => {
   assert.deepEqual(fitViewport(790, 240, 1000, 920, 0.3, "landscapeDuel"), {
@@ -51,6 +54,30 @@ test("portrait phones fit both hands between the inspection panels", () => {
   assert.equal(offsetY, -61);
 });
 
+test("portrait choices and chains retain a usable row on both sides of the scaled hands", () => {
+  for (const [width, height, toolbar] of [
+    [320, 568, 514],
+    [390, 664, 610],
+    [390, 797, 743],
+    [390, 844, 756],
+  ]) {
+    const { scale, offsetY } = fitViewport(
+      width,
+      height,
+      1000,
+      920,
+      0.3,
+      "portraitDuel",
+      toolbar,
+    );
+    const center = height / 2 + offsetY;
+    const halfBoard = (TOUCH_DUEL_DESIGN_HEIGHT * scale) / 2;
+    // Four pixels separate each panel from the hand. Allow for scale rounding.
+    assert.ok(center - halfBoard - 4 >= 99.9);
+    assert.ok(toolbar - 4 - (center + halfBoard + 4) >= 95.9);
+  }
+});
+
 test("a choice and lower chain share portrait space without clipping the hands", () => {
   for (const [width, height, top, bottom] of [
     [390, 797, 190, 743],
@@ -68,7 +95,7 @@ test("a choice and lower chain share portrait space without clipping the hands",
       top,
     );
     const center = height / 2 + fit.offsetY;
-    const half = fit.scale * 480;
+    const half = (fit.scale * TOUCH_DUEL_DESIGN_HEIGHT) / 2;
     assert.ok(center - half >= top - 0.05);
     assert.ok(center + half <= bottom - 104 + 0.05);
     assert.ok(fit.scale <= width / 1000);
@@ -89,7 +116,7 @@ test("a docked choice uses the spare portrait height before reducing the board",
       top,
       "dock",
     );
-    const half = scale * 480;
+    const half = (scale * TOUCH_DUEL_DESIGN_HEIGHT) / 2;
     const center = 240 + offsetY;
     assert.ok(center - half >= top - 0.05);
     assert.ok(center + half <= bottom + 0.05);

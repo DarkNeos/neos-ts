@@ -115,6 +115,8 @@ async function openEditor(page: Page, deck: typeof savedDeck) {
     dispatchEvent(new PopStateEvent("popstate"));
   }, deck);
   await expect(page.getByTestId("deck-start-training")).toBeEnabled();
+  // 转场时按钮已经启用，但编辑器仍然 inert，名称输入框无法获得焦点。
+  await expect(page.getByTestId("route-veil")).toBeHidden();
 }
 
 /** 初始化持久化卡组，再修改编辑器内容，模拟用户尚未点击保存的状态。 */
@@ -128,7 +130,9 @@ async function setupEditor(page: Page) {
     editDeckStore.side = deck.side.map(fetchCard);
     editDeckStore.edited = true;
   }, currentDeck);
-  await page.getByPlaceholder("请输入卡组名字").fill(currentDeck.deckName);
+  const name = page.getByPlaceholder("请输入卡组名字");
+  await name.fill(currentDeck.deckName);
+  await expect(name).toHaveValue(currentDeck.deckName);
 }
 
 /** 组装真实 srvpro2 二进制包头，让训练测试覆盖消息适配和服务层。 */

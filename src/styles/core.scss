@@ -255,6 +255,10 @@ html:is([data-duel-portrait], [data-duel-landscape]) {
     .ant-modal-content { pointer-events: auto; }
   }
   .ant-dropdown-menu-item { min-height: 38px; }
+  // Readers share a column in landscape and the lower area in portrait.
+  @each $reader in chat, history, inspection-list {
+    &[data-duel-reader="#{$reader}"] .duel-#{$reader} { z-index: 1060; }
+  }
   .duel-history, .duel-chat {
     // These transient readers take the pile's place until dismissed.
     z-index: 1050;
@@ -278,7 +282,6 @@ html[data-duel-landscape] {
   // The latest decision wins over a previously open reader. The player can
   // still inspect a pile or open chat during that decision, then return to it.
   @each $reader in chat, history, inspection-list {
-    &[data-duel-reader="#{$reader}"] .duel-#{$reader} { z-index: 1060; }
     &[data-duel-decision]:not([data-duel-reader="#{$reader}"]) .duel-#{$reader},
     &[data-duel-reader="#{$reader}"] body:has(.duel-#{$reader}.ant-drawer-open) .duel-docked {
       visibility: hidden;

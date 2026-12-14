@@ -247,6 +247,7 @@ export const Menu = () => {
         >
           <Button
             aria-label={i18n("DoYouSurrunder")}
+            className={styles.surrender}
             data-testid="duel-surrender"
             icon={<CloseCircleFilled />}
             type="text"

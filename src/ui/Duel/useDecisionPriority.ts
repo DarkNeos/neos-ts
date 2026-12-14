@@ -18,5 +18,9 @@ export function focusReader(reader: "history" | "chat" | "inspection-list") {
   const root = document.documentElement;
   const previous = root.dataset.duelReader;
   root.dataset.duelReader = reader;
-  return root.hasAttribute("data-duel-landscape") && previous !== reader;
+  return (
+    previous !== reader &&
+    (root.hasAttribute("data-duel-landscape") ||
+      root.hasAttribute("data-duel-portrait"))
+  );
 }

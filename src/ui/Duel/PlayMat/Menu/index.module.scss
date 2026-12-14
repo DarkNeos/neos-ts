@@ -20,6 +20,11 @@
   overflow: hidden;
 }
 
+// Keep the destructive action out of reach until the player minimizes or submits.
+:global(html[data-duel-portrait] body:has(.duel-card-choice .ant-modal-mask)) .surrender {
+  visibility: hidden;
+}
+
 .replayStatus {
   font-size: 11px;
   white-space: nowrap;

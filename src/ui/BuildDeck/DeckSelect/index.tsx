@@ -15,7 +15,8 @@ import {
   UploadOutlined,
 } from "@ant-design/icons";
 import { App, Button, Dropdown, Input, MenuProps, UploadProps } from "antd";
-import React, { useRef, useState } from "react";
+import type { OverlayScrollbarsComponentRef } from "overlayscrollbars-react";
+import React, { useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useSnapshot } from "valtio";
 import YGOProDeck from "ygopro-deck-encode";
@@ -30,6 +31,7 @@ import {
   downloadDeckAsYDK,
   focusAtCurrentZoom,
   genYdkText,
+  portraitDeckQuery,
 } from "../utils";
 import styles from "./index.module.scss";
 
@@ -61,6 +63,39 @@ export const DeckSelect: React.FC<{
   const { t: i18n } = useTranslation("DeckSelect");
   // A controlled input must reflect each IME edit before React restores its value.
   const library = useSnapshot(deckLibraryStore, { sync: true });
+
+  const list = useRef<OverlayScrollbarsComponentRef<"div">>(null);
+  const firstLocal = useRef<HTMLDivElement>(null);
+  const revealLocal = useRef(false);
+  // Only an explicit expansion should move the list, never search or account restoration.
+  useLayoutEffect(() => {
+    if (!revealLocal.current) return;
+    revealLocal.current = false;
+    const row = firstLocal.current;
+    if (!row) return;
+
+    // A short phone can show the group button while the list extends below the screen.
+    const viewport = list.current?.osInstance()?.elements().viewport;
+    const screen = window.visualViewport;
+    const screenTop = screen?.offsetTop ?? 0;
+    const screenBottom = screenTop + (screen?.height ?? window.innerHeight);
+    const bounds = viewport?.getBoundingClientRect();
+    const top = Math.max(bounds?.top ?? screenTop, screenTop);
+    const bottom = Math.min(bounds?.bottom ?? screenBottom, screenBottom);
+    const rect = row.getBoundingClientRect();
+    // Only scroll inside the list if it can show the whole row. Round outwards for WebKit.
+    if (
+      viewport &&
+      bottom - top >= Math.ceil(rect.height) &&
+      rect.bottom > bottom
+    )
+      viewport.scrollTop += Math.ceil(rect.bottom) - Math.floor(bottom);
+
+    // The page may also need to move if the list has too little room or scroll range.
+    const visible = row.getBoundingClientRect();
+    if (visible.top < top || visible.bottom > bottom)
+      row.scrollIntoView({ block: "center", inline: "nearest" });
+  }, [library.collapsed]);
 
   /** 创建卡组，直接给一个命名，用户可以手动修改，无需modal打断流程 */
   const createNewDeck = async () => {
@@ -237,7 +272,10 @@ export const DeckSelect: React.FC<{
         onChange={(event) => deckLibraryStore.search(event.target.value)}
       />
       <div className={styles.libraryList}>
-        <ScrollableArea>
+        <ScrollableArea
+          ref={list}
+          maxHeight="var(--deck-list-max-height, 100%)"
+        >
           {(["cloud", "local"] as const).map((source) => {
             const group = entries.filter((entry) => entry.source === source);
             const open = !!query || !library.collapsed.includes(source);
@@ -247,7 +285,13 @@ export const DeckSelect: React.FC<{
                   type="button"
                   className={styles.groupTitle}
                   aria-expanded={open}
-                  onClick={() => deckLibraryStore.toggleGroup(source)}
+                  onClick={() => {
+                    revealLocal.current =
+                      source === "local" &&
+                      !open &&
+                      window.matchMedia(portraitDeckQuery).matches;
+                    deckLibraryStore.toggleGroup(source);
+                  }}
                 >
                   <DownOutlined rotate={open ? 0 : -90} />
                   {source === "cloud" ? <CloudOutlined /> : <FolderOutlined />}
@@ -285,7 +329,7 @@ export const DeckSelect: React.FC<{
                             : i18n("NoLocalDecks")}
                         </p>
                       )}
-                    {group.map((entry) => {
+                    {group.map((entry, index) => {
                       const isCloud = entry.source === "cloud";
                       const active = selectedId
                         ? selectedId === entry.id
@@ -424,6 +468,7 @@ export const DeckSelect: React.FC<{
                       return (
                         <div
                           key={entry.id}
+                          ref={!isCloud && index === 0 ? firstLocal : undefined}
                           className={styles.item}
                           data-testid="deck-library-entry"
                           data-entry-id={entry.id}
