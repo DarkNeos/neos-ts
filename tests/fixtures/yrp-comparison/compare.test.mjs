@@ -95,6 +95,30 @@ test("lobby reconstruction writes independently readable core and rendered board
     "multiLink",
   ])
     assert.equal(doc.coverage.features[feature], "compared");
+  const negatedIndex = doc.checkpoints.findIndex((point) =>
+    point.events.some((event) => event.id === 72 && event.bytes[0] === 3),
+  );
+  assert.ok(negatedIndex > 0);
+  const negated = doc.checkpoints[negatedIndex];
+  const next = doc.checkpoints[negatedIndex + 1];
+  assert.deepEqual(next.events, [{ id: 72, bytes: [2] }]);
+  for (const key of ["coreState", "neosState"]) {
+    assert.equal(negated[key].chains.length, 3);
+    assert.equal(negated[key].chainHistory[2].negated, "activation");
+    assert.equal(negated[key].chainHistory[2].resolving, true);
+    assert.deepEqual(next[key].chains, negated[key].chains.slice(0, 2));
+    assert.equal(next[key].chainHistory[1].resolving, true);
+    assert.equal(next[key].chainHistory[2].resolving, false);
+    assert.equal(next[key].chainHistory[2].solved, true);
+    assert.equal(next[key].chainHistory[2].negated, "activation");
+  }
+  const stale = structuredClone(next.neosState);
+  stale.chains.push(negated.neosState.chains[2]);
+  assert.deepEqual(
+    differences(next.coreState, stale).map((diff) => diff.path),
+    ["/chains/2"],
+  );
+
   const solved = doc.checkpoints.find((point) =>
     point.events.some((event) => event.id === 73 && event.bytes[0] === 2),
   );
@@ -103,7 +127,7 @@ test("lobby reconstruction writes independently readable core and rendered board
   for (const side of [solved.coreState, solved.neosState]) {
     assert.deepEqual(
       side.chainHistory.map((link) => link.solved),
-      [false, true],
+      [false, true, true, true],
     );
     assert.deepEqual(
       side.chains.map((link) => link.code),
@@ -158,6 +182,20 @@ test("lobby reconstruction writes independently readable core and rendered board
   assert.deepEqual(
     deckShuffle.neosState.chains[0].source,
     deckShuffle.coreState.chains[0].source,
+  );
+
+  const single = doc.checkpoints.find((point) =>
+    point.events.some((event) => event.id === 33 && event.bytes[1] === 1),
+  );
+  assert.ok(single);
+  assert.equal(single.neosState.players[0].zones.HAND[0].rank, 0);
+  const extra = doc.checkpoints.find(
+    (point) => point.coreState.chains[0]?.source?.zone === "EXTRA",
+  );
+  assert.ok(extra);
+  assert.deepEqual(
+    extra.neosState.chains[0].source,
+    extra.coreState.chains[0].source,
   );
 
   const amounts = doc.checkpoints.map(
