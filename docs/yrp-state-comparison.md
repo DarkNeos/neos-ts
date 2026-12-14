@@ -3,7 +3,7 @@
 The reference is the live WASM duel that produces the lobby replay. An optional
 observer reads uncached query bytes after the opening refresh and at the end of
 each process batch that emits records. The comparison tool installs this
-observer in its private Vite worker. The normal lobby does no additional queries.
+observer in its private Vite worker. The normal lobby skips diagnostic sampling.
 Each observation includes the response cursor before submission, raw core events,
 and the inclusive YRP3D record index after field updates. Queries cannot recover
 a board between two messages returned together.
@@ -177,6 +177,33 @@ Verify the solve boundary and the following batch in the comparison tests,
 exercise the two messages through the browser dispatcher, and compare every
 checkpoint of the original lobby import with the recorded resource set.
 
+## Chain sources across a hand shuffle
+
+In 33947.yrp two copies of the activating card are in the same hand. The
+shuffle packet lists their codes in the new order. Only the local engine can
+identify the copy that owns the chain link. Its field query stores the current
+source address separately from the original trigger address.
+
+When a process batch contains a hand shuffle, keep the queried chain sources
+alongside the local YRP timeline. Associate them with the last core message of
+the batch, once preceding moves and shuffles have taken effect. This preserves
+the recording's indices and lets seeks replay the same correction. The replay
+dispatcher can restore a missing source UUID by chain number and card address
+before acknowledging that record. Subsequent moves already follow the UUID.
+Live packets and imported YRP3D recordings have no local engine observation
+and continue to clear hidden bindings on shuffle.
+
+Compare the lobby import against the engine at all 232 boundaries. At records
+208, 210 and 213 the source should move from hand slot 4 to hand slot 5 to
+graveyard slot 2, with the trigger in hand slot 4 throughout. Exercise duplicate
+codes, unobserved shuffles and replay seeking in regression coverage.
+
+The same recording targets a spell/trap in slot 5 and sends it to graveyard
+slot 3 at record 308. The core history stores the address from MSG_BECOME_TARGET.
+Compare that address with the location Neos accepted when it bound the target.
+Keep the UUID-based current target addresses in the Neos observations for
+inspection after moves. The mat uses those UUIDs to draw the target indicators.
+
 ## Hand confirmation and chain target addresses in 24761.yrp
 
 The hand differences in this recording first appear on MSG_CONFIRM_CARDS
@@ -184,15 +211,6 @@ immediately before a shuffle. The confirmation handler from #68 retains the
 query data for a known card. Check the alias, rank, link rating and markers
 through both operations using the original recording.
 
-A link's target history describes where each target was selected.
-MSG_BECOME_TARGET carries that address, including the material index when
-the target is an overlay. Store these addresses in message order on the link
-when the dispatcher finds the target. The mat also binds target highlights
-to card UUIDs so they follow moves and unbind on a shuffle. In the report,
-compare the selection addresses under `chainHistory[].targets` and record
-the current bindings under `chainHistory[].observations.currentTargets`.
-Link removal and replay reconstruction follow the existing chain lifecycle.
-
-Verify movement and shuffle through the browser dispatcher. Compare all
-176 checkpoints after syncing #68, then edit a selected address in a passing
-checkpoint and verify that an offline recheck reports the changed slot.
+At record 175, compare the original target in monster slot 4 while the
+current target binding points to graveyard slot 5. Verify all 176 checkpoints
+and recheck an edited target slot to ensure that a wrong address is reported.

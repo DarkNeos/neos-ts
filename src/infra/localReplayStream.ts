@@ -16,7 +16,14 @@ class LocalReplaySocket {
   }
 }
 
-export class ReplayGameEvent extends MessageEvent<ygopro.StocGameMessage> {}
+export class ReplayGameEvent extends MessageEvent<ygopro.StocGameMessage> {
+  constructor(
+    data: ygopro.StocGameMessage,
+    readonly chainSources?: ygopro.CardLocation[],
+  ) {
+    super("message", { data });
+  }
+}
 
 /** 将文件消息包装为 MessageEvent，播放进度和关闭等待统一交给 ReplayPlayback。 */
 export class LocalReplayStream {
@@ -37,12 +44,13 @@ export class LocalReplayStream {
   execute(onMessage: (event: MessageEvent) => Promise<void>) {
     return this.session.execute((index) =>
       onMessage(
-        new ReplayGameEvent("message", {
-          data: resolveGameMessageCardCodes(
+        new ReplayGameEvent(
+          resolveGameMessageCardCodes(
             this.input.frames[index].decode(),
             this.input.resolveCode,
           ),
-        }),
+          this.input.frames[index].chainSources,
+        ),
       ),
     );
   }

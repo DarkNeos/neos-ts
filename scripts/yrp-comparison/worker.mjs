@@ -1,5 +1,7 @@
-import { writeYrp3dPackets } from "ygopro-yrp3d-encode";
-import { renderYrp as render } from "../../src/api/ocgcore/localReplayEngine.ts";
+import {
+  encodeLocalReplay,
+  renderYrp as render,
+} from "../../src/api/ocgcore/localReplayEngine.ts";
 import { yrpDecks } from "../../src/api/ocgcore/yrp.ts";
 import { coreObserver } from "./core.mjs";
 
@@ -31,7 +33,7 @@ export async function renderYrp(yrp, original, resources, progress, options) {
     await post({ interruption: error.message });
     return {
       decks: yrpDecks(yrp, options.game),
-      replay: writeYrp3dPackets(prefix).slice().buffer,
+      ...encodeLocalReplay(prefix),
     };
   }
 }
