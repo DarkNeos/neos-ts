@@ -3,7 +3,7 @@
 The reference is the live WASM duel that produces the lobby replay. An optional
 observer reads uncached query bytes after the opening refresh and at the end of
 each process batch that emits records. The comparison tool installs this
-observer in its private Vite worker. The normal lobby does no additional queries.
+observer in its private Vite worker. The normal lobby skips diagnostic sampling.
 Each observation includes the response cursor before submission, raw core events,
 and the inclusive YRP3D record index after field updates. Queries cannot recover
 a board between two messages returned together.
@@ -140,3 +140,30 @@ the resolving highlight.
 Verify the solve boundary and the following batch in the comparison tests,
 exercise the two messages through the browser dispatcher, and compare every
 checkpoint of the original lobby import with the recorded resource set.
+
+## Chain sources across a hand shuffle
+
+In 33947.yrp two copies of the activating card are in the same hand. The
+shuffle packet lists their codes in the new order. Only the local engine can
+identify the copy that owns the chain link. Its field query stores the current
+source address separately from the original trigger address.
+
+When a process batch contains a hand shuffle, keep the queried chain sources
+alongside the local YRP timeline. Associate them with the last core message of
+the batch, once preceding moves and shuffles have taken effect. This preserves
+the recording's indices and lets seeks replay the same correction. The replay
+dispatcher can restore a missing source UUID by chain number and card address
+before acknowledging that record. Subsequent moves already follow the UUID.
+Live packets and imported YRP3D recordings have no local engine observation
+and continue to clear hidden bindings on shuffle.
+
+Compare the lobby import against the engine at all 232 boundaries. At records
+208, 210 and 213 the source should move from hand slot 4 to hand slot 5 to
+graveyard slot 2, with the trigger in hand slot 4 throughout. Exercise duplicate
+codes, unobserved shuffles and replay seeking in regression coverage.
+
+The same recording targets a spell/trap in slot 5 and sends it to graveyard
+slot 3 at record 308. The core history stores the address from MSG_BECOME_TARGET.
+Compare that address with the location Neos accepted when it bound the target.
+Keep the UUID-based current target addresses in the Neos observations for
+inspection after moves. The mat uses those UUIDs to draw the target indicators.

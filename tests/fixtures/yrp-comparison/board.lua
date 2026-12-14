@@ -19,8 +19,20 @@ setup:SetOperation(function(effect)
     effect:SetRange(4)
     effect:SetCode(1110) -- EVENT_DRAW
     effect:SetCountLimit(1)
+    if card==xyz then
+      effect:SetProperty(0x10) -- CARD_TARGET
+      effect:SetTarget(function(e,tp,eg,ep,ev,re,r,rp,chk)
+        if chk==0 then return true end
+        Duel.SetTargetCard(other)
+      end)
+    end
     effect:SetOperation(function()
       if card==other then
+        -- The resolving link and a second copy briefly share a shuffled hand.
+        local copy=Duel.CreateToken(1,other:GetCode())
+        Duel.SendtoHand(Group.FromCards(copy,other),1,0x40)
+        Duel.ShuffleHand(1)
+        Duel.SendtoGrave(other,0x40)
         xyz:AddCounter(1,3)
         for _,stat in ipairs({100,104}) do -- UPDATE_ATTACK / UPDATE_DEFENSE
           local statEffect=Effect.CreateEffect(card)

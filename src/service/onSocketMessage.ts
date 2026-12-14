@@ -56,7 +56,7 @@ export default async function handleSocketMessage(
 async function _handle(container: Container, e: MessageEvent) {
   if (container.conn.cancelled) return;
   if (e instanceof ReplayGameEvent) {
-    await dispatchReplayGame(container, e.data);
+    await dispatchReplayGame(container, e.data, e.chainSources);
     return;
   }
   const packets = YgoProPacket.deserialize(e.data);
@@ -79,14 +79,24 @@ async function _handle(container: Container, e: MessageEvent) {
 function dispatchReplayGame(
   container: Container,
   message: ygopro.StocGameMessage,
+  sources?: readonly ygopro.CardLocation[],
 ) {
   return replayPlayback.handleMessage(
     duelMessageName(message),
-    () =>
-      handleGameMsg(container, {
+    async () => {
+      await handleGameMsg(container, {
         msg: "stoc_game_msg",
         stoc_game_msg: message,
-      }),
+      });
+      if (sources && !container.conn.cancelled) {
+        const { matStore, cardStore } = container.context;
+        sources.forEach((location, index) => {
+          const entry = matStore.chainCards[index];
+          if (entry && !entry.cardUuid)
+            entry.cardUuid = cardStore.find(location)?.uuid;
+        });
+      }
+    },
     () => container.conn.cancelled,
   );
 }

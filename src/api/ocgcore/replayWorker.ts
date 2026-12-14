@@ -4,6 +4,7 @@ import {
   type ReleasedCardCodeMap,
 } from "../releasedCardCode";
 import type { CardDatabaseResources } from "./cardSources";
+import type { ReplayChainSources } from "./replay";
 import type { ReplayDeck } from "./replayDecks";
 import replayWorkerUrl from "./replayYrp.worker.ts?worker&url";
 
@@ -19,6 +20,7 @@ export interface ReplayResources {
 export interface ReplayWorkerResult {
   decks: ReplayDeck[];
   replay?: ArrayBuffer;
+  chainSources?: ReplayChainSources;
 }
 
 export function runReplayWorker(

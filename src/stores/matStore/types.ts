@@ -33,6 +33,7 @@ export interface MatState {
     resolving?: boolean;
     cardUuid?: string;
     targets?: string[];
+    targetLocations?: ygopro.CardLocation[]; // 选取时的位置，保留到连锁结束。
     negated?: "activation" | "effect";
   }[];
 

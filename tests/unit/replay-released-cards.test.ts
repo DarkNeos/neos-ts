@@ -373,6 +373,48 @@ const hintLookup = {
   hasDescription: (word: number) => word === 617164466,
 };
 
+test("a local shuffle observation follows chain order at its batch boundary", () => {
+  const shuffle = new wire.YGOProMsgShuffleHand()
+    .fromPartial({ player: 1, count: 2, cards: [OFFICIAL_CODE, OFFICIAL_CODE] })
+    .toPayload();
+  const bytes = writeYrp3dPackets([
+    { type: shuffle[0], payload: shuffle.subarray(1) },
+    { type: 3, payload: new Uint8Array() }, // MSG_WAITING in the same batch
+  ]).slice().buffer;
+  const links = [1, 0].map((sequence) => ({
+    code: OFFICIAL_CODE,
+    chainCardController: 1,
+    chainCardLocation: 2,
+    chainCardSequence: sequence,
+    chainCardSubsequence: 0,
+    triggerController: 1,
+    triggerLocation: 2,
+    triggerSequence: 1 - sequence,
+    desc: 0,
+  }));
+  const { frames } = prepareReplayTimeline(
+    bytes,
+    hintLookup,
+    new Map([[1, links]]),
+  );
+  assert.equal(frames[0].chainSources, undefined);
+  assert.deepEqual(
+    frames[1].chainSources,
+    [1, 0].map(
+      (sequence) =>
+        new ygopro.CardLocation({
+          controller: 1,
+          zone: ygopro.CardZone.HAND,
+          sequence,
+        }),
+    ),
+  );
+  assert.equal(
+    prepareReplayTimeline(bytes, hintLookup).frames[1].chainSources,
+    undefined,
+  );
+});
+
 test("place hints preserve hidden cards, low card passwords and system strings", () => {
   const place = new wire.YGOProMsgSelectPlace()
     .fromPartial({ player: 0, count: 1, flag: 0xfffffcff })

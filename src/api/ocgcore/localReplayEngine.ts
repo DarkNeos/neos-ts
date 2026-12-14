@@ -9,7 +9,12 @@ import {
 } from "koishipro-core.js";
 import ocgcoreWasmUrl from "koishipro-core-assets/libocgcore.wasm?url";
 import initSqlJs, { type SqlJsStatic } from "sql.js";
-import { YGOProMsgStart, YGOProMsgUpdateData } from "ygopro-msg-encode";
+import {
+  type YGOProMsgReloadField,
+  YGOProMsgShuffleHand,
+  YGOProMsgStart,
+  YGOProMsgUpdateData,
+} from "ygopro-msg-encode";
 import { ReplayHeader, YGOProYrp } from "ygopro-yrp-encode";
 import {
   writeYrp3dPackets,
@@ -37,6 +42,21 @@ import { yrp1DuelSeed } from "./replaySeed";
 import type { ReplayResources } from "./replayWorker";
 import { yrpDecks } from "./yrp";
 
+interface LocalReplayPacket extends YGOProYrp3dRawPacket {
+  chainSources?: YGOProMsgReloadField["chains"];
+}
+
+export function encodeLocalReplay(records: LocalReplayPacket[]) {
+  const chainSources = new Map<number, YGOProMsgReloadField["chains"]>();
+  records.forEach((record, index) => {
+    if (record.chainSources) chainSources.set(index, record.chainSources);
+  });
+  return {
+    replay: writeYrp3dPackets(records).slice().buffer as ArrayBuffer,
+    chainSources,
+  };
+}
+
 export interface RenderYrpOptions {
   /** Diagnostic sampling happens after all refresh records for this batch. */
   observeBatch?: (sample: {
@@ -46,14 +66,13 @@ export interface RenderYrpOptions {
     record: number;
     messages: Uint8Array[];
     status: number;
-    appended: YGOProYrp3dRawPacket[];
+    appended: LocalReplayPacket[];
   }) => Promise<void>;
   game?: number;
   loadReleasedCardCodes?: () => Promise<ReleasedCardCodeMap>;
 }
 
-export interface RenderedYrp {
-  replay: ArrayBuffer;
+export interface RenderedYrp extends ReturnType<typeof encodeLocalReplay> {
   decks: ReplayDeck[];
 }
 
@@ -143,7 +162,7 @@ export async function renderYrp(
           resolveAnnounceResponse,
           options.observeBatch,
         );
-        return { replay, decks };
+        return { ...replay, decks };
       } catch (error) {
         if (!(await reader.loadMissing())) throw error;
       }
@@ -164,7 +183,7 @@ async function renderWithScripts(
   resolveCode: (code: number) => number,
   resolveAnnounceResponse: (response: Uint8Array) => Promise<Uint8Array>,
   observeBatch?: RenderYrpOptions["observeBatch"],
-): Promise<ArrayBuffer> {
+) {
   const wrapper = await createOcgcoreWrapper({
     locateFile: () => ocgcoreWasmUrl,
   });
@@ -207,7 +226,7 @@ async function renderWithScripts(
     const { duel } = createDuelFromYrp(wrapper, replay);
     try {
       assertScriptsReady();
-      const records: YGOProYrp3dRawPacket[] = [];
+      const records: LocalReplayPacket[] = [];
       let outputSize = 0;
       const append = (raw: Uint8Array) => {
         if (!raw.length) return;
@@ -289,6 +308,11 @@ async function renderWithScripts(
             throw new Error("录像操作与当前内核或脚本不匹配，无法重演");
           append(message);
         }
+        if (messages.some(([id]) => id === YGOProMsgShuffleHand.identifier)) {
+          // The core only exposes the field after the complete process batch.
+          const { chains } = duel.queryFieldInfo().field;
+          if (chains.length) records[records.length - 1].chainSources = chains;
+        }
         if (scriptError)
           throw new Error(`录像脚本执行失败：${scriptError.slice(0, 240)}`);
         if (messages.some((message) => message[0] === 161)) {
@@ -347,7 +371,7 @@ async function renderWithScripts(
       if (!complete) throw new Error("录像演算未正常结束");
       assertScriptsReady();
       records.push({ type: 231, payload: new Uint8Array(original) });
-      return writeYrp3dPackets(records).slice().buffer as ArrayBuffer;
+      return encodeLocalReplay(records);
     } finally {
       duel.endDuel();
     }

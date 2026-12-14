@@ -41,6 +41,15 @@ export function cardLocation(card: WireLocation): ygopro.CardLocation {
   });
 }
 
+export function chainCardLocation(chain: wire.YGOProMsgReloadField_ChainInfo) {
+  return cardLocation({
+    controller: chain.chainCardController,
+    location: chain.chainCardLocation,
+    sequence: chain.chainCardSequence,
+    subsequence: chain.chainCardSubsequence,
+  });
+}
+
 function cardInfo(
   card: WireLocation & { code: number; fieldOnly?: boolean },
 ): ygopro.CardInfo {
@@ -872,12 +881,7 @@ register(wire.YGOProMsgReloadField, (m) => ({
           .map((ch) => ({
             chain_code: ch.code,
             index: m.chains.indexOf(ch) + 1,
-            location: cardLocation({
-              controller: ch.chainCardController,
-              location: ch.chainCardLocation,
-              sequence: ch.chainCardSequence,
-              subsequence: ch.chainCardSubsequence,
-            }),
+            location: chainCardLocation(ch),
             triggering_controller: ch.triggerController,
             triggering_location: ch.triggerLocation,
             triggering_sequence: ch.triggerSequence,

@@ -3,6 +3,7 @@ import i18next from "i18next";
 import { fetchCard, getCardStr } from "@/api/cards";
 import {
   prepareReplayTimeline,
+  type ReplayChainSources,
   type ReplayPlaybackInput,
 } from "@/api/ocgcore/replay";
 import {
@@ -34,6 +35,7 @@ export const replayImport = new ReplayImportSession<
   async prepare(data, mode, options) {
     let decks: ReplayDeck[] = [];
     let deckError = "";
+    let chainSources: ReplayChainSources | undefined;
     if (mode === "play") {
       options.onProgress?.(i18next.t("ReplayModal:PreparingCards"));
       await initializeApp();
@@ -45,6 +47,7 @@ export const replayImport = new ReplayImportSession<
       if (!result.replay)
         throw new Error(i18next.t("ReplayModal:NoPlaybackData"));
       data = result.replay;
+      chainSources = result.chainSources;
       decks = result.decks;
     } else {
       try {
@@ -68,12 +71,16 @@ export const replayImport = new ReplayImportSession<
     }
     options.signal?.throwIfAborted();
     if (mode === "extract") return { decks, deckError };
-    const replay = prepareReplayTimeline(data, {
-      hasCard: hasReleasedCard,
-      hasSystemString: (id) => fetchStrings(Region.System, id) !== "?",
-      hasDescription: (word) =>
-        Boolean(getCardStr(fetchCard(word >>> 4), word & 0xf)),
-    });
+    const replay = prepareReplayTimeline(
+      data,
+      {
+        hasCard: hasReleasedCard,
+        hasSystemString: (id) => fetchStrings(Region.System, id) !== "?",
+        hasDescription: (word) =>
+          Boolean(getCardStr(fetchCard(word >>> 4), word & 0xf)),
+      },
+      chainSources,
+    );
     if (!replay.names.includes("start"))
       throw new Error(i18next.t("ReplayModal:MissingDuelStart"));
     if (

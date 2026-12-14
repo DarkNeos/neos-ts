@@ -1,7 +1,8 @@
+import type { YGOProMsgReloadField } from "ygopro-msg-encode";
 import { readYrp3dPackets } from "ygopro-yrp3d-encode";
 
 import { DESCRIPTION_LIMIT } from "../releasedCardCodeMap";
-import { decodeGame } from "./ocgAdapter/decodeGame";
+import { chainCardLocation, decodeGame } from "./ocgAdapter/decodeGame";
 import { duelMessageName } from "./ocgAdapter/duelEvent";
 import {
   MSG_ANNOUNCE_ATTRIB,
@@ -23,6 +24,11 @@ import {
 import { ygopro } from "./protocol";
 import { gameMessageHasPossibleReleasedCard } from "./replayReleasedCards";
 
+export type ReplayChainSources = ReadonlyMap<
+  number,
+  YGOProMsgReloadField["chains"]
+>;
+
 interface ReplayRecord {
   func: number;
   data: ArrayBuffer;
@@ -40,6 +46,7 @@ class ReplayFrame {
   constructor(
     private readonly data: Uint8Array,
     private readonly selectPlace?: boolean,
+    readonly chainSources?: ygopro.CardLocation[],
   ) {}
 
   decode() {
@@ -126,6 +133,7 @@ function selectionHintKind(
 export function prepareReplayTimeline(
   data: ArrayBuffer,
   lookup: ReplayHintLookup,
+  chainSources?: ReplayChainSources,
 ) {
   const records = readYrp3dPackets(new Uint8Array(data)).filter(
     (record) => record.type !== 231,
@@ -149,7 +157,11 @@ export function prepareReplayTimeline(
       );
     names.push(duelMessageName(message));
     hasPossibleReleasedCard ||= gameMessageHasPossibleReleasedCard(message);
-    return new ReplayFrame(bytes, hint?.selectPlace);
+    return new ReplayFrame(
+      bytes,
+      hint?.selectPlace,
+      chainSources?.get(index)?.map(chainCardLocation),
+    );
   });
   return { frames, names, hasPossibleReleasedCard };
 }
