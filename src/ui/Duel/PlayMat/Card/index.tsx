@@ -686,7 +686,7 @@ const call =
 export const callCardMove = call<MoveOptions>(Task.Move);
 export const callCardFocus = call<FocusOptions>(Task.Focus);
 export const callCardConfirm = call<ConfirmOptions>(Task.Confirm);
-export const callCardShuffle = (uuid: string, options: ShuffleOptions) => {
+export const callCardShuffle = (uuid: string, options: ShuffleOptions = {}) => {
   if (options.signal?.aborted) return Promise.resolve();
   if (replayPresentation.seeking || !mountedCards.has(uuid)) {
     options.onCovered?.();
