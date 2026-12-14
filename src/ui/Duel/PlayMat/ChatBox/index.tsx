@@ -7,7 +7,7 @@ import { proxy, useSnapshot } from "valtio";
 import { IconFont, ScrollableArea, useChat } from "@/ui/Shared";
 
 import { cancelOnRightClick } from "../../cancelOnRightClick";
-import { focusReader } from "../../useDecisionPriority";
+import { focusReader, isTouchDuel } from "../../useDecisionPriority";
 import styles from "./index.module.scss";
 
 const store = proxy({ open: false });
@@ -80,6 +80,21 @@ const DialogItem: React.FC<ChatItem> = ({ name, content }) => (
   </div>
 );
 
+function isChatCovered() {
+  if (!isTouchDuel()) return false;
+  // A question can reset the preferred reader while two drawers stay open.
+  // Check which one actually covers the draft before changing their order.
+  const input = document.querySelector(".duel-chat textarea");
+  if (!input) return false;
+  if (getComputedStyle(input).visibility === "hidden") return true;
+  const { left, top, width, height } = input.getBoundingClientRect();
+  const target = document.elementFromPoint(left + width / 2, top + height / 2);
+  return !!target?.closest(
+    ".duel-history.ant-drawer-open, .duel-inspection-list.ant-drawer-open",
+  );
+}
+
 export const openChatBox = () => {
-  store.open = focusReader("chat") || !store.open;
+  store.open = !store.open || isChatCovered();
+  if (store.open) focusReader("chat");
 };

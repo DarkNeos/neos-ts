@@ -1881,9 +1881,21 @@ test.describe("touch duel decisions", () => {
     const chat = page.getByRole("button", { name: "聊天室" });
     const closeHistory = page.locator(".duel-history .ant-drawer-close");
     const draft = page.locator(".duel-chat textarea");
-    await history.tap();
     await chat.tap();
     await draft.fill("未发送的草稿");
+    await history.tap();
+    await closeHistory.tap({ trial: true });
+    await page.evaluate(async () => {
+      const { displayYesNoModal } = await import(
+        "/src/ui/Duel/Message/index.ts"
+      );
+      void displayYesNoModal("是否发动？");
+    });
+    await page.getByTestId("duel-yesno-no").tap();
+    await closeHistory.tap({ trial: true });
+    await chat.tap();
+    await draft.tap();
+    await expect(draft).toHaveValue("未发送的草稿");
     await history.tap();
     await closeHistory.tap({ trial: true });
     await chat.tap();
