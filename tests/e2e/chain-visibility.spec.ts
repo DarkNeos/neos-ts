@@ -1621,11 +1621,14 @@ test.describe("portrait touch card choices", () => {
             opponent &&
             toolbar &&
             life &&
-            (!top || (top.y >= 0 && top.y + top.height <= opponent.y)) &&
+            (!top ||
+              (top.y >= life.y + life.height &&
+                top.y + top.height <= opponent.y)) &&
             (!bottom ||
               (bottom.y >= own.y + own.height &&
-                bottom.x >= life.x + life.width &&
-                bottom.y + bottom.height <= toolbar.y))
+                bottom.y >= life.y + life.height &&
+                (bottom.y + bottom.height <= toolbar.y ||
+                  bottom.x + bottom.width <= toolbar.x)))
           );
         })
         .toBe(true);
@@ -1640,15 +1643,37 @@ test.describe("portrait touch card choices", () => {
     await expect(inspection).toBeVisible();
     await choose(2);
     await expect(options).toHaveCount(2);
-    await expect(inspection).toBeHidden();
+    // The earlier inspection remains below our hand, clear of the new choice.
+    await expect(inspection).toBeVisible();
+    await expect
+      .poll(async () => {
+        const own = await hand(0).boundingBox();
+        const detail = await inspection
+          .locator(".ant-drawer-content")
+          .boundingBox();
+        return !!(own && detail && detail.y >= own.y + own.height);
+      })
+      .toBe(true);
     await expectClear();
-    // Simulate a tall control rail that moves the scaled hands up on a tall phone.
+    // Simulate a tall control rail. Both hands must fit between the prompt and rail.
+    const originalTop = (await hand(1).boundingBox())!.y;
     const tallRail = await page.addStyleTag({
       content: ".duel-right-rail { min-height: 340px; }",
     });
     await expect
-      .poll(async () => (await hand(1).boundingBox())!.y)
-      .toBeLessThan(130);
+      .poll(async () => {
+        const opponent = await hand(1).boundingBox();
+        const own = await hand(0).boundingBox();
+        const rail = await page.locator(".duel-right-rail").boundingBox();
+        return !!(
+          opponent &&
+          own &&
+          rail &&
+          opponent.y < originalTop &&
+          own.y + own.height <= rail.y
+        );
+      })
+      .toBe(true);
     await expectClear();
     await expect(options.first()).toBeInViewport({ ratio: 1 });
     await expect(submit).toBeInViewport({ ratio: 1 });
@@ -1656,7 +1681,7 @@ test.describe("portrait touch card choices", () => {
     await expect
       .poll(async () => (await hand(1).boundingBox())!.y)
       .toBeGreaterThan(180);
-    // The full-screen modal should still shield the toolbar, including surrender.
+    // The dock keeps readers usable while shielding surrender until minimized or submitted.
     const toolbarHit = () =>
       page.getByTestId("duel-surrender").evaluate((button) => {
         const { x, y, width, height } = button.getBoundingClientRect();
@@ -1681,10 +1706,11 @@ test.describe("portrait touch card choices", () => {
     await expect.poll(toolbarHit).toBe(true);
     await links.first().tap();
     // A chain inspection outside a choice must not outrank later prompts.
-    await expect(page.locator(".duel-inspection-detail")).toHaveCSS(
-      "z-index",
-      "1000",
-    );
+    await expect
+      .poll(() =>
+        inspection.evaluate((node) => Number(getComputedStyle(node).zIndex)),
+      )
+      .toBeLessThan(1000);
     await page.locator(".duel-inspection-detail .ant-drawer-close").tap();
     for (let i = 0; i < 5; i++) await activate(page, 1000003, 32);
     await send(page, [73, 6]);

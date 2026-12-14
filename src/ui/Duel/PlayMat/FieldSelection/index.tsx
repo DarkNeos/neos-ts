@@ -9,6 +9,7 @@ import { chooseFieldCandidate, fieldSelection } from "@/stores/fieldSelection";
 
 import { cancelOnRightClick } from "../../cancelOnRightClick";
 import { showCardModal } from "../../Message/CardModal";
+import { useDecisionPriority } from "../../useDecisionPriority";
 import styles from "./index.module.scss";
 import { describeLocation } from "./location";
 
@@ -19,6 +20,7 @@ export const FieldSelection = () => {
   const options = useSnapshot(fieldInteraction).active
     ? state.request
     : undefined;
+  useDecisionPriority(options);
   if (!options) return null;
   const incremental = options.single;
   const cancelable = options.cancelable && !(incremental && options.finishable);

@@ -90,7 +90,7 @@ export const HintNotification = () => {
 
   return (
     <>
-      <div className={styles.notices} ref={host}>
+      <div className={`duel-notices ${styles.notices}`} ref={host}>
         {matSnap.waitingForPlayer && (
           <div
             className={styles.waiting}

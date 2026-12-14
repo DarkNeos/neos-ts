@@ -49,6 +49,9 @@
     align-items: center;
     text-align: center;
   }
+}
+
+:global(html:is([data-duel-portrait], [data-duel-landscape])) .drawer {
   // Keep the button name available to assistive technology.
   .name,
   .renamed {
@@ -59,4 +62,10 @@
     overflow: hidden;
     clip-path: inset(50%);
   }
+}
+
+:global(html[data-duel-landscape]) .drawer {
+  :global(.ant-drawer-body) { padding: 4px; }
+  .entries { flex-flow: row wrap; align-items: flex-start; justify-content: center; }
+  .card { width: 56px; }
 }

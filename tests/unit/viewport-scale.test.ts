@@ -77,3 +77,69 @@ test("portrait choices and chains retain a usable row on both sides of the scale
     assert.ok(toolbar - 4 - (center + halfBoard + 4) >= 95.9);
   }
 });
+
+test("a choice and lower chain share portrait space without clipping the hands", () => {
+  for (const [width, height, top, bottom] of [
+    [390, 797, 190, 743],
+    [375, 680, 208, 558],
+    [390, 844, 265, 784],
+  ]) {
+    const fit = fitViewport(
+      width,
+      height,
+      1000,
+      920,
+      0.3,
+      "portraitDuel",
+      bottom,
+      top,
+    );
+    const center = height / 2 + fit.offsetY;
+    const half = (fit.scale * TOUCH_DUEL_DESIGN_HEIGHT) / 2;
+    assert.ok(center - half >= top - 0.05);
+    assert.ok(center + half <= bottom - 104 + 0.05);
+    assert.ok(fit.scale <= width / 1000);
+  }
+});
+
+test("an empty inspector leaves the field its first 216 pixels", () => {
+  for (const available of [175, 220, 250, 264, 300]) {
+    const top = 48;
+    const fit = fitViewport(
+      320,
+      480,
+      1000,
+      920,
+      0.3,
+      "portraitDuel",
+      top + available,
+      top,
+      "field",
+    );
+    assert.ok(
+      fit.scale * TOUCH_DUEL_DESIGN_HEIGHT >= Math.min(216, available) - 0.05,
+    );
+  }
+});
+
+test("a docked choice uses the spare portrait height before reducing the board", () => {
+  for (const bottom of [374, 425, 440]) {
+    const top = 196;
+    const { scale, offsetY } = fitViewport(
+      320,
+      480,
+      1000,
+      920,
+      0.3,
+      "portraitDuel",
+      bottom,
+      top,
+      "dock",
+    );
+    const half = (scale * TOUCH_DUEL_DESIGN_HEIGHT) / 2;
+    const center = 240 + offsetY;
+    assert.ok(center - half >= top - 0.05);
+    assert.ok(center + half <= bottom + 0.05);
+    assert.ok(2 * half >= Math.min(216, bottom - top) - 0.05);
+  }
+});

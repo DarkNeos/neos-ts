@@ -376,19 +376,22 @@ test.describe("portrait training inspection", () => {
     const list = page.getByTestId("duel-card-list-drawer");
     const entries = list.getByTestId("duel-card-list-entry");
     await expect(entries).toHaveCount(extra.length);
-    await expect(entries.first()).toHaveAccessibleName("训练测试卡 1");
-    const firstEntry = entries.first();
-    await expect
-      .poll(() =>
-        firstEntry.evaluate((button) => {
-          const image = button.querySelector("img")!;
-          return Math.abs(
-            button.getBoundingClientRect().height -
-              image.getBoundingClientRect().height,
-          );
-        }),
-      )
-      .toBeLessThan(1);
+    const expectImageOnly = async () => {
+      await expect(entries.first()).toHaveAccessibleName("训练测试卡 1");
+      const firstEntry = entries.first();
+      await expect
+        .poll(() =>
+          firstEntry.evaluate((button) => {
+            const image = button.querySelector("img")!;
+            return Math.abs(
+              button.getBoundingClientRect().height -
+                image.getBoundingClientRect().height,
+            );
+          }),
+        )
+        .toBeLessThan(1);
+    };
+    await expectImageOnly();
     await stack.tap(); // Only the list is open.
     await entries.first().tap();
     const detail = page.getByTestId("duel-card-detail");
@@ -441,15 +444,41 @@ test.describe("portrait training inspection", () => {
       "",
     );
     await expect(detail).toContainText("训练效果 4");
+    await expectImageOnly();
     await entries.first().tap();
     await expect(detail).toContainText("训练效果 1");
+    await entries.last().tap();
+    await expect(detail).toContainText("训练效果 4");
     await page.setViewportSize({ width: 375, height: 812 });
     await list.getByRole("button", { name: "Close" }).tap();
     await expect(list).toBeHidden();
     await stack.tap(); // Only the detail is open.
     await expect(list).toBeVisible();
 
+    await page.evaluate(async () => {
+      const { displayYesNoModal } = await import(
+        "/src/ui/Duel/Message/index.ts"
+      );
+      void displayYesNoModal("请确认卡片", true);
+    });
+    const acknowledge = page.getByTestId("duel-yesno-yes");
+    await expect(acknowledge).toBeVisible();
+    const chat = page.getByRole("button", { name: "聊天室" });
+    await chat.tap();
+    const draft = page.locator(".duel-chat textarea");
+    await draft.fill("未发送的草稿");
+    await stack.tap();
     await entries.last().tap();
+    await expect(detail).toContainText("训练效果 4");
+    await page
+      .locator(".duel-inspection-detail .ant-drawer-close")
+      .tap({ trial: true });
+    await chat.tap();
+    await draft.tap();
+    await expect(draft).toHaveValue("未发送的草稿");
+    await page.locator(".duel-chat .ant-drawer-close").tap();
+    await acknowledge.tap();
+    await expect(acknowledge).toBeHidden();
 
     // The server offers a special summon from the stack while both panels are open.
     const idle = Buffer.alloc(18);
@@ -465,9 +494,36 @@ test.describe("portrait training inspection", () => {
       ]),
     );
     await expect(stack).toHaveAttribute("data-card-idle-actions", /SP_SUMMON/);
+    await page.setViewportSize({ width: 812, height: 375 });
+    await expect(page.locator("html")).toHaveAttribute(
+      "data-duel-landscape",
+      "",
+    );
     await stack.tap();
     await page.getByTestId("duel-action-sp_summon").tap();
-    await page.getByTestId("duel-select-card-submit").tap();
+    const confirmSummon = page.getByTestId("duel-select-card-submit");
+    await expect(confirmSummon).toBeEnabled();
+    // A phase picker opened over a pending summon must own the next tap.
+    await page.setViewportSize({ width: 568, height: 240 });
+    await page.getByTestId("duel-phase-select").tap();
+    await page.getByTestId("duel-phase-end").tap({ trial: true });
+    await expect
+      .poll(() =>
+        confirmSummon.evaluate((button) => {
+          const { x, y, width, height } = button.getBoundingClientRect();
+          return button.contains(
+            document.elementFromPoint(x + width / 2, y + height / 2),
+          );
+        }),
+      )
+      .toBe(false);
+    await page
+      .getByTestId("duel-phase-picker")
+      .getByRole("button", { name: /取\s*消/ })
+      .tap();
+    await confirmSummon.tap();
+    await expect(list).toBeVisible();
+    await page.setViewportSize({ width: 375, height: 812 });
     await expect
       .poll(() => sent(session, CTOS_RESPONSE).at(-1)?.readInt32LE(3))
       .toBe(1);

@@ -24,16 +24,27 @@
   }
 }
 
-@include utils.portrait-duel-phone {
-  .bar { position: static; transform: none; margin-bottom: 12px; }
-}
-
 :global(html[data-duel-landscape]) {
+  // A keyboard can leave less height than the minimum rows combined.
+  // Keep the toolbar in view and let the player scroll to a lower link.
+  :global(.duel-right-rail):has(> .bar) {
+    overflow-y: auto;
+    scroll-padding-bottom: 48px;
+    > :global(.duel-chain-panel) { min-height: 72px; }
+    > :last-child { position: sticky; bottom: 0; right: auto; }
+  }
   .bar {
     position: static;
     transform: none;
     width: 100%;
     max-width: none;
+    // Leave a scrollable link and the toolbar reachable even with a long effect.
+    min-height: 64px;
+    max-height: calc(var(--duel-surface-height) - 130px - var(--duel-notice-space));
+    overflow-y: auto;
+    overflow-wrap: anywhere;
+    flex-shrink: 0;
+    align-content: flex-start;
     gap: 4px;
     padding: 6px;
     font-size: var(--duel-ui-text);
@@ -58,5 +69,23 @@
     white-space: normal;
     height: auto;
     max-width: min(24rem, 100%);
+  }
+}
+
+@include utils.portrait-duel-phone {
+  .bar {
+    position: static;
+    transform: none;
+    width: 100%;
+    max-width: none;
+    max-height: 22dvh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 5px 8px;
+    gap: 5px;
+    margin-bottom: 4px;
+    font-size: 14px;
+    > span:first-child { max-width: 100%; overflow-wrap: anywhere; }
+    .choices { max-width: 100%; }
   }
 }

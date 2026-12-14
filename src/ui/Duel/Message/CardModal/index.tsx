@@ -8,6 +8,7 @@ import { proxy, useSnapshot } from "valtio";
 import { type CardMeta, fetchStrings, getCardDisplayName, Region } from "@/api";
 import { quoteCardName, splitPendulumDescription } from "@/api/cardText";
 import { isGraveInspectionBlocked } from "@/api/duelHints";
+import { DUEL_CONTROLS_RESIZED } from "@/hook/viewportScale";
 import {
   cardStore,
   type CardType,
@@ -27,13 +28,13 @@ import {
   Type2StringCodeMap,
 } from "../../../../common";
 import { cancelOnRightClick } from "../../cancelOnRightClick";
+import { focusReader } from "../../useDecisionPriority";
 import { CardHints } from "../CardHints";
 import { Desc } from "./Desc";
 import styles from "./index.module.scss";
 
 const defaultStore = {
   isOpen: false,
-  aboveChoice: false,
   meta: {
     id: 0,
     data: {},
@@ -54,19 +55,6 @@ const defaultStore = {
 const store = proxy({ ...defaultStore });
 registerDuelDialogReset(() => Object.assign(store, defaultStore));
 
-// Only a chain tapped during this expanded request may cover its candidates.
-let choiceExpanded = false;
-export function useChoiceInspectionLayer(request?: object) {
-  useLayoutEffect(() => {
-    if (!request) return;
-    choiceExpanded = true;
-    return () => {
-      choiceExpanded = false;
-      store.aboveChoice = false;
-    };
-  }, [request]);
-}
-
 export const CardModal = () => {
   const { t: i18n } = useTranslation("CardDetails");
   const snap = useSnapshot(store);
@@ -84,6 +72,17 @@ export const CardModal = () => {
     liveCard && hasIncompleteSummon(liveCard as CardType);
 
   const { isOpen } = snap;
+  const open = isOpen && !graveBlocked && !cardLeftBoard;
+  useLayoutEffect(() => {
+    if (!open) return;
+    const root = document.documentElement;
+    root.setAttribute("data-duel-inspecting", "");
+    window.dispatchEvent(new Event(DUEL_CONTROLS_RESIZED));
+    return () => {
+      root.removeAttribute("data-duel-inspecting");
+      window.dispatchEvent(new Event(DUEL_CONTROLS_RESIZED));
+    };
+  }, [open]);
   // 优先读取对局中的实时数据，使已打开的详情同步显示改名、属性和指示物。
   const meta = liveCard?.meta ?? snap.meta;
   const text = meta.text;
@@ -104,7 +103,7 @@ export const CardModal = () => {
     <Drawer
       // 查看卡片时保留选卡按钮的焦点，便于继续用键盘选择。
       autoFocus={false}
-      open={isOpen && !graveBlocked && !cardLeftBoard}
+      open={open}
       placement="left"
       onClose={() => (store.isOpen = false)}
       drawerRender={(node) => (
@@ -115,12 +114,7 @@ export const CardModal = () => {
           {node}
         </div>
       )}
-      rootClassName={classnames(
-        "duel-translucent-drawer duel-inspection-detail",
-        {
-          [styles.chainDetail]: snap.aboveChoice,
-        },
-      )}
+      rootClassName="duel-translucent-drawer duel-inspection-detail"
       className={classnames(styles.drawer, {
         [styles["field-selection"]]: selectingOnField,
       })}
@@ -285,11 +279,16 @@ export const showCardModal = (
     uuid?: string;
     location?: Parameters<typeof cardStore.find>[0];
   },
-  source?: "chain",
 ) => {
   if (isGraveInspectionBlocked(card.location, matStore)) return;
+  // During a portrait question, the list and detail share the lower panel.
+  if (
+    document.documentElement.hasAttribute("data-duel-portrait") &&
+    document.querySelector(".duel-docked")
+  ) {
+    focusReader("inspection-list");
+  }
   store.isOpen = true;
-  store.aboveChoice = source === "chain" && choiceExpanded;
   store.meta = card?.meta ?? defaultStore.meta;
   store.counters = card?.counters ?? defaultStore.counters;
   // 选卡窗口可公开牌堆卡号，场上同一位置的数据可能仍是未知卡或旧卡。

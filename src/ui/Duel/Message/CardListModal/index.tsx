@@ -9,6 +9,7 @@ import { registerDuelDialogReset } from "@/stores/duelDialogs";
 import { YgoCard } from "@/ui/Shared";
 
 import { cancelOnRightClick } from "../../cancelOnRightClick";
+import { focusReader } from "../../useDecisionPriority";
 import { CardHints } from "../CardHints";
 import { showCardModal } from "../CardModal";
 import styles from "./index.module.scss";
@@ -128,6 +129,7 @@ export const displayCardListModal = ({
   zone,
   controller,
 }: Partial<Omit<typeof defaultStore, "isOpen">>) => {
+  focusReader("inspection-list");
   store.isOpen = true;
   store.isZone = isZone ?? false;
   monster && (store.monster = monster);

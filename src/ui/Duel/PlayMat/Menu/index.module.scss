@@ -20,6 +20,11 @@
   overflow: hidden;
 }
 
+// Keep the destructive action out of reach until the player minimizes or submits.
+:global(html[data-duel-portrait] body:has(.duel-card-choice .ant-modal-mask)) .surrender {
+  visibility: hidden;
+}
+
 .replayStatus {
   font-size: 11px;
   white-space: nowrap;
@@ -113,22 +118,42 @@
     margin-top: auto;
     width: 100%;
     max-width: none;
-    max-height: 45%;
-    overflow-y: auto;
+    max-height: min(45%, 116px);
+    min-height: 44px;
+    overflow: auto;
+    flex-wrap: nowrap;
     overscroll-behavior: contain;
     flex-shrink: 0;
     padding: 2px;
     gap: 2px;
-    justify-content: center;
+    justify-content: safe center;
+    > * { flex-shrink: 0; }
   }
+}
+
+:global(html[data-duel-portrait]) {
+  .menu-container {
+    padding: 3px 5px;
+    gap: 4px;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    justify-content: safe flex-end;
+    > * { flex-shrink: 0; }
+  }
+}
+
+:global(html:is([data-duel-portrait], [data-duel-landscape])) {
+  // Touch browsers keep hover labels above the input after a tap.
+  .readerTip { display: none; }
+
   .chain-control {
     left: calc(50% - 2 * (var(--block-width) + var(--col-gap)));
     top: 50%;
     transform: translate(-50%, -50%) translateZ(1px);
     .chain-button {
-      width: max(48px, calc(32px / var(--neos-adaptive-scale)));
-      height: max(48px, calc(32px / var(--neos-adaptive-scale)));
-      font-size: max(22px, calc(14px / var(--neos-adaptive-scale)));
+      width: calc(36px / var(--neos-adaptive-scale));
+      height: calc(36px / var(--neos-adaptive-scale));
+      font-size: calc(16px / var(--neos-adaptive-scale));
     }
   }
 }

@@ -168,16 +168,6 @@ html[data-neos-animation="disabled"] {
 
 // Bound the portals themselves so their wrappers cannot intercept field taps.
 @include utils.portrait-duel-phone {
-  body {
-    --hand-edge: calc(var(--duel-scaled-height) / 2 + 4px);
-    --duel-hand-top: calc(50dvh + var(--duel-board-offset-y) - var(--hand-edge));
-    --duel-hand-bottom: calc(50dvh + var(--duel-board-offset-y) + var(--hand-edge));
-    // The player panels occupy the first 136px next to the 12px safe inset.
-    --duel-panel-left: calc(max(12px, env(safe-area-inset-left)) + 136px + 6px);
-    --duel-panel-right: max(8px, env(safe-area-inset-right));
-    --duel-panel-bottom: calc(100dvh - var(--duel-controls-top, 100dvh) + 4px);
-  }
-
   .duel-mat {
     translate: 0 calc(var(--duel-board-offset-y, 0px) / var(--neos-adaptive-scale));
   }
@@ -185,7 +175,6 @@ html[data-neos-animation="disabled"] {
   .duel-right-rail {
     position: fixed;
     inset: auto 8px max(8px, env(safe-area-inset-bottom));
-    z-index: 999;
     display: flex;
     align-items: center;
     flex-direction: column;
@@ -195,9 +184,12 @@ html[data-neos-animation="disabled"] {
   }
 
   .duel-inspection-detail,
+  .duel-chat,
+  .duel-history,
   .duel-inspection-list {
-    left: var(--duel-panel-left);
-    right: var(--duel-panel-right);
+    --hand-edge: calc(var(--duel-scaled-height) / 2 + 4px);
+    left: max(8px, env(safe-area-inset-left));
+    right: max(8px, env(safe-area-inset-right));
 
     .ant-drawer-content-wrapper {
       width: 100% !important;
@@ -208,37 +200,130 @@ html[data-neos-animation="disabled"] {
       overscroll-behavior: contain;
     }
 
-    .ant-drawer-header {
-      padding: 3px 8px;
-    }
-
-    .ant-drawer-close {
-      min-width: 32px;
-      min-height: 32px;
-    }
   }
 
   .duel-inspection-detail {
-    top: max(8px, env(safe-area-inset-top));
-    bottom: calc(100dvh - var(--duel-hand-top));
-    // Tall phones can fit a full-width inspector below the opponent's life.
-    @media (min-height: 700px) and (max-aspect-ratio: 1/2) {
-      left: max(8px, env(safe-area-inset-left));
-      top: min(
-        calc(max(12px, env(safe-area-inset-top)) + 82px),
-        calc(var(--duel-hand-top) - 88px)
-      );
-    }
+    top: var(--duel-player-edge, 44px);
+    bottom: calc(50% - var(--duel-board-offset-y) + var(--hand-edge));
   }
 
+  // Keep a selected card readable beside a pile, even with a choice open.
+  body:has(.duel-docked) {
+    &:has(.duel-inspection-list.ant-drawer-open) .duel-inspection-detail { right: 38%; }
+    &:has(.duel-inspection-detail.ant-drawer-open) .duel-inspection-list { left: 63%; }
+  }
+  .duel-history,
+  .duel-chat,
+  body:has(.duel-docked) .duel-inspection-detail,
   .duel-inspection-list {
-    top: var(--duel-hand-bottom);
-    bottom: var(--duel-panel-bottom) !important;
+    // Secondary readers can overlay the lower edge of a very short board.
+    --reader-height: 100px;
+    &.duel-chat { --reader-height: 160px; }
+    top: min(calc(50% + var(--duel-board-offset-y) + var(--hand-edge)), calc(var(--duel-controls-top, 100%) - var(--reader-height) - 4px));
+    bottom: calc(100% - var(--duel-controls-top, 100%) + 4px) !important;
   }
 }
 
 // The unscaled body also contains Ant Design's fixed-position portals.
+html[data-duel-portrait] {
+  --duel-dock-inset: 8px;
+  --duel-dock-width: calc(100% - 16px);
+  --duel-dock-top: var(--duel-player-edge, 44px);
+  --duel-dock-limit: clamp(184px, 26dvh, 222px);
+
+  // Both halves of the inspector replace the transient reader until closed.
+  &[data-duel-reader="inspection-list"] body:has(.duel-docked):has(:is(.duel-inspection-list, .duel-inspection-detail).ant-drawer-open) {
+    .duel-history, .duel-chat { visibility: hidden; }
+  }
+
+  @media (max-height: 640px) {
+    --duel-dock-limit: 148px;
+
+    // Fit the active chain and a scrolling toolbar on the same line.
+    .duel-right-rail:has(.duel-chain-panel) {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) min(45%, 136px);
+      column-gap: 4px;
+      > * { grid-column: 1 / -1; }
+      .duel-chain-panel { grid-column: 1; }
+      > :last-child { grid-column: 2; }
+    }
+  }
+}
+
+html:is([data-duel-portrait], [data-duel-landscape]) {
+  // A docked question leaves inspection and the current chain interactive.
+  .duel-docked {
+    // Contain the movable dialog's desktop z-index below a later phase picker.
+    position: relative;
+    z-index: 999;
+    .ant-modal-mask { display: none; }
+    // Skip rc-dialog's two focus guards only while Tab may leave the dock.
+    .ant-modal > [aria-hidden="true"][tabindex="0"] { display: none; }
+    .ant-modal-wrap { pointer-events: none; }
+    .ant-modal-content { pointer-events: auto; }
+  }
+  .ant-dropdown-menu-item { min-height: 38px; }
+  // Keep the toolbar and readers below Ant's modal mask (1000) and menus.
+  .duel-right-rail { z-index: 995; }
+  .duel-translucent-drawer { z-index: 996; }
+  // Readers share a column in landscape and the lower area in portrait.
+  @each $reader in chat, history, inspection-list {
+    &[data-duel-reader="#{$reader}"] .duel-#{$reader} { z-index: 998; }
+  }
+  .duel-history, .duel-chat {
+    // These transient readers take the pile's place until dismissed.
+    z-index: 997;
+    .ant-drawer-content-wrapper { right: 0; height: 100% !important; }
+    .ant-drawer-body { padding: 4px 6px; }
+  }
+  .duel-translucent-drawer {
+    .ant-drawer-close { min-height: 36px; min-width: 36px; margin: 0; }
+    .ant-drawer-header { padding: 2px 6px; }
+  }
+  .duel-right-rail .ant-btn { min-height: 36px; min-width: 36px; }
+  .duel-right-rail, .ant-drawer-body, .ant-modal-body {
+    input, textarea { font-size: 16px; }
+  }
+}
+
 html[data-duel-landscape] {
+  --duel-dock-width: var(--duel-rail);
+  --duel-detail-start: calc(var(--duel-op-height, 32px) + 4px);
+  --duel-notice-space: 0px;
+  // Give a transient message one row and its gap beside a pending decision.
+  &:has(.duel-notices :is(.ant-notification-notice, .ant-message-notice, [role="status"])) {
+    --duel-notice-space: 42px;
+  }
+  --duel-dock-limit: min(235px, calc(var(--duel-surface-height) - 48px - var(--duel-notice-space)));
+  // The latest decision wins over a previously open reader. The player can
+  // still inspect a pile or open chat during that decision, then return to it.
+  @each $reader in chat, history, inspection-list {
+    &[data-duel-decision]:not([data-duel-reader="#{$reader}"]) .duel-#{$reader},
+    &[data-duel-reader="#{$reader}"] body:has(.duel-#{$reader}.ant-drawer-open) .duel-docked {
+      visibility: hidden;
+    }
+  }
+  body:has(.duel-docked) {
+    .duel-right-rail { top: calc(var(--duel-prompt-height, 0px) + 4px); }
+    @media (min-height: 301px) {
+      &:has(.duel-chain-panel) {
+        --duel-dock-limit: min(220px, calc(var(--duel-surface-height) - 130px - var(--duel-notice-space)));
+      }
+    }
+    @media (max-height: 300px) {
+      // Share the left column with inspection when three rows cannot fit on the right.
+      .duel-chain-panel {
+        position: fixed;
+        inset: calc(var(--duel-op-height, 32px) + 4px) auto auto 0;
+        width: var(--duel-rail);
+        max-height: 72px;
+      }
+      &:has(.duel-chain-panel) {
+        --duel-detail-start: calc(var(--duel-op-height, 32px) + 80px);
+      }
+    }
+  }
   --duel-safe-left: max(6px, env(safe-area-inset-left));
   --duel-safe-right: max(6px, env(safe-area-inset-right));
   --duel-safe-top: max(4px, env(safe-area-inset-top));
@@ -262,7 +347,6 @@ html[data-duel-landscape] {
 
   .duel-right-rail {
     position: absolute;
-    z-index: 999;
     inset: 0 0 0 auto;
     width: var(--duel-rail);
     display: flex;
@@ -304,7 +388,13 @@ html[data-duel-landscape] {
     pointer-events: none;
     .ant-message-notice-content { pointer-events: none; }
   }
+  .duel-chat,
   .duel-side-drawer {
+    left: auto;
+    width: var(--duel-rail);
+    // A temporary reader borrows the choice column until explicitly closed.
+    top: 0;
+    .ant-drawer-content-wrapper { width: 100% !important; }
     bottom: max(0px, calc(var(--duel-surface-height) - var(--duel-toolbar-top) + var(--duel-offset-y) + var(--duel-safe-top) + 4px)) !important;
   }
 }

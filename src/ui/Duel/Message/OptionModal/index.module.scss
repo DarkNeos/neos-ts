@@ -79,7 +79,9 @@
   }
 }
 
-:global(html[data-duel-landscape]) .container :global(.ant-pro-checkcard-description) {
-  font-size: var(--duel-ui-text);
-  line-height: 1.4;
+:global(html:is([data-duel-portrait], [data-duel-landscape])) .container {
+  :global(.ant-pro-checkcard-description) { font-size: 14px; line-height: 1.4; }
+  :global(.ant-pro-checkcard-content) { padding: 7px; }
+  .check-card { min-height: 42px; }
+  .source span { font-size: 12px; }
 }

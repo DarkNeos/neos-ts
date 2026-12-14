@@ -20,6 +20,7 @@ import { YgoCard } from "@/ui/Shared";
 
 import fieldStyles from "../../PlayMat/FieldSelection/index.module.scss";
 import { describeLocation } from "../../PlayMat/FieldSelection/location";
+import { useDecisionPriority } from "../../useDecisionPriority";
 import { NeosModal } from "../NeosModal";
 import styles from "./index.module.scss";
 
@@ -52,6 +53,7 @@ function setQuantity(index: number, value: number) {
 
 export const CheckCounterModal = () => {
   const { request, counts, focused, onBoard, other, id } = useSnapshot(state);
+  useDecisionPriority(onBoard && request ? id : undefined);
   if (!request) return null;
   const { min, options } = request;
   const sum = counts.reduce((total, n) => total + n, 0);

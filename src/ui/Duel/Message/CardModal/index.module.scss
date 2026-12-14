@@ -179,8 +179,8 @@
   .drawer {
     left: 0;
     :global(.ant-drawer-title) { font-size: var(--duel-ui-text); }
-    top: min(80px, 20%);
-    height: calc(100% - min(160px, 40%)) !important;
+    top: var(--duel-detail-start);
+    height: calc(100% - var(--duel-detail-start) - var(--duel-me-height, 32px) - 4px) !important;
     width: var(--duel-rail) !important;
     :global(.ant-drawer-header) {
       min-height: 32px;
@@ -198,17 +198,6 @@
 }
 
 @include utils.portrait-duel-phone {
-  :global(body:has(.duel-card-choice .ant-modal-mask)) {
-    // Candidate taps preview the card once the choice is minimized or submitted.
-    :global(.duel-inspection-detail):not(.chainDetail) {
-      visibility: hidden;
-    }
-    // Only an explicit chain inspection should cover the pending choice.
-    .chainDetail:global(.ant-drawer) {
-      z-index: 1101;
-    }
-  }
-
   :global(.duel-inspection-detail) .drawer {
     inset: 0;
     width: 100% !important;
@@ -223,15 +212,9 @@
     :global(.ant-drawer-body) { padding: 6px 8px; }
   }
 
-  .container {
-    display: flex;
-    flex-direction: column;
-    height: auto;
-  }
   .summary {
     grid-template-columns: 32px minmax(0, 1fr);
     align-items: center;
-    order: 2;
   }
   .info, .attline, .atkLine, .counterLine {
     flex-flow: row wrap;
@@ -246,5 +229,36 @@
     }
     .number { font-size: 13px; }
   }
+}
+
+:global(html:is([data-duel-portrait], [data-duel-landscape])) .drawer {
+  container: card-inspector / size;
+  .container { display: flex; flex-direction: column; height: auto; }
+  .summary { order: 2; }
   .summary + :global(.ant-divider) { order: 1; }
+
+  // Leave a full line of effect text beside the close target on a short rail.
+  @container card-inspector (max-height: 88px) {
+    :global(.ant-drawer-header) {
+      flex: none;
+      min-height: 0;
+      padding: 0 38px 0 3px;
+      border-bottom-width: 1px;
+      overflow: visible;
+    }
+    :global(.ant-drawer-title) {
+      font-size: 12px;
+      line-height: 16px;
+      white-space: nowrap;
+      overflow-x: auto;
+    }
+    .renamedName { display: inline; }
+    :global(.ant-drawer-close) {
+      position: absolute;
+      right: 0;
+      top: 0;
+      background: #1b2b32;
+    }
+    :global(.ant-drawer-body) { padding: 0 38px 0 3px; }
+  }
 }

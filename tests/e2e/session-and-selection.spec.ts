@@ -2247,6 +2247,8 @@ test("a touch swipe reads a long question without moving the window", async ({pa
   });
   const prompt = page.getByTestId("duel-selection-prompt");
   const surface = page.getByTestId("duel-movable-selection");
+  // Raw CDP gestures need stable coordinates once the entrance clip has cleared.
+  await prompt.click({ trial: true });
   const start = (await surface.boundingBox())!;
   const box = (await prompt.boundingBox())!;
   const touch = await context.newCDPSession(page);

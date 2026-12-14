@@ -12,6 +12,7 @@ import { registerDuelDialogReset } from "@/stores/duelDialogs";
 import { ScrollableArea, YgoCard } from "@/ui/Shared";
 
 import { cancelOnRightClick } from "../../cancelOnRightClick";
+import { focusReader } from "../../useDecisionPriority";
 import styles from "./index.module.scss";
 
 const { assetsPath } = useConfig();
@@ -51,7 +52,7 @@ export const ActionHistory: React.FC = () => {
       open={isOpen}
       placement="right"
       width="min(340px, calc(100vw - 24px))"
-      rootClassName={`${styles.root} duel-side-drawer duel-translucent-drawer`}
+      rootClassName={`${styles.root} duel-side-drawer duel-translucent-drawer duel-history`}
       data-testid="duel-history-drawer"
       className={styles.drawer}
       mask={false}
@@ -247,4 +248,7 @@ function operationText(
   }
 }
 
-export const displayActionHistory = () => (store.isOpen = true);
+export const displayActionHistory = () => {
+  focusReader("history");
+  store.isOpen = true;
+};

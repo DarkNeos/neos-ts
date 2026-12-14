@@ -214,7 +214,7 @@ export const Menu = () => {
           <TrainingExitButton />
         </>
       )}
-      <Tooltip title={i18n("History")}>
+      <Tooltip title={i18n("History")} rootClassName={styles.readerTip}>
         <Button
           aria-label={i18n("History")}
           icon={<FileSearchOutlined />}
@@ -222,7 +222,7 @@ export const Menu = () => {
           type="text"
         />
       </Tooltip>
-      <Tooltip title={i18n("ChatRoom")}>
+      <Tooltip title={i18n("ChatRoom")} rootClassName={styles.readerTip}>
         <Button
           aria-label={i18n("ChatRoom")}
           icon={<MessageFilled />}
@@ -247,6 +247,7 @@ export const Menu = () => {
         >
           <Button
             aria-label={i18n("DoYouSurrunder")}
+            className={styles.surrender}
             data-testid="duel-surrender"
             icon={<CloseCircleFilled />}
             type="text"

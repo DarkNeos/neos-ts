@@ -1,5 +1,3 @@
-@use "/src/styles/utils.scss";
-
 .modal {
   position: fixed;
   left: 0;
@@ -76,72 +74,42 @@
   pointer-events: none;
 }
 
-:global(html[data-duel-landscape]) .drag-handle {
-  font-size: calc(var(--duel-ui-text) + 1px);
-}
+:global(html:is([data-duel-portrait], [data-duel-landscape])) {
+  // The portal remains mounted during exit. Let its cleanup finish off screen.
+  .closingDock {
+    visibility: hidden;
+    pointer-events: none;
+  }
+  .drag-handle {
+    font-size: 14px;
+    gap: 3px;
+    padding: 0;
+    line-height: 1.35;
+  }
+  .grip { min-width: 30px; min-height: 34px; }
+  .prompt { overflow-wrap: anywhere; }
+  .modal:global(.ant-modal) { padding: 0 !important; }
+  .modal.mini:global(.ant-modal) {
+    :global(.ant-modal-body), :global(.ant-modal-footer) { display: none; }
+  }
+  :global(.duel-docked) .modal {
+    top: var(--duel-dock-top, 0px) !important;
+    bottom: auto !important;
+    left: auto;
+    right: var(--duel-dock-inset, 0px);
+    width: var(--duel-dock-width) !important;
+    max-width: none;
+    margin: 0;
 
-@include utils.portrait-duel-phone {
-  :global(.duel-card-choice) {
-    .modal.movable:not(.mini) {
-      --choice-top: max(8px, env(safe-area-inset-top));
-      // Keep the opponent's life visible when there is room for a full row below it.
-      @media (min-height: 760px) and (max-aspect-ratio: 1/2) {
-        --choice-top: clamp(
-          max(8px, env(safe-area-inset-top)),
-          var(--duel-hand-top) - 96px,
-          max(12px, env(safe-area-inset-top)) + 82px
-        );
-      }
-      --choice-height: min(144px, var(--duel-hand-top) - var(--choice-top));
-      top: var(--choice-top) !important;
-      bottom: auto !important;
-      width: auto !important;
-      max-width: none;
-      margin: 0 8px;
-      padding: 0 !important;
-
-      :global(.ant-modal-content) {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr) auto;
-        grid-template-rows: auto minmax(0, 1fr);
-        max-height: var(--choice-height);
-        background: #f6f8f2;
-      }
-      :global(.ant-modal-header) {
-        grid-column: 1 / -1;
-      }
-      :global(.ant-modal-close) {
-        top: 2px;
-        right: 3px;
-        width: 32px;
-        height: 32px;
-      }
-      :global(.ant-modal-body) {
-        padding: 3px 6px;
-        overscroll-behavior: contain;
-      }
-      :global(.ant-modal-footer) {
-        align-content: safe center;
-        gap: 3px;
-        padding: 3px;
-        max-width: 84px;
-        overflow-y: auto;
-        border: 0;
-        :global(.ant-btn) {
-          width: 100%;
-          min-height: 32px;
-          padding: 2px 6px;
-          font-size: 13px;
-        }
-      }
-      .drag-handle {
-        font-size: 13px;
-        line-height: 16px;
-        padding: 0;
-      }
-      .prompt {
-        max-height: 32px;
-      }
+    :global(.ant-modal-content) {
+      max-height: var(--duel-dock-limit);
+      box-shadow: 0 4px 14px #07141655;
+      background: #f6f8f2;
     }
+    :global(.ant-modal-header) {
+      max-height: none;
+      overflow: visible;
+    }
+    .prompt { max-height: min(84px, calc(var(--duel-dock-limit) * 0.32)); }
   }
 }

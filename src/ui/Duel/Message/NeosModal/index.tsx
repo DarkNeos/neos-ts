@@ -1,25 +1,25 @@
 import { MinusOutlined, UpOutlined } from "@ant-design/icons";
-import type { ModalProps } from "antd";
 import classNames from "classnames";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { LobbyDialog } from "@/ui/Shared/LobbyDialog";
 
-import { cancelOnRightClick } from "../../cancelOnRightClick";
-import { useChoiceInspectionLayer } from "../CardModal";
+import { cancelOnRightClick, isSecondaryClick } from "../../cancelOnRightClick";
+import { isTouchDuel } from "../../useDecisionPriority";
+import { usePanelBounds } from "../../usePanelBounds";
 import styles from "./index.module.scss";
 
 export const NeosModal: React.FC<
-  ModalProps & {
+  React.ComponentProps<typeof LobbyDialog> & {
+    dock?: boolean;
     movable?: boolean;
-    cardChoice?: object;
     onRightClickCancel?: () => void;
   }
-> = ({ movable = false, cardChoice, onRightClickCancel, ...props }) => {
+> = ({ dock = false, movable = false, onRightClickCancel, ...props }) => {
   const [mini, setMini] = useState(false);
-  useChoiceInspectionLayer(props.open && !mini ? cardChoice : undefined);
   const [offset, setOffset] = useState({ x: 0, y: 0 });
-  const surface = useRef<HTMLDivElement>(null);
+  const [surface, setSurface] = useState<HTMLDivElement | null>(null);
+  usePanelBounds(dock && props.open ? surface : null, "--duel-prompt-height");
   const drag = useRef<{
     pointerId: number;
     x: number;
@@ -27,7 +27,7 @@ export const NeosModal: React.FC<
   } | null>(null);
 
   const moveBy = (x: number, y: number) => {
-    const rect = surface.current?.getBoundingClientRect();
+    const rect = surface?.getBoundingClientRect();
     if (!rect) return;
     const bounds = document.body.getBoundingClientRect();
     const margin = 8;
@@ -68,6 +68,53 @@ export const NeosModal: React.FC<
     };
   }, []);
 
+  // rc-dialog always sets aria-modal. A touch dock leaves the rest of the
+  // duel available, including when rotating into or out of a tablet layout.
+  useLayoutEffect(() => {
+    if (!dock || !surface || !props.open) return;
+    const dialog = surface.closest('[role="dialog"]');
+    if (!dialog) return;
+    const root = document.documentElement;
+    const sync = () =>
+      dialog.setAttribute("aria-modal", String(!isTouchDuel()));
+    const observer = new MutationObserver(sync);
+    observer.observe(root, {
+      attributeFilter: ["data-duel-portrait", "data-duel-landscape"],
+    });
+    sync();
+    return () => {
+      observer.disconnect();
+      dialog.setAttribute("aria-modal", "true");
+    };
+  }, [dock, surface, props.open]);
+
+  const cancel =
+    props.open && !props.cancelButtonProps?.disabled
+      ? onRightClickCancel
+      : undefined;
+  useEffect(() => {
+    if (!dock || mini || !cancel || !surface) return;
+    // The touch dock lets the board receive pointer events. A mouse on the
+    // same device should still cancel a visible request from the field.
+    const board = document.querySelector<HTMLElement>(".duel-mat");
+    const onBoardContextMenu = (event: MouseEvent) => {
+      if (
+        !isTouchDuel() ||
+        !isSecondaryClick(event) ||
+        (event.target instanceof Element &&
+          event.target.closest("button, [role=button]")) ||
+        getComputedStyle(surface).visibility !== "visible"
+      )
+        return;
+      // main.tsx prevents the browser menu during capture on every route.
+      // Handled controls stop propagation, so defaultPrevented is not a guard.
+      event.preventDefault();
+      cancel();
+    };
+    board?.addEventListener("contextmenu", onBoardContextMenu);
+    return () => board?.removeEventListener("contextmenu", onBoardContextMenu);
+  }, [dock, mini, cancel, surface]);
+
   return (
     <LobbyDialog
       centered
@@ -82,15 +129,12 @@ export const NeosModal: React.FC<
       closable={true}
       {...props}
       rootClassName={classNames(props.rootClassName, {
-        "duel-card-choice": cardChoice,
+        "duel-docked": dock && props.open,
+        [styles.closingDock]: dock && !props.open,
       })}
       wrapProps={{
         ...props.wrapProps,
-        onContextMenu: cancelOnRightClick(
-          props.open && !props.cancelButtonProps?.disabled
-            ? onRightClickCancel
-            : undefined,
-        ),
+        onContextMenu: cancelOnRightClick(cancel),
       }}
       className={classNames(styles.modal, props.className, {
         [styles.mini]: mini,
@@ -180,7 +224,7 @@ export const NeosModal: React.FC<
         movable
           ? (node) => (
               <div
-                ref={surface}
+                ref={setSurface}
                 data-testid="duel-movable-selection"
                 style={{
                   transform: `translate(${mini ? 0 : offset.x}px, ${

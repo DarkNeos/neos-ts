@@ -16,7 +16,7 @@ export const ChainCards = () => {
 
   return (
     <aside
-      className={styles.panel}
+      className={`duel-chain-panel ${styles.panel}`}
       aria-label="当前连锁"
       data-testid="duel-chain-cards"
     >
@@ -63,7 +63,7 @@ export const ChainCards = () => {
                     (card) =>
                       card.uuid === entry.cardUuid && card.code === entry.code,
                   );
-                  showCardModal(card ?? { meta }, "chain");
+                  showCardModal(card ?? { meta });
                 }}
               >
                 <span className={styles.thumbnail}>

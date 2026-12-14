@@ -13,3 +13,8 @@
 @include utils.portrait-duel-phone {
   .desc { font-size: 14px; }
 }
+
+:global(html[data-duel-landscape]) .desc {
+  font-size: max(12px, var(--duel-ui-text));
+  line-height: 1.5;
+}
