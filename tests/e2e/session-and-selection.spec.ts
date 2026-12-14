@@ -2,6 +2,7 @@ import { expect, type Page, test } from "@playwright/test";
 import initSqlJs from "sql.js";
 import { YGOProMsgStart, YGOProStocGameMsg } from "ygopro-msg-encode";
 
+import { expectCardFace } from "./helpers/card-geometry";
 import { serverReplayPayload } from "./helpers/serverReplay";
 
 let database: Buffer;
@@ -1162,6 +1163,70 @@ test("spectators exit locally without sending a surrender packet", async ({
   expect(await page.evaluate(() => window.__socket.readyState)).toBe(3);
   expect(await page.evaluate(() => window.__sent)).toEqual([]);
 });
+
+for (const mode of ["disconnect", "disabled"] as const) {
+  test(`hand shuffle hides revealed cards and closes gaps after a transfer (${mode})`, async ({
+    page,
+  }) => {
+    await setup(page);
+    await connectFakeSession(page);
+    const start = new YGOProMsgStart().fromPartial({
+      playerType: 0,
+      startLp0: 8000,
+      startLp1: 8000,
+      player0: { deckCount: 1, extraCount: 0 },
+      player1: { deckCount: 3, extraCount: 0 },
+    });
+    const packet = new YGOProStocGameMsg()
+      .fromPartial({ msg: start })
+      .toFullPayload();
+    await page.evaluate(
+      async ({ bytes, mode }) => {
+        const { settingStore } = await import(
+          "/src/stores/settingStore/index.ts"
+        );
+        settingStore.animation.enabled = mode !== "disabled";
+        const send = (data: number[]) =>
+          window.__socket.onmessage(
+            new MessageEvent("message", { data: Uint8Array.from(data).buffer }),
+          );
+        send(bytes);
+        // 对方抽三张（首张已知），移交中间一张后切洗剩余两张。
+        send([16, 0, 1, 90, 1, 3, 65, 66, 15, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+        send([18, 0, 1, 50, 0, 0, 0, 0, 1, 2, 1, 2, 0, 2, 0, 2, 0, 0, 0, 0]);
+        send([12, 0, 1, 33, 1, 2, 0, 0, 0, 0, 0, 0, 0, 0]);
+      },
+      { bytes: [...packet], mode },
+    );
+
+    const hand = '[data-card-zone="HAND"][data-card-controller="1"]';
+    if (mode === "disconnect") {
+      await page.waitForFunction((hand) => {
+        if (
+          !document.querySelector(
+            hand + '[data-card-code="1000001"][data-card-shuffling="true"]',
+          )
+        )
+          return false;
+        window.__socket.readyState = 3;
+        window.__socket.onclose(new Event("close"));
+        return true;
+      }, hand);
+    }
+    await expect(
+      page.locator(hand + '[data-card-code="0"][data-card-shuffling="false"]'),
+    ).toHaveCount(2);
+    for (const slot of [0, 1]) {
+      const card = page.locator(hand + `[data-card-sequence="${slot}"]`);
+      await expectCardFace(card, false);
+      await expect(card).toHaveCSS("z-index", String(slot));
+      const x = await card.evaluate(
+        (el) => new DOMMatrix(getComputedStyle(el).transform).e,
+      );
+      expect(x).toBeCloseTo(slot === 0 ? -39.7 : 39.7, 1);
+    }
+  });
+}
 
 test("server close preserves the result and a downloadable replay after returning to lobby", async ({
   page,

@@ -10,8 +10,9 @@ single paint.
 Keep the phase command, decoder and per-connection queue unchanged. For a
 multi-card hand, use the existing card shuffle task and each card's spring.
 Gather the fan toward the middle, turn known cards over, separate alternating
-cards into two packets and cross them. Spread back to the original slot
-transforms. Use the regular animation setting and replay rate for each leg.
+cards into two packets and cross them. Spread to the same fan targets as a
+normal hand move, using the current count and sequence after transfers
+between players. Use the animation setting and replay rate for each leg.
 Keep the hand within its own end of the board for either perspective.
 
 The handler owns the slot update. Change a slot's identity while its back is
@@ -22,8 +23,10 @@ to return before processing the next prompt. Empty hands, single cards and
 extra deck shuffles keep the ordinary update path.
 
 A seek can rebuild a board with no mounted cards. Skipped presentation must
-still apply the server result. Resetting or replacing a session cancels the
-animation and prevents a late callback from writing to the next duel.
+still apply the server result. A server close drains the received packets,
+so an in-flight shuffle finishes before the next queued message. Leaving
+the duel, replacing the session or seeking cancels the animation and prevents
+a late callback from writing to the new board.
 
 ## Verification
 
@@ -31,5 +34,7 @@ At default speed, click Shuffle Hand in a live AI duel. Compare the hand
 before and after, record movement and summon a card from its final slot.
 Use deterministic browser messages to check the exact order, hidden and
 duplicate cards, the timing of the face change, prompt ordering and skip or
-reset behavior. Check the motion in isolation and replay the managed fixtures
+reset behavior. Close a socket during the cut after a transfer and check
+that the remaining cards are hidden and evenly spaced. Repeat with animation
+disabled. Check the motion in isolation and replay the managed fixtures
 without changing checkpoint expectations.

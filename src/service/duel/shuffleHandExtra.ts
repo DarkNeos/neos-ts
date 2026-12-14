@@ -16,7 +16,6 @@ const setCardCode = (card: CardType, code: number) => {
 
   card.code = code;
   card.meta = code > 0 ? fetchCard(code) : emptyMeta();
-  card.originalData = code > 0 ? { ...card.meta.data } : undefined;
 };
 
 const isFaceup = (card: CardType) =>
@@ -42,7 +41,8 @@ export default async (
 
   const animateHand = zone === HAND && targetCards.length > 1;
   const abort = new AbortController();
-  const unregister = registerDuelDialogReset(() => abort.abort());
+  // 服务器正常断开后仍按序处理已收消息，主动退出或回放定位才取消。
+  const unregister = registerDuelDialogReset(() => abort.abort(), true);
   try {
     await Promise.all(
       targetCards.map((card, index) => {

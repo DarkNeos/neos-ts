@@ -5,6 +5,7 @@ import type { CardType } from "@/stores";
 import { settingStore } from "@/stores/settingStore";
 
 import { handShufflePath } from "./handShuffle";
+import { handPosition } from "./moveToHand";
 import type { SpringApi } from "./types";
 import { asyncStart, setImmediate } from "./utils";
 
@@ -28,11 +29,12 @@ export const shuffle = async ({
   if (document.hidden || !settingStore.animation.enabled) {
     if (options?.onCovered) {
       options.onCovered();
-      setImmediate(api, { ry: card.code > 0 ? 0 : 180 });
+      setImmediate(api, handPosition(card));
     }
     return;
   }
   const current = { ...api.current[0].get() };
+  let resting = current;
   const configs = Object.fromEntries(
     Object.entries(api.current[0].springs).map(([key, spring]) => [
       key,
@@ -41,7 +43,7 @@ export const shuffle = async ({
   );
   const cancel = () => {
     api.stop();
-    setImmediate(api, current);
+    setImmediate(api, resting);
   };
   signal?.addEventListener("abort", cancel, { once: true });
   try {
@@ -60,12 +62,13 @@ export const shuffle = async ({
       await start({ ...path.gather, config: config(timing.gather) });
       if (signal?.aborted) return;
       options.onCovered();
-      current.ry = card.code > 0 ? 0 : 180;
+      // 手牌转移后，原坐标可能对应旧的手牌数量和层级。
+      resting = { ...current, ...handPosition(card) };
       await start({ ...path.split, config: config(timing.split) });
       if (signal?.aborted) return;
       await start({ ...path.cross, config: config(timing.cross) });
       if (signal?.aborted) return;
-      await start({ ...current, config: config(timing.spread) });
+      await start({ ...resting, config: config(timing.spread) });
       return;
     }
     const config = {
@@ -90,9 +93,9 @@ export const shuffle = async ({
     await asyncStart(api)({ x: current.x, rz: current.rz, config });
   } finally {
     signal?.removeEventListener("abort", cancel);
-    setImmediate(api, current);
+    setImmediate(api, resting);
     await Promise.all(
-      api.start({ ...current, immediate: true, config: (key) => configs[key] }),
+      api.start({ ...resting, immediate: true, config: (key) => configs[key] }),
     );
   }
 };
