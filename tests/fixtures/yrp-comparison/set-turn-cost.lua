@@ -15,7 +15,7 @@ setup:SetOperation(function(effect)
   boost:SetValue(600)
   monster:RegisterEffect(boost)
 
-  local trap=Duel.CreateToken(0,90000102)
+  local trap=Duel.CreateToken(0,90000163)
   local activate=Effect.CreateEffect(trap)
   activate:SetType(0x10) -- ACTIVATE
   activate:SetCode(1002) -- EVENT_FREE_CHAIN

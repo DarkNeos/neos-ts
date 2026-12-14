@@ -249,3 +249,43 @@ Exercise a resolving source moving from the graveyard to the deck in the
 synthetic lobby comparison. For the original recording, check the first
 link's source on both sides at checkpoint 74 (batch 75, response 24, record
 121) and check the second link's target history at the same boundary.
+
+## Activation negation without a solve message
+
+In 09560.yrp the engine announces that link 1 was negated, then starts
+resolving it at record 547. The link is still present at that checkpoint.
+The field query drops it at record 550, before chain end at 551. In
+26356.yrp the engine drops link 2 when link 1 starts resolving at record
+298. Neither transition includes MSG_CHAIN_SOLVED for the negated link.
+
+Use the local engine's batch-end chain observation to determine when a
+negated activation has left the stack. Preserve an observed empty stack
+and distinguish it from a frame without an observation. Attach the query
+to the existing timeline so seeking repeats the transition without
+inserting a synthetic solve message. Apply it after dispatch,
+while the replay is current and before render confirmation. Reuse normal
+link completion to remove the trigger and its place index, stop the
+resolving highlight and keep the numbered entry, negation and targets
+until MSG_CHAIN_END. Effect negation alone follows normal resolution.
+Live and imported YRP3D packets lack the local field query and keep their
+message-driven behavior.
+
+The independent core observer reads the raw field query. Once a resolving
+activation-negated link is absent, its history must also show completion
+even if the explicit solve message was skipped. Keep the queried stack,
+the comparison of all history fields and the raw event list available for
+diagnosis.
+
+Check both full lobby imports, including the adjacent records and the
+second disappearance at record 585 of 09560.yrp. Cover empty observations,
+normal solves, effect negation and the transition to a lower link with
+automated tests. A deliberately stale link must still fail comparison.
+
+Two later batches of 26356.yrp also need the local field query. At record
+437 the resolving monster returns to the Extra Deck. Recover its source
+by address just as for a return to the Main Deck. At record 489 a shuffle
+of the only remaining hand card resets its attributes even though its
+query bytes have not changed. Invalidate that player's hand snapshot on
+shuffle so the usual zone refresh restores the queried values. That extra
+update advances subsequent record numbers by one. Compare by batch and
+response across builds when a refresh adds a record.

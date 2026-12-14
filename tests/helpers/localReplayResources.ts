@@ -173,7 +173,7 @@ export async function finishedReplayFixture(
       )
         return yrp.toYrp().slice().buffer as ArrayBuffer;
       for (const message of result.messages ?? []) {
-        // The wrapper may load a different copy of the message codec.
+        // The core and app use different message constructors.
         if (!requiresCoreResponse(message.identifier)) continue;
         const response =
           message.identifier === YGOProMsgSelectChain.identifier

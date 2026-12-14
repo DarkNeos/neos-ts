@@ -28,7 +28,7 @@ const inventory = {
   "card owner, reason, reasonCard":
     "Core only. Sleeve ownership is separately recorded. Targets are sorted by address; material order is significant.",
   "turn, phase, winner, attack, chainHistory, prompt":
-    "Raw core messages / matStore. A seek skips replay interaction and victory dialogs. A raw prompt payload includes every candidate and constraint on the core side.",
+    "Raw core messages and field-query removal of resolving negated activations / matStore. A seek skips replay interaction and victory dialogs. A raw prompt payload includes every candidate and constraint on the core side.",
   observations:
     "Presentation and store metadata. Rendered card code is a diagnostic attribute that can reveal a hidden identity. Display and preview flags describe the rendered layer.",
   teams:

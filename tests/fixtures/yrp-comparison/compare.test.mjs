@@ -55,6 +55,42 @@ test("lobby reconstruction writes independently readable core and rendered board
         }
     }
   }
+  async function compareActivationCost(name) {
+    const doc = await compare(name, 0, path.join(dir, name + "-resources"));
+    assert.equal(doc.termination, "responses-exhausted");
+    const index = doc.checkpoints.findIndex((point) =>
+      point.events.some((event) => event.id === 2 && event.bytes[0] === 4),
+    );
+    assert.ok(index > 0);
+    const [before, hint, paid] = doc.checkpoints.slice(index - 1, index + 2);
+    assert.equal(paid.batch, hint.batch + 1);
+    assert.equal(paid.events[0].id, 100);
+    return { before, hint, paid };
+  }
+  const { hint, paid } = await compareActivationCost("hand-cost");
+  for (const [point, life] of [
+    [hint, 8000],
+    [paid, 7000],
+  ]) {
+    assert.equal(point.response, 5);
+    for (const side of [point.coreState, point.neosState]) {
+      assert.equal(side.chains[1].code, 90000163);
+      assert.equal(side.players[0].life, life);
+      assert.equal(side.players[0].zones.MZONE[2].attack, 3300);
+    }
+  }
+
+  const setTurn = await compareActivationCost("set-turn-cost");
+  for (const point of [setTurn.before, setTurn.hint, setTurn.paid]) {
+    assert.equal(point.response, 1);
+    for (const side of [point.coreState, point.neosState]) {
+      assert.equal(side.chains[0].code, 90000163);
+      assert.equal(side.chains[0].trigger.zone, "SZONE");
+      assert.equal(side.players[0].zones.MZONE[0].attack, 3600);
+      assert.equal(side.players[0].life, point === setTurn.paid ? 7500 : 8000);
+    }
+  }
+
   const released = await compare("released", 0);
   assert.deepEqual(released.releasedCardCodes, {
     101000001: 89631139,
@@ -84,25 +120,6 @@ test("lobby reconstruction writes independently readable core and rendered board
     ["/players/0/zones/DECK/0/code", "/players/0/zones/DECK/1/code"],
   );
 
-  const activation = await compare(
-    "activation",
-    0,
-    path.join(dir, "activation-resources"),
-  );
-  const hint = activation.checkpoints.findIndex((point) =>
-    point.events.some((event) => event.id === 2 && event.bytes[0] === 4),
-  );
-  assert.ok(hint > 0);
-  const payment = activation.checkpoints[hint + 1];
-  assert.ok(payment.events.some((event) => event.id === 100));
-  for (const side of ["coreState", "neosState"]) {
-    for (const index of [hint - 1, hint, hint + 1]) {
-      const player = activation.checkpoints[index][side].players[0];
-      assert.equal(player.zones.MZONE[0].attack, 3600);
-      assert.equal(player.life, index > hint ? 7500 : 8000);
-    }
-  }
-
   const doc = await compare("board", 0, path.join(dir, "board-resources"));
   assert.equal(doc.termination, "win");
   for (const feature of [
@@ -114,6 +131,30 @@ test("lobby reconstruction writes independently readable core and rendered board
     "multiLink",
   ])
     assert.equal(doc.coverage.features[feature], "compared");
+  const negatedIndex = doc.checkpoints.findIndex((point) =>
+    point.events.some((event) => event.id === 72 && event.bytes[0] === 3),
+  );
+  assert.ok(negatedIndex > 0);
+  const negated = doc.checkpoints[negatedIndex];
+  const next = doc.checkpoints[negatedIndex + 1];
+  assert.deepEqual(next.events, [{ id: 72, bytes: [2] }]);
+  for (const key of ["coreState", "neosState"]) {
+    assert.equal(negated[key].chains.length, 3);
+    assert.equal(negated[key].chainHistory[2].negated, "activation");
+    assert.equal(negated[key].chainHistory[2].resolving, true);
+    assert.deepEqual(next[key].chains, negated[key].chains.slice(0, 2));
+    assert.equal(next[key].chainHistory[1].resolving, true);
+    assert.equal(next[key].chainHistory[2].resolving, false);
+    assert.equal(next[key].chainHistory[2].solved, true);
+    assert.equal(next[key].chainHistory[2].negated, "activation");
+  }
+  const stale = structuredClone(next.neosState);
+  stale.chains.push(negated.neosState.chains[2]);
+  assert.deepEqual(
+    differences(next.coreState, stale).map((diff) => diff.path),
+    ["/chains/2"],
+  );
+
   const solved = doc.checkpoints.find((point) =>
     point.events.some((event) => event.id === 73 && event.bytes[0] === 2),
   );
@@ -122,7 +163,7 @@ test("lobby reconstruction writes independently readable core and rendered board
   for (const side of [solved.coreState, solved.neosState]) {
     assert.deepEqual(
       side.chainHistory.map((link) => link.solved),
-      [false, true],
+      [false, true, true, true],
     );
     assert.deepEqual(
       side.chains.map((link) => link.code),
@@ -177,6 +218,20 @@ test("lobby reconstruction writes independently readable core and rendered board
   assert.deepEqual(
     deckShuffle.neosState.chains[0].source,
     deckShuffle.coreState.chains[0].source,
+  );
+
+  const single = doc.checkpoints.find((point) =>
+    point.events.some((event) => event.id === 33 && event.bytes[1] === 1),
+  );
+  assert.ok(single);
+  assert.equal(single.neosState.players[0].zones.HAND[0].rank, 0);
+  const extra = doc.checkpoints.find(
+    (point) => point.coreState.chains[0]?.source?.zone === "EXTRA",
+  );
+  assert.ok(extra);
+  assert.deepEqual(
+    extra.neosState.chains[0].source,
+    extra.coreState.chains[0].source,
   );
 
   const amounts = doc.checkpoints.map(

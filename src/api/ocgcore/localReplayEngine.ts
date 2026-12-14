@@ -11,6 +11,9 @@ import ocgcoreWasmUrl from "koishipro-core-assets/libocgcore.wasm?url";
 import initSqlJs, { type SqlJsStatic } from "sql.js";
 import {
   OcgcoreCommonConstants,
+  YGOProMsgChainEnd,
+  YGOProMsgChainNegated,
+  YGOProMsgChainSolved,
   YGOProMsgMove,
   type YGOProMsgReloadField,
   YGOProMsgShuffleDeck,
@@ -299,6 +302,9 @@ async function renderWithScripts(
         status: 0,
         appended: records.slice(),
       });
+      const { LOCATION_DECK, LOCATION_HAND, LOCATION_EXTRA } =
+        OcgcoreCommonConstants;
+      const negatedActivations = new Set<number>();
       let response = 0;
       let complete = false;
       playback: for (let batch = 0; batch < 100_000; batch++) {
@@ -306,30 +312,40 @@ async function renderWithScripts(
         const result = duel.process({ noParse: true });
         assertScriptsReady();
         const messages = splitCoreMessages(result.raw);
+        let observeSources = false;
         for (const message of messages) {
           if (message[0] === 1)
             throw new Error("录像操作与当前内核或脚本不匹配，无法重演");
           append(message);
-          // The shuffle handler hides every deck card even if the order repeats.
-          if (message[0] === YGOProMsgShuffleDeck.identifier)
-            snapshots.delete(
-              `${message[1]}:${OcgcoreCommonConstants.LOCATION_DECK}`,
-            );
+          const id = message[0];
+          if (id === YGOProMsgChainNegated.identifier)
+            negatedActivations.add(message[1]);
+          if (id === YGOProMsgChainSolved.identifier)
+            negatedActivations.delete(message[1]);
+          if (id === YGOProMsgChainEnd.identifier) negatedActivations.clear();
+
+          // Shuffling resets card data even when the order repeats.
+          if (
+            id === YGOProMsgShuffleDeck.identifier ||
+            id === YGOProMsgShuffleHand.identifier
+          ) {
+            const zone =
+              id === YGOProMsgShuffleDeck.identifier
+                ? LOCATION_DECK
+                : LOCATION_HAND;
+            snapshots.delete(`${message[1]}:${zone}`);
+            observeSources = true;
+          }
+          if (id === YGOProMsgMove.identifier) {
+            const { current } = new YGOProMsgMove().fromPayload(message);
+            if (
+              current.location === LOCATION_DECK ||
+              current.location === LOCATION_EXTRA
+            )
+              observeSources = true;
+          }
         }
-        if (
-          messages.some(
-            (message) =>
-              message[0] === YGOProMsgShuffleHand.identifier ||
-              message[0] === YGOProMsgShuffleDeck.identifier ||
-              (message[0] === YGOProMsgMove.identifier &&
-                new YGOProMsgMove().fromPayload(message).current.location ===
-                  OcgcoreCommonConstants.LOCATION_DECK),
-          )
-        ) {
-          // The core only exposes the field after the complete process batch.
-          const { chains } = duel.queryFieldInfo().field;
-          if (chains.length) records[records.length - 1].chainSources = chains;
-        }
+        const lastMessage = records.length - 1;
         if (scriptError)
           throw new Error(`录像脚本执行失败：${scriptError.slice(0, 240)}`);
         if (messages.some((message) => message[0] === 161)) {
@@ -344,6 +360,23 @@ async function renderWithScripts(
           snapshots.clear();
         }
         refresh();
+        if (
+          records.length !== previousCount &&
+          (observeSources || negatedActivations.size)
+        ) {
+          // A negated activation can leave the stack without MSG_CHAIN_SOLVED.
+          // Keep the empty query too, but only once the batch has produced a frame.
+          const { chains } = duel.queryFieldInfo().field;
+          for (const index of negatedActivations) {
+            if (index <= chains.length) continue;
+            negatedActivations.delete(index);
+            observeSources = true;
+          }
+          if (observeSources) {
+            const frame = messages.length ? lastMessage : records.length - 1;
+            records[frame].chainSources = chains;
+          }
+        }
         if (records.length !== previousCount || result.status === 2)
           await observeBatch?.({
             duel,
