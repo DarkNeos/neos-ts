@@ -1,3 +1,5 @@
+@use "/src/styles/utils.scss";
+
 .bar {
   position: fixed;
   z-index: 950;
@@ -20,6 +22,10 @@
   > span:first-child {
     max-width: 45vw;
   }
+}
+
+@include utils.portrait-duel-phone {
+  .bar { position: static; transform: none; margin-bottom: 12px; }
 }
 
 :global(html[data-duel-landscape]) {

@@ -1,3 +1,5 @@
+@use "/src/styles/utils.scss";
+
 .drawer :global(.ant-drawer-content) {
   border-top: 3px solid #dfea53;
 }
@@ -25,4 +27,36 @@
 .renamed {
   color: #746016;
   overflow-wrap: anywhere;
+}
+
+@include utils.portrait-duel-phone {
+  .drawer {
+    container: inspection-list / size;
+  }
+  @container inspection-list (max-height: 100px) {
+    .drawer :global(.ant-drawer-content) { flex-direction: row; }
+    .drawer :global(.ant-drawer-header) { padding: 0 3px; }
+    .drawer :global(.ant-drawer-header-title) { flex-direction: column; }
+    .drawer :global(.ant-drawer-title) { font-size: 12px; line-height: 14px; }
+    .drawer :global(.ant-drawer-close) { margin: 0; }
+  }
+  .entries {
+    flex-direction: row;
+    align-items: flex-start;
+  }
+  .card {
+    width: 48px;
+    align-items: center;
+    text-align: center;
+  }
+  // Keep the button name available to assistive technology.
+  .name,
+  .renamed {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
 }

@@ -1,6 +1,12 @@
 // Field coordinates leave room for the arc of a full hand above and below the mat.
 export const DUEL_DESIGN_HEIGHT = 920;
-const TOUCH_DUEL_DESIGN_HEIGHT = 960;
+export const TOUCH_DUEL_DESIGN_HEIGHT = 960;
+
+export const DUEL_CONTROLS_RESIZED = "neos:duel-controls-resized";
+// Includes the outer inset, fixed heading or close button, and a scrollable row.
+const INSPECTION_SPACE = 104;
+
+export type ViewportLayout = "default" | "landscapeDuel" | "portraitDuel";
 
 export function fitViewport(
   width: number,
@@ -8,16 +14,35 @@ export function fitViewport(
   designWidth: number,
   designHeight: number,
   minScale: number,
-  landscapeDuel: boolean,
+  layout: ViewportLayout,
+  controlsTop = height,
 ) {
-  const rail = landscapeDuel ? Math.min(240, width * 0.2) : 0;
+  const rail = layout === "landscapeDuel" ? Math.min(240, width * 0.2) : 0;
+  const bottom = Math.min(height, controlsTop);
+  const availableHeight =
+    layout === "portraitDuel"
+      ? Math.max(1, bottom - 2 * INSPECTION_SPACE)
+      : height;
   const scale = Math.min(
     1,
     (width - 2 * rail) / designWidth,
-    height / (landscapeDuel ? TOUCH_DUEL_DESIGN_HEIGHT : designHeight),
+    availableHeight /
+      (layout === "default" ? designHeight : TOUCH_DUEL_DESIGN_HEIGHT),
   );
   return {
     rail,
-    scale: Number(Math.max(landscapeDuel ? 0 : minScale, scale).toFixed(4)),
+    offsetY:
+      layout === "portraitDuel"
+        ? Math.min(
+            0,
+            bottom -
+              INSPECTION_SPACE -
+              (TOUCH_DUEL_DESIGN_HEIGHT * scale) / 2 -
+              height / 2,
+          )
+        : 0,
+    scale: Number(
+      Math.max(layout === "default" ? minScale : 0, scale).toFixed(4),
+    ),
   };
 }

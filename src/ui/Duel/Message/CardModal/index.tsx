@@ -101,7 +101,7 @@ export const CardModal = () => {
           {node}
         </div>
       )}
-      rootClassName="duel-translucent-drawer"
+      rootClassName="duel-translucent-drawer duel-inspection-detail"
       className={classnames(styles.drawer, {
         [styles["field-selection"]]: selectingOnField,
       })}

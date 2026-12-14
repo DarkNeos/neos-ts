@@ -1,3 +1,5 @@
+@use "/src/styles/utils.scss";
+
 .desc {
   line-height: 1.6;
   font-size: 0.875rem;
@@ -6,4 +8,8 @@
     display: flex;
     gap: 0.5rem;
   }
+}
+
+@include utils.portrait-duel-phone {
+  .desc { font-size: 14px; }
 }
