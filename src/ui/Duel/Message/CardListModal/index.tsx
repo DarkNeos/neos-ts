@@ -16,8 +16,6 @@ import styles from "./index.module.scss";
 const CARD_WIDTH = "6.25rem";
 const DRAWER_WIDTH = "10rem";
 
-// TODO: 显示的位置还需要细细斟酌
-
 const defaultStore = {
   zone: ygopro.CardZone.HAND,
   controller: 0,
@@ -67,7 +65,7 @@ export const CardListModal = () => {
 
   return (
     <Drawer
-      rootClassName={`duel-side-drawer duel-translucent-drawer ${styles.drawer}`}
+      rootClassName={`duel-side-drawer duel-translucent-drawer duel-inspection-list ${styles.drawer}`}
       data-testid="duel-card-list-drawer"
       open={isOpen}
       onClose={handleOkOrCancel}
@@ -87,7 +85,7 @@ export const CardListModal = () => {
       {graveBlocked ? (
         <p data-testid="grave-inspection-blocked">暂不能查看自己的墓地</p>
       ) : (
-        <Space direction="vertical">
+        <Space direction="vertical" className={styles.entries}>
           {cardList.map((card) => {
             const { name, renamed } = getCardDisplayName(
               card.meta,

@@ -1,4 +1,5 @@
 @charset "utf-8";
+@use "./utils";
 
 // 在页面边界关闭下拉刷新等手势，保留内部列表的正常滚动传递。
 html,
@@ -154,6 +155,50 @@ html[data-neos-animation="disabled"] {
 
   .ant-drawer-content-wrapper {
     max-height: 100%;
+  }
+}
+
+// Bound the portals themselves so their wrappers cannot intercept field taps.
+@include utils.portrait-duel-phone {
+  .duel-inspection-detail,
+  .duel-inspection-list {
+    --hand-edge: calc(50% + var(--duel-scaled-height) / 2 + 4px);
+    // The player panels occupy the first 136px next to the 12px safe inset.
+    left: calc(max(12px, env(safe-area-inset-left)) + 136px + 6px);
+    right: max(8px, env(safe-area-inset-right));
+
+    .ant-drawer-content-wrapper {
+      width: 100% !important;
+    }
+
+    .ant-drawer-body {
+      padding: 6px 8px;
+      overscroll-behavior: contain;
+    }
+
+    .ant-drawer-header {
+      padding: 3px 8px;
+    }
+
+    .ant-drawer-close {
+      min-width: 32px;
+      min-height: 32px;
+    }
+  }
+
+  .duel-inspection-detail {
+    top: max(8px, env(safe-area-inset-top));
+    bottom: var(--hand-edge);
+    // Tall phones can fit a full-width inspector below the opponent's life.
+    @media (min-height: 700px) and (max-aspect-ratio: 1/2) {
+      left: max(8px, env(safe-area-inset-left));
+      top: calc(max(12px, env(safe-area-inset-top)) + 82px);
+    }
+  }
+
+  .duel-inspection-list {
+    top: var(--hand-edge);
+    bottom: calc(100% - var(--duel-toolbar-top, 100%) + 4px) !important;
   }
 }
 

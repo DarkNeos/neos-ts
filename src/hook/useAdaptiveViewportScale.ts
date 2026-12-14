@@ -1,6 +1,10 @@
 import { useLayoutEffect } from "react";
 
-import { fitViewport } from "./viewportScale";
+import {
+  fitViewport,
+  TOUCH_DUEL_DESIGN_HEIGHT,
+  type ViewportLayout,
+} from "./viewportScale";
 
 const DESIGN_WIDTH = 1000;
 const DESIGN_HEIGHT = 620;
@@ -17,12 +21,18 @@ const setViewportScale = ({
   designWidth = DESIGN_WIDTH,
   designHeight = DESIGN_HEIGHT,
   minScale = MIN_SCALE,
-  duel = false,
-}: AdaptiveViewportScaleOptions = {}) => {
+  layout,
+}: Pick<
+  AdaptiveViewportScaleOptions,
+  "designWidth" | "designHeight" | "minScale"
+> & {
+  layout: ViewportLayout;
+}) => {
+  const landscapeDuel = layout === "landscapeDuel";
   const root = document.documentElement;
-  root.toggleAttribute("data-duel-landscape", duel);
+  root.toggleAttribute("data-duel-landscape", landscapeDuel);
   const visual = window.visualViewport;
-  if (duel) {
+  if (landscapeDuel) {
     root.style.setProperty(
       "--duel-visible-height",
       `${visual?.height ?? window.innerHeight}px`,
@@ -35,11 +45,11 @@ const setViewportScale = ({
     root.style.setProperty("--duel-offset-y", `${visual?.offsetTop ?? 0}px`);
   }
   const viewportWidth = Math.max(
-    duel ? document.body.clientWidth : window.innerWidth,
+    landscapeDuel ? document.body.clientWidth : window.innerWidth,
     1,
   );
   const viewportHeight = Math.max(
-    duel ? document.body.clientHeight : window.innerHeight,
+    landscapeDuel ? document.body.clientHeight : window.innerHeight,
     1,
   );
   const { rail, scale } = fitViewport(
@@ -48,9 +58,14 @@ const setViewportScale = ({
     designWidth,
     designHeight,
     minScale,
-    duel,
+    layout,
   );
-  if (duel) root.style.setProperty("--duel-rail", `${rail}px`);
+  if (layout === "portraitDuel")
+    root.style.setProperty(
+      "--duel-scaled-height",
+      `${TOUCH_DUEL_DESIGN_HEIGHT * scale}px`,
+    );
+  if (landscapeDuel) root.style.setProperty("--duel-rail", `${rail}px`);
 
   root.style.setProperty("--neos-adaptive-scale", `${scale}`);
   root.style.setProperty("--neos-adaptive-width", `${viewportWidth / scale}px`);
@@ -72,16 +87,20 @@ export const useAdaptiveViewportScale = (
     const landscape = window.matchMedia(
       "(orientation: landscape) and (any-pointer: coarse)",
     );
-    const update = () =>
-      setViewportScale({
-        designWidth,
-        designHeight,
-        minScale,
-        duel:
-          duel &&
-          landscape.matches &&
-          (window.visualViewport?.height ?? window.innerHeight) <= 600,
-      });
+    const portrait = window.matchMedia(
+      "(max-width: 600px) and (orientation: portrait) and (any-pointer: coarse)",
+    );
+    const update = () => {
+      let layout: ViewportLayout = "default";
+      if (duel && portrait.matches) layout = "portraitDuel";
+      if (
+        duel &&
+        landscape.matches &&
+        (window.visualViewport?.height ?? window.innerHeight) <= 600
+      )
+        layout = "landscapeDuel";
+      setViewportScale({ designWidth, designHeight, minScale, layout });
+    };
     let frame = 0;
     const scheduleUpdate = () => {
       cancelAnimationFrame(frame);
@@ -89,6 +108,7 @@ export const useAdaptiveViewportScale = (
     };
 
     update();
+    portrait.addEventListener("change", scheduleUpdate);
     landscape.addEventListener("change", scheduleUpdate);
     const observer = new ResizeObserver(scheduleUpdate);
     if (duel) observer.observe(document.body);
@@ -99,7 +119,9 @@ export const useAdaptiveViewportScale = (
     return () => {
       cancelAnimationFrame(frame);
       observer.disconnect();
+      portrait.removeEventListener("change", scheduleUpdate);
       landscape.removeEventListener("change", scheduleUpdate);
+      document.documentElement.style.removeProperty("--duel-scaled-height");
       document.documentElement.removeAttribute("data-duel-landscape");
       window.visualViewport?.removeEventListener("scroll", scheduleUpdate);
       window.removeEventListener("resize", scheduleUpdate);

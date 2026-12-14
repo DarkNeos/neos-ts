@@ -33,3 +33,9 @@
     pointer-events: none;
   }
 }
+
+@mixin portrait-duel-phone {
+  @media (max-width: 600px) and (orientation: portrait) and (any-pointer: coarse) {
+    @content;
+  }
+}

@@ -5,11 +5,16 @@ import {
   CTOS_HAND_RESULT,
   CTOS_HS_READY,
   CTOS_JOIN_GAME,
+  CTOS_RESPONSE,
   CTOS_SURRENDER,
   CTOS_TP_RESULT,
   CTOS_UPDATE_DECK,
+  MSG_DRAW,
+  MSG_NEW_TURN,
+  MSG_SELECT_IDLE_CMD,
   MSG_SIBYL_NAME,
   MSG_START,
+  MSG_UPDATE_DATA,
   MSG_WIN,
   STOC_DUEL_END,
   STOC_ERROR_MSG,
@@ -46,13 +51,14 @@ test.beforeAll(async () => {
   const SQL = await initSqlJs();
   const db = new SQL.Database();
   db.run(
-    "CREATE TABLE datas (id INTEGER, type INTEGER, alias INTEGER DEFAULT 0); CREATE TABLE texts (id INTEGER, name TEXT, desc TEXT);",
+    "CREATE TABLE datas (id INTEGER, type INTEGER, alias INTEGER DEFAULT 0, setcode INTEGER DEFAULT 0); CREATE TABLE texts (id INTEGER, name TEXT, desc TEXT);",
   );
-  for (const [i, type] of [1, 0x41, 1, 2].entries()) {
+  for (const [i, type] of [1, 0x41, 1, 2, 0x41].entries()) {
     db.run("INSERT INTO datas (id, type) VALUES (?, ?)", [1000001 + i, type]);
-    db.run("INSERT INTO texts VALUES (?, ?, '')", [
+    db.run("INSERT INTO texts VALUES (?, ?, ?)", [
       1000001 + i,
       `训练测试卡 ${i}`,
+      `训练效果 ${i}。`,
     ]);
   }
   database = Buffer.from(db.export());
@@ -88,8 +94,7 @@ test.beforeEach(async ({ page }) => {
   );
 });
 
-/** 初始化持久化卡组，再修改编辑器内容，模拟用户尚未点击保存的状态。 */
-async function setupEditor(page: Page) {
+async function openEditor(page: Page, deck: typeof savedDeck) {
   await page.goto("/match");
   await expect(page.getByTestId("match-deck-select")).toBeVisible();
   await page.evaluate(async (deck) => {
@@ -106,8 +111,13 @@ async function setupEditor(page: Page) {
     );
     history.pushState({}, "", "/build");
     dispatchEvent(new PopStateEvent("popstate"));
-  }, savedDeck);
+  }, deck);
   await expect(page.getByTestId("deck-start-training")).toBeEnabled();
+}
+
+/** 初始化持久化卡组，再修改编辑器内容，模拟用户尚未点击保存的状态。 */
+async function setupEditor(page: Page) {
+  await openEditor(page, savedDeck);
   await page.evaluate(async (deck) => {
     const { editDeckStore } = await import("/src/ui/BuildDeck/store.ts");
     const { fetchCard } = await import("/src/api/index.ts");
@@ -131,6 +141,7 @@ function packet(proto: number, payload: Buffer | number[] = []) {
 
 /** 可覆盖服务器回报的规则，用于确认客户端拒绝未生效的训练设置。 */
 interface ServerRules {
+  extraSize?: number;
   mode?: number;
   noCheck?: boolean;
   noShuffle?: boolean;
@@ -206,7 +217,7 @@ async function mockServer(page: Page, rules: ServerRules = {}) {
         start.writeInt32LE(8000, 2);
         start.writeInt32LE(8000, 6);
         start.writeInt16LE(currentDeck.main.length, 10);
-        start.writeInt16LE(1, 12);
+        start.writeInt16LE(rules.extraSize ?? currentDeck.extra.length, 12);
         start.writeInt16LE(40, 14);
         socket.send(packet(STOC_GAME_MSG, start));
       }
@@ -318,6 +329,137 @@ async function assertEditorPreserved(page: Page) {
     training: false,
   });
 }
+
+test.describe("portrait training inspection", () => {
+  test.use({
+    hasTouch: true,
+    isMobile: true,
+    viewport: { width: 375, height: 812 },
+  });
+
+  test("browses the extra deck and keeps the stack tappable across drawer changes", async ({
+    page,
+  }) => {
+    const extra = [...Array<number>(14).fill(1000002), 1000005];
+    const sessions = await mockServer(page, { extraSize: extra.length });
+    await openEditor(page, { ...currentDeck, extra });
+    await connectTraining(page);
+    const session = sessions[0];
+    session.socket.send(packet(STOC_SELECT_HAND));
+    await expect(page.getByTestId("duel-toolbar")).toBeVisible();
+
+    const query = Buffer.alloc(extra.length * 12);
+    extra.forEach((code, i) => {
+      query.writeUInt32LE(12, i * 12);
+      query.writeUInt32LE(1, i * 12 + 4); // QUERY_CODE
+      query.writeUInt32LE(code, i * 12 + 8);
+    });
+    session.socket.send(
+      Buffer.concat([
+        packet(STOC_GAME_MSG, [MSG_UPDATE_DATA, 0, 0x40, ...query]),
+        packet(STOC_GAME_MSG, [MSG_DRAW, 0, 1, 0x41, 0x42, 0x0f, 0]),
+        packet(STOC_GAME_MSG, [MSG_DRAW, 1, 1, 0, 0, 0, 0]),
+      ]),
+    );
+
+    const stack = page.locator(
+      '[data-testid="duel-card"][data-card-controller="0"][data-card-zone="EXTRA"][data-card-sequence="14"]',
+    );
+    await expect(stack).toHaveAttribute("data-card-code", "1000005");
+    await stack.tap();
+    const list = page.getByTestId("duel-card-list-drawer");
+    const entries = list.getByTestId("duel-card-list-entry");
+    await expect(entries).toHaveCount(extra.length);
+    await stack.tap(); // Only the list is open.
+    await entries.first().tap();
+    const detail = page.getByTestId("duel-card-detail");
+    await expect(detail).toContainText("训练效果 1");
+    await entries.last().scrollIntoViewIfNeeded();
+    await entries.last().tap();
+    await expect(detail).toContainText("训练效果 4");
+    const detailsPanel = page.getByRole("dialog").filter({ has: detail });
+    for (const height of [812, 568]) {
+      await page.setViewportSize({ width: 375, height });
+      const hand = (player: number) =>
+        page.locator(
+          `[data-testid="duel-card"][data-card-zone="HAND"][data-card-controller="${player}"]`,
+        );
+      await expect
+        .poll(async () => {
+          const [top, bottom, opponent, own] = await Promise.all(
+            [detailsPanel, list, hand(1), hand(0)].map((el) =>
+              el.boundingBox(),
+            ),
+          );
+          return !!(
+            top &&
+            bottom &&
+            opponent &&
+            own &&
+            top.y + top.height <= opponent.y &&
+            own.y + own.height <= bottom.y
+          );
+        })
+        .toBe(true);
+      await stack.tap(); // Both panels are open.
+    }
+    await page.setViewportSize({ width: 812, height: 375 });
+    await expect(page.locator("html")).toHaveAttribute(
+      "data-duel-landscape",
+      "",
+    );
+    await expect(detail).toContainText("训练效果 4");
+    await entries.first().tap();
+    await expect(detail).toContainText("训练效果 1");
+    await page.setViewportSize({ width: 375, height: 812 });
+    await list.getByRole("button", { name: "Close" }).tap();
+    await expect(list).toBeHidden();
+    await stack.tap(); // Only the detail is open.
+    await expect(list).toBeVisible();
+
+    await entries.last().tap();
+
+    // The server offers a special summon from the stack while both panels are open.
+    const idle = Buffer.from([
+      MSG_SELECT_IDLE_CMD,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0x40,
+      14,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+    ]);
+    idle.writeUInt32LE(extra[14], 4);
+    session.socket.send(
+      Buffer.concat([
+        packet(STOC_GAME_MSG, [MSG_NEW_TURN, 0]),
+        packet(STOC_GAME_MSG, idle),
+      ]),
+    );
+    await expect(stack).toHaveAttribute("data-card-idle-actions", /SP_SUMMON/);
+    await stack.tap();
+    await page.getByTestId("duel-action-sp_summon").tap();
+    await page.getByTestId("duel-select-card-submit").tap();
+    await expect
+      .poll(() => sent(session, CTOS_RESPONSE).at(-1)?.readInt32LE(3))
+      .toBe(1);
+    await detailsPanel.getByRole("button", { name: "Close" }).tap();
+    await list.getByRole("button", { name: "Close" }).tap();
+    await expect(detail).toBeHidden();
+    await expect(list).toBeHidden();
+  });
+});
 
 test("submits the current card order after dragging without saving the deck", async ({
   page,
