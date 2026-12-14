@@ -16,13 +16,12 @@ import {
 } from "@/common";
 import { CardEffectText, IconFont, ScrollableArea, YgoCard } from "@/ui/Shared";
 
+import { portraitDeckQuery } from "../utils";
 import matchStyles from "./index.module.scss";
 import { PortraitDetail } from "./PortraitDetail";
 import editorStyles from "./workbench.module.scss";
 
-const portrait = window.matchMedia(
-  "(max-width: 767px) and (orientation: portrait)",
-);
+const portrait = window.matchMedia(portraitDeckQuery);
 const subscribe = (listener: () => void) => {
   portrait.addEventListener("change", listener);
   return () => portrait.removeEventListener("change", listener);

@@ -5,6 +5,9 @@ import { type CardMeta, fetchCard } from "@/api";
 import { tellCardBasicType, tellCardSecondaryType } from "@/common";
 import { type IDeck } from "@/stores";
 
+export const portraitDeckQuery =
+  "(max-width: 767px) and (orientation: portrait)";
+
 /** Preserve a player's pinch scale when iOS reveals an editable field. */
 export function focusAtCurrentZoom(event: MouseEvent<HTMLInputElement>) {
   if (event.button === 0 && (window.visualViewport?.scale ?? 1) > 1) {

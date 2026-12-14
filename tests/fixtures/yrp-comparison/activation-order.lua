@@ -1,4 +1,4 @@
--- Two synthetic actions in the same graveyard. Only the second pays LP.
+-- Three graveyard activations. Only the middle one requests a card.
 function aux.bpcon() return Duel.IsAbleToEnterBP() end
 function c57312333.atkcost() return true end
 function c57312333.initial_effect(card)
@@ -17,9 +17,14 @@ function c57312333.initial_effect(card)
 	nextEffect:SetCost(function(e,tp,eg,ep,ev,re,r,rp,chk)
 		if chk==0 then return true end
 		Duel.GetFieldGroup(tp,1,0):Select(tp,1,1,nil)
-		Duel.PayLPCost(tp,500)
 	end)
 	card:RegisterEffect(nextEffect)
+
+	local last=Effect.CreateEffect(card)
+	last:SetType(0x40)
+	last:SetRange(16)
+	last:SetDescription(3)
+	card:RegisterEffect(last)
 
 	local setup=Effect.GlobalEffect()
 	setup:SetType(0x802)
