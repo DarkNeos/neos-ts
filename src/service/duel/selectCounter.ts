@@ -8,17 +8,23 @@ export default async (
   selectCounter: MsgSelectCounter,
 ) => {
   const context = container.context;
-  await displayCheckCounterModal({
-    counterType: selectCounter.counter_type,
-    min: selectCounter.min,
-    options: selectCounter.options!.map(({ location, code, counter_count }) => {
-      const id = context.cardStore.find(location)?.code;
-      const newCode = code ? code : id || 0;
+  await displayCheckCounterModal(
+    {
+      counterType: selectCounter.counter_type,
+      min: selectCounter.min,
+      options: selectCounter.options!.map(
+        ({ location, code, counter_count }) => {
+          const id = context.cardStore.find(location)?.code;
+          const newCode = code ? code : id || 0;
 
-      return {
-        code: newCode,
-        max: counter_count!,
-      };
-    }),
-  });
+          return {
+            location,
+            code: newCode,
+            max: counter_count!,
+          };
+        },
+      ),
+    },
+    container,
+  );
 };

@@ -6,7 +6,7 @@ import { ygopro } from "@/api";
 import { cardStore, matStore, replayStore } from "@/stores";
 import { connectionStore } from "@/stores/connectionStore";
 import { registerDuelDialogReset } from "@/stores/duelDialogs";
-import { fieldSelection } from "@/stores/fieldSelection";
+import { fieldInteraction } from "@/stores/fieldCards";
 import { LobbyDialog } from "@/ui/Shared/LobbyDialog";
 
 import { cancelOnRightClick } from "../../cancelOnRightClick";
@@ -64,7 +64,7 @@ export const PhaseControl = () => {
     useSnapshot(matStore);
   const { isReplay } = useSnapshot(replayStore);
   const { offline } = useSnapshot(connectionStore);
-  const { active: selecting } = useSnapshot(fieldSelection);
+  const { active: selecting } = useSnapshot(fieldInteraction);
   const { inner } = useSnapshot(cardStore);
   const [open, setOpen] = useState(false);
   const currentId = phaseIds[phase.currentPhase];

@@ -331,7 +331,7 @@ export function sendSelectCounterResponse(
   };
   const payload = encodeCtos(response);
 
-  sendSocketData(conn, payload);
+  return sendSocketData(conn, payload);
 }
 
 export function sendSortCardResponse(

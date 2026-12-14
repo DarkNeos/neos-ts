@@ -41,3 +41,16 @@
     }
   }
 }
+
+.choices {
+  display: flex;
+  gap: 6px;
+  max-width: min(100%, 55vw);
+  overflow: auto;
+  > button {
+    flex: 0 0 auto;
+    white-space: normal;
+    height: auto;
+    max-width: min(24rem, 100%);
+  }
+}

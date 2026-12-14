@@ -1,5 +1,8 @@
 import { expect, type Page, test } from "@playwright/test";
 import initSqlJs from "sql.js";
+import { collectPrivateActions } from "../../agent/src/duel/actions";
+import { observeDuel } from "../../agent/src/duel/observe";
+import { executePrivateAction } from "../../agent/src/duel/executor";
 
 let database: Buffer;
 test.beforeAll(async () => {
@@ -987,7 +990,7 @@ test("known set backrow cards follow the Neos animation setting regardless of sy
   await expect(previews).toHaveCount(0);
 });
 
-test("field card selection replaces a single choice, collects multiple choices and falls back for mixed zones", async ({
+test("field card selection replaces a single choice, collects multiple choices and offers other zones alongside the board", async ({
   page,
 }, info) => {
   await setup(page);
@@ -1024,8 +1027,137 @@ test("field card selection replaces a single choice, collects multiple choices a
     cardStore.inner[1].location.zone = ygopro.CardZone.HAND;
   });
   await choose(page, "card", { ids: ["a", "b"] });
-  await expect(modal(page)).toBeVisible();
-  await expect(page.getByTestId("field-selection")).not.toBeVisible();
+  const field = page.getByTestId("field-selection");
+  await expect(field).toBeVisible();
+  await field.getByTestId("duel-select-card-option").click();
+  await expect(card(page, "a")).toHaveAttribute("data-card-selectable", "true");
+  await field.getByTestId("field-selection-submit").click();
+  expect((await sent(page)).at(-1).slice(2)).toEqual([1, 1, 1]);
+});
+
+test("mixed targets keep both same-name field copies and the grave candidate at their wire indices", async ({
+  page,
+}, info) => {
+  await setup(page);
+  await page.evaluate(async () => {
+    const { cardStore } = await import("/src/stores/index.ts");
+    const { ygopro } = await import("/src/api/index.ts");
+    cardStore.inner.push(window.__make("grave", 0, 0, ygopro.CardZone.GRAVE));
+  });
+  const field = page.getByTestId("field-selection");
+  for (const [i, id] of ["op", "grave", "c"].entries()) {
+    await choose(page, "card", {
+      ids: ["op", "grave", "c"],
+      values: [{ response: 7 }, { response: 0 }, { response: 3 }],
+    });
+    await expect(field.getByTestId("duel-select-card-option")).toHaveCount(1);
+    if (id === "grave")
+      await field.getByTestId("duel-select-card-option").click();
+    else await card(page, id).click();
+    if (i === 0)
+      await page.screenshot({ path: info.outputPath("mixed-targets.png") });
+    await field.getByTestId("field-selection-submit").click();
+    expect((await sent(page))[0].slice(3)).toEqual([1, [7, 0, 3][i]]);
+  }
+  await choose(page, "unselect", {
+    ids: ["c"],
+    selected: ["grave"],
+    finishable: true,
+  });
+  await field.getByRole("button", { name: /可撤销/ }).click();
+  expect((await sent(page))[0].slice(3)).toEqual([1, 1]);
+});
+
+test("same-slot chain effects keep their individual response when switching between field copies", async ({
+  page,
+}) => {
+  await setup(page);
+  await page.evaluate(async () => {
+    const { getUIContainer } = await import("/src/container/compat.ts");
+    const { cardStore, matStore, ChainSetting } = await import(
+      "/src/stores/index.ts"
+    );
+    const { default: chain } = await import("/src/service/duel/selectChain.ts");
+    matStore.chainSetting = ChainSetting.CHAIN_AVAILABLE;
+    const candidates = ["b", "a", "b"].map((id, i) => {
+      const card = cardStore.inner.find((c) => c.uuid === id);
+      return {
+        code: card.code,
+        location: card.location,
+        response: [5, 2, 8][i],
+        forced: true,
+      };
+    });
+    void chain(getUIContainer(), { chains: candidates, special_count: 0 });
+  });
+  const field = page.getByTestId("field-selection");
+  const submit = field.getByTestId("field-selection-submit");
+  await expect(field.getByTestId("field-selection-cancel")).toHaveCount(0);
+  await card(page, "a").click();
+  await expect(submit).toBeEnabled();
+  await card(page, "b").click();
+  await expect(submit).toBeDisabled();
+  const observation = await observeDuel(page);
+  const actions = await collectPrivateActions(page, observation);
+  const effect = actions.find(
+    (action) =>
+      action.kind === "select_card" &&
+      action.selector?.includes('data-card-response="8"'),
+  );
+  expect(effect).toBeDefined();
+  await executePrivateAction(page, effect!, {
+    dryRun: false,
+    actionTimeoutMs: 3000,
+  } as Parameters<typeof executePrivateAction>[2]);
+  expect((await sent(page))[0].slice(3)).toEqual([8, 0, 0, 0]);
+});
+
+test("counter payment removes only the clicked copy and keeps server order", async ({
+  page,
+}, info) => {
+  await setup(page);
+  await page.evaluate(async () => {
+    for (const seq of [0, 1]) await window.__wire([101, 1, 0, 0, 4, seq, 1, 0]);
+    // The right copy is the server's first candidate.
+    void window.__wire([
+      22,
+      0,
+      1,
+      0,
+      1,
+      0,
+      2,
+      ...[1, 0].flatMap((seq) => [0, 0, 0, 0, 0, 4, seq, 1, 0]),
+    ]);
+  });
+  const field = page.getByTestId("field-counter");
+  const submit = field.getByRole("button", { name: /确\s*认/ });
+  await expect(submit).toBeDisabled();
+  await card(page, "a").click();
+  await card(page, "b").click();
+  const quantity = field.getByRole("spinbutton");
+  await quantity.fill("0");
+  await quantity.press("Tab");
+  await expect(submit).toBeDisabled();
+  await quantity.fill("1");
+  await quantity.press("Tab");
+  await expect(card(page, "a")).toHaveAttribute("data-card-selected", "false");
+  await page.screenshot({ path: info.outputPath("counter-payment.png") });
+  await submit.click();
+  const counts = (await sent(page))[0].slice(3);
+  expect(counts).toEqual([1, 0, 0, 0]);
+  await page.evaluate(async (counts) => {
+    for (const [i, seq] of [1, 0].entries()) {
+      if (counts[i * 2])
+        await window.__wire([102, 1, 0, 0, 4, seq, counts[i * 2], 0]);
+    }
+  }, counts);
+  await expect(card(page, "b").getByTestId("field-card-counter")).toHaveCount(
+    0,
+  );
+  await expect(card(page, "a").getByTestId("field-card-counter")).toHaveText(
+    "1",
+  );
 });
 
 test("incremental material selection cancels and finishes from the bottom tips", async ({
@@ -1144,14 +1276,12 @@ test("Zoroa field-first targeting preserves cancellation and then offers graveya
   await page.evaluate(() =>
     window.__selectTarget(false, ["op", "grave-target"]),
   );
-  await expect(modal(page)).toBeVisible();
-  await expect(page.getByTestId("field-selection")).not.toBeVisible();
-  const grave = modal(page).locator(
-    '[data-testid="duel-select-card-option"][data-card-zone="GRAVE"][data-card-controller="0"]',
-  );
-  await expect(grave).toHaveCount(1);
-  await grave.click();
-  await page.locator('[data-testid="duel-select-card-submit"]:visible').click();
+  const field = page.getByTestId("field-selection");
+  await expect(field).toBeVisible();
+  await field
+    .locator('[data-testid="duel-select-card-option"][data-card-zone="GRAVE"]')
+    .click();
+  await field.getByTestId("field-selection-submit").click();
   expect((await sent(page)).at(-1).slice(2)).toEqual([1, 1, 1]);
 
   // 普通的不可取消单候选仍然可以自动提交。

@@ -1,6 +1,6 @@
 import type { Container } from "@/container";
+import { resetFieldPrompt } from "@/stores/fieldCards";
 import {
-  canSelectOnField,
   displayFieldSelection,
   type FieldSelectionOptions,
 } from "@/stores/fieldSelection";
@@ -12,8 +12,8 @@ export async function selectCards(
   options: FieldSelectionOptions,
 ) {
   if (container.conn.cancelled || container.conn.isClosed()) return;
+  resetFieldPrompt();
   clearSelectInfo();
-  if (canSelectOnField(container, options))
-    await displayFieldSelection(container, options);
-  else await displaySelectActionsModal({ ...options, selecteds: [] });
+  await (displayFieldSelection(container, options) ??
+    displaySelectActionsModal({ ...options, selecteds: [] }));
 }

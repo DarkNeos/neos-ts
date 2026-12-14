@@ -1,112 +1,181 @@
-// 指示器选择弹窗
-import { Omit } from "@react-spring/web";
 import { Button, InputNumber } from "antd";
-import React, { useEffect, useState } from "react";
 import { proxy, useSnapshot } from "valtio";
 
-import { fetchStrings, Region, sendSelectCounterResponse } from "@/api";
+import {
+  fetchCard,
+  fetchStrings,
+  Region,
+  sendSelectCounterResponse,
+  type ygopro,
+} from "@/api";
 import { getUIContainer } from "@/container/compat";
-import { createDuelDialog } from "@/stores/duelDialogs";
+import { validCounterPayment } from "@/stores/counterPayment";
+import { DuelChoice } from "@/stores/duelChoice";
+import {
+  bindFieldCards,
+  resetFieldPrompt,
+  resolveFieldCard,
+} from "@/stores/fieldCards";
 import { YgoCard } from "@/ui/Shared";
 
+import fieldStyles from "../../PlayMat/FieldSelection/index.module.scss";
+import { describeLocation } from "../../PlayMat/FieldSelection/location";
 import { NeosModal } from "../NeosModal";
 import styles from "./index.module.scss";
 
-interface CheckCounterModalProps {
-  isOpen: boolean;
-  counterType?: number;
-  min?: number;
-  options: {
-    code: number;
-    max: number;
-  }[];
+interface CounterRequest {
+  counterType: number;
+  min: number;
+  options: { code: number; max: number; location?: ygopro.CardLocation }[];
 }
-const defaultProps = {
-  isOpen: false,
-  options: [],
-};
 
-const localStore = proxy<CheckCounterModalProps>({ ...defaultProps });
+const state = proxy({
+  request: undefined as CounterRequest | undefined,
+  id: 0,
+  counts: [] as number[],
+  focused: -1,
+  onBoard: false,
+  other: [] as number[],
+});
+let release: (() => void) | undefined;
+let refresh: (() => void) | undefined;
+const choice = new DuelChoice<number[]>(() => {
+  release?.();
+  release = refresh = undefined;
+  state.request = undefined;
+});
+
+function setQuantity(index: number, value: number) {
+  state.counts[index] = value;
+  refresh?.();
+}
 
 export const CheckCounterModal = () => {
-  const container = getUIContainer();
-  const snapCheckCounterModal = useSnapshot(localStore);
-
-  const isOpen = snapCheckCounterModal.isOpen;
-  const min = snapCheckCounterModal.min || 0;
-  const options = snapCheckCounterModal.options;
-  const counterName = fetchStrings(
+  const { request, counts, focused, onBoard, other, id } = useSnapshot(state);
+  if (!request) return null;
+  const { min, options } = request;
+  const sum = counts.reduce((total, n) => total + n, 0);
+  const name = fetchStrings(
     Region.Counter,
-    `0x${snapCheckCounterModal.counterType?.toString(16)}`,
+    `0x${request.counterType.toString(16)}`,
   );
-
-  const [selected, setSelected] = useState<number[]>(
-    new Array(options.length).fill(0),
+  const title = `请移除${min}个${name}`;
+  const input = (index: number) => (
+    <InputNumber
+      className={styles["input-number"]}
+      aria-label="移除数量"
+      min={0}
+      max={options[index].max}
+      precision={0}
+      value={counts[index]}
+      onChange={(value) => setQuantity(index, value ?? 0)}
+    />
   );
-  const sum = selected.reduce((sum, current) => sum + current, 0);
-  const finishable = sum === min;
-
-  useEffect(() => {
-    setSelected(new Array(options.length).fill(0));
-  }, [options]);
-
-  const onFinish = () => {
-    sendSelectCounterResponse(container.conn, selected);
-    rs();
-  };
-
-  return (
-    <NeosModal
-      movable
-      title={`请移除${min}个${counterName}`}
-      open={isOpen}
-      footer={
-        <Button type="primary" disabled={!finishable} onClick={onFinish}>
-          finish
-        </Button>
-      }
+  const submit = (
+    <Button
+      type="primary"
+      disabled={!validCounterPayment(counts, request)}
+      onClick={() => choice.submit([...counts], id)}
     >
+      {onBoard ? "确认" : "finish"}
+    </Button>
+  );
+  if (onBoard)
+    return (
+      <div
+        className={fieldStyles.bar}
+        role="region"
+        aria-label="移除指示物"
+        data-testid="field-counter"
+      >
+        <span>{title}</span>
+        <span>
+          {sum} / {min}
+        </span>
+        {other.length > 0 && (
+          <div className={fieldStyles.choices}>
+            {other.map((i) => (
+              <Button key={i} onClick={() => (state.focused = i)}>
+                {describeLocation(options[i].location)} ·{" "}
+                {fetchCard(options[i].code).text.name || "未知卡片"}
+              </Button>
+            ))}
+          </div>
+        )}
+        {focused >= 0 && (
+          <label>
+            {describeLocation(options[focused].location)} {input(focused)}
+          </label>
+        )}
+        {submit}
+      </div>
+    );
+  return (
+    <NeosModal movable title={title} open footer={submit}>
       <div className={styles.container}>
-        {options.map((option, idx) => {
-          return (
-            <div key={idx}>
-              <YgoCard code={option.code} className={styles.card} />
-              <InputNumber
-                className={styles["input-number"]}
-                min={0}
-                max={option.max}
-                value={selected[idx] ?? 0}
-                onChange={(value) => {
-                  setSelected((prevSelected) => {
-                    let newSelected = [...prevSelected];
-                    newSelected[idx] = value ?? 0;
-                    return newSelected;
-                  });
-                }}
-              />
-            </div>
-          );
-        })}
+        {options.map((option, i) => (
+          <div key={i}>
+            <YgoCard code={option.code} className={styles.card} />
+            {input(i)}
+          </div>
+        ))}
       </div>
     </NeosModal>
   );
 };
 
-const dialog = createDuelDialog(() => {
-  localStore.isOpen = false;
-  localStore.options = [];
-  localStore.min = undefined;
-  localStore.counterType = undefined;
-}, undefined);
-const rs = dialog.finish;
-
-export const displayCheckCounterModal = async (
-  args: Omit<CheckCounterModalProps, "isOpen">,
-) => {
-  Object.entries(args).forEach(([key, value]) => {
-    // @ts-ignore
-    localStore[key] = value;
-  });
-  localStore.isOpen = true;
-  await dialog.wait();
-};
+export function displayCheckCounterModal(
+  request: CounterRequest,
+  container = getUIContainer(),
+) {
+  if (container.conn.cancelled || container.conn.isClosed()) return;
+  resetFieldPrompt();
+  const controller = new AbortController();
+  const pending = choice.open({
+    signal: controller.signal,
+    eligible: () => !container.conn.cancelled && !container.conn.isClosed(),
+    validate: (values) => validCounterPayment(values, request),
+    respond: (counts) => sendSelectCounterResponse(container.conn, counts),
+  })!;
+  const cards = request.options.map((option) =>
+    resolveFieldCard(container, option.location),
+  );
+  state.id = pending.id;
+  state.counts = cards.map(() => 0);
+  state.focused = -1;
+  state.request = request;
+  state.onBoard = cards.some(Boolean);
+  state.other = cards.flatMap((card, i) => (card ? [] : [i]));
+  if (state.onBoard) {
+    release = bindFieldCards(
+      container,
+      cards,
+      (card, inspect) => {
+        const index = cards.findIndex((c) => c?.uuid === card.uuid);
+        inspect(card);
+        if (index < 0) return;
+        state.focused = index;
+        if (request.min === 1 && request.options[index].max > 0)
+          state.counts = cards.map((_, i) => Number(i === index));
+        else if (
+          !state.counts[index] &&
+          request.options[index].max > 0 &&
+          state.counts.reduce((sum, n) => sum + n, 0) < request.min
+        )
+          state.counts[index] = 1;
+        refresh?.();
+      },
+      () => controller.abort(),
+    );
+    refresh = () =>
+      cards.forEach((card, i) => {
+        if (card)
+          card.selectInfo = {
+            selectable: request.options[i].max > 0,
+            selected: state.counts[i] > 0,
+          };
+      });
+    refresh();
+  }
+  return pending.result;
+}

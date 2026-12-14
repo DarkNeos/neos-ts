@@ -50,6 +50,7 @@ export async function observeDuel(page: Page): Promise<DuelObservation> {
       ["yesno", '[data-testid="duel-yesno-modal"]'],
       ["position", '[data-testid="duel-position-modal"]'],
       ["option", '[data-testid="duel-option-modal"]'],
+      ["select_cards", '[data-testid="field-selection"]'],
       ["select_cards", '[data-testid="duel-select-cards-modal"]'],
       ["announce", '[data-testid="duel-announce-modal"]'],
       ["end", '[data-testid="duel-end-modal"]'],

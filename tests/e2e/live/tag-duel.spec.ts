@@ -25,7 +25,7 @@ import {
   expectMyTurn,
   installOnlyLiveDeck,
   LIVE_E2E_ENABLED,
-  selectChainCardFromModal,
+  selectFieldChainCard,
   setChainSetting,
   setHandCardToSpellTrapZone,
 } from "../helpers/live";
@@ -235,7 +235,7 @@ for (const firstTeam of [0, 1]) {
         if (turn === 1) {
           const responder = pages[first];
           const chain = responder.locator(
-            '[data-testid="duel-select-cards-modal"][data-select-is-chain="true"]:visible',
+            '[data-testid="field-selection"][data-select-is-chain="true"]:visible',
           );
           await expect(chain).toBeVisible({ timeout: 15000 });
           await responder.screenshot({
@@ -243,9 +243,9 @@ for (const firstTeam of [0, 1]) {
           });
           for (const page of pages.filter((p) => p !== responder))
             await expect(
-              page.locator('[data-testid="duel-select-cards-modal"]:visible'),
+              page.locator('[data-select-is-chain="true"]:visible'),
             ).toHaveCount(0);
-          await selectChainCardFromModal(responder, barrel);
+          await selectFieldChainCard(responder, barrel);
         }
         await expectMyTurn(current, 30000);
         await expect(current.getByTestId("duel-phase-turn")).toHaveText(

@@ -68,7 +68,7 @@ export async function executePrivateAction(
         .click({ timeout: config.actionTimeoutMs });
       await clickIfVisible(
         page,
-        '[data-testid="duel-select-card-submit"]:visible:enabled',
+        '[data-testid="duel-select-card-submit"]:visible:enabled, [data-testid="field-selection"][data-select-single="false"] [data-testid="field-selection-submit"]:visible:enabled',
         config,
       );
       break;

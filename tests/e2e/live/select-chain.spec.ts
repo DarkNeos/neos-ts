@@ -6,13 +6,12 @@ import {
   endCurrentTurn,
   expectChainMarker,
   expectMyTurn,
-  expectSelectChainModal,
+  duelCard,
   getControllerOfHandCard,
   installOnlyLiveDeck,
   LIVE_E2E_ENABLED,
   readYdkDeck,
-  selectChainCardFromModal,
-  setChainSetting,
+  selectFieldChainCard,
   setHandCardToSpellTrapZone,
   startAiDuel,
   surrenderAndClosePage,
@@ -23,7 +22,6 @@ const DECK = path.resolve(
 );
 const DECK_NAME = "E2E Select Chain Free Chain Traps";
 const JAR_OF_GREED = 83968380;
-const RECKLESS_GREED = 37576645;
 
 test.describe("live select_chain interaction", () => {
   test.skip(
@@ -31,64 +29,66 @@ test.describe("live select_chain interaction", () => {
     "Set PLAYWRIGHT_LIVE=1 to run tests against the real ygopro server.",
   );
 
-  test("chooses among multiple optional trap chain candidates", async ({
-    page,
-  }, testInfo) => {
-    testInfo.setTimeout(Number(process.env.LIVE_E2E_TIMEOUT ?? 240000));
+  for (const sequence of [3, 1]) {
+    test(`activates the set Jar of Greed in slot ${sequence}`, async ({
+      page,
+    }, info) => {
+      info.setTimeout(Number(process.env.LIVE_E2E_TIMEOUT ?? 240000));
+      await installOnlyLiveDeck(page, await readYdkDeck(DECK, DECK_NAME));
+      await startAiDuel(page, {
+        chainSetting: "available",
+        mora: "paper",
+        tp: "first",
+      });
+      await expectMyTurn(page);
+      const controller = await getControllerOfHandCard(page, JAR_OF_GREED);
+      for (const slot of [1, 3])
+        await setHandCardToSpellTrapZone(page, JAR_OF_GREED, {
+          sequence: slot,
+        });
+      // The set animation can finish before the next idle command arrives.
+      await expect(page.getByTestId("duel-phase-select")).toHaveAttribute(
+        "data-available-phases",
+        /end/,
+      );
+      await endCurrentTurn(page);
 
-    await installOnlyLiveDeck(page, await readYdkDeck(DECK, DECK_NAME));
-    await startAiDuel(page, {
-      chainSetting: "all",
-      mora: "paper",
-      tp: "first",
+      const slot = (n: number) =>
+        duelCard(page, { controller, zone: "SZONE", sequence: n });
+      const other = sequence === 1 ? 3 : 1;
+      for (const n of [1, 3])
+        await expect(slot(n)).toHaveAttribute("data-card-selectable", "true", {
+          timeout: 60000,
+        });
+      await selectFieldChainCard(page, JAR_OF_GREED, sequence);
+      await expect(slot(sequence)).toHaveAttribute(
+        "data-card-focusing",
+        "true",
+      );
+      await expectChainMarker(page, {
+        index: 1,
+        controller,
+        zone: "SZONE",
+        sequence,
+      });
+      await expect(slot(other)).toHaveAttribute(
+        "data-card-position",
+        /FACEDOWN/,
+      );
+      await page.screenshot({
+        path: info.outputPath(`chain-slot-${sequence}.png`),
+      });
+      await selectFieldChainCard(page, JAR_OF_GREED, other);
+      await expectChainMarker(page, {
+        index: 2,
+        controller,
+        zone: "SZONE",
+        sequence: other,
+      });
+      await expect(
+        duelCard(page, { controller, code: JAR_OF_GREED, zone: "GRAVE" }),
+      ).toHaveCount(2, { timeout: 60000 });
+      await surrenderAndClosePage(page);
     });
-    await expectMyTurn(page);
-
-    const controller = await getControllerOfHandCard(page, JAR_OF_GREED);
-
-    await setHandCardToSpellTrapZone(page, JAR_OF_GREED, { sequence: 1 });
-    await setHandCardToSpellTrapZone(page, RECKLESS_GREED, { sequence: 3 });
-    await setChainSetting(page, "all");
-
-    await endCurrentTurn(page);
-
-    await expectSelectChainModal(page, {
-      cardCodes: [JAR_OF_GREED, RECKLESS_GREED],
-      controller,
-      zone: "SZONE",
-    });
-    await selectChainCardFromModal(page, JAR_OF_GREED);
-    await expectChainMarker(page, {
-      index: 1,
-      controller,
-      zone: "SZONE",
-      sequence: 1,
-    });
-
-    await expectSelectChainModal(page, {
-      cardCodes: [RECKLESS_GREED],
-      controller,
-      zone: "SZONE",
-    });
-    await selectChainCardFromModal(page, RECKLESS_GREED);
-    await expectChainMarker(page, {
-      index: 2,
-      controller,
-      zone: "SZONE",
-      sequence: 3,
-    });
-
-    await expect(
-      page.locator(
-        `[data-testid="duel-card"][data-card-code="${JAR_OF_GREED}"][data-card-controller="${controller}"][data-card-zone="GRAVE"]`,
-      ),
-    ).toBeVisible({ timeout: 120000 });
-    await expect(
-      page.locator(
-        `[data-testid="duel-card"][data-card-code="${RECKLESS_GREED}"][data-card-controller="${controller}"][data-card-zone="GRAVE"]`,
-      ),
-    ).toBeVisible({ timeout: 120000 });
-
-    await surrenderAndClosePage(page);
-  });
+  }
 });
