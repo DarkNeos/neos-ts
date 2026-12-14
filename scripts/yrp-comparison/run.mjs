@@ -275,7 +275,9 @@ async function run({ input, output, resources, port }) {
     await page.locator('input[type="file"]').setInputFiles(input);
     await page.getByRole("button", { name: "开始回放", exact: true }).click();
     await page.waitForFunction(
-      () => window.importError() || location.pathname.includes("/duel"),
+      () =>
+        window.importError() ||
+        document.querySelector('[data-testid="replay-toggle"]'),
       null,
       { timeout: 140000 },
     );

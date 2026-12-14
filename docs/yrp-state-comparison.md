@@ -16,6 +16,27 @@ and optional material index. Fixed zones retain empty slots. The observer keeps
 the original seating throughout. A local JSON report includes both complete
 snapshots even on a match. Reports can contain the identities of hidden cards.
 
+## Starting the rendered inspection
+
+The lobby opens the replay stream and dispatches the opening message before
+navigation mounts the duel mat. Ordinary playback can reach a card movement
+while the lazy duel route is still loading. That movement waits for its card
+component to acknowledge it. A later diagnostic seek must wait for the active
+handler to finish, so it cannot reconstruct even the first checkpoint if the
+component missed the movement.
+
+The diagnostic observer pauses playback when the opening handler signals
+`playbackReady`. This lets navigation complete with the next record held at
+the normal pause boundary. Once the replay controls mount, the runner seeks
+through the requested records. Each snapshot still requires the mat's render
+acknowledgement for that revision. This handshake is installed only by the
+comparison command.
+
+To exercise this ordering, hold the lazy duel route during import, wait for
+the opening pause, release the route, and check that inspection returns the
+requested rendered boards in order. Run the CLI with the original resource set
+to check pairing and report any remaining state differences.
+
 ## Run a comparison
 
 Use Node 24, the pinned submodule, the lockfile dependencies, and installed
