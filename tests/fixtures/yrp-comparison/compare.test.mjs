@@ -84,6 +84,25 @@ test("lobby reconstruction writes independently readable core and rendered board
     ["/players/0/zones/DECK/0/code", "/players/0/zones/DECK/1/code"],
   );
 
+  const activation = await compare(
+    "activation",
+    0,
+    path.join(dir, "activation-resources"),
+  );
+  const hint = activation.checkpoints.findIndex((point) =>
+    point.events.some((event) => event.id === 2 && event.bytes[0] === 4),
+  );
+  assert.ok(hint > 0);
+  const payment = activation.checkpoints[hint + 1];
+  assert.ok(payment.events.some((event) => event.id === 100));
+  for (const side of ["coreState", "neosState"]) {
+    for (const index of [hint - 1, hint, hint + 1]) {
+      const player = activation.checkpoints[index][side].players[0];
+      assert.equal(player.zones.MZONE[0].attack, 3600);
+      assert.equal(player.life, index > hint ? 7500 : 8000);
+    }
+  }
+
   const doc = await compare("board", 0, path.join(dir, "board-resources"));
   assert.equal(doc.termination, "win");
   for (const feature of [

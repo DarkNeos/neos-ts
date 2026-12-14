@@ -5,6 +5,7 @@ import path from "node:path";
 import JSZip from "jszip";
 import initSqlJs from "sql.js";
 
+import { requiresCoreResponse } from "../../src/api/ocgcore/coreMessages.ts";
 import { yrp1DuelSeed } from "../../src/api/ocgcore/replaySeed.ts";
 import { replayFixture } from "./codecFixtures.ts";
 
@@ -16,7 +17,7 @@ const {
   SqljsCardReader,
   ZipScriptReader,
 } = require("koishipro-core.js") as typeof import("koishipro-core.js");
-const { YGOProMsgResponseBase, YGOProMsgSelectChain, YGOProMsgSelectIdleCmd } =
+const { YGOProMsgSelectChain, YGOProMsgSelectIdleCmd } =
   require("ygopro-msg-encode") as typeof import("ygopro-msg-encode");
 const { ReplayHeader, YGOProYrp } =
   require("ygopro-yrp-encode") as typeof import("ygopro-yrp-encode");
@@ -172,11 +173,12 @@ export async function finishedReplayFixture(
       )
         return yrp.toYrp().slice().buffer as ArrayBuffer;
       for (const message of result.messages ?? []) {
-        if (!(message instanceof YGOProMsgResponseBase)) continue;
+        // The wrapper may load a different copy of the message codec.
+        if (!requiresCoreResponse(message.identifier)) continue;
         const response =
-          message instanceof YGOProMsgSelectChain
+          message.identifier === YGOProMsgSelectChain.identifier
             ? -1
-            : message instanceof YGOProMsgSelectIdleCmd
+            : message.identifier === YGOProMsgSelectIdleCmd.identifier
             ? 7
             : undefined;
         if (response === undefined)
