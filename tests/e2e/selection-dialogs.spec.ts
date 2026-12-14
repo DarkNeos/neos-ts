@@ -2034,7 +2034,16 @@ test.describe("touch duel decisions", () => {
     const candidate = page.getByTestId("duel-select-card-option").last();
     const link = page.getByTestId("duel-chain-card").last();
     await expect(link).toHaveAccessibleName(/连锁 6.*已处理/);
+    const history = page.getByRole("button", { name: "操作历史" });
+    const closeHistory = page.locator(".duel-history .ant-drawer-close");
+    await history.tap();
+    await closeHistory.tap({ trial: true });
     await link.tap();
+    await page
+      .locator(".duel-inspection-detail .ant-drawer-close")
+      .tap({ trial: true });
+    await history.tap();
+    await closeHistory.tap();
     await expect(page.getByTestId("duel-card-detail")).toHaveAttribute(
       "data-card-code",
       "1000006",

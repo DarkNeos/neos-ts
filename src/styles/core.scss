@@ -231,6 +231,11 @@ html[data-duel-portrait] {
   --duel-dock-top: var(--duel-player-edge, 44px);
   --duel-dock-limit: clamp(184px, 26dvh, 222px);
 
+  // Both halves of the inspector replace the transient reader until closed.
+  &[data-duel-reader="inspection-list"] body:has(.duel-docked):has(:is(.duel-inspection-list, .duel-inspection-detail).ant-drawer-open) {
+    .duel-history, .duel-chat { visibility: hidden; }
+  }
+
   @media (max-height: 640px) {
     --duel-dock-limit: 148px;
 

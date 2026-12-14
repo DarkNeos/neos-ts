@@ -28,6 +28,7 @@ import {
   Type2StringCodeMap,
 } from "../../../../common";
 import { cancelOnRightClick } from "../../cancelOnRightClick";
+import { focusReader } from "../../useDecisionPriority";
 import { CardHints } from "../CardHints";
 import { Desc } from "./Desc";
 import styles from "./index.module.scss";
@@ -280,6 +281,13 @@ export const showCardModal = (
   },
 ) => {
   if (isGraveInspectionBlocked(card.location, matStore)) return;
+  // During a portrait question, the list and detail share the lower panel.
+  if (
+    document.documentElement.hasAttribute("data-duel-portrait") &&
+    document.querySelector(".duel-docked")
+  ) {
+    focusReader("inspection-list");
+  }
   store.isOpen = true;
   store.meta = card?.meta ?? defaultStore.meta;
   store.counters = card?.counters ?? defaultStore.counters;

@@ -455,7 +455,30 @@ test.describe("portrait training inspection", () => {
     await stack.tap(); // Only the detail is open.
     await expect(list).toBeVisible();
 
+    await page.evaluate(async () => {
+      const { displayYesNoModal } = await import(
+        "/src/ui/Duel/Message/index.ts"
+      );
+      void displayYesNoModal("请确认卡片", true);
+    });
+    const acknowledge = page.getByTestId("duel-yesno-yes");
+    await expect(acknowledge).toBeVisible();
+    const chat = page.getByRole("button", { name: "聊天室" });
+    await chat.tap();
+    const draft = page.locator(".duel-chat textarea");
+    await draft.fill("未发送的草稿");
+    await stack.tap();
     await entries.last().tap();
+    await expect(detail).toContainText("训练效果 4");
+    await page
+      .locator(".duel-inspection-detail .ant-drawer-close")
+      .tap({ trial: true });
+    await chat.tap();
+    await draft.tap();
+    await expect(draft).toHaveValue("未发送的草稿");
+    await page.locator(".duel-chat .ant-drawer-close").tap();
+    await acknowledge.tap();
+    await expect(acknowledge).toBeHidden();
 
     // The server offers a special summon from the stack while both panels are open.
     const idle = Buffer.alloc(18);
