@@ -6,6 +6,7 @@ import { ygopro } from "@/api";
 import { duelSelection } from "@/stores/duelSelection";
 import { fieldInteraction } from "@/stores/fieldCards";
 import { chooseFieldCandidate, fieldSelection } from "@/stores/fieldSelection";
+import { tributeContribution } from "@/stores/selectionRules";
 import { Button } from "@/ui/controls";
 
 import { cancelOnRightClick } from "../../cancelOnRightClick";
@@ -28,9 +29,8 @@ export const FieldSelection = () => {
   const progress = incremental
     ? `${options.selectables.filter((option) => option.selected).length} 张`
     : options.selectionKind === "tribute"
-    ? `${state.selected.reduce(
-        (sum, i) => sum + (options.selectables[i].tributeValue ?? 1),
-        0,
+    ? `${tributeContribution(
+        state.selected.map((i) => options.selectables[i]),
       )} / ${options.min}`
     : options.selectionKind === "sum"
     ? `${state.selected.length + options.mustSelects.length} 张 · ${

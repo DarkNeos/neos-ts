@@ -1144,6 +1144,44 @@ test("click sorting renumbers removed cards, supports reset and preserves origin
   await expect(surface).toHaveCount(0);
 });
 
+test("off-field tribute progress uses the same contribution as confirmation", async ({
+  page,
+}) => {
+  await setup(page);
+  await page.evaluate(async () => {
+    const { ygopro } = await import("/src/api/index.ts");
+    const { getUIContainer } = await import("/src/container/compat.ts");
+    const { default: selectTribute } = await import("/src/service/duel/selectTribute.ts");
+    void selectTribute(getUIContainer(), {
+      min: 2,
+      max: 2,
+      cancelable: true,
+      selectable_cards: [1, 2].map((level, response) => ({
+        code: 1000001 + response,
+        response,
+        level,
+        location: new ygopro.CardLocation({
+          zone: ygopro.CardZone.DECK,
+          controller: 0,
+          sequence: response,
+        }),
+      })),
+    });
+  });
+  const cards = page.getByTestId("duel-select-card-option");
+  const progress = page.getByTestId("duel-select-card-progress");
+  const submit = page.getByTestId("duel-select-card-submit");
+  await cards.first().click();
+  await expect(progress).toHaveText("1 / 2");
+  await expect(submit).toBeDisabled();
+  await cards.first().click();
+  await cards.last().click();
+  await expect(progress).toHaveText("2 / 2");
+  await expect(submit).toBeEnabled();
+  await submit.click();
+  expect(await page.evaluate(() => window.__sent.at(-1).slice(3))).toEqual([1, 1]);
+});
+
 test("mobile sorting keeps every card clickable after opening the detail panel", async ({
   page,
 }) => {
@@ -1581,6 +1619,13 @@ test.describe("landscape touch dialogs", () => {
     const cards = page.getByTestId("duel-sort-card-option");
     await cards.last().tap();
     await expect(cards.last()).toHaveAttribute("data-card-order", "1");
+    const artwork = cards.last().locator("img").first();
+    const order = cards.last().getByText("1", { exact: true });
+    await expect(order).toBeInViewport({ ratio: 0.95 });
+    const face = (await artwork.boundingBox())!;
+    expect(face.y + face.height).toBeLessThanOrEqual(
+      (await order.boundingBox())!.y + 0.5,
+    );
     await page.getByTestId("duel-sort-card-quick-select").tap();
     expect(await page.evaluate(() => window.__sent.at(-1).slice(3))).toEqual([
       1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 0,

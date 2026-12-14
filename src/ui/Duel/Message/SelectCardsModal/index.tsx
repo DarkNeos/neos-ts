@@ -9,6 +9,7 @@ import { fetchStrings } from "@/api";
 import { matStore } from "@/stores";
 import type { CardSelectionProcess } from "@/stores/cardSelectionProcess";
 import type { CardSelectionOption as Option } from "@/stores/cardSelectionTypes";
+import { tributeContribution } from "@/stores/selectionRules";
 import { Button, Space, Tooltip } from "@/ui/controls";
 
 export type { CardSelectionOption as Option } from "@/stores/cardSelectionTypes";
@@ -64,8 +65,12 @@ export const SelectCardsModal: React.FC<SelectCardsModalProps> = ({
   const preHintMsg = hint.esHint || "";
   const selectHintMsg = hint.esSelectHint || "请选择卡片";
   const minMaxText = min === max ? min : `${min}-${max}`;
-  const selectedCount = state.selected.length;
-  const selectionProgress = `${selectedCount} / ${single ? 1 : minMaxText}`;
+  const selectionProgress =
+    state.request.selectionKind === "tribute"
+      ? `${tributeContribution(
+          state.selected.map((i) => selectables[i]),
+        )} / ${min}`
+      : `${state.selected.length} / ${single ? 1 : minMaxText}`;
   const [submitText, finishText, cancelText] = [1211, 1296, 1295].map((n) =>
     fetchStrings(Region.System, n),
   );

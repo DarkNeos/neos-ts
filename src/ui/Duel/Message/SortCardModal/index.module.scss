@@ -24,10 +24,11 @@
 }
 
 .card {
+  --order-height: 1.5rem;
   position: relative;
   flex-shrink: 0;
   width: 6.25rem;
-  padding: 0 0 1.5rem;
+  padding: 0 0 var(--order-height);
   border: 0;
   border-radius: 0.25rem;
   overflow: hidden;
@@ -57,8 +58,7 @@
   z-index: 2;
   display: grid;
   place-items: center;
-  min-width: 1.5rem;
-  height: 1.5rem;
+  height: var(--order-height);
   padding: 0 0.25rem;
   border-radius: 0.25rem;
   color: var(--void);
@@ -74,14 +74,23 @@
 }
 
 :global(html:is([data-duel-portrait], [data-duel-landscape])) {
-  .progress { font-size: 13px; }
-  .order { min-width: 22px; height: 22px; font-size: 14px; }
+  .progress {
+    font-size: 13px;
+  }
+  .card {
+    --order-height: 22px;
+  }
+  .order {
+    font-size: 14px;
+  }
 }
 
 @media (max-width: 480px) {
   .sort:global(.neos-modal) :global(.neos-modal-footer) {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    :global(.neos-btn) { padding-inline: 4px; }
+    :global(.neos-btn) {
+      padding-inline: 4px;
+    }
   }
 }

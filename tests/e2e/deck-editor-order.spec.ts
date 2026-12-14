@@ -388,12 +388,27 @@ test("an expanded rail and settings stay above open card details", async ({
   await expect(detail).toBeVisible();
 });
 
-test.describe("portrait card details", () => {
+test.describe("phone card details", () => {
   test.use({
     viewport: { width: 320, height: 640 },
     isMobile: true,
     hasTouch: true,
   });
+  test("keeps the inspector on screen when rotating a scrolled card list", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const result = page.locator('[data-card-source="search"]').first();
+    await result.scrollIntoViewIfNeeded();
+    await result.tap();
+    const detail = page.getByTestId("deck-card-detail");
+    await expect(detail).toBeInViewport({ ratio: 0.99 });
+    await page.setViewportSize({ width: 667, height: 375 });
+    await expect(detail).toBeInViewport({ ratio: 0.99 });
+    await detail.getByRole("button", { name: "关闭卡片详情" }).tap();
+    await expect(detail).toBeHidden();
+  });
+
   test("reads a long card and dismisses it back to the same list position", async ({
     page,
     context,
@@ -417,6 +432,7 @@ test.describe("portrait card details", () => {
     );
     await expect(effect.getByText(/用于阅读滚动/)).toBeVisible();
     await expect(detail).toHaveCSS("transform", "none");
+    await expect(detail).toBeInViewport({ ratio: 0.99 });
     const box = (await detail.boundingBox())!;
     expect(box.height).toBeLessThan(320);
     expect((await effect.boundingBox())!.y + 40).toBeLessThan(
