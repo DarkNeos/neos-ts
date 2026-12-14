@@ -447,6 +447,39 @@ test.describe("portrait card details", () => {
     const initialTop = await effectTop();
     await swipe(0, -135);
     await expect.poll(effectTop).toBeLessThan(initialTop - 30);
+    // The second contact starts and ends outside the panel before the first finger moves.
+    await effect.evaluate((body) => {
+      const outside = document.querySelector(
+        '[data-testid="deck-search-input"]',
+      )!;
+      const touch = (identifier: number, target: Element, clientX: number) =>
+        new Touch({
+          identifier,
+          target,
+          clientX,
+          clientY: target.getBoundingClientRect().top + 8,
+        });
+      const first = touch(1, body, 220);
+      const second = touch(2, outside, 100);
+      const end = touch(1, body, 70);
+      const dispatch = (type: string, changed: Touch, touches: Touch[]) =>
+        changed.target.dispatchEvent(
+          new TouchEvent(type, {
+            bubbles: true,
+            cancelable: true,
+            touches,
+            changedTouches: [changed],
+          }),
+        );
+      dispatch("touchstart", first, [first]);
+      dispatch("touchstart", second, [first, second]);
+      dispatch("touchend", second, [first]);
+      dispatch("touchmove", end, [end]);
+      dispatch("touchend", end, []);
+    });
+    await expect(
+      detail.getByRole("button", { name: "关闭卡片详情" }),
+    ).toBeVisible();
     await swipe(-145, 2);
     await expect(detail).toBeHidden();
     expect(await position()).toBeCloseTo(before);

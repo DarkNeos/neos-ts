@@ -1,5 +1,5 @@
 import type { DescriptionsProps } from "antd";
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 
 import { isDismissGesture, isReadingGesture } from "./swipe";
 import styles from "./workbench.module.scss";
@@ -22,6 +22,18 @@ export function PortraitDetail({
   onClose,
 }: Props) {
   const start = useRef<{ x: number; y: number } | null>(null);
+  useEffect(() => {
+    // The second finger may land on the exposed list and lift before the first moves.
+    const cancelOnAdditionalTouch = (event: TouchEvent) => {
+      if (event.touches.length > 1) start.current = null;
+    };
+    document.addEventListener("touchstart", cancelOnAdditionalTouch, {
+      capture: true,
+      passive: true,
+    });
+    return () =>
+      document.removeEventListener("touchstart", cancelOnAdditionalTouch, true);
+  }, []);
   return (
     <div
       className={styles.sheet}
