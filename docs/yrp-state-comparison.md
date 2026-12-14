@@ -214,3 +214,16 @@ through both operations using the original recording.
 At record 175, compare the original target in monster slot 4 while the
 current target binding points to graveyard slot 5. Verify all 176 checkpoints
 and recheck an edited target slot to ensure that a wrong address is reported.
+
+## Chain targets returned to the deck
+
+In 20767.yrp, link 2 selects controller 0's graveyard slot 3 at record
+118. Record 121 returns the card to deck slot 0. At records 121 and 123,
+both histories should still list the graveyard address. The move clears
+the live UUID binding so the mat can remove the target marker.
+
+The shared duel dispatcher already stores the address from MSG_BECOME_TARGET
+on the link. Exercise MSG_MOVE into the deck through the socket dispatcher
+in Chrome and check both the historical location and the live binding.
+For YRP playback, compare all three records from the lobby import against
+ocgcore using the same card database and scripts.
