@@ -1,3 +1,5 @@
+@use "/src/styles/glass";
+
 @media (max-width: 575px) {
   .sort :global(.neos-modal-footer) {
     display: grid;
@@ -52,6 +54,7 @@
 }
 
 .order {
+  @include glass.selection-glint;
   position: absolute;
   bottom: 0;
   inset-inline: 0;

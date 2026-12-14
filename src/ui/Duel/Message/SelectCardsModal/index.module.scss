@@ -1,3 +1,5 @@
+@use "/src/styles/glass";
+
 .groups {
   display: flex;
   flex-direction: column;
@@ -35,6 +37,7 @@
 }
 
 .selection-badge {
+  @include glass.selection-glint;
   position: absolute;
   bottom: 0;
   inset-inline: 0;

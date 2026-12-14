@@ -584,6 +584,20 @@
   @include glass.pane(12px, 18px, var(--field-glass));
   padding: 5px;
 }
+// Keep popup geometry stable for placement, keyboard focus and touch.
+@media (prefers-reduced-motion: no-preference) {
+  .neos-select-dropdown,
+  .neos-dropdown-menu,
+  .neos-drawer-open .neos-drawer-content {
+    animation: glassFadeIn 0.14s ease-out backwards;
+  }
+}
+@keyframes glassFadeIn {
+  from {
+    opacity: 0;
+  }
+}
+
 .neos-select-dropdown {
   overflow: auto;
   max-height: calc(100dvh - 20px);

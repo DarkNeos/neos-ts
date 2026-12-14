@@ -30,7 +30,7 @@
     margin: 0;
     font: 850 clamp(26px, 2.9vw, 48px) / 1.1 system-ui;
     letter-spacing: -0.055em;
-    @include lobby.reveal(1, wipe, 0.74s);
+    @include lobby.reveal(1, wipe, 0.44s);
   }
 }
 // Keep transforms and backdrop filters off the fixed inspector’s ancestors.

@@ -70,3 +70,21 @@ blur lower in play. The toolbar and information panels have independent
 boundaries. Preserve high contrast over bright fields with a dark tint and an
 opaque fallback for reduced transparency or browsers without backdrop support.
 Verify both routes against a bright scene, a dark field and small safe areas.
+
+## Motion
+
+Use a split glass shutter for the first lobby visit and for navigation between
+home, match and deck building. A seam of light and an etched ring frame the
+emblem while the next page loads. Keep the closed panes opaque so that the old
+and new pages never overlap. The navigation rail stays usable during a route
+change. Live rooms, duels and side decking bypass the shutter.
+
+Let headings and controls settle as the panes part. Dialogs use a short lift
+and a glint along the heading. Menus and drawers fade in without moving their
+hit targets. Selection and order marks appear immediately below the art and
+briefly catch the light. These effects never delay game responses.
+
+Check the first visit, cached and slow routes, cancellation via the rail, and
+navigation into play. Both the animation setting and the system reduced-motion
+preference must skip the shutter and decorative effects, including if the
+preference changes during a pending navigation.

@@ -14,7 +14,7 @@
   min-height: max(540px, 100%);
   padding: 42px 5%;
   overflow: hidden;
-  background: #d7edf8;
+  background: var(--void);
 }
 .art {
   z-index: -1;
@@ -52,7 +52,7 @@
   object-fit: cover;
   object-position: center;
   // Slow settle of the arrival art as the shutter lifts.
-  animation: skySettle 2.4s cubic-bezier(0.2, 0.7, 0.1, 1) backwards;
+  animation: skySettle 1.2s cubic-bezier(0.2, 0.7, 0.1, 1) backwards;
   animation-delay: calc(var(--reveal-base, 0s) - 0.3s);
   @media (prefers-reduced-motion: reduce) {
     animation: none;
@@ -60,8 +60,7 @@
 }
 @keyframes skySettle {
   from {
-    transform: scale(1.07);
-    filter: brightness(1.12) saturate(0.8);
+    transform: scale(1.035);
   }
 }
 .ring {
@@ -75,7 +74,7 @@
   border-radius: 50%;
   outline: 1px dashed #e2faffaa;
   outline-offset: 8px;
-  @include lobby.reveal(2, fade, 1.6s);
+  @include lobby.reveal(2, fade, 0.7s);
   &::before {
     content: "";
     position: absolute;
@@ -135,7 +134,7 @@
   @include lobby.reveal(0);
 }
 .intro h1 {
-  @include lobby.reveal(2, wipe, 0.74s);
+  @include lobby.reveal(2, wipe, 0.44s);
 }
 .enter {
   width: 100%;

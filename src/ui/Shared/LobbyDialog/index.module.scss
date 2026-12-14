@@ -86,15 +86,14 @@
   font-size: calc(var(--duel-ui-text) + 2px);
 }
 
-// Dialog motion — same vocabulary as the lobby shutter: the panel rises and
-// opens downward, the banner rule traces across, the emblem settles.
+// Focus moves immediately. Only the title glint outlasts the short lift.
 $dialog-ease: cubic-bezier(0.16, 0.84, 0.24, 1);
 .enter {
-  animation: dialogIn 0.24s $dialog-ease backwards;
+  animation: dialogIn 0.2s $dialog-ease backwards;
 }
 .root {
   :global(.neos-dialog-leave) {
-    animation: dialogOut 0.2s ease-in both;
+    animation: dialogOut 0.14s ease-in both;
     animation-play-state: paused;
     pointer-events: none;
   }
@@ -102,13 +101,12 @@ $dialog-ease: cubic-bezier(0.16, 0.84, 0.24, 1);
     animation-play-state: running;
   }
 }
-// The title decorations finish independently of the shorter panel entrance.
 .enter .banner {
   &::after {
-    animation: bannerTrace 0.8s 0.12s $dialog-ease both;
+    animation: bannerTrace 0.4s 0.04s ease-out both;
   }
   img {
-    animation: emblemIn 0.6s 0.1s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+    animation: emblemIn 0.2s $dialog-ease backwards;
   }
 }
 .lobbyRoot :global(.neos-modal-mask) {
@@ -118,11 +116,17 @@ $dialog-ease: cubic-bezier(0.16, 0.84, 0.24, 1);
   content: "";
   position: absolute;
   left: 0;
-  right: 0;
+  width: 60%;
   bottom: 0;
-  height: 3px;
-  background: linear-gradient(90deg, transparent, #fff 70%, #fffbe0);
-  transform-origin: left;
+  height: 2px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    var(--signal),
+    white 62%,
+    var(--gold),
+    transparent
+  );
   opacity: 0;
   pointer-events: none;
 }
@@ -130,39 +134,30 @@ $dialog-ease: cubic-bezier(0.16, 0.84, 0.24, 1);
   0%,
   10% {
     opacity: 0;
-    transform: translate3d(0, 24px, 0) scale(0.97);
-    clip-path: inset(-80px -80px 40% -80px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-    clip-path: inset(-80px);
+    transform: translateY(8px);
   }
 }
 @keyframes dialogOut {
   to {
     opacity: 0;
-    transform: translate3d(0, 10px, 0) scale(0.985);
+    transform: translateY(4px);
   }
 }
 @keyframes bannerTrace {
-  0% {
-    opacity: 1;
-    transform: scaleX(0);
+  from {
+    transform: translateX(-100%);
   }
-  60% {
+  40% {
     opacity: 1;
-    transform: none;
   }
-  100% {
-    opacity: 0;
-    transform: none;
+  to {
+    transform: translateX(166%);
   }
 }
 @keyframes emblemIn {
   from {
     opacity: 0;
-    transform: scale(0.6) rotate(-14deg);
+    transform: scale(0.88) rotate(-18deg);
   }
 }
 

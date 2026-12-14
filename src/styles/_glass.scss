@@ -53,3 +53,30 @@
     var(--arena-art, none) center/cover no-repeat,
     var(--void);
 }
+
+// Only the highlight moves. The check or number stays legible on frame one.
+@mixin selection-glint {
+  @media (prefers-reduced-motion: no-preference) {
+    &::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      pointer-events: none;
+      animation: selectionGlint 0.18s ease-out;
+    }
+  }
+  @keyframes selectionGlint {
+    from {
+      box-shadow:
+        0 0 12px #ffda82b3,
+        inset 0 1px 0 white;
+      transform: scaleX(0.75);
+    }
+    to {
+      box-shadow:
+        0 0 2px transparent,
+        inset 0 1px 0 transparent;
+    }
+  }
+}

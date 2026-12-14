@@ -17,14 +17,14 @@
 // layout: longer while the first-load shutter is open, short after a route
 // change so content rises as the route veil parts.
 $reveal-ease: cubic-bezier(0.16, 0.84, 0.24, 1);
-$reveal-step: 0.07s;
+$reveal-step: 0.032s;
 
 // Include once at the top level of a module that uses `reveal`.
 @mixin reveal-keyframes {
   @keyframes lobbyRise {
     from {
       opacity: 0;
-      transform: translate3d(0, 18px, 0);
+      transform: translate3d(0, 8px, 0);
     }
   }
   @keyframes lobbyWipe {
@@ -45,7 +45,7 @@ $reveal-step: 0.07s;
 
 /// @param $step  stagger position (0, 1, 2…)
 /// @param $kind  rise | wipe | fade
-@mixin reveal($step: 0, $kind: rise, $duration: 0.68s) {
+@mixin reveal($step: 0, $kind: rise, $duration: 0.34s) {
   $name: lobbyRise;
   @if $kind == wipe {
     $name: lobbyWipe;

@@ -82,7 +82,7 @@
 }
 @for $i from 1 through 6 {
   .tools .mode:nth-child(#{$i}) {
-    @include lobby.reveal($i + 3, rise, 0.6s);
+    @include lobby.reveal($i + 3, rise, 0.32s);
   }
 }
 .deckShelf {

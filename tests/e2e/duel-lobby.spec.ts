@@ -324,6 +324,44 @@ test("navigation during the first entrance keeps the pending editor covered", as
   }
 });
 
+test("reducing motion releases the glass shutter during a pending navigation", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  const release = await delayDeckEditor(page);
+  try {
+    await page.goto("/match/" + fixtureLogin, {
+      waitUntil: "domcontentloaded",
+    });
+    const entrance = page.getByTestId("site-entrance");
+    await expect(entrance).toBeVisible();
+    const paneColor = (el: Element) =>
+      getComputedStyle(el, "::before").backgroundColor;
+    const background = await page
+      .locator("html")
+      .evaluate((el) => getComputedStyle(el).backgroundColor);
+    expect(await entrance.evaluate(paneColor)).toBe(background);
+    await expect(entrance).toBeHidden();
+
+    await page.locator('nav a[href="/build"]').press("Enter");
+    const veil = page.getByTestId("route-veil");
+    await expect(veil).toBeVisible();
+    expect(await veil.evaluate(paneColor)).toBe(background);
+    await expect(page.locator("main")).toHaveJSProperty("inert", true);
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await expect(veil).toBeHidden();
+    await expect(page.locator("main")).toHaveJSProperty("inert", false);
+    release();
+    await expect(page.getByTestId("deck-start-training")).toBeVisible();
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await expect(entrance).toHaveCount(0);
+    await expect(veil).toBeHidden();
+    await expect(page.locator("main")).toHaveJSProperty("inert", false);
+  } finally {
+    release();
+  }
+});
+
 test("the closed shutter blocks replay and the rail can cancel or finish navigation", async ({
   page,
 }, info) => {
@@ -455,9 +493,22 @@ test("replay deck extraction takes focus and keeps the field sharp", async ({
   await page
     .locator("input[type=file]")
     .setInputFiles(path.resolve("tests/e2e/fixtures/replays/1/replay.yrp3d"));
+  const shutter = await page.locator("main").evaluateHandle((main) => {
+    const activity: boolean[] = [];
+    const observer = new MutationObserver(() => activity.push(main.inert));
+    observer.observe(main, { attributes: true, attributeFilter: ["inert"] });
+    return { activity, observer };
+  });
   await page.getByRole("button", { name: /开始回放/ }).click();
   await expect(page).toHaveURL(/\/duel/);
   const trigger = page.getByTestId("replay-extract-decks");
+  await expect(trigger).toBeVisible();
+  expect(
+    await shutter.evaluate(({ activity, observer }) => {
+      observer.disconnect();
+      return activity;
+    }),
+  ).not.toContain(true);
   await expect(page.getByTestId("route-veil")).toBeHidden();
   await trigger.press("Enter");
   const dialog = page.getByRole("dialog", { name: "提取录像卡组" });
