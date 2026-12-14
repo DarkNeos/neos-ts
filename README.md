@@ -22,9 +22,6 @@ English | [简体中文](./README-zh_CN.md)
 
 Neos is web version of [Yu-Gi-Oh!](https://www.yugioh-card.com/en/) game written in [TypeScript](https://www.typescriptlang.org/), [React.js](https://reactjs.org/) and [WebAssembly](https://webassembly.org/).
 
-## Public Beta!!
-NEOS has launched its public beta! For more details, please visit the [post](https://ygobbs.com/t/447323) on the Moecard community.
-
 ## ✨ Features
 
 - **Competitive Match**
@@ -40,17 +37,21 @@ NEOS has launched its public beta! For more details, please visit the [post](htt
 - **Replay**
   - Freely review past duels and savor those thrilling moments of reversal.
 
-## 📦Quick Start
-See the [player guide](https://doc.neos.moe/docs/category/%E7%8E%A9%E5%AE%B6%E6%8C%87%E5%8D%97) for details.
+## Showcase
 
-https://github.com/user-attachments/assets/4b6c6036-b7ed-4155-a542-abd5c773e4e7
+[▶ Watch the replay (22 seconds)](https://cdn.jsdelivr.net/gh/DarkNeos/neos-ts@7fc01d881e779584b355d89c881dc2d48e3b6f5c/screenshots/replay.mp4) · [Download MP4](./screenshots/replay.mp4?raw=true)
 
-![Both players’ fields with one face-down card in the center of the upper back row](./screenshots/duel-set.webp)
+Pause to inspect Maiden of White’s effect. Step forward to see Blue-Eyes White Dragon return to the field, then resume at 1.5× speed.
 
-![Blue-Eyes White Dragon appearing inside the summon ring beside its open card details](./screenshots/duel-summon.webp)
+![Turn 2 of a replay with the attack target on the field, Maiden of White’s effect on the left and Chain Link 1 on the right](./screenshots/replay-chain.webp)
 
-## Document
-See the [Document for Neos](https://doc.neos.moe).
+**Duel lobby** — Choose a deck and a game mode, or open a saved replay.
+
+![The duel lobby with Sky Striker Ace selected, ranked and casual queues, custom rooms and the replay option](./screenshots/duel-lobby.webp)
+
+**Deck editor** — Search by card name and read the effects of Sky Striker Ace - Raye alongside your deck.
+
+![Raye’s card details, the Main, Extra and Side Decks, and the results of a Sky Striker search](./screenshots/deck-editor.webp)
 
 ## Development and field artwork
 
@@ -66,10 +67,6 @@ Run `npm run typecheck` to check types with tsrs. CI and `npm run fmt` use the s
 
 Run `npm run fields:update` to adopt the latest artwork, then validate and commit the updated `neos-filed` pointer. No WebP encoder is required in the main project. Development and production keep the `/neos-assets/fields/<card-code>.webp` URLs and the existing remote fallback.
 
-## Deployed
-* https://neos.moecube.com by Mycard community
-* https://www.neos.moe by [Cloudflare](https://www.cloudflare.com/)
-
 ## 🤝Contributing
 Open a pull request against `main` on [GitHub](https://github.com/DarkNeos/neos-ts/pulls). Ready PRs receive a Codex review. After pushing a fix, maintainers can post `/codex-review` in the PR conversation. See the [review service guide](docs/codex-pr-review.md).
 
@@ -79,10 +76,6 @@ Neos is developed in [mycard](https://mycard.moe/) community, join the [QQ Chat]
 ## Why we develop Neos?
 - [Document](./docs/release-2023_02_19_CN.md) by the author
 - [Post](https://ygobbs.com/t/ygopro%E7%BD%91%E9%A1%B5%E7%89%88%E5%BC%80%E5%8F%91%E8%BF%9B%E5%B1%95/403397) in [ygobbs](https://ygobbs.com/) forum
-
-## Authors
-- Chunchi Che ([@SKTT1Ryze](https://github.com/SKTT1Ryze))
-- timelic [@timelic](https://github.com/timelic)
 
 ## Lincese
                     GNU GENERAL PUBLIC LICENSE

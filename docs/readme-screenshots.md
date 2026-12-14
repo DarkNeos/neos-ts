@@ -1,14 +1,21 @@
-# Reproducing the README duel footage
+# Capturing the README Showcase
 
-The English and Simplified Chinese READMEs share one GitHub-hosted recording and two stills. Place the video attachment URL on its own line so GitHub renders a player. The MP4 contains the full recording at its original 3012 × 1690 resolution, encoded in H.264 at 30 fps.
+Both READMEs use the same three WebP files and one MP4 between Features and Development. Keep the captions and alt text in each README’s language. The images use relative paths so each branch displays its own screenshots.
 
-## Capture the two stills
+## Reproduce the scenes
 
-Start Neos with the pinned field artwork and card databases loaded. In the duel lobby, open the replay dialog and load [replay fixture 2](../tests/e2e/fixtures/replays/2/replay.yrp3d). These frames were rendered by Chrome from commit `560dd766` in a 1440 × 900 viewport with a device pixel ratio of 3. Each WebP is 4320 × 2700 pixels.
+These captures use the production build of `a8f34d7f`. Run `npm run fields:init`, `npm ci`, `npm run build` and `npm run preview`. Open `/match` in a fresh Chrome profile without signing in. Wait for the card databases, artwork and fonts to load. The screenshots use a device pixel ratio of 3.
 
-| Frame | Replay message (zero-based) | What to capture |
+| Scene | CSS viewport | Steps |
 | --- | --- | --- |
-| Full field | 1861 | Close card details. The face-down card is in the center of the upper back row, with both players’ zones visible. |
-| Special Summon | 291 → 292 | Open Blue-Eyes White Dragon’s details, set replay speed to 0.5× and advance once. Capture the ring around the monster as it appears. |
+| Duel lobby | 1440 × 960 | Select the bundled Sky Striker Ace deck. Close the picker and move the pointer away from the sidebar. |
+| Deck editor | 1360 × 1140 | Open the selected deck, search for `闪刀` with the card name filter enabled and select Sky Striker Ace - Raye. Keep the Main, Extra and Side Decks visible. |
+| Chain | 1440 × 810 | Load [replay fixture 2](../tests/e2e/fixtures/replays/2/replay.yrp3d). Pause during the Battle Phase on turn 2 at message 1702 and select Maiden of White. The attack arrow and Chain Link 1 should both be visible. |
 
-Wait for card artwork to load before taking either screenshot. Keep the two image paths relative in both READMEs. On the GitHub branch, play and seek through the recording, open each screenshot at full size, and follow the language switch to check the other page.
+Record the same replay from the start of the Battle Phase on turn 2 (message 1664, zero-based). Pause on Maiden of White’s effect, inspect the chain, advance one step and resume at 1.5×. Select Blue-Eyes White Dragon and pause at Main Phase 2 (message 1823). The silent Chrome tab recording includes a pointer and click indicator. Encode it as H.264 at 2880 × 1620 and 30 fps.
+
+## Publish and verify
+
+GitHub serves the raw MP4 as a download. The playback link uses jsDelivr with the full Git commit that added the video so browsers receive `video/mp4`. When replacing the clip, commit it first, then update both playback URLs to that commit. Keep the relative GitHub download links as a fallback. These files stay outside the application bundle.
+
+Open both rendered READMEs on the pull request branch. Follow the language links, open each screenshot at full size, play the entire recording, seek through the chain and compare the download with the committed file. Check for missing artwork, loading messages and account details.

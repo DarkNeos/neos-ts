@@ -22,9 +22,6 @@
 
 Neos是一个基于[TypeScript](https://www.typescriptlang.org/)，[React.js](https://reactjs.org/)和[WebAssembly](https://webassembly.org/)开发的网页版[游戏王](https://www.yugioh-card-cn.com/)对战平台。
 
-## 公测!!
-NEOS现在开启公测啦，详情请移步[萌卡社区帖子](https://ygobbs.com/t/447323)。
-
 ## ✨ 功能
 
 - **竞技匹配**
@@ -40,17 +37,21 @@ NEOS现在开启公测啦，详情请移步[萌卡社区帖子](https://ygobbs.c
 - **录像回放**
   - 自由查看进行过的决斗，回味那些精彩的逆转瞬间。
 
-## 📦快速开始
-请移步[玩家向导](https://doc.neos.moe/docs/category/%E7%8E%A9%E5%AE%B6%E6%8C%87%E5%8D%97)
+## Showcase
 
-https://github.com/user-attachments/assets/4b6c6036-b7ed-4155-a542-abd5c773e4e7
+[▶ 观看回放操作（22 秒）](https://cdn.jsdelivr.net/gh/DarkNeos/neos-ts@7fc01d881e779584b355d89c881dc2d48e3b6f5c/screenshots/replay.mp4) · [下载 MP4](./screenshots/replay.mp4?raw=true)
 
-![双方场区全景，上方后场正中有一张盖放的卡](./screenshots/duel-set.webp)
+暂停回放，查看「白色少女」发动的效果。单步推进，看看「青眼白龙」如何回到场上，再以 1.5 倍速继续播放。
 
-![「青眼白龙」出现在召唤光环中，左侧显示卡名、卡图和攻守数值](./screenshots/duel-summon.webp)
+![回放第 2 回合，场上的箭头指向攻击对象，左侧显示「白色少女」的效果，右侧显示正在处理的连锁 1](./screenshots/replay-chain.webp)
 
-## 文档
-请移步[Neos文档](https://doc.neos.moe)。
+**决斗大厅** — 选择出战卡组和对战模式，或打开保存的录像。
+
+![决斗大厅已选中 Sky Striker Ace 卡组，展示竞技匹配、娱乐匹配、自定义房间和录像回放等入口](./screenshots/duel-lobby.webp)
+
+**卡组编辑** — 按卡名搜索「闪刀」，对照当前卡组查看「闪刀姬-零衣」的效果。
+
+![左侧显示「闪刀姬-零衣」的卡图与效果，中间排列主卡组、额外卡组和副卡组，右侧是搜索结果](./screenshots/deck-editor.webp)
 
 ## 开发与场地图资源
 
@@ -66,10 +67,6 @@ npm run dev
 
 更新场地图时运行 `npm run fields:update`，验证后将 `neos-filed` 的新提交指针纳入主项目提交。主项目无需安装 WebP 转换器。开发和生产环境继续使用 `/neos-assets/fields/<卡号>.webp`，无法加载时仍回退到远程场地图。
 
-## 部署站点
-* 在萌卡社区部署的站点：https://neos.moecube.com
-* 在[Cloudflare](https://www.cloudflare.com/)部署的站点：https://www.neos.moe
-
 ## 🤝贡献
 请在 [GitHub](https://github.com/DarkNeos/neos-ts/pulls) 上向 `main` 分支提交 PR。
 
@@ -79,10 +76,6 @@ Neos目前在[萌卡社区](https://mycard.moe/)部署， 欢迎加入[QQ群](ht
 ## 为什么要开发Neos？
 - [作者写的一篇文档](./docs/release-2023_02_19_CN.md)
 - 在[ygobbs论坛](https://ygobbs.com/)发布的[帖子](https://ygobbs.com/t/ygopro%E7%BD%91%E9%A1%B5%E7%89%88%E5%BC%80%E5%8F%91%E8%BF%9B%E5%B1%95/403397)
-
-## 作者列表
-- Chunchi Che ([@SKTT1Ryze](https://github.com/SKTT1Ryze))
-- timelic [@timelic](https://github.com/timelic)
 
 ## 开源许可证
                     GNU GENERAL PUBLIC LICENSE
