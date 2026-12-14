@@ -36,6 +36,11 @@ test.beforeAll(async () => {
       ]);
     }
   }
+  db.run("UPDATE texts SET desc = ? WHERE id = 1000001", [
+    "用于阅读滚动的卡片效果。".repeat(70) + "效果末尾。",
+  ]);
+  db.run("INSERT INTO datas (id, type) VALUES (3000001, 2)");
+  db.run("INSERT INTO texts VALUES (3000001, '短效果魔法', '抽1张卡。')");
   database = Buffer.from(db.export());
   db.close();
 });
@@ -381,6 +386,117 @@ test("an expanded rail and settings stay above open card details", async ({
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
   await expect(detail).toBeVisible();
+});
+
+test.describe("portrait card details", () => {
+  test.use({
+    viewport: { width: 320, height: 640 },
+    isMobile: true,
+    hasTouch: true,
+  });
+  test("reads a long card and dismisses it back to the same list position", async ({
+    page,
+    context,
+  }) => {
+    const input = page.getByTestId("deck-search-input");
+    await input.fill("排序测试卡");
+    await input.press("Enter");
+    await input.blur();
+    const result = page.locator(
+      '[data-card-source="search"][data-card-code="1000001"]',
+    );
+    await result.scrollIntoViewIfNeeded();
+    const position = () =>
+      result.evaluate((el) => el.getBoundingClientRect().top);
+    const before = await position();
+    await result.tap();
+    const detail = page.getByTestId("deck-card-detail");
+    const effect = detail.locator("section");
+    await expect(detail.getByTestId("deck-card-detail-name")).toHaveText(
+      "排序测试卡 1000001",
+    );
+    await expect(effect.getByText(/用于阅读滚动/)).toBeVisible();
+    await expect(detail).toHaveCSS("transform", "none");
+    const box = (await detail.boundingBox())!;
+    expect(box.height).toBeLessThan(320);
+    expect((await effect.boundingBox())!.y + 40).toBeLessThan(
+      box.y + box.height,
+    );
+
+    const session = await context.newCDPSession(page);
+    const swipe = async (dx: number, dy: number) => {
+      const x = box.x + box.width * 0.78;
+      const y = box.y + box.height * 0.67;
+      await session.send("Input.dispatchTouchEvent", {
+        type: "touchStart",
+        touchPoints: [{ x, y }],
+      });
+      for (let i = 1; i <= 8; i++) {
+        await session.send("Input.dispatchTouchEvent", {
+          type: "touchMove",
+          touchPoints: [{ x: x + (dx * i) / 8, y: y + (dy * i) / 8 }],
+        });
+      }
+      await session.send("Input.dispatchTouchEvent", {
+        type: "touchEnd",
+        touchPoints: [],
+      });
+    };
+    const effectTop = () =>
+      effect.evaluate((el) => el.getBoundingClientRect().top);
+    const initialTop = await effectTop();
+    await swipe(0, -135);
+    await expect.poll(effectTop).toBeLessThan(initialTop - 30);
+    // The second contact starts and ends outside the panel before the first finger moves.
+    await effect.evaluate((body) => {
+      const outside = document.querySelector(
+        '[data-testid="deck-search-input"]',
+      )!;
+      const touch = (identifier: number, target: Element, clientX: number) =>
+        new Touch({
+          identifier,
+          target,
+          clientX,
+          clientY: target.getBoundingClientRect().top + 8,
+        });
+      const first = touch(1, body, 220);
+      const second = touch(2, outside, 100);
+      const end = touch(1, body, 70);
+      const dispatch = (type: string, changed: Touch, touches: Touch[]) =>
+        changed.target.dispatchEvent(
+          new TouchEvent(type, {
+            bubbles: true,
+            cancelable: true,
+            touches,
+            changedTouches: [changed],
+          }),
+        );
+      dispatch("touchstart", first, [first]);
+      dispatch("touchstart", second, [first, second]);
+      dispatch("touchend", second, [first]);
+      dispatch("touchmove", end, [end]);
+      dispatch("touchend", end, []);
+    });
+    await expect(
+      detail.getByRole("button", { name: "关闭卡片详情" }),
+    ).toBeVisible();
+    await swipe(-145, 2);
+    await expect(detail).toBeHidden();
+    expect(await position()).toBeCloseTo(before);
+    await expect(input).toHaveValue("排序测试卡");
+
+    await input.fill("短效果魔法");
+    await input.press("Enter");
+    await page
+      .locator('[data-card-code="3000001"][data-card-source="search"]')
+      .tap();
+    await expect(effect).toContainText("抽");
+    expect((await detail.boundingBox())!.height).toBeLessThan(box.height);
+    await expect(detail.locator("dt")).toHaveCount(1);
+    await detail.getByRole("button", { name: "关闭卡片详情" }).tap();
+    await expect(detail).toBeHidden();
+    await session.detach();
+  });
 });
 
 test.describe("portrait deck search", () => {
