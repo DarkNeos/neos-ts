@@ -19,6 +19,7 @@ import {
 } from "antd";
 import { HTML5toTouch } from "rdndmb-html5-to-touch";
 import { useEffect, useMemo, useState } from "react";
+import { useDragDropManager } from "react-dnd";
 import { DndProvider } from "react-dnd-multi-backend";
 import { useTranslation } from "react-i18next";
 import { LoaderFunction } from "react-router-dom";
@@ -122,6 +123,7 @@ export const Component: React.FC = () => (
 Component.displayName = "Build";
 
 const Workbench = () => {
+  const dragDrop = useDragDropManager();
   // 从浏览器历史返回编辑器时也结束训练，防止旧连接继续更新对局状态。
   useEffect(() => {
     if (trainingStore.session) {
@@ -202,7 +204,17 @@ const Workbench = () => {
   };
 
   return (
-    <section className={styles.studio}>
+    <section
+      className={styles.studio}
+      data-native-pinch-zoom
+      onTouchMoveCapture={(event) => {
+        if (event.touches.length < 2) return;
+        // Two fingers on different cards each look like one target touch to
+        // the drag backend. Let the browser handle the entire pinch.
+        event.stopPropagation();
+        if (dragDrop.getMonitor().isDragging()) dragDrop.getActions().endDrag();
+      }}
+    >
       <header className={styles.masthead}>
         <h1>{i18n("StudioTitle")}</h1>
         <div className={styles.draftSummary}>

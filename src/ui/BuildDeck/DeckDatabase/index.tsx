@@ -6,6 +6,7 @@ import {
   SearchOutlined,
   SortAscendingOutlined,
 } from "@ant-design/icons";
+import type { InputRef } from "antd";
 import { App, Button, Checkbox, Dropdown, Input } from "antd";
 import { MenuProps } from "antd/lib";
 import { isEqual } from "lodash-es";
@@ -24,12 +25,42 @@ import { DeckCardDragItem, ScrollableArea, Select } from "@/ui/Shared";
 import { Filter } from "../Filter";
 import styles from "../index.module.scss";
 import { editDeckStore } from "../store";
+import { focusAtCurrentZoom } from "../utils";
 import { CardResults } from "./CardResults";
 import { DeckResults } from "./DeckResults";
 
 /** 卡片库，选择卡片加入正在编辑的卡组 */
 export const DeckDatabase: React.FC = () => {
   const { modal } = App.useApp();
+  const keywordInput = useRef<InputRef>(null);
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    if (!viewport) return;
+    let height = viewport.height;
+    let scale = viewport.scale;
+    const revealAboveKeyboard = () => {
+      const input = keywordInput.current?.input;
+      if (
+        input &&
+        input === document.activeElement &&
+        scale > 1 &&
+        viewport.scale === scale &&
+        viewport.height < height
+      ) {
+        const rect = input.getBoundingClientRect();
+        if (
+          rect.bottom > viewport.offsetTop + viewport.height ||
+          rect.top < viewport.offsetTop
+        ) {
+          input.scrollIntoView({ block: "nearest", inline: "nearest" });
+        }
+      }
+      height = viewport.height;
+      scale = viewport.scale;
+    };
+    viewport.addEventListener("resize", revealAboveKeyboard);
+    return () => viewport.removeEventListener("resize", revealAboveKeyboard);
+  }, []);
   const [cardQuery, setCardQuery] = useState("");
   const [deckQuery, setDeckQuery] = useState(() => mdproDeckStore.state.query);
   const [namesOnly, setNamesOnly] = useState(false);
@@ -161,8 +192,10 @@ export const DeckDatabase: React.FC = () => {
       </div>
       <div className={`${styles.title} ${styles["database-title"]}`}>
         <Input
+          ref={keywordInput}
           data-testid="deck-search-input"
           placeholder={i18n("KeywordsPlaceholder")}
+          onMouseDown={focusAtCurrentZoom}
           variant="borderless"
           suffix={
             <Button

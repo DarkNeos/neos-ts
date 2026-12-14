@@ -39,10 +39,23 @@ const browserEventOptions = {
 };
 
 // 只取消浏览器默认行为，继续传递游戏需要的右键和触摸事件。
-for (const type of ["contextmenu", "gesturestart", "gesturechange"]) {
+window.addEventListener(
+  "contextmenu",
+  (event) => event.preventDefault(),
+  browserEventOptions,
+);
+
+for (const type of ["gesturestart", "gesturechange"]) {
   window.addEventListener(
     type,
-    (event) => event.preventDefault(),
+    (event) => {
+      if (
+        !window.matchMedia("(any-pointer: coarse)").matches ||
+        !document.querySelector("[data-native-pinch-zoom]")
+      ) {
+        event.preventDefault();
+      }
+    },
     browserEventOptions,
   );
 }

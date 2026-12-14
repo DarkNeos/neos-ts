@@ -325,6 +325,11 @@
 .title.database-title {
   padding: 10px 10px 0;
   flex: none;
+  @media (any-pointer: coarse) {
+    input {
+      font-size: 16px;
+    }
+  }
   :global(.ant-input-affix-wrapper) {
     border: 1px solid #b9c5c2;
     border-radius: 2px;

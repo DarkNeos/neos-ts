@@ -21,6 +21,10 @@ html {
   --neos-adaptive-height: 100vh;
 }
 
+html:has([data-native-pinch-zoom]) {
+  touch-action: manipulation;
+}
+
 /* 在移动端上设置不同的字体大小 */
 /* iPad */
 @media screen and (max-width: 1280px) {
