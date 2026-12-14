@@ -188,7 +188,12 @@
 }
 
 @media (max-height: 300px) {
-  :global(html[data-duel-landscape]) .life-bar .hints {
-    max-height: 17px;
+  :global(html[data-duel-landscape]) .life-bar:has(.hints) {
+    // Leave room to inspect an effect between two rows of player hints.
+    padding-block: 3px;
+    row-gap: 2px;
+    .hints {
+      max-height: 17px;
+    }
   }
 }
