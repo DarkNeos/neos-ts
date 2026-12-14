@@ -45,6 +45,9 @@ import { yrp1DuelSeed } from "./replaySeed";
 import type { ReplayResources } from "./replayWorker";
 import { yrpDecks } from "./yrp";
 
+const deckLocations =
+  OcgcoreCommonConstants.LOCATION_DECK | OcgcoreCommonConstants.LOCATION_EXTRA;
+
 interface LocalReplayPacket extends YGOProYrp3dRawPacket {
   chainSources?: YGOProMsgReloadField["chains"];
 }
@@ -273,9 +276,13 @@ async function renderWithScripts(
             update.player = player;
             update.location = location;
             update.cards = cards;
-            // 原生四字节空位转换成显式清除，定位重建时也能清理旧卡。
-            for (const card of cards)
+            for (const card of cards) {
+              // 原生四字节空位转换成显式清除，定位重建时也能清理旧卡。
               if (card.queryLength === 4) card.queryLength = 8;
+              // 全量查询在未装备时省略该位。补回后编码为空地址，避免被当作局部更新。
+              else if (card.flags)
+                card.flags |= OcgcoreCommonConstants.QUERY_EQUIP_CARD;
+            }
             const raw = update.toPayload();
             const key = `${player}:${location}`;
             const previous = snapshots.get(key);
@@ -322,8 +329,10 @@ async function renderWithScripts(
               message[0] === YGOProMsgShuffleHand.identifier ||
               message[0] === YGOProMsgShuffleDeck.identifier ||
               (message[0] === YGOProMsgMove.identifier &&
-                new YGOProMsgMove().fromPayload(message).current.location ===
-                  OcgcoreCommonConstants.LOCATION_DECK),
+                // A material also carries its host's zone in the location mask.
+                (new YGOProMsgMove().fromPayload(message).current.location &
+                  deckLocations) !==
+                  0),
           )
         ) {
           // The core only exposes the field after the complete process batch.

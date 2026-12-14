@@ -92,6 +92,7 @@ test("lobby reconstruction writes independently readable core and rendered board
     "modifiedAttack",
     "modifiedDefense",
     "materials",
+    "equip",
     "multiLink",
   ])
     assert.equal(doc.coverage.features[feature], "compared");
@@ -99,6 +100,18 @@ test("lobby reconstruction writes independently readable core and rendered board
     point.events.some((event) => event.id === 73 && event.bytes[0] === 2),
   );
   assert.ok(solved);
+  const sent = doc.checkpoints[doc.checkpoints.indexOf(solved) - 1];
+  for (const side of ["coreState", "neosState"]) {
+    const card = sent[side].players[0].zones.GRAVE[0];
+    assert.deepEqual(card.equipTarget, {
+      controller: 0,
+      zone: "MZONE",
+      slot: 2,
+    });
+    const resolved = solved[side].players[0].zones.GRAVE[0];
+    assert.equal(resolved.code, card.code);
+    assert.equal(resolved.equipTarget, null);
+  }
   assert.equal(solved.coreState.observations.queriedChains.length, 2);
   for (const side of [solved.coreState, solved.neosState]) {
     assert.deepEqual(
@@ -159,6 +172,23 @@ test("lobby reconstruction writes independently readable core and rendered board
     deckShuffle.neosState.chains[0].source,
     deckShuffle.coreState.chains[0].source,
   );
+
+  const extra = doc.checkpoints.find((point) =>
+    point.events.some((event) => event.to?.zone === "EXTRA"),
+  );
+  assert.ok(extra);
+  for (const side of [extra.coreState, extra.neosState]) {
+    assert.deepEqual(side.chains[0].source, {
+      controller: 0,
+      zone: "EXTRA",
+      slot: 0,
+    });
+    assert.deepEqual(side.chains[0].trigger, {
+      controller: 0,
+      zone: "MZONE",
+      slot: 2,
+    });
+  }
 
   const amounts = doc.checkpoints.map(
     (c) => c.coreState.players[0].zones.MZONE[2]?.counters["1"] ?? 0,

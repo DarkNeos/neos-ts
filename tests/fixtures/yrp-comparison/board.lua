@@ -12,6 +12,14 @@ setup:SetOperation(function(effect)
   xyz:CompleteProcedure()
   local material=Duel.CreateToken(0,46986414)
   Duel.Overlay(xyz,Group.FromCards(material))
+  local equip=Duel.CreateToken(0,46986414)
+  Duel.MoveToField(equip,0,0,8,1,true,2)
+  Duel.Equip(0,equip,xyz,true)
+  local limit=Effect.CreateEffect(equip)
+  limit:SetType(1)
+  limit:SetCode(76) -- EQUIP_LIMIT
+  limit:SetValue(function(_,target) return target==xyz end)
+  equip:RegisterEffect(limit)
   xyz:EnableCounterPermit(1)
   for p,card in ipairs({xyz,other}) do
     local effect=Effect.CreateEffect(card)
@@ -44,9 +52,13 @@ setup:SetOperation(function(effect)
           statEffect:SetReset(0x40000000+0x200) -- RESET_PHASE | PHASE_END
           xyz:RegisterEffect(statEffect)
         end
+      elseif equip:IsLocation(8) then
+        -- The graveyard still reports the target until this link finishes.
+        Duel.SendtoGrave(equip,0x40)
       else
         xyz:RemoveCounter(0,1,1,0x40)
         xyz:RemoveCounter(0,1,xyz:GetCounter(1),0x40)
+        Duel.SendtoDeck(xyz,0,1,0x40) -- return the resolving source to Extra
       end
     end)
     card:RegisterEffect(effect)

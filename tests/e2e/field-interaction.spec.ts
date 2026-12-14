@@ -1729,6 +1729,8 @@ test("equipment and persistent target events draw distinct relations and clear o
   await page.evaluate(async () => {
     // Query updates must preserve then clear relationship data as well.
     await window.__query(0, 8, 1, 0x4000, [0x01000400]);
+    // A status-only packet must leave the equip relationship intact.
+    await window.__query(0, 8, 1, 0x80000, [0]);
     await window.__query(0, 4, 0, 0x8000, [1, 0x01020401]);
   });
   await expect(page.getByTestId("field-relation")).toHaveCount(2);
