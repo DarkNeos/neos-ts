@@ -612,6 +612,48 @@ test("closing successive lobby dialogs leaves no visible mask", async ({
   }
 });
 
+test("Enter follows account links once from the row and from its anchor", async ({
+  page,
+}) => {
+  await mockLobbyResources(page);
+  await page.goto("/match", { waitUntil: "domcontentloaded" });
+  const trigger = page.getByRole("button", { name: "账号菜单" });
+  const clicks = await page.evaluateHandle(() => {
+    const links: string[] = [];
+    document.addEventListener(
+      "click",
+      (event) => {
+        const link =
+          event.target instanceof Element &&
+          event.target.closest('[role="menuitem"] a[href]');
+        if (link) {
+          event.preventDefault();
+          links.push(link.textContent ?? "");
+        }
+      },
+      true,
+    );
+    return links;
+  });
+  const labels = ["个人中心", "萌卡社区", "决斗数据库"];
+  for (const [index, name] of labels.entries()) {
+    await trigger.press("Enter");
+    const row = page.getByRole("menuitem", { name });
+    const first = page.getByRole("menuitem", { name: labels[0] });
+    await first.click({ trial: true });
+    await page.keyboard.press("Tab");
+    await expect(first).toBeFocused();
+    for (let n = 1; n <= index; n++) {
+      await page.keyboard.press("ArrowDown");
+      await expect(page.getByRole("link", { name: labels[n] })).toBeFocused();
+    }
+    await page.keyboard.press("Enter");
+    await expect(row).toBeHidden();
+    await expect(trigger).toBeFocused();
+    expect(await clicks.jsonValue()).toEqual(labels.slice(0, index + 1));
+  }
+});
+
 test("keyboard menu selection hands focus to the import dialog or returns it to the trigger", async ({
   page,
 }) => {

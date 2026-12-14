@@ -81,8 +81,9 @@ change. Live rooms, duels and side decking bypass the shutter.
 
 Let headings and controls settle as the panes part. Dialogs use a short lift
 and a glint along the heading. Menus and drawers fade in without moving their
-hit targets. Selection and order marks appear immediately below the art and
-briefly catch the light. These effects never delay game responses.
+hit targets. In the account menu, Enter follows a link once whether focus is
+on the menu row or on its anchor. Selection and order marks appear immediately
+below the art and briefly catch the light. These effects never delay game responses.
 
 Check the first visit, cached and slow routes, cancellation via the rail, and
 navigation into play. Both the animation setting and the system reduced-motion

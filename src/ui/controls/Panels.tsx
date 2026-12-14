@@ -223,6 +223,20 @@ export function Dropdown({
           selectable={false}
           mode="vertical"
           expandIcon={<RightOutlined />}
+          onKeyDownCapture={(event) => {
+            if (event.key !== "Enter" || !(event.target instanceof Element))
+              return;
+            // Tab can focus a row, while arrow navigation can focus its link.
+            // Activate the same anchor once before rc-menu treats Enter as an action.
+            const link = event.target
+              .closest('[role="menuitem"]:not([aria-disabled="true"])')
+              ?.querySelector<HTMLAnchorElement>("a[href]");
+            if (!link) return;
+            event.preventDefault();
+            event.stopPropagation();
+            dropdown.current?.nativeElement?.focus({ preventScroll: true });
+            link.click();
+          }}
           onClick={(info) => {
             // Keyboard selection does not bubble a click to the dropdown.
             // Restore focus before a dialog opened by the action takes it.
