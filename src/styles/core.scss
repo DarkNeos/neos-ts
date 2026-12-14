@@ -285,7 +285,12 @@ html:is([data-duel-portrait], [data-duel-landscape]) {
 html[data-duel-landscape] {
   --duel-dock-width: var(--duel-rail);
   --duel-detail-start: calc(var(--duel-op-height, 32px) + 4px);
-  --duel-dock-limit: min(235px, calc(var(--duel-surface-height) - 48px));
+  --duel-notice-space: 0px;
+  // Give a transient message one row and its gap beside a pending decision.
+  &:has(.duel-notices :is(.ant-notification-notice, .ant-message-notice, [role="status"])) {
+    --duel-notice-space: 42px;
+  }
+  --duel-dock-limit: min(235px, calc(var(--duel-surface-height) - 48px - var(--duel-notice-space)));
   // The latest decision wins over a previously open reader. The player can
   // still inspect a pile or open chat during that decision, then return to it.
   @each $reader in chat, history, inspection-list {
@@ -298,7 +303,7 @@ html[data-duel-landscape] {
     .duel-right-rail { top: calc(var(--duel-prompt-height, 0px) + 4px); }
     @media (min-height: 301px) {
       &:has(.duel-chain-panel) {
-        --duel-dock-limit: min(220px, calc(var(--duel-surface-height) - 130px));
+        --duel-dock-limit: min(220px, calc(var(--duel-surface-height) - 130px - var(--duel-notice-space)));
       }
     }
     @media (max-height: 300px) {

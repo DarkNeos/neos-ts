@@ -2039,6 +2039,27 @@ test.describe("touch duel decisions", () => {
           }),
         )
         .toBe(true);
+      if (width > height) {
+        await page.evaluate(
+          async (message) => {
+            const { chatStore } = await import("/src/stores/index.ts");
+            chatStore.sender = 8;
+            chatStore.message = message;
+          },
+          width === 844
+            ? "正在确认发动条件，请稍候。"
+            : "正在选择待解放的卡片。",
+        );
+        const notice = page.locator(".ant-notification-notice");
+        await expect(
+          notice.locator(".ant-notification-notice-description"),
+        ).toBeInViewport({ ratio: 0.95 });
+        await expect(page.getByTestId("duel-toolbar")).toBeInViewport({
+          ratio: 0.99,
+        });
+        await notice.locator(".ant-notification-notice-close").tap();
+        await expect(notice).toBeHidden();
+      }
       await link.tap();
       await expect(candidate).toHaveAttribute("aria-pressed", "true");
     }

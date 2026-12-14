@@ -151,35 +151,48 @@
   :global(.ant-notification-notice-description) { padding: 5px 8px; }
 }
 
-@media (max-height: 640px) {
-  :global(html[data-duel-portrait]) .notices {
-    max-height: 38px;
-    display: grid;
-    grid-auto-rows: max-content;
-    grid-template-columns: minmax(0, 1fr);
-    .waiting { order: 1; }
-    .chat:global(.ant-notification-notice) {
-      padding: 0;
-      [role="alert"] { display: flex; align-items: center; }
-      :global(.ant-notification-notice-message) {
-        padding: 4px;
-        min-height: 36px;
-        flex: none;
-        max-width: 35%;
-        border: 0;
-      }
-      :global(.ant-notification-notice-description) {
-        min-width: 0;
-        padding: 0 38px 0 6px;
-        max-height: 36px;
-        line-height: 18px;
-      }
-      :global(.ant-notification-notice-close) {
-        inset: 0 0 auto auto;
-        width: 36px;
-        height: 36px;
-        color: #1b2b32;
-      }
+@mixin compact-notices {
+  max-height: 38px;
+  display: grid;
+  grid-auto-rows: max-content;
+  grid-template-columns: minmax(0, 1fr);
+  .waiting { order: 1; }
+  .chat:global(.ant-notification-notice) {
+    padding: 0;
+    [role="alert"] { display: flex; align-items: center; }
+    :global(.ant-notification-notice-message) {
+      padding: 4px;
+      min-height: 36px;
+      flex: none;
+      max-width: 35%;
+      border: 0;
     }
+    :global(.ant-notification-notice-description) {
+      min-width: 0;
+      padding: 0 38px 0 6px;
+      max-height: 36px;
+      line-height: 18px;
+    }
+    :global(.ant-notification-notice-close) {
+      inset: 0 0 auto auto;
+      width: 36px;
+      height: 36px;
+      color: #1b2b32;
+    }
+  }
+}
+
+@media (max-height: 640px) {
+  :global(html[data-duel-portrait]) .notices { @include compact-notices; }
+}
+
+:global(html[data-duel-landscape]) .notices {
+  @include compact-notices;
+  flex: none;
+  .sender :global(.anticon) { display: none; }
+  :global(.ant-notification-notice-wrapper),
+  :global(.ant-notification-notice) {
+    width: 100% !important;
+    max-width: 100%;
   }
 }
