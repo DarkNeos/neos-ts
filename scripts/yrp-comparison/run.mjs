@@ -275,9 +275,7 @@ async function run({ input, output, resources, port }) {
     await page.locator('input[type="file"]').setInputFiles(input);
     await page.getByRole("button", { name: "开始回放", exact: true }).click();
     await page.waitForFunction(
-      () =>
-        window.importError() ||
-        document.querySelector('[data-testid="replay-toggle"]'),
+      () => window.importError() || location.pathname.includes("/duel"),
       null,
       { timeout: 140000 },
     );
@@ -290,7 +288,12 @@ async function run({ input, output, resources, port }) {
       let observed = next,
         last = Date.now();
       await Promise.race([
-        page.evaluate((records) => window.inspectTimeline(records), spool),
+        page
+          .getByTestId("replay-toggle")
+          .waitFor({ state: "attached", timeout: 0 })
+          .then(() =>
+            page.evaluate((records) => window.inspectTimeline(records), spool),
+          ),
         new Promise((_, reject) => {
           timer = setInterval(() => {
             if (next !== observed) {
