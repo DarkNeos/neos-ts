@@ -1637,6 +1637,20 @@ test.describe("portrait touch card choices", () => {
     await choose(2);
     await expect(options).toHaveCount(2);
     await expectClear();
+    // Simulate a tall control rail that moves the scaled hands up on a tall phone.
+    const tallRail = await page.addStyleTag({
+      content: ".duel-right-rail { min-height: 340px; }",
+    });
+    await expect
+      .poll(async () => (await hand(1).boundingBox())!.y)
+      .toBeLessThan(130);
+    await expectClear();
+    await expect(options.first()).toBeInViewport({ ratio: 1 });
+    await expect(submit).toBeInViewport({ ratio: 1 });
+    await tallRail.evaluate((style) => style.remove());
+    await expect
+      .poll(async () => (await hand(1).boundingBox())!.y)
+      .toBeGreaterThan(180);
     // The full-screen modal should still shield the toolbar, including surrender.
     const toolbarHit = () =>
       page.getByTestId("duel-surrender").evaluate((button) => {

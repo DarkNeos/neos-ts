@@ -86,7 +86,11 @@
       --choice-top: max(8px, env(safe-area-inset-top));
       // Keep the opponent's life visible when there is room for a full row below it.
       @media (min-height: 760px) and (max-aspect-ratio: 1/2) {
-        --choice-top: calc(max(12px, env(safe-area-inset-top)) + 82px);
+        --choice-top: clamp(
+          max(8px, env(safe-area-inset-top)),
+          var(--duel-hand-top) - 96px,
+          max(12px, env(safe-area-inset-top)) + 82px
+        );
       }
       --choice-height: min(144px, var(--duel-hand-top) - var(--choice-top));
       top: var(--choice-top) !important;
