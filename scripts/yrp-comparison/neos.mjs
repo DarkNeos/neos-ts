@@ -1,6 +1,10 @@
 // Loaded in the actual lobby by the diagnostic runner only.
 
 import {
+  getReleasedCardCodeMap,
+  resolveReleasedCardCode,
+} from "../../src/api/releasedCardCode.ts";
+import {
   cardStore,
   matStore,
   replayStore,
@@ -12,6 +16,15 @@ import { replayImport } from "../../src/service/replayImport.ts";
 import { zones, sortAddress } from "./core.mjs";
 
 const unavailable = "not-exposed";
+export function releasedCardCodes() {
+  const resolved = {};
+  for (const code of Object.keys(getReleasedCardCodeMap()).map(Number)) {
+    const official = resolveReleasedCardCode(code);
+    if (official !== code) resolved[code] = official;
+  }
+  return resolved;
+}
+
 const positions = [1, 2, 4, 8, 5, 10, 3, 12];
 function address(loc) {
   return (

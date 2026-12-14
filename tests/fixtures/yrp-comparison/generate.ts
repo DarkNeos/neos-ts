@@ -48,6 +48,16 @@ export async function generate(directory: string) {
     "zero.yrp": replayFixture({ responses: [], yrp2: true }),
     "finished.yrp": await finishedReplayFixture(resources),
     "tag.yrp": replayFixture({ responses: [], yrp2: true, tag: true }),
+    "released.yrp": replayFixture({
+      responses: [],
+      yrp2: true,
+      host: [101000001, 46986414],
+    }),
+    "idChangelog.jsonp": JSON.stringify({
+      101000001: 101000002,
+      101000002: 89631139,
+      101000003: 12345678,
+    }),
   };
   const yrp = new YGOProYrp().fromYrp(
     new Uint8Array(files["zero.yrp"] as ArrayBuffer),

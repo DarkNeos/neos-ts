@@ -84,8 +84,23 @@ diagnostic metadata and may include a known facedown card. Field orientation,
 explicit reveal flags, display flags and the set-card preview describe different
 aspects of visibility. The comparison also checks the outward-facing identity on
 field slots and hands, and the top card in the main deck, graveyard and banished
-pile. A known set spell/trap can display the replay preview. Raw engine IDs and the lobby's displayed IDs can also
-differ after a prerelease card receives its official code.
+pile. A known set spell/trap can display the replay preview.
+
+### Released card identities
+
+The engine keeps prerelease codes to preserve deck order. The lobby may show
+the official code for the same card. Both snapshots keep their raw values.
+For equality, the runner records the lobby's validated old-to-official
+redirects in `releasedCardCodes`. A redirect must end at a card present in the
+loaded release database. At each address, the comparator uses this table for
+card codes, effective aliases, ordered material codes, chain card codes, and
+numeric rendered identities. Slot order, visibility, stats and other values
+keep their existing comparison rules.
+
+Offline rechecks use the table embedded in the report. Older reports without
+a table retain their original numeric comparisons. The regression fixture
+exercises a prerelease deck through the lobby and rechecks a changed card,
+a changed visible face and reordered cards at their original addresses.
 
 Follow `firstDifference.index` to the checkpoint and use the JSON Pointer in
 `path` to inspect both values. For rendered-card or life comparisons, the
