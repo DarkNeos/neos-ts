@@ -123,6 +123,15 @@ Duel.RegisterEffect(setup,0)
       Uint8Array.of(0, 8, 1),
     ],
   });
+  zip.file(
+    "script/special.lua",
+    await readFile(new URL("set-turn-cost.lua", import.meta.url)),
+  );
+  await resourceDirectory("set-turn-cost-resources", await archive());
+  files["set-turn-cost.yrp"] = replayFixture({
+    yrp2: true,
+    responses: [new Uint8Array(4)], // activate the first chain candidate
+  });
   const wrapper = await createOcgcoreWrapper();
   const reader = SqljsCardReader(
     SQL,

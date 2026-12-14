@@ -55,20 +55,19 @@ test("lobby reconstruction writes independently readable core and rendered board
         }
     }
   }
-  const handCost = await compare(
-    "hand-cost",
-    0,
-    path.join(dir, "hand-cost-resources"),
-  );
-  assert.equal(handCost.termination, "responses-exhausted");
-  const hintIndex = handCost.checkpoints.findIndex((point) =>
-    point.events.some((event) => event.id === 2 && event.bytes[0] === 4),
-  );
-  assert.ok(hintIndex > 0);
-  const hint = handCost.checkpoints[hintIndex];
-  const paid = handCost.checkpoints[hintIndex + 1];
-  assert.equal(paid.batch, hint.batch + 1);
-  assert.equal(paid.events[0].id, 100);
+  async function compareActivationCost(name) {
+    const doc = await compare(name, 0, path.join(dir, name + "-resources"));
+    assert.equal(doc.termination, "responses-exhausted");
+    const index = doc.checkpoints.findIndex((point) =>
+      point.events.some((event) => event.id === 2 && event.bytes[0] === 4),
+    );
+    assert.ok(index > 0);
+    const [before, hint, paid] = doc.checkpoints.slice(index - 1, index + 2);
+    assert.equal(paid.batch, hint.batch + 1);
+    assert.equal(paid.events[0].id, 100);
+    return { before, hint, paid };
+  }
+  const { hint, paid } = await compareActivationCost("hand-cost");
   for (const [point, life] of [
     [hint, 8000],
     [paid, 7000],
@@ -78,6 +77,17 @@ test("lobby reconstruction writes independently readable core and rendered board
       assert.equal(side.chains[1].code, 90000163);
       assert.equal(side.players[0].life, life);
       assert.equal(side.players[0].zones.MZONE[2].attack, 3300);
+    }
+  }
+
+  const setTurn = await compareActivationCost("set-turn-cost");
+  for (const point of [setTurn.before, setTurn.hint, setTurn.paid]) {
+    assert.equal(point.response, 1);
+    for (const side of [point.coreState, point.neosState]) {
+      assert.equal(side.chains[0].code, 90000163);
+      assert.equal(side.chains[0].trigger.zone, "SZONE");
+      assert.equal(side.players[0].zones.MZONE[0].attack, 3600);
+      assert.equal(side.players[0].life, point === setTurn.paid ? 7500 : 8000);
     }
   }
 
