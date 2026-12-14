@@ -1637,6 +1637,15 @@ test.describe("portrait touch card choices", () => {
     await choose(2);
     await expect(options).toHaveCount(2);
     await expectClear();
+    // The full-screen modal should still shield the toolbar, including surrender.
+    const toolbarHit = () =>
+      page.getByTestId("duel-surrender").evaluate((button) => {
+        const { x, y, width, height } = button.getBoundingClientRect();
+        return button.contains(
+          document.elementFromPoint(x + width / 2, y + height / 2),
+        );
+      });
+    await expect.poll(toolbarHit).toBe(false);
     await expect(progress).toContainText("已选 0 张");
     await options.first().tap();
     await expect(progress).toContainText("已选 1 张");
@@ -1650,6 +1659,14 @@ test.describe("portrait touch card choices", () => {
     await submit.tap();
     await expect(selection).toBeHidden();
     await expectClear();
+    await expect.poll(toolbarHit).toBe(true);
+    await links.first().tap();
+    // A chain inspection outside a choice must not outrank later prompts.
+    await expect(page.locator(".duel-inspection-detail")).toHaveCSS(
+      "z-index",
+      "1000",
+    );
+    await page.locator(".duel-inspection-detail .ant-drawer-close").tap();
     for (let i = 0; i < 5; i++) await activate(page, 1000003, 32);
     await send(page, [73, 6]);
     await send(page, [72, 5]);

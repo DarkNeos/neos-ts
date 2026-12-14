@@ -12,6 +12,7 @@ The title, selection count and actions stay in view while each row scrolls
 horizontally. Multiple rows can also scroll vertically. On tall phones leave
 space for the opponent's life total above the choice. On shorter screens use
 the entire top area for the prompt.
+
 Use the space below the player's hand, to the right of the life total and
 above the measured controls, for a scrollable chain list. Keep the chain out
 of the measured controls' flow so a new link cannot resize the board.
@@ -19,10 +20,11 @@ of the measured controls' flow so a new link cannot resize the board.
 The selection process still owns candidate indices, validity and submission.
 Keep the modal mounted through rotation. A chain link should open its
 inspection drawer even during a choice. Closing the drawer must return to the
-same selection. The expanded choice hides the automatic preview from a candidate tap
-until the player minimizes or submits. A deliberate chain inspection stacks
-above the choice and has its own close control. Preserve the existing layout and interaction of
-other dialogs, landscape touch duels and desktop windows.
+same selection. Keep the full-screen backdrop over the board and toolbar.
+While the choice is expanded, raise only the chain panel and a deliberately
+opened chain inspection above the backdrop. A candidate tap can show its
+automatic preview when the player minimizes or submits. Other prompts,
+landscape touch duels and desktop windows retain their original layers.
 
 Live messages and replay rendering share the chain panel. No packet, replay,
 card movement or response semantics change.

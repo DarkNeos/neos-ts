@@ -82,12 +82,6 @@
 
 @include utils.portrait-duel-phone {
   :global(.duel-card-choice) {
-    // The backdrop still blocks the field, but links below the hand are tappable.
-    :global(.ant-modal-mask),
-    :global(.ant-modal-wrap) {
-      bottom: calc(100dvh - var(--duel-hand-bottom));
-    }
-
     .modal.movable:not(.mini) {
       --choice-top: max(8px, env(safe-area-inset-top));
       // Keep the opponent's life visible when there is room for a full row below it.
