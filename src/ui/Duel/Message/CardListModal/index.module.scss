@@ -45,10 +45,18 @@
     align-items: flex-start;
   }
   .card {
-    width: 70px;
+    width: 48px;
     align-items: center;
     text-align: center;
-    > :first-child { width: 36px !important; }
   }
-  .name { margin-top: 2px; }
+  // Keep the button name available to assistive technology.
+  .name,
+  .renamed {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
 }

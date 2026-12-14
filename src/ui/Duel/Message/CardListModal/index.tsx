@@ -13,7 +13,6 @@ import { CardHints } from "../CardHints";
 import { showCardModal } from "../CardModal";
 import styles from "./index.module.scss";
 
-const CARD_WIDTH = "6.25rem";
 const DRAWER_WIDTH = "10rem";
 
 const defaultStore = {
@@ -103,7 +102,7 @@ export const CardListModal = () => {
                 <YgoCard
                   code={card.code}
                   targeted={card.targeted}
-                  width={CARD_WIDTH}
+                  width="100%"
                 />
                 {card.code > 0 && (
                   <>
