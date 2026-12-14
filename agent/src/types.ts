@@ -133,6 +133,7 @@ export interface DuelObservation {
 }
 
 export interface RawActionCard {
+  fieldLabel?: string | null;
   uuid: string | null;
   code: string | null;
   controller: string | null;
@@ -159,6 +160,8 @@ export interface RawActionPosition {
 }
 
 export interface RawSelectCardOption {
+  response?: string | null;
+  label?: string | null;
   code: string | null;
   controller: string | null;
   zone: string | null;
@@ -166,6 +169,7 @@ export interface RawSelectCardOption {
 }
 
 export interface RawActionSnapshot {
+  fieldSelection: boolean;
   cards: RawActionCard[];
   phase: {
     visible: boolean;

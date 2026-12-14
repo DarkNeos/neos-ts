@@ -49,6 +49,7 @@ export async function collectPrivateActions(
       .filter(visible)
       .map((element) => ({
         uuid: attr(element, "data-card-uuid"),
+        fieldLabel: attr(element, "aria-label"),
         code: attr(element, "data-card-code"),
         controller: attr(element, "data-card-controller"),
         zone: attr(element, "data-card-zone"),
@@ -57,7 +58,9 @@ export async function collectPrivateActions(
         idleActions: (attr(element, "data-card-idle-actions") ?? "")
           .split(/\s+/)
           .filter(Boolean),
-        selectable: attr(element, "data-card-selectable") === "true",
+        selectable:
+          attr(element, "data-card-selectable") === "true" ||
+          attr(element, "data-card-undoable") === "true",
       }));
 
     const phaseSelect = document.querySelector(
@@ -109,8 +112,12 @@ export async function collectPrivateActions(
     const selectCards = [
       ...document.querySelectorAll('[data-testid="duel-select-card-option"]'),
     ]
-      .filter(visible)
+      .filter(
+        (element) => visible(element) && !element.hasAttribute("disabled"),
+      )
       .map((element) => ({
+        response: attr(element, "data-card-response"),
+        label: attr(element, "aria-label") || element.textContent?.trim(),
         code: attr(element, "data-card-code"),
         controller: attr(element, "data-card-controller"),
         zone: attr(element, "data-card-zone"),
@@ -121,6 +128,9 @@ export async function collectPrivateActions(
     const no = document.querySelector('[data-testid="duel-yesno-no"]');
 
     return {
+      fieldSelection: !!document.querySelector(
+        '[data-testid="field-selection"]',
+      ),
       cards,
       phase,
       zones,
@@ -135,6 +145,14 @@ export async function collectPrivateActions(
   const builder = new ActionBuilder();
 
   for (const card of raw.cards) {
+    if (raw.fieldSelection && card.selectable && card.fieldLabel) {
+      builder.add({
+        kind: "select_card",
+        llmDescription: `Select ${knownCardName(card)} (${card.fieldLabel}).`,
+        selector: cardSelector(card),
+        debug: card,
+      });
+    }
     for (const action of card.idleActions) {
       builder.add({
         kind: "card_action",
@@ -195,9 +213,9 @@ export async function collectPrivateActions(
   for (const card of raw.selectCards) {
     builder.add({
       kind: "select_card",
-      llmDescription: `Select ${knownCardName(
-        card,
-      )} from the card selection dialog.`,
+      llmDescription: `Select ${knownCardName(card)}${
+        card.label ? ` (${card.label})` : ""
+      }.`,
       selector: selectCardSelector(card),
       debug: card,
     });
@@ -306,6 +324,8 @@ function zoneSelector(zone: RawActionZone): string {
 function selectCardSelector(card: RawSelectCardOption): string {
   const parts = ['[data-testid="duel-select-card-option"]'];
 
+  if (card.response)
+    parts.push(`[data-card-response="${attrValue(card.response)}"]`);
   if (card.code) parts.push(`[data-card-code="${attrValue(card.code)}"]`);
   if (card.controller)
     parts.push(`[data-card-controller="${attrValue(card.controller)}"]`);
