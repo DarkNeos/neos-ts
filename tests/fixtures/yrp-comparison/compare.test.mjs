@@ -141,6 +141,25 @@ test("lobby reconstruction writes independently readable core and rendered board
   assert.deepEqual(moved.neosState.chains[0].trigger, trigger);
   assert.deepEqual(moved.neosState.chainHistory[1].targets, [trigger]);
 
+  const returned = doc.checkpoints[shuffleIndex + 2];
+  const deckSource = { controller: 1, zone: "DECK", slot: 0 };
+  for (const side of [returned.coreState, returned.neosState]) {
+    assert.deepEqual(side.chains[0].source, deckSource);
+    assert.deepEqual(side.chains[0].trigger, trigger);
+    assert.deepEqual(side.chainHistory[1].targets, [trigger]);
+  }
+  const deckShuffle = doc.checkpoints.find(
+    (point) =>
+      point.batch > returned.batch &&
+      point.events.some((event) => event.id === 32),
+  );
+  assert.ok(deckShuffle);
+  assert.equal(deckShuffle.coreState.chains[0].source.zone, "DECK");
+  assert.deepEqual(
+    deckShuffle.neosState.chains[0].source,
+    deckShuffle.coreState.chains[0].source,
+  );
+
   const amounts = doc.checkpoints.map(
     (c) => c.coreState.players[0].zones.MZONE[2]?.counters["1"] ?? 0,
   );

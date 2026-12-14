@@ -10,7 +10,10 @@ import {
 import ocgcoreWasmUrl from "koishipro-core-assets/libocgcore.wasm?url";
 import initSqlJs, { type SqlJsStatic } from "sql.js";
 import {
+  OcgcoreCommonConstants,
+  YGOProMsgMove,
   type YGOProMsgReloadField,
+  YGOProMsgShuffleDeck,
   YGOProMsgShuffleHand,
   YGOProMsgStart,
   YGOProMsgUpdateData,
@@ -307,8 +310,22 @@ async function renderWithScripts(
           if (message[0] === 1)
             throw new Error("录像操作与当前内核或脚本不匹配，无法重演");
           append(message);
+          // The shuffle handler hides every deck card even if the order repeats.
+          if (message[0] === YGOProMsgShuffleDeck.identifier)
+            snapshots.delete(
+              `${message[1]}:${OcgcoreCommonConstants.LOCATION_DECK}`,
+            );
         }
-        if (messages.some(([id]) => id === YGOProMsgShuffleHand.identifier)) {
+        if (
+          messages.some(
+            (message) =>
+              message[0] === YGOProMsgShuffleHand.identifier ||
+              message[0] === YGOProMsgShuffleDeck.identifier ||
+              (message[0] === YGOProMsgMove.identifier &&
+                new YGOProMsgMove().fromPayload(message).current.location ===
+                  OcgcoreCommonConstants.LOCATION_DECK),
+          )
+        ) {
           // The core only exposes the field after the complete process batch.
           const { chains } = duel.queryFieldInfo().field;
           if (chains.length) records[records.length - 1].chainSources = chains;
