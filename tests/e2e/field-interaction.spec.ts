@@ -2548,6 +2548,15 @@ test.describe("small touch duels", () => {
       });
     });
     const counter = page.getByTestId("field-counter");
+    await page.setViewportSize({ width: 568, height: 168 });
+    await page.evaluate(async () => {
+      const { matStore } = await import("/src/stores/index.ts");
+      matStore.waitingForPlayer = true;
+    });
+    await expect(page.getByTestId("duel-waiting")).toBeVisible();
+    await expect
+      .poll(() => counter.evaluate((el) => el.clientHeight))
+      .toBeGreaterThanOrEqual(48);
     await counter.getByRole("button").first().tap();
     const input = counter.getByRole("spinbutton");
     await input.fill("2");

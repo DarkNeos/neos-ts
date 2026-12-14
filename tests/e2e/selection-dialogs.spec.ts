@@ -1892,6 +1892,13 @@ test.describe("touch duel decisions", () => {
     await page.locator(".duel-chat .ant-drawer-close").tap();
     await closeHistory.tap();
     await expect(closeHistory).toBeHidden();
+
+    await chat.tap();
+    await history.tap();
+    await closeHistory.tap();
+    await draft.tap({ trial: true });
+    await chat.tap();
+    await expect(draft).toBeHidden();
   });
 
   test("docked questions let keyboard users leave and ignore touch context menus", async ({

@@ -26,5 +26,13 @@ export function focusReader(reader: "history" | "chat" | "inspection-list") {
   const root = document.documentElement;
   const previous = root.dataset.duelReader;
   root.dataset.duelReader = reader;
-  return previous !== reader && isTouchDuel();
+  // A closed drawer can leave its name behind. An already visible chat
+  // should toggle closed on the first tap, even after dismissing history.
+  if (previous === reader || !isTouchDuel()) return false;
+  return (
+    (root.hasAttribute("data-duel-landscape") &&
+      root.hasAttribute("data-duel-decision")) ||
+    (!!previous &&
+      !!document.querySelector(`.duel-${previous}.ant-drawer-open`))
+  );
 }
