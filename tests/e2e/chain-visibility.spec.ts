@@ -1362,6 +1362,47 @@ test("chain cards survive animation, movement and resolution until the entire ch
   expect(await page.evaluate(() => window.__sent)).toEqual([]);
 });
 
+for (const animate of [true, false]) {
+  test(`hand shuffle keeps a drawn card facing up at the same depth (animation ${animate})`, async ({
+    page,
+  }) => {
+    await setup(page, true);
+    await send(page, [
+      4,
+      0,
+      ...u32(8000),
+      ...u32(8000),
+      10,
+      0,
+      0,
+      0,
+      3,
+      0,
+      0,
+      0,
+    ]);
+    const codes = [1000001, 1000002, 1000003, 1000004, 1000005, 1000006];
+    await send(page, [90, 0, 5, ...codes.slice(0, 5).flatMap(u32)]);
+    await send(page, [90, 0, 1, ...u32(codes[5])]);
+    // 第三张牌从牌库到手牌的 z 均为 7，不能等层级变化才更新朝向。
+    const third = page.locator(
+      '[data-card-zone="HAND"][data-card-sequence="2"]',
+    );
+    await expect(third).toHaveAttribute("data-card-code", "1000003");
+    await expectFace(third, true);
+    if (!animate)
+      await page.evaluate(async () => {
+        const { settingStore } = await import(
+          "/src/stores/settingStore/index.ts"
+        );
+        settingStore.animation.enabled = false;
+      });
+    await send(page, [33, 0, 6, ...codes.reverse().flatMap(u32)]);
+    await expect(third).toHaveAttribute("data-card-code", "1000004");
+    await expectFace(third, true);
+  });
+}
+
 test("revealed hands stay face up through layout changes and hide after a shuffle", async ({
   page,
 }) => {

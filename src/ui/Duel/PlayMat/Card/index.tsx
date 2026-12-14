@@ -14,6 +14,7 @@ import { isExtraDeckCard } from "@/common";
 import { getUIContainer } from "@/container/compat";
 import { eventbus, Task } from "@/infra";
 import { duelAnimation, presentationDuration } from "@/infra/duelAnimation";
+import { replayPresentation } from "@/infra/replayPresentation";
 import {
   cardStore,
   CardType,
@@ -384,6 +385,9 @@ export const Card: React.FC<CardProps> = React.memo((props) => {
 
   const location = snap.location;
   const knownHand = location.zone === HAND && snap.code > 0;
+  // 静止手牌的朝向由卡号决定。抽牌前后层级可能相同，不能依赖弹簧刷新。
+  const restingHand =
+    location.zone === HAND && !confirming && !classFocus && !shuffling;
   const previewSetCard =
     location.zone === SZONE &&
     !location.is_overlay &&
@@ -585,28 +589,28 @@ export const Card: React.FC<CardProps> = React.memo((props) => {
                 className={classnames(styles["img-wrap"], {
                   [styles.focusing]: classFocus,
                 })}
-                style={{
-                  ...({
+                style={
+                  {
+                    "--card-depth": to(
+                      [spring.z, spring.subZ],
+                      (z, subZ) =>
+                        `${z + Math.min(subZ, 100 - subZ) * 4 + 0.1}px`,
+                    ),
+                    "--card-rotation": spring.ry.to(
+                      (ry) => `rotateY(${ry}deg)`,
+                    ),
+                    "--hand-rotation": restingHand
+                      ? knownHand
+                        ? "rotateY(0deg)"
+                        : "rotateY(180deg)"
+                      : undefined,
                     "--focus-duration": `${presentationDuration(
                       duelAnimation.reveal.enter +
                         duelAnimation.reveal.hold +
                         duelAnimation.reveal.leave,
                     )}ms`,
-                  } as CSSProperties),
-                  transform: to(
-                    [spring.z, spring.subZ, spring.ry],
-                    (z, subZ, ry) =>
-                      `translateZ(${
-                        z + Math.min(subZ, 100 - subZ) * 4 + 0.1
-                      }px) rotateY(${
-                        location.zone === HAND && !confirming && !classFocus
-                          ? knownHand
-                            ? 0
-                            : 180
-                          : ry
-                      }deg)`,
-                  ),
-                }}
+                  } as CSSProperties
+                }
               >
                 <YgoCard
                   className={styles.cover}
@@ -682,7 +686,14 @@ const call =
 export const callCardMove = call<MoveOptions>(Task.Move);
 export const callCardFocus = call<FocusOptions>(Task.Focus);
 export const callCardConfirm = call<ConfirmOptions>(Task.Confirm);
-export const callCardShuffle = call<ShuffleOptions>(Task.Shuffle);
+export const callCardShuffle = (uuid: string, options: ShuffleOptions = {}) => {
+  if (options.signal?.aborted) return Promise.resolve();
+  if (replayPresentation.seeking || !mountedCards.has(uuid)) {
+    options.onCovered?.();
+    return Promise.resolve();
+  }
+  return eventbus.callWithSignal(Task.Shuffle, options.signal, uuid, options);
+};
 export const callCardAttack = (uuid: string, options: AttackOptions) =>
   mountedCards.has(uuid)
     ? eventbus.callWithSignal(Task.Attack, options.signal, uuid, options)

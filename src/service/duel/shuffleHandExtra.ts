@@ -2,10 +2,11 @@ import { type CardMeta, fetchCard, ygopro } from "@/api";
 import { Container } from "@/container";
 import { AudioActionType, playEffect } from "@/infra/audio";
 import { CardType } from "@/stores";
-import { callCardMove } from "@/ui/Duel/PlayMat/Card";
+import { registerDuelDialogReset } from "@/stores/duelDialogs";
+import { callCardMove, callCardShuffle } from "@/ui/Duel/PlayMat/Card";
 
 type MsgShuffleHandExtra = ygopro.StocGameMessage.MsgShuffleHandExtra;
-const { EXTRA } = ygopro.CardZone;
+const { EXTRA, HAND } = ygopro.CardZone;
 const { FACEUP, FACEUP_ATTACK, FACEUP_DEFENSE } = ygopro.CardPosition;
 
 const emptyMeta = (): CardMeta => ({ id: 0, data: {}, text: {} });
@@ -24,6 +25,7 @@ export default async (
   container: Container,
   shuffleHandExtra: MsgShuffleHandExtra,
 ) => {
+  if (container.conn.cancelled) return;
   const context = container.context;
   playEffect(AudioActionType.SOUND_SHUFFLE);
   const { cards: codes, player: controller, zone } = shuffleHandExtra;
@@ -37,20 +39,37 @@ export default async (
   // 洗牌后不能再把发动记录对应到原来那个手牌位置。
   context.matStore.clearChainBindings(targetCards.map((card) => card.uuid));
 
-  await Promise.all(
-    targetCards.map(async (card, index) => {
-      const code = codes[index];
-      if (code === undefined) {
-        console.warn(
-          `<ShuffleHandExtra>missing code, controller=${controller}, zone=${zone}, sequence=${card.location.sequence}, codes=${codes}`,
-        );
-        return;
-      }
+  const animateHand = zone === HAND && targetCards.length > 1;
+  const abort = new AbortController();
+  // 服务器正常断开后仍按序处理已收消息，主动退出或回放定位才取消。
+  const unregister = registerDuelDialogReset(() => abort.abort(), true);
+  try {
+    await Promise.all(
+      targetCards.map((card, index) => {
+        const code = codes[index];
+        if (code === undefined) {
+          console.warn(
+            `<ShuffleHandExtra>missing code, controller=${controller}, zone=${zone}, sequence=${card.location.sequence}, codes=${codes}`,
+          );
+          return;
+        }
 
-      context.cardStore.resetFieldState(card);
-      setCardCode(card, code);
-      card.descriptionHints = {};
-      await callCardMove(card.uuid);
-    }),
-  );
+        const update = () => {
+          if (abort.signal.aborted || container.conn.cancelled) return;
+          context.cardStore.resetFieldState(card);
+          setCardCode(card, code);
+          card.descriptionHints = {};
+        };
+        if (animateHand)
+          return callCardShuffle(card.uuid, {
+            signal: abort.signal,
+            onCovered: update,
+          });
+        update();
+        return callCardMove(card.uuid);
+      }),
+    );
+  } finally {
+    unregister();
+  }
 };

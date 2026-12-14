@@ -31,7 +31,7 @@ test.describe("live select_idle_cmd interaction", () => {
     "Set PLAYWRIGHT_LIVE=1 to run tests against the real ygopro server.",
   );
 
-  test("renders idle commands and sends a summon response", async ({
+  test("shuffles through the phase picker and summons from the resulting hand", async ({
     page,
   }, testInfo) => {
     testInfo.setTimeout(Number(process.env.LIVE_E2E_TIMEOUT ?? 180000));
@@ -60,6 +60,21 @@ test.describe("live select_idle_cmd interaction", () => {
 
     await expectCardIdleAction(mysticalElf, "SUMMON", { source: "idle" });
     await expectCardIdleAction(mysticalElf, "MSET", { source: "idle" });
+    await expectCardIdleAction(potOfGreed, "ACTIVATE", { source: "idle" });
+    await expectCardIdleAction(jarOfGreed, "SSET", { source: "idle" });
+
+    const hand = duelCard(page, { controller, zone: "HAND" });
+    const counts = () =>
+      hand.evaluateAll((cards) =>
+        cards.map((card) => card.getAttribute("data-card-code")).sort(),
+      );
+    const before = await counts();
+    await page.getByTestId("duel-phase-select").click();
+    await page.getByRole("button", { name: "洗切手牌" }).click();
+    await expect(hand.first()).toHaveAttribute("data-card-shuffling", "true");
+    await expectMyTurn(page, 30_000);
+    await expect(hand.first()).toHaveAttribute("data-card-shuffling", "false");
+    expect(await counts()).toEqual(before);
     await expectCardIdleAction(potOfGreed, "ACTIVATE", { source: "idle" });
     await expectCardIdleAction(jarOfGreed, "SSET", { source: "idle" });
 

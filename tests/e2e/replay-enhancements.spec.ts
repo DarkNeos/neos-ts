@@ -1,8 +1,8 @@
 import { readFile } from "node:fs/promises";
 
 import { expect, test } from "@playwright/test";
-import { serverReplayPayload } from "./helpers/serverReplay";
 
+import { expectCardFace } from "./helpers/card-geometry";
 import {
   advanceReplayTo,
   buildReplayRecord,
@@ -12,6 +12,7 @@ import {
   writeReplayFixture,
   snapshotDuelDom,
 } from "./helpers/replay";
+import { serverReplayPayload } from "./helpers/serverReplay";
 
 const combine = (records: Uint8Array[]) =>
   Uint8Array.from(records.flatMap((record) => [...record]));
@@ -511,4 +512,80 @@ test("can restart during animation and leave during a rebuild", async ({
     "2",
   );
   expect(errors).toEqual([]);
+});
+
+test("hand shuffle changes covered faces, restores the fan and survives seeking", async ({
+  page,
+}, info) => {
+  const elf = 15025844;
+  const magician = 46986414;
+  const hand = (message: number, codes: number[]) => {
+    const data = new Uint8Array(2 + 4 * codes.length);
+    data.set([0, codes.length]);
+    const view = new DataView(data.buffer);
+    codes.forEach((code, i) => view.setUint32(2 + i * 4, code, true));
+    return buildReplayRecord(message, data);
+  };
+  const file = await writeReplayFixture(
+    info,
+    "hand-shuffle.yrp3d",
+    combine([
+      start(),
+      hand(90, [elf, magician, elf]),
+      hand(33, [magician, elf, elf]),
+      hand(33, [0, 0, 0]),
+      buildReplayRecord(5, Uint8Array.of(0, 0)),
+    ]),
+  );
+  await uploadReplay(page, file);
+  await pauseReplay(page);
+  const seek = (index: number) =>
+    page.evaluate(async (index) => {
+      const { replayStore } = await import("/src/stores/index.ts");
+      return replayStore.seek(index);
+    }, index);
+  expect(await seek(1)).toBe(true);
+  const order = async () =>
+    (await snapshotDuelDom(page)).cards
+      .filter((card) => card.zone === "HAND")
+      .map((card) => card.code);
+  expect(await order()).toEqual([elf, magician, elf]);
+  const left = page.locator('[data-card-zone="HAND"][data-card-sequence="0"]');
+  const before = await left.evaluate((el) => el.style.transform);
+  const sampling = left.evaluate(async (el, initial) => {
+    const surface = el.querySelector('[class*="img-wrap"]')!;
+    const samples = [];
+    do {
+      samples.push({
+        code: Number(el.getAttribute("data-card-code")),
+        x: new DOMMatrix(getComputedStyle(el).transform).e,
+        face: new DOMMatrix(getComputedStyle(surface).transform).m33,
+      });
+      await new Promise(requestAnimationFrame);
+    } while (
+      el.getAttribute("data-card-shuffling") === "true" ||
+      el.getAttribute("data-card-code") === String(initial)
+    );
+    return samples;
+  }, elf);
+  await advanceReplayTo(page, ReplayAdvanceFlag.SHUFFLE_HAND_EXTRA);
+  const frames = await sampling;
+  const change = frames.findIndex((frame) => frame.code === magician);
+  expect(change).toBeGreaterThan(0);
+  expect(frames[change].face).toBeCloseTo(-1);
+  expect(frames.some(({ x, face }) => x > 30 && face < 0)).toBe(true);
+  expect(
+    new Set(frames.slice(change).map(({ x }) => Math.round(x))).size,
+  ).toBeGreaterThan(5);
+  expect(await left.evaluate((el) => el.style.transform)).toEqual(before);
+  expect(await order()).toEqual([magician, elf, elf]);
+  await expectCardFace(left, true);
+
+  await advanceReplayTo(page, ReplayAdvanceFlag.SHUFFLE_HAND_EXTRA);
+  await expect(left).toHaveAttribute("data-card-shuffling", "true");
+  expect(await seek(1)).toBe(true);
+  expect(await order()).toEqual([elf, magician, elf]);
+  expect(await seek(3)).toBe(true);
+  expect(await order()).toEqual([0, 0, 0]);
+  await expectCardFace(left, false);
 });

@@ -16,6 +16,8 @@
     pointer-events: none;
   }
   .img-wrap {
+    transform: translateZ(var(--card-depth))
+      var(--hand-rotation, var(--card-rotation));
     transform-style: preserve-3d;
     position: relative;
     margin: auto auto;

@@ -1,5 +1,5 @@
 import { ygopro } from "@/api";
-import { cardStore, isMe } from "@/stores";
+import { cardStore, type CardType, isMe } from "@/stores";
 
 import { matConfig } from "../../css";
 import type { MoveFunc } from "./types";
@@ -18,8 +18,7 @@ const {
 
 const { HAND } = ygopro.CardZone;
 
-export const moveToHand: MoveFunc = async (props) => {
-  const { card, api } = props;
+export function handPosition(card: CardType) {
   const { sequence, controller } = card.location;
   // 手卡会有很复杂的计算...
   const hand_circle_center_x = 0;
@@ -50,7 +49,7 @@ export const moveToHand: MoveFunc = async (props) => {
 
   const _rz = (angle * 180) / Math.PI;
 
-  await asyncStart(api)({
+  return {
     x: isMe(controller) ? x : -x,
     y: isMe(controller) ? y : -y,
     z: sequence + 5,
@@ -58,7 +57,12 @@ export const moveToHand: MoveFunc = async (props) => {
     ry: card.code > 0 ? 0 : 180,
     height: HAND_CARD_HEIGHT,
     zIndex: sequence,
-    // rx: -PLANE_ROTATE_X,
+  };
+}
+
+export const moveToHand: MoveFunc = async ({ card, api }) => {
+  await asyncStart(api)({
+    ...handPosition(card),
     config: {
       duration: getDuration(),
       clamp: true,
