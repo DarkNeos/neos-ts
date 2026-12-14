@@ -242,3 +242,11 @@
   }
   .name { order: -1; flex-basis: 100%; font-weight: 600; }
 }
+
+@media (max-height: 640px) {
+  :global(html[data-duel-portrait]) {
+    .panel { margin: 0; max-height: 60px; }
+    .heading { display: none; }
+    .cards > li { flex-basis: 100%; }
+  }
+}

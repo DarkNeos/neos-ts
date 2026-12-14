@@ -28,3 +28,9 @@ Compare identical portrait and landscape scenes with details open, measure line 
 In portrait, the measured edge of the life row includes the safe inset and any player hints. The upper reservation then uses the question height, or room for a card inspector when there is no question. The lower rail reports its first visible row including field actions, notices and links. Clamp the center between these reservations, shrinking the field only when it cannot fit. In the lower inspection area a pile and the selected card can share the width. Chat and history temporarily occupy this area.
 
 In landscape, use otherwise unused space beside a height-limited field. On short windows up to 300 CSS pixels high a simultaneous chain moves under the opposing life bar, above the detail drawer. This keeps the link list usable while the prompt scrolls in the other column. Docked choices let taps reach the inspector and chain. Centered tasks such as sorting retain their mask. A horizontal toolbar keeps wrapped training and replay controls from taking multiple rows.
+
+## When rows do not fit
+
+On short portrait screens, combine the links and the scrolling toolbar in one row. Limit the transient notice to one scrollable line. With a docked choice, give the board the first 216 pixels of the remaining height before reserving an inspector. If that leaves less than a readable row, an explicitly opened reader can cover the lower edge of the field until dismissed.
+
+Landscape details start below the measured opponent panel, including player hints, and stop above our own clock. Limit field actions and counter entry to a scrolling region, with space for a link and the toolbar. A temporary reader such as chat, history or a pile takes the right column until closed. Keep the choice mounted and restore its scroll position and selection when the reader closes. On narrow screens keep both ways to submit a sort on the same row.

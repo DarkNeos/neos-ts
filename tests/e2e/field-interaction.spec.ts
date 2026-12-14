@@ -2389,3 +2389,123 @@ test.describe("landscape touch board", () => {
     });
   }
 });
+
+test.describe("small touch duels", () => {
+  test.use({ hasTouch: true, isMobile: true });
+
+  test("a notification during a choice leaves both hands, the field and links tappable", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 320, height: 480 });
+    await setup(page);
+    await page.evaluate(async () => {
+      const { matStore, cardStore, chatStore } = await import(
+        "/src/stores/index.ts"
+      );
+      const { ygopro } = await import("/src/api/index.ts");
+      const { displaySelectActionsModal } = await import(
+        "/src/ui/Duel/Message/index.ts"
+      );
+      const { HAND, EXTRA } = ygopro.CardZone;
+      const hands = [
+        window.__make("mine", 0, 0, HAND),
+        window.__make("theirs", 0, 1, HAND),
+      ];
+      cardStore.inner.push(...hands, window.__make("extra", 0, 0, EXTRA));
+      matStore.chainCards = [{ code: 1000001, controller: 1, solved: false }];
+      void displaySelectActionsModal({
+        min: 1,
+        max: 1,
+        selectables: hands.map((card, response) => ({ ...card, response })),
+      });
+      chatStore.sender = 8;
+      chatStore.message = "正在确认发动条件，请稍候。";
+    });
+    await expect(page.locator(".ant-notification-notice")).toBeVisible();
+    for (const id of ["a", "b", "c", "d", "e", "mine", "theirs"]) {
+      const target = card(page, id);
+      await expect
+        .poll(async () => (await target.boundingBox())?.height)
+        .toBeGreaterThan(20);
+      await target.tap({ trial: true });
+    }
+    await page.getByTestId("duel-chain-card").tap();
+    await expect(page.getByTestId("duel-card-detail")).toBeVisible();
+    await page.getByTestId("duel-select-card-option").last().tap();
+    await page.setViewportSize({ width: 568, height: 240 });
+    await expect(page.locator("html")).toHaveAttribute(
+      "data-duel-landscape",
+      "",
+    );
+    await card(page, "extra").tap();
+    await page.getByTestId("duel-card-list-entry").last().tap();
+    await page.locator(".duel-inspection-list .ant-drawer-close").tap();
+    await page.getByTestId("duel-select-card-submit").tap();
+    expect((await sent(page))[0].slice(3)).toEqual([1, 1]);
+  });
+
+  test("scrolls a long off-field effect and counter payment without losing the toolbar", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 568, height: 240 });
+    await setup(page);
+    await page.evaluate(async () => {
+      const { matStore, cardStore } = await import("/src/stores/index.ts");
+      const { ygopro } = await import("/src/api/index.ts");
+      const { getUIContainer } = await import("/src/container/compat.ts");
+      const { selectCards } = await import(
+        "/src/service/duel/cardSelection.ts"
+      );
+      matStore.chainCards = [{ code: 1000001, controller: 0, solved: false }];
+      const grave = window.__make("grave", 0, 0, ygopro.CardZone.GRAVE);
+      cardStore.inner.push(grave);
+      void selectCards(getUIContainer(), {
+        selectionKind: "count",
+        min: 1,
+        max: 1,
+        cancelable: true,
+        single: false,
+        totalLevels: 0,
+        overflow: false,
+        mustSelects: [],
+        selectables: [cardStore.inner[0], grave].map(
+          ({ meta, location }, response) => ({
+            meta,
+            location,
+            response,
+            effectDesc: "从场上或墓地选一张卡。".repeat(30),
+          }),
+        ),
+      });
+    });
+    const bar = page.getByTestId("field-selection");
+    await expect
+      .poll(() => bar.evaluate((el) => el.scrollHeight - el.clientHeight))
+      .toBeGreaterThan(100);
+    await page.getByTestId("duel-select-card-option").tap();
+    await page.getByTestId("field-selection-submit").tap();
+    expect((await sent(page))[0].slice(3)).toEqual([1, 1]);
+    await page.evaluate(async () => {
+      const { cardStore } = await import("/src/stores/index.ts");
+      const { displayCheckCounterModal } = await import(
+        "/src/ui/Duel/Message/index.ts"
+      );
+      void displayCheckCounterModal({
+        min: 2,
+        counterType: 1,
+        options: [cardStore.inner[0], cardStore.inner.at(-1)].map(
+          ({ code, location }) => ({ code, location, max: 2 }),
+        ),
+      });
+    });
+    const counter = page.getByTestId("field-counter");
+    await counter.getByRole("button").first().tap();
+    const input = counter.getByRole("spinbutton");
+    await input.fill("2");
+    await input.blur();
+    await counter.getByRole("button", { name: /确\s*认/ }).tap();
+    expect((await sent(page))[1].slice(3)).toEqual([0, 0, 2, 0]);
+    await expect(page.getByTestId("duel-toolbar")).toBeInViewport({ ratio: 1 });
+    await page.getByTestId("duel-chain-card").tap();
+  });
+});

@@ -217,7 +217,10 @@ html[data-neos-animation="disabled"] {
   .duel-chat,
   body:has(.duel-docked) .duel-inspection-detail,
   .duel-inspection-list {
-    top: calc(50% + var(--duel-board-offset-y) + var(--hand-edge));
+    // Secondary readers can overlay the lower edge of a very short board.
+    --reader-height: 100px;
+    &.duel-chat { --reader-height: 160px; }
+    top: min(calc(50% + var(--duel-board-offset-y) + var(--hand-edge)), calc(var(--duel-controls-top, 100%) - var(--reader-height) - 4px));
     bottom: calc(100% - var(--duel-controls-top, 100%) + 4px) !important;
   }
 }
@@ -228,6 +231,20 @@ html[data-duel-portrait] {
   --duel-dock-width: calc(100% - 16px);
   --duel-dock-top: var(--duel-player-edge, 44px);
   --duel-dock-limit: clamp(184px, 26dvh, 222px);
+
+  @media (max-height: 640px) {
+    --duel-dock-limit: 148px;
+
+    // Fit the active chain and a scrolling toolbar on the same line.
+    .duel-right-rail:has(.duel-chain-panel) {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) min(45%, 136px);
+      column-gap: 4px;
+      > * { grid-column: 1 / -1; }
+      .duel-chain-panel { grid-column: 1; }
+      > :last-child { grid-column: 2; }
+    }
+  }
 }
 
 html:is([data-duel-portrait], [data-duel-landscape]) {
@@ -256,7 +273,11 @@ html:is([data-duel-portrait], [data-duel-landscape]) {
 
 html[data-duel-landscape] {
   --duel-dock-width: var(--duel-rail);
+  --duel-detail-start: calc(var(--duel-op-height, 32px) + 4px);
   --duel-dock-limit: min(235px, calc(var(--duel-surface-height) - 48px));
+  body:has(:is(.duel-chat, .duel-side-drawer).ant-drawer-open) .duel-docked {
+    visibility: hidden;
+  }
   body:has(.duel-docked) {
     .duel-right-rail { top: calc(var(--duel-prompt-height, 0px) + 4px); }
     @media (min-height: 301px) {
@@ -268,11 +289,13 @@ html[data-duel-landscape] {
       // Share the left column with inspection when three rows cannot fit on the right.
       .duel-chain-panel {
         position: fixed;
-        inset: 38px auto auto 0;
+        inset: calc(var(--duel-op-height, 32px) + 4px) auto auto 0;
         width: var(--duel-rail);
         max-height: 72px;
       }
-      &:has(.duel-chain-panel) { --duel-detail-start: 114px; }
+      &:has(.duel-chain-panel) {
+        --duel-detail-start: calc(var(--duel-op-height, 32px) + 80px);
+      }
     }
   }
   --duel-safe-left: max(6px, env(safe-area-inset-left));
@@ -344,7 +367,8 @@ html[data-duel-landscape] {
   .duel-side-drawer {
     left: auto;
     width: var(--duel-rail);
-    top: var(--duel-prompt-height, 0px);
+    // A temporary reader borrows the choice column until explicitly closed.
+    top: 0;
     .ant-drawer-content-wrapper { width: 100% !important; }
     bottom: max(0px, calc(var(--duel-surface-height) - var(--duel-toolbar-top) + var(--duel-offset-y) + var(--duel-safe-top) + 4px)) !important;
   }

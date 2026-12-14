@@ -17,6 +17,7 @@ export function fitViewport(
   layout: ViewportLayout,
   controlsTop = height,
   upperSpace = INSPECTION_SPACE,
+  docked = false,
 ) {
   // Reserve a readable column on narrow phones, without squeezing a square board.
   const rail =
@@ -24,9 +25,14 @@ export function fitViewport(
       ? Math.min(240, width * 0.28, Math.max(156, width * 0.2))
       : 0;
   const bottom = Math.min(height, controlsTop);
+  // On a short phone a docked choice takes priority over an empty inspector.
+  // Keep the field usable, then allocate whatever remains to reading the card.
+  const lowerSpace = docked
+    ? Math.min(INSPECTION_SPACE, Math.max(0, bottom - upperSpace - 216))
+    : INSPECTION_SPACE;
   const availableHeight =
     layout === "portraitDuel"
-      ? Math.max(1, bottom - upperSpace - INSPECTION_SPACE)
+      ? Math.max(1, bottom - upperSpace - lowerSpace)
       : height;
   const scale = Math.min(
     1,
@@ -41,7 +47,7 @@ export function fitViewport(
       layout === "portraitDuel"
         ? Math.max(
             upperSpace + halfBoard,
-            Math.min(height / 2, bottom - INSPECTION_SPACE - halfBoard),
+            Math.min(height / 2, bottom - lowerSpace - halfBoard),
           ) -
           height / 2
         : 0,

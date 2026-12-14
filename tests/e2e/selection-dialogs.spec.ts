@@ -1170,8 +1170,12 @@ test("mobile sorting keeps every card clickable after opening the detail panel",
   const submit = page.getByTestId("duel-sort-card-submit");
   await expect(cards).toHaveCount(8);
   const quick = page.getByTestId("duel-sort-card-quick-select");
-  const quickBox = (await quick.boundingBox())!;
-  const submitBox = (await submit.boundingBox())!;
+  await quick.click({ trial: true });
+  const [quickBox, submitBox] = await quick
+    .or(submit)
+    .evaluateAll((buttons) =>
+      buttons.map((button) => button.getBoundingClientRect().toJSON()),
+    );
   expect(quickBox.y).toBe(submitBox.y);
   expect(quickBox.x + quickBox.width).toBeLessThanOrEqual(submitBox.x);
   await cards.last().click();
@@ -1873,6 +1877,46 @@ test.describe("touch duel decisions", () => {
         )
         .toBe(true);
       await link.tap();
+      await expect(candidate).toHaveAttribute("aria-pressed", "true");
+    }
+    await page.evaluate(async () => {
+      const { matStore } = await import("/src/stores/index.ts");
+      matStore.playerHints[1] = { 1211: 1, 1295: 1 };
+      matStore.playerHints[0] = { 1211: 1 };
+    });
+    await expect(page.getByTestId("duel-player-hint")).toHaveCount(3);
+    await expect
+      .poll(() =>
+        page.evaluate(() => {
+          const bounds = (selector: string) =>
+            document.querySelector(selector)!.getBoundingClientRect();
+          const chain = bounds(".duel-chain-panel");
+          const detail = bounds(".duel-inspection-detail .ant-drawer-content");
+          return (
+            bounds('[data-testid="duel-player-life"][data-player="op"]')
+              .bottom <= chain.top &&
+            chain.bottom <= detail.top &&
+            detail.height >= 40 &&
+            detail.bottom <=
+              bounds('[data-testid="duel-player-life"][data-player="me"]').top
+          );
+        }),
+      )
+      .toBe(true);
+    for (const [name, selector] of [
+      ["操作历史", ".duel-history"],
+      ["聊天室", ".duel-chat"],
+    ]) {
+      await page.getByRole("button", { name }).tap();
+      const panel = page.locator(selector);
+      const body = panel.locator(".ant-drawer-body");
+      await expect
+        .poll(() => body.evaluate((el) => el.clientHeight))
+        .toBeGreaterThan(100);
+      if (selector === ".duel-chat")
+        await panel.locator("textarea").fill("查看连锁");
+      await panel.locator(".ant-drawer-close").tap();
+      await expect(body).toBeHidden();
       await expect(candidate).toHaveAttribute("aria-pressed", "true");
     }
     await page.getByTestId("duel-select-card-submit").tap();

@@ -74,3 +74,25 @@ test("a choice and lower chain share portrait space without clipping the hands",
     assert.ok(fit.scale <= width / 1000);
   }
 });
+
+test("a docked choice uses the spare portrait height before reducing the board", () => {
+  for (const bottom of [374, 425, 440]) {
+    const top = 196;
+    const { scale, offsetY } = fitViewport(
+      320,
+      480,
+      1000,
+      920,
+      0.3,
+      "portraitDuel",
+      bottom,
+      top,
+      true,
+    );
+    const half = scale * 480;
+    const center = 240 + offsetY;
+    assert.ok(center - half >= top - 0.05);
+    assert.ok(center + half <= bottom + 0.05);
+    assert.ok(2 * half >= Math.min(216, bottom - top) - 0.05);
+  }
+});

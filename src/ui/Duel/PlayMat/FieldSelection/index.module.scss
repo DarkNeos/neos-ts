@@ -30,6 +30,14 @@
     transform: none;
     width: 100%;
     max-width: none;
+    // Leave a scrollable link and the toolbar reachable even with a long effect.
+    min-height: 0;
+    max-height: calc(var(--duel-surface-height) - 130px);
+    overflow-y: auto;
+    overflow-wrap: anywhere;
+    overscroll-behavior: contain;
+    flex-shrink: 0;
+    align-content: flex-start;
     gap: 4px;
     padding: 6px;
     font-size: var(--duel-ui-text);

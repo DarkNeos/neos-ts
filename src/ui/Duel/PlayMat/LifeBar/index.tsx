@@ -100,6 +100,8 @@ const LifeBarItem: React.FC<{
   isReplay,
   hints,
 }) => {
+  const [player, setPlayer] = useState<HTMLDivElement | null>(null);
+  usePanelBounds(player, isMe ? "--duel-me-height" : "--duel-op-height");
   const animatedLife = useAnimatedLifeNumber(life);
   const mm = Math.floor(timeLimit / 60);
   const ss = timeLimit % 60;
@@ -109,6 +111,7 @@ const LifeBarItem: React.FC<{
       : `${mm < 10 ? "0" + mm : mm}:${ss < 10 ? "0" + ss : ss}`;
   return (
     <div
+      ref={setPlayer}
       data-testid="duel-player-life"
       data-player={isMe ? "me" : "op"}
       data-life={life}

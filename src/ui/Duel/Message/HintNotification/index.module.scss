@@ -150,3 +150,12 @@
   :global(.ant-notification-notice-wrapper) { max-width: 100%; }
   :global(.ant-notification-notice-description) { padding: 5px 8px; }
 }
+
+@media (max-height: 640px) {
+  :global(html[data-duel-portrait]) .notices {
+    max-height: 38px;
+    :global(.ant-notification-notice-content) { display: flex; align-items: center; }
+    :global(.ant-notification-notice-message) { padding: 4px; flex: none; max-width: 35%; }
+    :global(.ant-notification-notice-description) { padding-right: 32px; max-height: 36px; }
+  }
+}

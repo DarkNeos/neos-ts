@@ -5,7 +5,11 @@ import { DUEL_CONTROLS_RESIZED } from "@/hook/viewportScale";
 // Portals mount independently of the board, sometimes after the opening render.
 export function usePanelBounds(
   element: HTMLElement | null,
-  property: "--duel-player-edge" | "--duel-prompt-height",
+  property:
+    | "--duel-player-edge"
+    | "--duel-op-height"
+    | "--duel-me-height"
+    | "--duel-prompt-height",
 ) {
   useLayoutEffect(() => {
     if (!element) return;

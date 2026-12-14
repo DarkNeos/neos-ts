@@ -179,8 +179,8 @@
   .drawer {
     left: 0;
     :global(.ant-drawer-title) { font-size: var(--duel-ui-text); }
-    top: var(--duel-detail-start, 40px);
-    height: calc(100% - var(--duel-detail-start, 40px) - 40px) !important;
+    top: var(--duel-detail-start);
+    height: calc(100% - var(--duel-detail-start) - var(--duel-me-height, 32px) - 4px) !important;
     width: var(--duel-rail) !important;
     :global(.ant-drawer-header) {
       min-height: 32px;

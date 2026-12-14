@@ -161,3 +161,7 @@
   }
   .player, .player[data-player="me"] { flex: 1; min-width: 0; flex-direction: column; }
 }
+
+@media (max-height: 300px) {
+  :global(html[data-duel-landscape]) .life-bar .hints { max-height: 17px; }
+}
