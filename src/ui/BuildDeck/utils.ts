@@ -1,8 +1,16 @@
+import type { MouseEvent } from "react";
 import YGOProDeck from "ygopro-deck-encode";
 
 import { type CardMeta, fetchCard } from "@/api";
 import { tellCardBasicType, tellCardSecondaryType } from "@/common";
 import { type IDeck } from "@/stores";
+
+/** Preserve a player's pinch scale when iOS reveals an editable field. */
+export function focusAtCurrentZoom(event: MouseEvent<HTMLInputElement>) {
+  if (event.button === 0 && (window.visualViewport?.scale ?? 1) > 1) {
+    event.currentTarget.focus({ preventScroll: true });
+  }
+}
 
 /** 用在卡组编辑 */
 export interface EditingDeck {

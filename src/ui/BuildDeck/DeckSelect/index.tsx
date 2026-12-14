@@ -25,7 +25,12 @@ import { accountStore, deckStore, IDeck } from "@/stores";
 import { deckLibraryStore } from "@/stores/deckLibraryStore";
 
 import { ScrollableArea, Uploader } from "../../Shared";
-import { copyDeckToClipboard, downloadDeckAsYDK, genYdkText } from "../utils";
+import {
+  copyDeckToClipboard,
+  downloadDeckAsYDK,
+  focusAtCurrentZoom,
+  genYdkText,
+} from "../utils";
 import styles from "./index.module.scss";
 
 const DEFAULT_DECK_CASE = 1082012;
@@ -54,7 +59,8 @@ export const DeckSelect: React.FC<{
   const newDeck = useRef<IDeck[]>([]);
   const { modal, message } = App.useApp();
   const { t: i18n } = useTranslation("DeckSelect");
-  const library = useSnapshot(deckLibraryStore);
+  // A controlled input must reflect each IME edit before React restores its value.
+  const library = useSnapshot(deckLibraryStore, { sync: true });
 
   /** 创建卡组，直接给一个命名，用户可以手动修改，无需modal打断流程 */
   const createNewDeck = async () => {
@@ -226,6 +232,7 @@ export const DeckSelect: React.FC<{
         placeholder={i18n("SearchMyDecks")}
         aria-label={i18n("SearchMyDecks")}
         allowClear
+        onMouseDown={focusAtCurrentZoom}
         value={library.query}
         onChange={(event) => deckLibraryStore.search(event.target.value)}
       />

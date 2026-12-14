@@ -44,6 +44,9 @@
   border-color: #c2cbc6;
   background: white;
   font-size: 12px;
+  @media (any-pointer: coarse) {
+    font-size: 16px;
+  }
 }
 .libraryList {
   flex: 1;

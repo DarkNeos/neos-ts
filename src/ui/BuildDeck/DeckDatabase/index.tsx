@@ -25,6 +25,7 @@ import { DeckCardDragItem, ScrollableArea, Select } from "@/ui/Shared";
 import { Filter } from "../Filter";
 import styles from "../index.module.scss";
 import { editDeckStore } from "../store";
+import { focusAtCurrentZoom } from "../utils";
 import { CardResults } from "./CardResults";
 import { DeckResults } from "./DeckResults";
 
@@ -194,12 +195,7 @@ export const DeckDatabase: React.FC = () => {
           ref={keywordInput}
           data-testid="deck-search-input"
           placeholder={i18n("KeywordsPlaceholder")}
-          onMouseDown={(event) => {
-            // iOS revealing a field can reset a pinch zoom even with 16px text.
-            if (event.button === 0 && (window.visualViewport?.scale ?? 1) > 1) {
-              event.currentTarget.focus({ preventScroll: true });
-            }
-          }}
+          onMouseDown={focusAtCurrentZoom}
           variant="borderless"
           suffix={
             <Button

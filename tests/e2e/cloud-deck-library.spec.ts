@@ -155,6 +155,37 @@ async function setup(page: Page, local = localDeck, alphaYdk = ydk) {
   return state;
 }
 
+test.describe("touch deck library search", () => {
+  test.use({
+    hasTouch: true,
+    isMobile: true,
+    viewport: { width: 390, height: 844 },
+  });
+  test("replaces marked Pinyin text when searching the deck library", async ({
+    page,
+  }) => {
+    await setup(page);
+    const search = page.getByRole("textbox", { name: "搜索我的卡组" });
+    await expect(search).toHaveCSS("font-size", "16px");
+    await search.tap();
+    const keyboard = await page.context().newCDPSession(page);
+    for (const text of ["y", "yu", "yun"]) {
+      await keyboard.send("Input.imeSetComposition", {
+        text,
+        selectionStart: text.length,
+        selectionEnd: text.length,
+      });
+      await expect(search).toHaveValue(text);
+    }
+    await keyboard.send("Input.insertText", { text: "云" });
+    await expect(search).toHaveValue("云");
+    await expect(entry(page, "cloud:12345:beta")).toBeVisible();
+    await expect(entry(page, "local:同名卡组")).toHaveCount(0);
+    await search.fill("");
+    await expect(entry(page, "local:同名卡组")).toBeVisible();
+  });
+});
+
 test("localizes deck library and save controls in Brazilian Portuguese", async ({
   page,
 }) => {
