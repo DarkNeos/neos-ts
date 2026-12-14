@@ -14,6 +14,7 @@ import { isExtraDeckCard } from "@/common";
 import { getUIContainer } from "@/container/compat";
 import { eventbus, Task } from "@/infra";
 import { duelAnimation, presentationDuration } from "@/infra/duelAnimation";
+import { replayPresentation } from "@/infra/replayPresentation";
 import {
   cardStore,
   CardType,
@@ -599,7 +600,10 @@ export const Card: React.FC<CardProps> = React.memo((props) => {
                       `translateZ(${
                         z + Math.min(subZ, 100 - subZ) * 4 + 0.1
                       }px) rotateY(${
-                        location.zone === HAND && !confirming && !classFocus
+                        location.zone === HAND &&
+                        !confirming &&
+                        !classFocus &&
+                        !shuffling
                           ? knownHand
                             ? 0
                             : 180
@@ -682,7 +686,14 @@ const call =
 export const callCardMove = call<MoveOptions>(Task.Move);
 export const callCardFocus = call<FocusOptions>(Task.Focus);
 export const callCardConfirm = call<ConfirmOptions>(Task.Confirm);
-export const callCardShuffle = call<ShuffleOptions>(Task.Shuffle);
+export const callCardShuffle = (uuid: string, options: ShuffleOptions) => {
+  if (options.signal?.aborted) return Promise.resolve();
+  if (replayPresentation.seeking || !mountedCards.has(uuid)) {
+    options.onCovered?.();
+    return Promise.resolve();
+  }
+  return eventbus.callWithSignal(Task.Shuffle, options.signal, uuid, options);
+};
 export const callCardAttack = (uuid: string, options: AttackOptions) =>
   mountedCards.has(uuid)
     ? eventbus.callWithSignal(Task.Attack, options.signal, uuid, options)
