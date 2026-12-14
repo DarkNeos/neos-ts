@@ -84,14 +84,13 @@ test("the matching revision loses only Call's Battle Phase check for this duel",
 });
 
 test("a valid activation index can send a card selection to the wrong chain prompt", async (t) => {
-  const script = new Uint8Array(
-    await readFile(
-      new URL(
-        "../fixtures/yrp-comparison/activation-order.lua",
-        import.meta.url,
-      ),
-    ),
+  const fixture = new URL(
+    "../fixtures/yrp-comparison/activation-order.lua",
+    import.meta.url,
   );
+  // The mocked revision has LF endings even on a CRLF checkout.
+  const source = await readFile(fixture, "utf8");
+  const script = new TextEncoder().encode(source.replaceAll("\r\n", "\n"));
   mockCallRevision(t, script);
   const resources = await localReplayResources();
   const base = await ZipScriptReader(...resources.scripts);
