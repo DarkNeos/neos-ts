@@ -17,8 +17,9 @@ export function LobbyDialog({
   className,
   rootClassName,
   flush = false,
+  showEmblem = true,
   ...modal
-}: ModalProps & { flush?: boolean }) {
+}: ModalProps & { flush?: boolean; showEmblem?: boolean }) {
   const motion = useLobbyMotion();
   const [animateEntry, setAnimateEntry] = useState(motion);
   useLayoutEffect(() => {
@@ -53,7 +54,7 @@ export function LobbyDialog({
       )}
       title={
         <div className={styles.banner}>
-          <img src={assetsPath + "/neos-emblem.svg"} alt="" />
+          {showEmblem && <img src={assetsPath + "/neos-emblem.svg"} alt="" />}
           <div>{title}</div>
         </div>
       }

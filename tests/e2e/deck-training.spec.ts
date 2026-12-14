@@ -372,19 +372,22 @@ test.describe("portrait training inspection", () => {
     const list = page.getByTestId("duel-card-list-drawer");
     const entries = list.getByTestId("duel-card-list-entry");
     await expect(entries).toHaveCount(extra.length);
-    await expect(entries.first()).toHaveAccessibleName("训练测试卡 1");
-    const firstEntry = entries.first();
-    await expect
-      .poll(() =>
-        firstEntry.evaluate((button) => {
-          const image = button.querySelector("img")!;
-          return Math.abs(
-            button.getBoundingClientRect().height -
-              image.getBoundingClientRect().height,
-          );
-        }),
-      )
-      .toBeLessThan(1);
+    const expectImageOnly = async () => {
+      await expect(entries.first()).toHaveAccessibleName("训练测试卡 1");
+      const firstEntry = entries.first();
+      await expect
+        .poll(() =>
+          firstEntry.evaluate((button) => {
+            const image = button.querySelector("img")!;
+            return Math.abs(
+              button.getBoundingClientRect().height -
+                image.getBoundingClientRect().height,
+            );
+          }),
+        )
+        .toBeLessThan(1);
+    };
+    await expectImageOnly();
     await stack.tap(); // Only the list is open.
     await entries.first().tap();
     const detail = page.getByTestId("duel-card-detail");
@@ -437,8 +440,11 @@ test.describe("portrait training inspection", () => {
       "",
     );
     await expect(detail).toContainText("训练效果 4");
+    await expectImageOnly();
     await entries.first().tap();
     await expect(detail).toContainText("训练效果 1");
+    await entries.last().tap();
+    await expect(detail).toContainText("训练效果 4");
     await page.setViewportSize({ width: 375, height: 812 });
     await list.getByRole("button", { name: "Close" }).tap();
     await expect(list).toBeHidden();

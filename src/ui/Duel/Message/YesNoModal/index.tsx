@@ -44,6 +44,8 @@ export const YesNoModal: React.FC = () => {
     <NeosModal
       movable
       dock
+      showEmblem={false}
+      flush={code <= 0}
       className={styles.question}
       title={[preHintMsg, msg].filter(Boolean).join(" ")}
       open={isOpen}

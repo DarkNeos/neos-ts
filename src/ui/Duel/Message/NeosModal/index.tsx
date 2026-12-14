@@ -1,5 +1,4 @@
 import { MinusOutlined, UpOutlined } from "@ant-design/icons";
-import type { ModalProps } from "antd";
 import classNames from "classnames";
 import { useEffect, useRef, useState } from "react";
 
@@ -10,7 +9,7 @@ import { usePanelBounds } from "../../usePanelBounds";
 import styles from "./index.module.scss";
 
 export const NeosModal: React.FC<
-  ModalProps & {
+  React.ComponentProps<typeof LobbyDialog> & {
     dock?: boolean;
     movable?: boolean;
     onRightClickCancel?: () => void;

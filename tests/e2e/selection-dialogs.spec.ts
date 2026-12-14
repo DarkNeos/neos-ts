@@ -1751,6 +1751,37 @@ for (const mode of [
   });
 }
 
+test("text-only duel prompt opens without the emblem or an empty card row in a narrow window", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 797 });
+  await setup(page);
+  const question = "怪兽特殊召唤成功 是否从卡组把仪式魔法卡加入手卡？";
+  await page.evaluate(async (text) => {
+    const { displayYesNoModal } = await import("/src/ui/Duel/Message/index.ts");
+    void displayYesNoModal(text);
+  }, question);
+  const prompt = page.getByTestId("duel-selection-prompt");
+  await expect(prompt).toHaveText(question);
+  const dialog = page.getByRole("dialog").filter({ has: prompt });
+  await expect(dialog.locator(".ant-modal-header img")).toHaveCount(0);
+  await expect(dialog.locator(".ant-modal-body")).toHaveCSS("height", "0px");
+  await expect
+    .poll(() =>
+      prompt.evaluate((node) =>
+        Math.round(
+          node.scrollHeight / parseFloat(getComputedStyle(node).lineHeight),
+        ),
+      ),
+    )
+    .toBeLessThanOrEqual(3);
+  await page.getByTestId("duel-yesno-yes").click();
+  await expect(prompt).toBeHidden();
+  expect(
+    await page.evaluate(() => window.__sent.map((packet) => packet.slice(3))),
+  ).toEqual([[1, 0, 0, 0]]);
+});
+
 test.describe("touch duel decisions", () => {
   test.use({
     hasTouch: true,
