@@ -73,6 +73,8 @@ export const SelectCardsModal: React.FC<SelectCardsModalProps> = ({
   return (
     <NeosModal
       movable
+      transitionName=""
+      maskTransitionName=""
       title={
         <>
           <span>{preHintMsg}</span>

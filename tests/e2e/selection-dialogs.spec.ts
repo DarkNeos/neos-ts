@@ -1411,6 +1411,70 @@ for (const source of ["idle", "battle"] as const) {
   });
 }
 
+test("multi-candidate special summons open with a steady card picker", async ({
+  page,
+}, info) => {
+  await setup(page);
+  await openActivePrompt(page, "idle", true);
+  const pile = page.getByTestId("duel-card").last();
+  const options = page.getByTestId("duel-select-card-option");
+  const submit = page.getByTestId("duel-select-card-submit");
+
+  for (const index of [0, 1]) {
+    if (index === 1) await page.evaluate(() => window.__activePrompt());
+    const [frames] = await Promise.all([
+      page.evaluate(async () => {
+        const samples = [];
+        let start: number | undefined;
+        do {
+          const now = await new Promise<number>(requestAnimationFrame);
+          const option = document.querySelector(
+            '[data-testid="duel-select-card-option"]',
+          );
+          const panel = option?.closest('[role="dialog"]');
+          if (!panel || !option?.getClientRects().length) {
+            if (start !== undefined)
+              throw new Error("Card picker disappeared during entry");
+            continue;
+          }
+          start ??= now;
+          const { x, y, width, height } = option.getBoundingClientRect();
+          samples.push({
+            opacity: getComputedStyle(panel).opacity,
+            maskOpacity: getComputedStyle(
+              panel
+                .closest(".ant-modal-root")!
+                .querySelector(".ant-modal-mask")!,
+            ).opacity,
+            x,
+            y,
+            width,
+            height,
+          });
+          if (now - start >= 400) return samples;
+        } while (true);
+      }),
+      clickCardAction(page, pile, "sp_summon"),
+    ]);
+    expect(frames.length).toBeGreaterThan(1);
+    for (const frame of frames)
+      expect(frame).toEqual({ ...frames[0], opacity: "1", maskOpacity: "1" });
+
+    await expect(options).toHaveCount(2);
+    await expect(submit).toBeDisabled();
+    await options.nth(index).click();
+    await expect(submit).toBeEnabled();
+    await page.screenshot({
+      path: info.outputPath(`summon-choice-${index + 1}.png`),
+    });
+    await submit.click();
+    await expect(options).toHaveCount(0);
+    const responses = await page.evaluate(() => window.__sent);
+    expect(responses).toHaveLength(index + 1);
+    expect(responses[index].slice(-4)).toEqual([1, 0, index, 0]);
+  }
+});
+
 test("replacing an idle request closes a pending zone-card choice without responding", async ({
   page,
 }) => {

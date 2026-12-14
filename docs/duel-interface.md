@@ -31,3 +31,20 @@ The browser regressions exercise a real click on a replay hand card and a subseq
 ### First paint of a duel prompt
 
 Ant Design owns the panel’s opacity during entrance and exit. A blanket CSS transition on the duel panel also interpolated the switch to its transparent starting state, briefly showing the panel at full opacity before the fade. The panel keeps its positioning styles and leaves opacity to the existing dialog animation. Chrome tests sample the first and subsequent openings on desktop and phone viewports, check the instant appearance with animations disabled, and submit each choice once.
+
+### Card picker during a special summon
+
+The idle-command handler opens the shared card picker when a pile contains
+several eligible monsters. A protocol request can also open this picker through
+the duel selection store. Both paths mount a new dialog for each request.
+With motion enabled, the lobby entrance starts the panel transparent, moves
+and clips it, then animates the title and mask while the player can interact.
+
+Show this picker at its final position and opacity on its first visible frame.
+Use the dialog's existing transition controls at the shared picker call site.
+The selection process still owns the candidates, confirmation and response.
+Replay continues to skip player input.
+
+In Chrome, open a multi-candidate special summon twice, sample the panel and
+first candidate on animation frames, then select different candidates. Check
+that each confirmation sends the chosen server index exactly once.
