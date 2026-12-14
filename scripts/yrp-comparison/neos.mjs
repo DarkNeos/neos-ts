@@ -1,5 +1,7 @@
 // Loaded in the actual lobby by the diagnostic runner only.
 
+import { subscribeKey } from "valtio/utils";
+
 import {
   getReleasedCardCodeMap,
   resolveReleasedCardCode,
@@ -247,6 +249,19 @@ function snapshot() {
 }
 
 export function install() {
+  // Autoplay can dispatch a card movement before the lazy duel route has mounted
+  // its listeners. A seek cannot interrupt a handler already waiting for them.
+  const stop = subscribeKey(
+    replayStore,
+    "playbackReady",
+    (ready) => {
+      if (ready) {
+        stop();
+        replayPlayback.pause();
+      }
+    },
+    true,
+  );
   window.importError = () => replayImport.state.error;
   window.inspectTimeline = async (records) => {
     const inspected = await replayPlayback.seek(records.at(-1), {

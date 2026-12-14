@@ -1,4 +1,4 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Page, type Route, test } from "@playwright/test";
 import { YGOProYrp } from "ygopro-yrp-encode";
 
 import { replayFixture } from "../helpers/codecFixtures";
@@ -126,6 +126,71 @@ for (const { format, yrp2, compressed } of [
     expect(errors).toEqual([]);
   });
 }
+
+test("compares the opening board when the duel route mounts late", async ({
+  page,
+}) => {
+  await mockResources(page);
+  await page.route("**/script-zip/script.zip", (route) =>
+    route.fulfill({ body: Buffer.from(resources.scripts[0]) }),
+  );
+  await page.goto("/match");
+  await page.evaluate(async () => {
+    (await import("/scripts/yrp-comparison/neos.mjs")).install();
+  });
+
+  const duelModule = Promise.withResolvers<Route>();
+  await page.route("**/src/ui/Duel/Main.tsx*", (route) =>
+    duelModule.resolve(route),
+  );
+  await page.getByText("录像回放", { exact: true }).click();
+  await page.locator('input[type="file"]').setInputFiles({
+    name: "late-duel.yrp",
+    mimeType: "application/octet-stream",
+    buffer: Buffer.from(await completedReplay()),
+  });
+  await page.getByRole("button", { name: "开始回放", exact: true }).click();
+  const route = await duelModule.promise;
+  try {
+    await expect
+      .poll(() =>
+        page.evaluate(async () => {
+          const { replayStore } = await import("/src/stores/index.ts");
+          return {
+            opening: replayStore.currentIndex === replayStore.keyframes[0],
+            paused: replayStore.paused,
+            waiting: replayStore.waiting,
+          };
+        }),
+      )
+      .toEqual({ opening: true, paused: true, waiting: true });
+  } finally {
+    await route.continue();
+  }
+
+  await page.getByTestId("replay-toggle").waitFor();
+  const records: number[] = [];
+  await page.exposeFunction(
+    "receiveNeos",
+    (
+      index: number,
+      board: {
+        players: { life: number; observations: { uiLife: number | null } }[];
+      },
+    ) => {
+      for (const player of board.players)
+        expect(player.observations.uiLife).toBe(player.life);
+      records.push(index);
+    },
+  );
+  const requested = await page.evaluate(async () => {
+    const { replayStore } = await import("/src/stores/index.ts");
+    const indices = [replayStore.currentIndex, replayStore.total - 1];
+    await window.inspectTimeline(indices);
+    return indices;
+  });
+  expect(records).toEqual(requested);
+});
 
 test("plays a TAG replay through partner swaps and retains all four decks", async ({
   page,
