@@ -335,6 +335,20 @@ test("preserves server hand values and unknown input", () => {
   }
 });
 
+test("uses all 20 UTF-16 code units of the join password field", () => {
+  const fullPassword = "房".repeat(18) + "🃏";
+  for (const passwd of [fullPassword, fullPassword + "尾"]) {
+    const frame = Buffer.from(
+      encodeCtos({
+        msg: "ctos_join_game",
+        ctos_join_game: { version: 0x1352, gameid: 17, passwd },
+      }),
+    );
+    assert.equal(frame.readUInt16LE(0), 49);
+    assert.deepEqual(frame.subarray(11), Buffer.from(fullPassword, "utf16le"));
+  }
+});
+
 test("preserves handshake and player response frames from d7eb250d", () => {
   const samples = [
     [
