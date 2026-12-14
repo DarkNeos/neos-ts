@@ -39,7 +39,7 @@ Neos is web version of [Yu-Gi-Oh!](https://www.yugioh-card.com/en/) game written
 
 ## Showcase
 
-[▶ Watch the replay (22 seconds)](https://cdn.jsdelivr.net/gh/DarkNeos/neos-ts@7fc01d881e779584b355d89c881dc2d48e3b6f5c/screenshots/replay.mp4) · [Download MP4](./screenshots/replay.mp4?raw=true)
+[▶ Watch the replay (22 seconds)](https://cdn.jsdelivr.net/gh/DarkNeos/neos-ts@7fc01d881e779584b355d89c881dc2d48e3b6f5c/screenshots/replay.mp4) · [Download MP4](https://raw.githubusercontent.com/DarkNeos/neos-ts/7fc01d881e779584b355d89c881dc2d48e3b6f5c/screenshots/replay.mp4)
 
 Pause to inspect Maiden of White’s effect. Step forward to see Blue-Eyes White Dragon return to the field, then resume at 1.5× speed.
 

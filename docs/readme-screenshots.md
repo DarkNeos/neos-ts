@@ -16,6 +16,6 @@ Record the same replay from the start of the Battle Phase on turn 2 (message 166
 
 ## Publish and verify
 
-GitHub serves the raw MP4 as a download. The playback link uses jsDelivr with the full Git commit that added the video so browsers receive `video/mp4`. When replacing the clip, commit it first, then update both playback URLs to that commit. Keep the relative GitHub download links as a fallback. These files stay outside the application bundle.
+GitHub serves the raw MP4 as a download. The playback link uses jsDelivr with the full Git commit that added the video so browsers receive `video/mp4`. The download link points directly to the same file on raw.githubusercontent.com to avoid GitHub’s file viewer. When replacing the clip, commit it first, then update both URLs in each README to that commit. These files stay outside the application bundle.
 
 Open both rendered READMEs on the pull request branch. Follow the language links, open each screenshot at full size, play the entire recording, seek through the chain and compare the download with the committed file. Check for missing artwork, loading messages and account details.

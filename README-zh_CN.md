@@ -39,7 +39,7 @@ Neos是一个基于[TypeScript](https://www.typescriptlang.org/)，[React.js](ht
 
 ## Showcase
 
-[▶ 观看回放操作（22 秒）](https://cdn.jsdelivr.net/gh/DarkNeos/neos-ts@7fc01d881e779584b355d89c881dc2d48e3b6f5c/screenshots/replay.mp4) · [下载 MP4](./screenshots/replay.mp4?raw=true)
+[▶ 观看回放操作（22 秒）](https://cdn.jsdelivr.net/gh/DarkNeos/neos-ts@7fc01d881e779584b355d89c881dc2d48e3b6f5c/screenshots/replay.mp4) · [下载 MP4](https://raw.githubusercontent.com/DarkNeos/neos-ts/7fc01d881e779584b355d89c881dc2d48e3b6f5c/screenshots/replay.mp4)
 
 暂停回放，查看「白色少女」发动的效果。单步推进，看看「青眼白龙」如何回到场上，再以 1.5 倍速继续播放。
 
