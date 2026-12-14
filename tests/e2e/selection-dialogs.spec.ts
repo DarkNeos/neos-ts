@@ -1839,6 +1839,39 @@ test.describe("touch duel decisions", () => {
     ]);
   });
 
+  test("closing a docked question does not flash a centered dialog or mask", async ({
+    page,
+  }) => {
+    await setup(page);
+    await page.evaluate(async () => {
+      const { displayYesNoModal } = await import(
+        "/src/ui/Duel/Message/index.ts"
+      );
+      void displayYesNoModal("是否发动效果？");
+    });
+    const answer = page.getByTestId("duel-yesno-no");
+    await expect(answer).toBeVisible();
+    const covered = await answer.evaluate(async (button) => {
+      const panel = button.closest(".ant-modal-content")!;
+      const root = button.closest(".duel-docked")!;
+      const top = panel.getBoundingClientRect().top;
+      button.click();
+      for (let frame = 0; frame < 6; frame++) {
+        await new Promise(requestAnimationFrame);
+        const mask = root.querySelector(".ant-modal-mask");
+        if (mask?.checkVisibility({ visibilityProperty: true })) return true;
+        if (
+          panel.checkVisibility({ visibilityProperty: true }) &&
+          panel.getBoundingClientRect().top > top + 30
+        )
+          return true;
+      }
+      return false;
+    });
+    expect(covered).toBe(false);
+    await expect(answer).toBeHidden();
+  });
+
   test("brings the requested portrait panel forward without losing a chat draft", async ({
     page,
   }) => {
@@ -1989,6 +2022,31 @@ test.describe("touch duel decisions", () => {
         }),
       )
       .toBe(true);
+    const reader = page.locator(".duel-inspection-detail .ant-drawer-body");
+    await expect
+      .poll(() =>
+        reader.evaluate((body) => {
+          const content = body
+            .closest(".ant-drawer-content")!
+            .getBoundingClientRect();
+          const box = body.getBoundingClientRect();
+          const style = getComputedStyle(body);
+          return (
+            Math.min(content.bottom, box.bottom) -
+            Math.max(content.top, box.top) -
+            parseFloat(style.paddingTop) -
+            parseFloat(style.paddingBottom)
+          );
+        }),
+      )
+      .toBeGreaterThanOrEqual(18);
+    await reader.evaluate((body) => {
+      body.scrollTop = body.scrollHeight;
+    });
+    await expect(reader.locator("img").last()).toBeInViewport();
+    await page
+      .locator(".duel-inspection-detail .ant-drawer-close")
+      .tap({ trial: true });
     for (const [name, selector] of [
       ["操作历史", ".duel-history"],
       ["聊天室", ".duel-chat"],

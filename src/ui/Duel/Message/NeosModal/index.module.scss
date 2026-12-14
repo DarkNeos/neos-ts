@@ -75,6 +75,11 @@
 }
 
 :global(html:is([data-duel-portrait], [data-duel-landscape])) {
+  // The portal remains mounted during exit. Let its cleanup finish off screen.
+  .closingDock {
+    visibility: hidden;
+    pointer-events: none;
+  }
   .drag-handle {
     font-size: 14px;
     gap: 3px;

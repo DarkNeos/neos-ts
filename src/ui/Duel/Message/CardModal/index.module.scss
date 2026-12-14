@@ -177,6 +177,7 @@
     .number { font-size: var(--duel-ui-text); }
   }
   .drawer {
+    container: card-inspector / size;
     left: 0;
     :global(.ant-drawer-title) { font-size: var(--duel-ui-text); }
     top: var(--duel-detail-start);
@@ -193,6 +194,30 @@
       padding: 6px;
       overscroll-behavior: contain;
       font-size: var(--duel-ui-text);
+    }
+  }
+  // Leave a full line of effect text beside the close target on a short rail.
+  @container card-inspector (max-height: 88px) {
+    .drawer {
+      :global(.ant-drawer-header) {
+        min-height: 0;
+        padding: 0 38px 0 3px;
+        border-bottom-width: 1px;
+        overflow: visible;
+      }
+      :global(.ant-drawer-title) {
+        line-height: 16px;
+        white-space: nowrap;
+        overflow-x: auto;
+      }
+      .renamedName { display: inline; }
+      :global(.ant-drawer-close) {
+        position: absolute;
+        right: 0;
+        top: 0;
+        background: #1b2b32;
+      }
+      :global(.ant-drawer-body) { padding: 0 38px 0 3px; }
     }
   }
 }

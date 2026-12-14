@@ -104,6 +104,7 @@ export const NeosModal: React.FC<
       {...props}
       rootClassName={classNames(props.rootClassName, {
         "duel-docked": dock && props.open,
+        [styles.closingDock]: dock && !props.open,
       })}
       wrapProps={{
         ...props.wrapProps,
