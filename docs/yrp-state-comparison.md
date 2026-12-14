@@ -188,3 +188,16 @@ slot 3 at record 308. The core history stores the address from MSG_BECOME_TARGET
 Compare that address with the location Neos accepted when it bound the target.
 Keep the UUID-based current target addresses in the Neos observations for
 inspection after moves. The mat uses those UUIDs to draw the target indicators.
+
+## Chain targets returned to the deck
+
+In 20767.yrp, link 2 selects controller 0's graveyard slot 3 at record
+118. Record 121 returns the card to deck slot 0. At records 121 and 123,
+both histories should still list the graveyard address. The move clears
+the live UUID binding so the mat can remove the target marker.
+
+The shared duel dispatcher already stores the address from MSG_BECOME_TARGET
+on the link. Exercise MSG_MOVE into the deck through the socket dispatcher
+in Chrome and check both the historical location and the live binding.
+For YRP playback, compare all three records from the lobby import against
+ocgcore using the same card database and scripts.

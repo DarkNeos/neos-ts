@@ -329,6 +329,44 @@ test("chain targets retain separate numbers and highlight both ends, with distin
   await expect(target.getByTestId("field-card-chain-relation")).toHaveCount(0);
 });
 
+test("link 2 remembers its graveyard target after the card returns to the deck", async ({
+  page,
+}) => {
+  await setup(page);
+  await send(page, chainMessage());
+  await send(page, chainMessage(1000002, 1, 4, 1, 2));
+  await send(page, [83, 1, 0, 16, 0, 5]);
+  const graveCard = page.locator(
+    '[data-testid="duel-card"][data-card-uuid="grave"]',
+  );
+  await expect(
+    graveCard.getByTestId("field-card-chain-relation"),
+  ).toHaveAttribute("data-relation-number", "2");
+
+  await send(page, [50, ...u32(1000003), 0, 16, 0, 5, 0, 1, 0, 10, ...u32(0)]);
+  await expect(graveCard).toHaveAttribute("data-card-zone", "DECK");
+  await expect(graveCard.getByTestId("field-card-chain-relation")).toHaveCount(
+    0,
+  );
+  const link = await page.evaluate(async () => {
+    const { matStore } = await import("/src/stores/index.ts");
+    const { ygopro } = await import("/src/api/index.ts");
+    const link = matStore.chainCards[1];
+    return {
+      bindings: link.targets,
+      history: link.targetLocations?.map(({ controller, zone, sequence }) => ({
+        controller,
+        zone: ygopro.CardZone[zone],
+        sequence,
+      })),
+    };
+  });
+  expect(link).toEqual({
+    bindings: [],
+    history: [{ controller: 0, zone: "GRAVE", sequence: 0 }],
+  });
+});
+
 test("off-field activations identify facedown targets without revealing their identity, and set shuffles clear bindings", async ({
   page,
 }) => {
