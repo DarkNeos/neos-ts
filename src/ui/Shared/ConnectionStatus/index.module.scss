@@ -59,6 +59,19 @@
   }
 }
 
+// A diagnostic ID plus the replay and exit actions can take the entire row.
+:global(html:is([data-duel-portrait], [data-duel-landscape])) .status {
+  :global(.ant-alert:has(code)) {
+    grid-template-columns: auto minmax(0, 1fr);
+    :global(.ant-alert-action) {
+      grid-column: 1 / -1;
+      min-width: 0;
+    }
+    :global(.ant-space-item) { min-width: 0; }
+    code { color: #f6f8f2; }
+  }
+}
+
 .blocker {
   position: fixed;
   inset: 0;

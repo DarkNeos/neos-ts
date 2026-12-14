@@ -12,7 +12,7 @@ The effect prompt for Diviner of the Herald fits only a few characters per line 
 | Inspection | Card effect, original identity, stats, pile contents | Give the inspector the opposite edge during a choice. Keep the list and card close controls reachable. Keep both drawers mounted on rotation. Show thumbnails without name captions in both orientations. Keep the names accessible to screen readers and show them in the inspector on tap. |
 | Field choices, counters and positions | Target on the field or in a pile, quantity, validity and current action | Bound long instructions and keep field targets free. Use the full width available for position choices. |
 | Options, sorting, declaration and reveals | Read text, browse the last item and submit | Compact headers and footers with an independently scrolling body for large tasks. |
-| Notices, chat and history | Timing, waiting, previous moves, messages and input | Bound transient content and give secondary drawers a scrollable area with a clear exit. |
+| Notices, chat and history | Timing, waiting, previous moves, messages and input | Bound transient content and give secondary drawers a scrollable area with a clear exit. Keep the disconnect message above the diagnostic ID and recovery buttons on phones. |
 | Results, training and playback | Read outcome, save, continue or exit | Fit the reason and choices inside the safe surface. Keep wrapped controls reachable. |
 
 ## Ownership and compatibility

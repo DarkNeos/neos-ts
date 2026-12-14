@@ -1873,6 +1873,57 @@ test.describe("touch duel decisions", () => {
     await expect(answer).toBeHidden();
   });
 
+  test("keeps a disconnect message and all three recovery actions readable", async ({
+    page,
+  }, info) => {
+    await setup(page);
+    await page.evaluate(async () => {
+      const { beginLive } = await import("/src/infra/diagnostics/index.ts");
+      const { replayStore } = await import("/src/stores/index.ts");
+      const { connectionStore } = await import(
+        "/src/stores/connectionStore.ts"
+      );
+      beginLive();
+      replayStore.recordedCount = 1;
+      connectionStore.set(
+        "disconnected",
+        "连接已断开，当前对局无法继续。请保存录像并返回大厅。",
+      );
+    });
+    const banner = page.getByTestId("connection-status");
+    const actions = banner.getByRole("button");
+    await expect(actions).toHaveCount(3);
+    for (const [width, height] of [
+      [844, 330],
+      [568, 240],
+      [320, 480],
+    ]) {
+      await page.setViewportSize({ width, height });
+      await expect
+        .poll(() =>
+          banner.evaluate((node) => {
+            const message = node.querySelector(".ant-alert-message")!;
+            const code = node.querySelector("code")!;
+            return (
+              message.getBoundingClientRect().width > node.clientWidth * 0.7 &&
+              node.scrollWidth <= node.clientWidth &&
+              node.scrollHeight <= node.clientHeight &&
+              code.getBoundingClientRect().top >=
+                message.getBoundingClientRect().bottom
+            );
+          }),
+        )
+        .toBe(true);
+      for (const action of await actions.all())
+        await action.tap({ trial: true });
+      await page.screenshot({
+        path: info.outputPath(`disconnect-${width}.png`),
+      });
+    }
+    await actions.last().tap();
+    await expect(page).toHaveURL(/\/match/);
+  });
+
   test("brings the requested portrait panel forward without losing a chat draft", async ({
     page,
   }) => {
