@@ -250,6 +250,26 @@ synthetic lobby comparison. For the original recording, check the first
 link's source on both sides at checkpoint 74 (batch 75, response 24, record
 121) and check the second link's target history at the same boundary.
 
+## Chain sources returned to an occupied Extra Deck
+
+In 20597.yrp, link 1 resolves from player 0's monster slot 2. At batch 470
+(response 197), card 5559570 returns to Extra Deck slot 10. Its source
+must stay there through batch 486, while the trigger remains at monster
+slot 2. Compare all 615 lobby checkpoints with the local engine, including
+the solve and chain end that follow the return.
+
+The local YRP engine already observes moves into either deck. After the
+shared move handler clears the binding, the replay dispatcher restores it
+from the queried address for that link. This also works during seeking.
+Live and YRP3D packets have no such observation and keep their existing
+hidden-card handling.
+
+Start the synthetic board with a copy of the resolving Xyz in Extra Deck
+slot 0. Check the source at slot 1 on return, when its material leaves,
+and when another copy enters the pile. Then follow it as a material under
+the new host. This distinguishes the moving card from the first matching
+code. Recheck the return with a missing source and with the wrong copy.
+
 ## Activation negation without a solve message
 
 In 09560.yrp the engine announces that link 1 was negated, then starts
