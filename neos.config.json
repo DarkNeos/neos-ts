@@ -58,7 +58,7 @@
   "athleticWatchUrl": "wss://tiramisu.moecube.com:8923",
   "entertainWatchUrl": "wss://tiramisu.moecube.com:7923",
   "userApi": "https://sapi.moecube.com:444/accounts/users/{username}.json",
-  "mdproServer": "",
+  "mdproServer": "https://zgai.tech:38443",
   "startDelay": 1000,
   "ui": {
     "hint": {
