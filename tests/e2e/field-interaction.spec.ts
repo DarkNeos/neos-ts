@@ -4,6 +4,8 @@ import { collectPrivateActions } from "../../agent/src/duel/actions";
 import { observeDuel } from "../../agent/src/duel/observe";
 import { executePrivateAction } from "../../agent/src/duel/executor";
 
+import { expectReadableInspector } from "./helpers/card-geometry";
+
 let database: Buffer;
 test.beforeAll(async () => {
   const SQL = await initSqlJs();
@@ -2478,6 +2480,7 @@ test.describe("small touch duels", () => {
         return detail.y + detail.height <= (await opponent.boundingBox())!.y;
       })
       .toBe(true);
+    await expectReadableInspector(page.locator(".duel-inspection-detail"), 23);
     await opponent.tap();
     await page.getByTestId("field-selection-submit").tap();
     expect((await sent(page))[0].slice(3)).toEqual([1, 2]);

@@ -1,6 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
 import initSqlJs from "sql.js";
 
+import { expectReadableInspector } from "./helpers/card-geometry";
 import { clickCardAction } from "./helpers/live";
 
 test.use({ viewport: { width: 1280, height: 1000 } });
@@ -2022,31 +2023,7 @@ test.describe("touch duel decisions", () => {
         }),
       )
       .toBe(true);
-    const reader = page.locator(".duel-inspection-detail .ant-drawer-body");
-    await expect
-      .poll(() =>
-        reader.evaluate((body) => {
-          const content = body
-            .closest(".ant-drawer-content")!
-            .getBoundingClientRect();
-          const box = body.getBoundingClientRect();
-          const style = getComputedStyle(body);
-          return (
-            Math.min(content.bottom, box.bottom) -
-            Math.max(content.top, box.top) -
-            parseFloat(style.paddingTop) -
-            parseFloat(style.paddingBottom)
-          );
-        }),
-      )
-      .toBeGreaterThanOrEqual(18);
-    await reader.evaluate((body) => {
-      body.scrollTop = body.scrollHeight;
-    });
-    await expect(reader.locator("img").last()).toBeInViewport();
-    await page
-      .locator(".duel-inspection-detail .ant-drawer-close")
-      .tap({ trial: true });
+    await expectReadableInspector(page.locator(".duel-inspection-detail"), 18);
     for (const [name, selector] of [
       ["操作历史", ".duel-history"],
       ["聊天室", ".duel-chat"],

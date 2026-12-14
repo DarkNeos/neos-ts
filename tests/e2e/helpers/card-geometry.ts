@@ -36,3 +36,32 @@ export async function expectCardHeight(card: Locator, height: number) {
     )
     .toBeCloseTo(height, 2);
 }
+
+export async function expectReadableInspector(
+  inspector: Locator,
+  lineHeight: number,
+) {
+  const reader = inspector.locator(".ant-drawer-body");
+  await expect
+    .poll(() =>
+      reader.evaluate((body) => {
+        const content = body
+          .closest(".ant-drawer-content")!
+          .getBoundingClientRect();
+        const box = body.getBoundingClientRect();
+        const style = getComputedStyle(body);
+        return (
+          Math.min(content.bottom, box.bottom) -
+          Math.max(content.top, box.top) -
+          parseFloat(style.paddingTop) -
+          parseFloat(style.paddingBottom)
+        );
+      }),
+    )
+    .toBeGreaterThanOrEqual(lineHeight);
+  await reader.evaluate((body) => {
+    body.scrollTop = body.scrollHeight;
+  });
+  await expect(reader.locator("img").last()).toBeInViewport();
+  await inspector.locator(".ant-drawer-close").tap({ trial: true });
+}
