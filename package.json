@@ -19,7 +19,7 @@
     "fuse.js": "^7.0.0",
     "i18next": "^23.11.4",
     "idb-keyval": "^6.2.1",
-    "koishipro-core.js": "^1.5.5",
+    "koishipro-core.js": "^2.0.1",
     "lodash-es": "^4.17.21",
     "lzma": "^2.3.2",
     "overlayscrollbars": "^2.9.1",
@@ -41,8 +41,8 @@
     "vite-plugin-svgr": "^3.2.0",
     "ygopro-deck-encode": "^1.0.16",
     "ygopro-lflist-encode": "^1.0.3",
-    "ygopro-msg-encode": "^1.3.0",
-    "ygopro-yrp-encode": "^1.0.8",
+    "ygopro-msg-encode": "1.3.0",
+    "ygopro-yrp-encode": "^1.0.10",
     "ygopro-yrp3d-encode": "^1.0.1"
   },
   "scripts": {

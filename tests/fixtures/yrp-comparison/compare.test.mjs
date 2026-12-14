@@ -55,6 +55,32 @@ test("lobby reconstruction writes independently readable core and rendered board
         }
     }
   }
+  const handCost = await compare(
+    "hand-cost",
+    0,
+    path.join(dir, "hand-cost-resources"),
+  );
+  assert.equal(handCost.termination, "responses-exhausted");
+  const hintIndex = handCost.checkpoints.findIndex((point) =>
+    point.events.some((event) => event.id === 2 && event.bytes[0] === 4),
+  );
+  assert.ok(hintIndex > 0);
+  const hint = handCost.checkpoints[hintIndex];
+  const paid = handCost.checkpoints[hintIndex + 1];
+  assert.equal(paid.batch, hint.batch + 1);
+  assert.equal(paid.events[0].id, 100);
+  for (const [point, life] of [
+    [hint, 8000],
+    [paid, 7000],
+  ]) {
+    assert.equal(point.response, 5);
+    for (const side of [point.coreState, point.neosState]) {
+      assert.equal(side.chains[1].code, 90000163);
+      assert.equal(side.players[0].life, life);
+      assert.equal(side.players[0].zones.MZONE[2].attack, 3300);
+    }
+  }
+
   const released = await compare("released", 0);
   assert.deepEqual(released.releasedCardCodes, {
     101000001: 89631139,
