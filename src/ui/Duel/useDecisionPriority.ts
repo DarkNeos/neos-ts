@@ -6,7 +6,8 @@ export function useDecisionPriority(request: object | number | undefined) {
   useLayoutEffect(() => {
     if (request === undefined) return;
     const root = document.documentElement;
-    root.dataset.duelDecision = "choice";
+    root.toggleAttribute("data-duel-decision", true);
+    delete root.dataset.duelReader;
     return () => {
       delete root.dataset.duelDecision;
     };
@@ -15,11 +16,7 @@ export function useDecisionPriority(request: object | number | undefined) {
 
 export function focusReader(reader: "history" | "chat" | "inspection-list") {
   const root = document.documentElement;
-  const previous = root.dataset.duelDecision;
-  if (previous) root.dataset.duelDecision = reader;
-  return (
-    root.hasAttribute("data-duel-landscape") &&
-    !!previous &&
-    previous !== reader
-  );
+  const previous = root.dataset.duelReader;
+  root.dataset.duelReader = reader;
+  return root.hasAttribute("data-duel-landscape") && previous !== reader;
 }

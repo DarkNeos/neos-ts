@@ -2455,15 +2455,26 @@ test.describe("small touch duels", () => {
       cardStore.inner.push(window.__make("grave", 0, 0, ygopro.CardZone.GRAVE));
       matStore.chainCards = [{ code: 1000001, controller: 1, solved: false }];
     });
-    await choose(page, "card", { ids: ["a", "grave"] });
+    await choose(page, "card", { ids: ["a", "grave", "op"] });
     const candidate = card(page, "a");
     await expect(page.getByTestId("field-selection")).toBeVisible();
     await expect
       .poll(async () => (await candidate.boundingBox())?.height)
       .toBeGreaterThan(22);
     await candidate.tap();
+    const opponent = card(page, "op");
+    await expect(page.getByTestId("duel-card-detail")).toBeVisible();
+    await expect
+      .poll(async () => {
+        const detail = (await page
+          .locator(".duel-inspection-detail .ant-drawer-content")
+          .boundingBox())!;
+        return detail.y + detail.height <= (await opponent.boundingBox())!.y;
+      })
+      .toBe(true);
+    await opponent.tap();
     await page.getByTestId("field-selection-submit").tap();
-    expect((await sent(page))[0].slice(3)).toEqual([1, 0]);
+    expect((await sent(page))[0].slice(3)).toEqual([1, 2]);
   });
 
   test("scrolls a long off-field effect and counter payment without losing the toolbar", async ({

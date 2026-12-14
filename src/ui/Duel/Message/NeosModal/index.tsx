@@ -68,6 +68,28 @@ export const NeosModal: React.FC<
     };
   }, []);
 
+  const cancel =
+    props.open && !props.cancelButtonProps?.disabled
+      ? onRightClickCancel
+      : undefined;
+  useEffect(() => {
+    if (!dock || mini || !cancel || !surface) return;
+    // The touch dock lets the board receive pointer events. A mouse on the
+    // same device should still cancel a visible request from the field.
+    const board = document.getElementById("root");
+    const onBoardContextMenu = () => {
+      const root = document.documentElement;
+      if (
+        (root.hasAttribute("data-duel-portrait") ||
+          root.hasAttribute("data-duel-landscape")) &&
+        getComputedStyle(surface).visibility === "visible"
+      )
+        cancel();
+    };
+    board?.addEventListener("contextmenu", onBoardContextMenu);
+    return () => board?.removeEventListener("contextmenu", onBoardContextMenu);
+  }, [dock, mini, cancel, surface]);
+
   return (
     <LobbyDialog
       centered
@@ -86,11 +108,7 @@ export const NeosModal: React.FC<
       })}
       wrapProps={{
         ...props.wrapProps,
-        onContextMenu: cancelOnRightClick(
-          props.open && !props.cancelButtonProps?.disabled
-            ? onRightClickCancel
-            : undefined,
-        ),
+        onContextMenu: cancelOnRightClick(cancel),
       }}
       className={classNames(styles.modal, props.className, {
         [styles.mini]: mini,

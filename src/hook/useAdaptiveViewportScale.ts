@@ -147,6 +147,7 @@ export const useAdaptiveViewportScale = (
       portrait.removeEventListener("change", scheduleUpdate);
       landscape.removeEventListener("change", scheduleUpdate);
       document.documentElement.style.removeProperty("--duel-scaled-height");
+      document.documentElement.removeAttribute("data-duel-reader");
       document.documentElement.removeAttribute("data-duel-landscape");
       document.documentElement.removeAttribute("data-duel-portrait");
       window.visualViewport?.removeEventListener("scroll", scheduleUpdate);

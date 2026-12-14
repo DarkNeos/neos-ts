@@ -1816,6 +1816,15 @@ test.describe("touch duel decisions", () => {
     await page.getByRole("button", { name: "操作历史" }).tap();
     const history = page.locator(".duel-history .ant-drawer-close");
     await expect(history).toBeVisible();
+    await page.getByRole("button", { name: "聊天室" }).tap();
+    const draft = page.locator(".duel-chat textarea");
+    await draft.fill("保留草稿");
+    await page.getByRole("button", { name: "操作历史" }).tap();
+    await history.tap();
+    await expect(draft).toHaveValue("保留草稿");
+    await page.locator(".duel-chat .ant-drawer-close").tap();
+    await page.getByRole("button", { name: "操作历史" }).tap();
+    await expect(history).toBeVisible();
     await page.evaluate(async () => {
       const { displayYesNoModal } = await import(
         "/src/ui/Duel/Message/index.ts"
@@ -1823,8 +1832,11 @@ test.describe("touch duel decisions", () => {
       void displayYesNoModal("是否发动？", false, 1000001);
     });
     await expect(history).toBeHidden();
-    await page.getByTestId("duel-yesno-no").tap();
+    await expect(page.getByTestId("duel-yesno-no")).toBeVisible();
+    await page.mouse.click(284, 120, { button: "right" });
+    await expect(page.getByTestId("duel-yesno-no")).toBeHidden();
     await history.tap();
+    await page.mouse.click(284, 120, { button: "right" });
     expect(
       await page.evaluate(() => window.__sent.map((packet) => packet.slice(3))),
     ).toEqual([[0, 0, 0, 0]]);

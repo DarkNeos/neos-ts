@@ -29,7 +29,8 @@ export function fitViewport(
   // Keep the field usable, then allocate whatever remains to reading the card.
   if (decision === "field") {
     // In this mode the inspector is above the board and gets spare space first.
-    upperSpace += Math.min(88, Math.max(0, bottom - upperSpace - 216));
+    // Leave room for the close button and a scrolling line above the hand.
+    upperSpace += Math.min(88, Math.max(60, bottom - upperSpace - 216));
   }
   const lowerSpace = decision
     ? Math.min(INSPECTION_SPACE, Math.max(0, bottom - upperSpace - 216))
