@@ -50,7 +50,7 @@ for (const type of ["gesturestart", "gesturechange"]) {
     type,
     (event) => {
       if (
-        !navigator.maxTouchPoints ||
+        !window.matchMedia("(any-pointer: coarse)").matches ||
         !document.querySelector("[data-native-pinch-zoom]")
       ) {
         event.preventDefault();
