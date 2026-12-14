@@ -57,6 +57,11 @@ setup:SetOperation(function(effect)
         Duel.SendtoGrave(equip,0x40)
       elseif xyz:GetCounter(1)>0 then
         Duel.ShuffleHand(0) -- the sole card stays in the same slot
+        local first=Duel.CreateToken(0,46986414)
+        local second=Duel.CreateToken(0,90000102)
+        Duel.SendtoHand(Group.FromCards(first,second),0,0x40)
+        Duel.ShuffleHand(0)
+        Duel.ShuffleDeck(0)
         xyz:RemoveCounter(0,1,1,0x40)
         xyz:RemoveCounter(0,1,xyz:GetCounter(1),0x40)
         Duel.SendtoDeck(xyz,0,1,0x40) -- the resolving Xyz returns to Extra
