@@ -44,7 +44,7 @@ export default async (
     }
     if (card.code !== 0) {
       target.code = card.code;
-      target.meta = fetchCard(card.code);
+      if (target.meta.id !== card.code) target.meta = fetchCard(card.code);
     }
     targets.push(target);
     context.historyStore.putConfirmed(context, target.meta.id, target.location);

@@ -9,7 +9,7 @@ import {
   installOnlyLiveDeck,
   LIVE_E2E_ENABLED,
   readYdkDeck,
-  selectChainCardFromModal,
+  selectFieldChainCard,
   setChainSetting,
   setHandCard,
   startAiDuel,
@@ -43,7 +43,7 @@ test.describe("live announce_number interaction", () => {
     await setChainSetting(page, "all");
 
     await endCurrentTurn(page);
-    await selectChainCardFromModal(page, SIXTH_SENSE);
+    await selectFieldChainCard(page, SIXTH_SENSE);
     await announceNumbers(page, [1, 2]);
 
     await expect(

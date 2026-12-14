@@ -23,8 +23,8 @@ import {
   matStore,
 } from "@/stores";
 import { appearanceStore, sleeveUrl } from "@/stores/appearanceStore";
+import { fieldInteraction, handleFieldClick } from "@/stores/fieldCards";
 import { fieldInspection } from "@/stores/fieldInspection";
-import { fieldSelection, toggleFieldSelection } from "@/stores/fieldSelection";
 import { settingStore } from "@/stores/settingStore";
 import { showCardModal as displayCardModal } from "@/ui/Duel/Message/CardModal";
 import { YgoCard } from "@/ui/Shared";
@@ -33,6 +33,7 @@ import { displayCardListModal } from "../../Message";
 import { interactTypeToIcon, interactTypeToString } from "../../utils";
 import { CardChainMarkers } from "../ChainCards";
 import { matConfig } from "../css";
+import { describeLocation } from "../FieldSelection/location";
 import { useDestructionEffect } from "./DestructionEffect";
 import { FieldCardInfo } from "./FieldCardInfo";
 import { LinkArrows } from "./FieldSigns";
@@ -85,7 +86,7 @@ export const Card: React.FC<CardProps> = React.memo((props) => {
   const backSrcRef = useRef(backSrc);
   backSrcRef.current = backSrc;
   const destruction = useDestructionEffect();
-  const selecting = useSnapshot(fieldSelection).active;
+  const selecting = useSnapshot(fieldInteraction).active;
   const [presenting, setPresenting] = useState(false);
   const [attacking, setAttacking] = useState(false);
 
@@ -341,7 +342,7 @@ export const Card: React.FC<CardProps> = React.memo((props) => {
 
   const onClick = () => {
     fieldInspection.pinned = card.uuid;
-    if (toggleFieldSelection(card, displayCardModal)) return;
+    if (handleFieldClick(card, displayCardModal)) return;
     const onCardClick = (card: CardType) => {
       // 中央弹窗展示选中卡牌信息
       // TODO: 同一张卡片，是否重复点击会关闭CardModal？
@@ -414,6 +415,8 @@ export const Card: React.FC<CardProps> = React.memo((props) => {
   const attackInteractivity = snap.idleInteractivities.find(
     ({ interactType }) => interactType === InteractType.ATTACK,
   );
+  const fieldButton =
+    selecting && (snap.selectInfo.selectable || snap.selectInfo.selected);
   const showDetails = visible || presenting;
   const showStack =
     !showDetails &&
@@ -433,6 +436,23 @@ export const Card: React.FC<CardProps> = React.memo((props) => {
     <>
       <animated.div
         data-testid="duel-card"
+        role={fieldButton ? "button" : undefined}
+        tabIndex={fieldButton ? 0 : undefined}
+        aria-label={
+          fieldButton
+            ? [
+                describeLocation(location),
+                snap.meta.text.name || "未知卡片",
+              ].join(" · ")
+            : undefined
+        }
+        aria-pressed={fieldButton ? snap.selectInfo.selected : undefined}
+        onKeyDown={(event) => {
+          if (fieldButton && (event.key === "Enter" || event.key === " ")) {
+            event.preventDefault();
+            onClick();
+          }
+        }}
         data-card-uuid={snap.uuid}
         data-card-code={snap.code}
         data-card-controller={location.controller}
@@ -453,6 +473,11 @@ export const Card: React.FC<CardProps> = React.memo((props) => {
         data-card-status={snap.status}
         data-card-selectable={snap.selectInfo.selectable}
         data-card-selected={snap.selectInfo.selected}
+        data-card-undoable={
+          selecting &&
+          snap.selectInfo.selected &&
+          snap.selectInfo.response !== undefined
+        }
         data-card-targeted={snap.targeted}
         data-card-disabled={disabled}
         data-relation-active={relationActive}

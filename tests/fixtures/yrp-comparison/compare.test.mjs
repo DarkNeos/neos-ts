@@ -84,7 +84,7 @@ test("lobby reconstruction writes independently readable core and rendered board
     ["/players/0/zones/DECK/0/code", "/players/0/zones/DECK/1/code"],
   );
 
-  const doc = await compare("board", 1, path.join(dir, "board-resources"));
+  const doc = await compare("board", 0, path.join(dir, "board-resources"));
   assert.equal(doc.termination, "win");
   for (const feature of [
     "counters",
@@ -95,6 +95,30 @@ test("lobby reconstruction writes independently readable core and rendered board
     "multiLink",
   ])
     assert.equal(doc.coverage.features[feature], "compared");
+  const solved = doc.checkpoints.find((point) =>
+    point.events.some((event) => event.id === 73 && event.bytes[0] === 2),
+  );
+  assert.ok(solved);
+  assert.equal(solved.coreState.observations.queriedChains.length, 2);
+  for (const side of [solved.coreState, solved.neosState]) {
+    assert.deepEqual(
+      side.chainHistory.map((link) => link.solved),
+      [false, true],
+    );
+    assert.deepEqual(
+      side.chains.map((link) => link.code),
+      [side.chainHistory[0].code],
+    );
+  }
+
+  const wrongLink = structuredClone(solved.neosState);
+  wrongLink.chains[0].code++;
+  wrongLink.chainHistory[1].solved = false;
+  assert.deepEqual(
+    differences(solved.coreState, wrongLink).map((diff) => diff.path),
+    ["/chains/0/code", "/chainHistory/1/solved"],
+  );
+
   const amounts = doc.checkpoints.map(
     (c) => c.coreState.players[0].zones.MZONE[2]?.counters["1"] ?? 0,
   );

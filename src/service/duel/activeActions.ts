@@ -10,7 +10,7 @@ import type { Container } from "@/container";
 import { type CardType, InteractType, replayStore } from "@/stores";
 import type { ActiveAction } from "@/stores/activeActionProcess";
 import { connectionStore } from "@/stores/connectionStore";
-import { fieldSelection } from "@/stores/fieldSelection";
+import { fieldInteraction } from "@/stores/fieldCards";
 import { chooseOption, displaySimpleSelectCardsModal } from "@/ui/Duel/Message";
 
 type Idle = ygopro.StocGameMessage.MsgSelectIdleCmd;
@@ -100,7 +100,7 @@ export function openActiveActions(
         matStore.isMe(matStore.currentPlayer) &&
         !matStore.duelEnd &&
         !replayStore.isReplay &&
-        !fieldSelection.active &&
+        !fieldInteraction.active &&
         !connectionStore.offline &&
         !conn.cancelled &&
         !conn.isClosed(),

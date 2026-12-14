@@ -40,10 +40,9 @@ fixture as the only deck before entering the live room.
 (`03280747`) in the opening hand. The related test sets it on the first turn,
 passes to the opponent, turns chain prompts on, then declares two numbers.
 
-`select-chain-free-chain-traps.ydk` opens `Jar of Greed` (`83968380`) and
-`Reckless Greed` (`37576645`). The related test sets both traps, passes to the
-opponent, asserts the `select_chain` modal exposes both candidates, then chains
-both cards and checks the visible chain markers.
+`select-chain-free-chain-traps.ydk` opens two copies of Jar of Greed (83968380).
+Set them in slots 1 and 3. The two runs choose opposite slots first and check
+the activation focus, chain markers and the face-down copy left on the field.
 
 `select-idle-cmd-basic.ydk` opens `Pot of Greed` (`55144522`), `Mystical Elf`
 (`15025844`), and `Jar of Greed` (`83968380`) so the first main phase exposes

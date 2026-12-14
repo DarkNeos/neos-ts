@@ -1,125 +1,117 @@
 import { proxy } from "valtio";
 
-import { ygopro } from "@/api";
 import type { Container } from "@/container";
 
 import type {
   CardSelectionOption,
   CardSelectionRequest,
 } from "./cardSelectionTypes";
-import type { CardType } from "./cardStore";
 import { duelSelection, respondToCardSelection } from "./duelSelection";
+import { bindFieldCards, resolveFieldCard } from "./fieldCards";
 
 export type FieldSelectionOptions = CardSelectionRequest<CardSelectionOption>;
-export const fieldSelection = proxy({ active: false, hint: "" });
-
-/** 只在所有候选都对应独立场上卡片时点选；素材等候选交由弹窗展示。 */
-export function canSelectOnField(
-  container: Container,
-  options: FieldSelectionOptions,
-) {
-  const all = [...options.selectables, ...options.mustSelects];
-  return (
-    all.length > 0 &&
-    all.every((option) => {
-      const loc = option.location;
-      return (
-        loc &&
-        !loc.is_overlay &&
-        [ygopro.CardZone.MZONE, ygopro.CardZone.SZONE].includes(loc.zone) &&
-        !!container.context.cardStore.find(loc)
-      );
-    })
-  );
-}
+export const fieldSelection = proxy({
+  hint: "",
+  other: [] as number[],
+  mandatory: [] as number[],
+  effects: [] as number[],
+});
 
 let refreshCards: (() => void) | undefined;
+
+export function chooseFieldCandidate(index: number) {
+  if (!duelSelection.canChoose(index)) return;
+  duelSelection.toggle(index);
+  if (duelSelection.state.request?.single) duelSelection.submit();
+  else refreshCards?.();
+}
 
 export function displayFieldSelection(
   container: Container,
   options: FieldSelectionOptions,
 ) {
-  const cards = options.selectables.map(
-    (option) => container.context.cardStore.find(option.location!)!,
-  );
-  const mandatory = options.mustSelects.map(
-    (option) => container.context.cardStore.find(option.location!)!,
-  );
-  const hint =
-    container.context.matStore.hint.esSelectHint ||
-    (options.selectionKind === "tribute" ? "请选择要解放的卡片" : "请选择卡片");
+  const resolve = (option: CardSelectionOption) =>
+    resolveFieldCard(container, option.location, options.single);
+  const cards = options.selectables.map(resolve);
+  const mandatory = options.mustSelects.map(resolve);
+  if (![...cards, ...mandatory].some(Boolean)) return;
+
+  const indicesByCard = new Map<string, number[]>();
+  cards.forEach((card, index) => {
+    if (!card) return;
+    const indices = indicesByCard.get(card.uuid) ?? [];
+    indices.push(index);
+    indicesByCard.set(card.uuid, indices);
+  });
+
   const waiting = duelSelection.open(options, (result) => {
-    for (const card of [...cards, ...mandatory])
-      card.selectInfo = { selectable: false, selected: false };
-    fieldSelection.active = false;
+    release();
     refreshCards = undefined;
+    fieldSelection.effects = [];
     respondToCardSelection(container, result);
   });
-  container.context.cardStore.inner.forEach((card) => {
-    card.idleInteractivities = [];
-  });
-  fieldSelection.active = true;
-  fieldSelection.hint = hint;
-  // 场上蓝框只投影选卡状态，实际勾选和合法性仍由共享流程管理。
+  fieldSelection.hint = [
+    container.context.matStore.hint.esHint,
+    container.context.matStore.hint.esSelectHint ||
+      (options.selectionKind === "tribute"
+        ? "请选择要解放的卡片"
+        : "请选择卡片"),
+  ]
+    .filter(Boolean)
+    .join(" ");
+  fieldSelection.other = cards.flatMap((card, index) => (card ? [] : [index]));
+  fieldSelection.mandatory = mandatory.flatMap((card, index) =>
+    card ? [] : [index],
+  );
+  const release = bindFieldCards(
+    container,
+    [...cards, ...mandatory],
+    (card, inspect) => {
+      const indices = indicesByCard.get(card.uuid) ?? [];
+      const index = indices[0];
+      inspect(
+        options.selectables[index] ??
+          options.mustSelects[
+            mandatory.findIndex((c) => c?.uuid === card.uuid)
+          ] ??
+          card,
+      );
+      if (!indices.length) return;
+      fieldSelection.effects = indices.length > 1 ? indices : [];
+      if (indices.length === 1) chooseFieldCandidate(index);
+      else {
+        const selected = duelSelection.state.selected[0];
+        if (
+          options.isChain &&
+          selected !== undefined &&
+          !indices.includes(selected)
+        )
+          chooseFieldCandidate(selected);
+      }
+    },
+    () => duelSelection.reset(),
+  );
   refreshCards = () => {
-    cards.forEach((card, index) => {
-      const option = options.selectables[index];
+    for (const indices of indicesByCard.values()) {
+      const card = cards[indices[0]]!;
       card.selectInfo = {
-        selected:
-          !!option.selected || duelSelection.state.selected.includes(index),
-        selectable: !option.selected && duelSelection.canChoose(index),
-        response: option.response,
+        selected: indices.some(
+          (i) =>
+            options.selectables[i].selected ||
+            duelSelection.state.selected.includes(i),
+        ),
+        selectable: indices.some(
+          (i) => !options.selectables[i].selected && duelSelection.canChoose(i),
+        ),
+        response:
+          indices.length === 1
+            ? options.selectables[indices[0]].response
+            : undefined,
       };
-    });
+    }
     for (const card of mandatory)
-      card.selectInfo = { selected: true, selectable: false };
+      if (card) card.selectInfo = { selected: true, selectable: false };
   };
   refreshCards();
   return waiting;
-}
-
-/** 消费整个选卡期间的场上点击，避免触发普通操作菜单。 */
-export function toggleFieldSelection(
-  card: CardType,
-  inspect: (card: CardSelectionOption | CardType) => void,
-) {
-  if (!fieldSelection.active) return false;
-  const options = duelSelection.state.request;
-  const matchesCard = (option: CardSelectionOption) => {
-    const loc = option.location;
-    return (
-      loc &&
-      loc.controller === card.location.controller &&
-      loc.zone === card.location.zone &&
-      loc.sequence === card.location.sequence &&
-      !!loc.is_overlay === !!card.location.is_overlay &&
-      (!loc.is_overlay ||
-        loc.overlay_sequence === card.location.overlay_sequence)
-    );
-  };
-  const index = options?.selectables.findIndex(matchesCard) ?? -1;
-  // 必选卡和暂时不可选的卡也能查看；协议公开的候选身份优先于场上缓存。
-  inspect(
-    options?.selectables[index] ??
-      options?.mustSelects.find(matchesCard) ??
-      card,
-  );
-  if (index < 0 || !duelSelection.canChoose(index)) return true;
-  duelSelection.toggle(index);
-  if (options?.single) duelSelection.submit();
-  else refreshCards?.();
-  return true;
-}
-
-export function submitFieldSelection() {
-  duelSelection.submit();
-}
-export function cancelFieldSelection() {
-  duelSelection.cancel();
-}
-export function finishFieldSelection() {
-  duelSelection.finishSelection();
-}
-export function getFieldSelectionOptions() {
-  return fieldSelection.active ? duelSelection.state.request : undefined;
 }

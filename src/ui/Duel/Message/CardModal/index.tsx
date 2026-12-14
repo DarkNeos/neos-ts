@@ -15,7 +15,7 @@ import {
   matStore,
 } from "@/stores";
 import { registerDuelDialogReset } from "@/stores/duelDialogs";
-import { fieldSelection } from "@/stores/fieldSelection";
+import { fieldInteraction } from "@/stores/fieldCards";
 import { YgoCard } from "@/ui/Shared";
 
 import {
@@ -56,7 +56,7 @@ registerDuelDialogReset(() => Object.assign(store, defaultStore));
 export const CardModal = () => {
   const { t: i18n } = useTranslation("CardDetails");
   const snap = useSnapshot(store);
-  const { active: selectingOnField } = useSnapshot(fieldSelection);
+  const { active: selectingOnField } = useSnapshot(fieldInteraction);
   const cards = useSnapshot(cardStore);
   const { cardUuid } = snap;
   const liveCard = cards.inner.find((card) => card.uuid === cardUuid);

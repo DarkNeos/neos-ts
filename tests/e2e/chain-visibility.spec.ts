@@ -788,12 +788,13 @@ test("attack declaration survives the response window and damage-step start with
     0,
     ...u32(0),
   ]);
-  await expect(page.getByTestId("duel-select-cards-modal")).toBeVisible();
+  const prompt = page.getByTestId("field-selection");
+  await expect(prompt).toHaveAttribute("data-select-is-chain", "true");
   await expect(arrow).toHaveCount(1);
   expect(await attacker.evaluate((element) => element.style.transform)).toBe(
     before,
   );
-  await page.getByTestId("duel-select-card-cancel").click();
+  await prompt.getByTestId("field-selection-cancel").click();
   await send(page, [113]);
   await expect(page.getByTestId("duel-phase-step")).toHaveText("02");
   await expect(arrow).toHaveCount(1);

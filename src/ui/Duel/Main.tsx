@@ -96,6 +96,7 @@ export const Component: React.FC = () => {
       {createPortal(
         <div className="duel-right-rail">
           <FieldSelection />
+          <CheckCounterModal />
           <HintNotification />
           <ChainCards />
           <Menu />
@@ -112,7 +113,6 @@ export const Component: React.FC = () => {
       <YesNoModal />
       <PositionModal />
       <OptionModal />
-      <CheckCounterModal />
       <SortCardModal />
       <SimpleSelectCardsModal />
       <AnnounceModal />
