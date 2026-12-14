@@ -39,7 +39,7 @@ async function openRoom(page: Page) {
 async function selectServer(page: Page, name: string) {
   await page.getByTestId("match-modal-server").click();
   await page
-    .locator(".ant-select-item-option")
+    .locator(".neos-select-item-option")
     .filter({ hasText: name })
     .click();
 }
@@ -102,5 +102,5 @@ test("validates custom addresses before connecting and uses the entered endpoint
     .toEqual(["wss://duel.example.test:2443/game?mode=test"]);
   await expect(address).toBeDisabled();
   await expect(page.locator("#match-server-address-error")).toHaveCount(0);
-  await page.locator(".ant-modal-close").click();
+  await page.locator(".neos-modal-close").click();
 });

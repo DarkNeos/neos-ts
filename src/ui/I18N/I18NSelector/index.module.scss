@@ -7,9 +7,9 @@ $ease: cubic-bezier(0.16, 0.84, 0.24, 1);
   margin: 0;
   padding: 0;
   border: 0;
-  color: #243438;
+  color: var(--ink-light);
   label {
-    --surface: #fff;
+    --surface: var(--raised);
     isolation: isolate;
     overflow: hidden;
     min-height: 43px;
@@ -18,7 +18,7 @@ $ease: cubic-bezier(0.16, 0.84, 0.24, 1);
     padding: 8px 10px;
     // Keep the label at the same offset as the original icon and gap.
     padding-inline-start: 38px;
-    border: 1px solid #c6d1c9;
+    border: 1px solid var(--edge);
     background: var(--surface);
     font:
       600 13px/1.3 system-ui,
@@ -54,8 +54,8 @@ $ease: cubic-bezier(0.16, 0.84, 0.24, 1);
     &:hover,
     &:has(input:focus-visible),
     &:has(input:checked) {
-      color: #fff;
-      border-color: #15232a;
+      color: var(--ink-light);
+      border-color: var(--edge);
       .art {
         img {
           opacity: 1;
@@ -83,10 +83,10 @@ $ease: cubic-bezier(0.16, 0.84, 0.24, 1);
       transform: scale(0.985);
     }
     &:has(input:checked) {
-      box-shadow: inset 4px 0 #dce94e;
+      box-shadow: inset 4px 0 var(--gold);
     }
     &:has(input:focus-visible) {
-      outline: 2px solid #287482;
+      outline: 2px solid var(--signal);
       outline-offset: 1px;
     }
     input {

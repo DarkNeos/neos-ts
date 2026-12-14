@@ -6,6 +6,11 @@
 
 .progress {
   margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-variant-numeric: tabular-nums;
   font-size: 0.875rem;
   line-height: 1.5;
 }
@@ -14,7 +19,7 @@
   position: relative;
   display: block;
   width: 6.25rem;
-  padding: 0;
+  padding: 0 0 18px;
   border: 0;
   border-radius: 0.25rem;
   background: transparent;
@@ -31,15 +36,16 @@
 
 .selection-badge {
   position: absolute;
-  bottom: 0.25rem;
-  inset-inline: 0.25rem;
-  z-index: 3;
-  padding: 0.125rem;
-  border-radius: 0.25rem;
-  background: #123d66;
-  color: white;
-  font-size: 0.75rem;
-  line-height: 1.5;
+  bottom: 0;
+  inset-inline: 0;
+  background: var(--trim);
+  border-radius: 2px 2px 8px 8px;
+  box-shadow: 0 2px 7px #ffce6e55;
+  color: var(--void);
+  font:
+    700 11px/16px system-ui,
+    sans-serif;
+  white-space: nowrap;
   text-align: center;
   pointer-events: none;
 }
@@ -100,47 +106,30 @@
 
 .mandatory-lock {
   position: absolute;
-  top: 0.25rem;
-  right: 0.25rem;
-  z-index: 2;
-  padding: 0.25rem;
-  border-radius: 0.25rem;
-  color: white;
-  background: #1e2330;
-  pointer-events: none;
+  bottom: 0;
+  width: 100%;
+  left: 0;
+  text-align: center;
+  color: var(--gold);
+  font-size: 14px;
+  line-height: 1;
 }
-
 .check-card {
   position: relative;
-  width: 6.25rem;
+  display: block;
+  width: 100%;
   aspect-ratio: var(--card-ratio);
-  margin-inline-end: 0;
-  margin-block-end: 0;
-  flex-shrink: 0;
-  border-radius: 0.25rem;
-  overflow: hidden;
-
-  &:global(.ant-pro-checkcard-checked),
+  border: 2px solid var(--edge);
+  border-radius: 3px;
+  .option:hover &:not(:global(.neos-choice-checked)):not(.selected) {
+    border-color: var(--signal);
+  }
+  &:global(.neos-choice-checked),
   &.selected {
-    border-color: #dfea53;
-
-    &::before {
-      position: absolute;
-      inset: 0;
-      content: "";
-      z-index: 2;
-      border-radius: inherit;
-      background-color: #e1eb5129;
-      box-shadow: 0 0 0 3px #dfea53 inset;
-      pointer-events: none;
-    }
-
-    &::after {
-      display: none;
-    }
+    border-color: var(--gold);
+    box-shadow: 0 0 10px #ffda8270;
   }
 }
-
 .card {
   width: 100%;
   height: 100%;
@@ -154,42 +143,73 @@
     --choice-size: clamp(46px, calc(var(--duel-dock-limit) * 0.29), 58px);
     gap: 3px !important;
     display: flex;
-    > :global(.ant-space-item) { min-width: 0; }
+    > :global(.neos-space-item) {
+      min-width: 0;
+    }
   }
-  .progress, .group-title {
+  .progress,
+  .group-title {
     font-size: 12px;
     line-height: 16px;
-    color: #31484d;
+    color: var(--muted);
   }
-  .option, .check-card { width: var(--choice-size); }
+  .progress {
+    color: var(--gold);
+    font-weight: 700;
+  }
+  .option {
+    width: var(--choice-size);
+    padding-bottom: 14px;
+  }
+  .check-card {
+    width: 100%;
+  }
+
   .check-group {
     display: flex;
     gap: 6px;
     overflow-x: auto;
     overscroll-behavior-x: contain;
-    > * { flex: none; }
+    > * {
+      flex: none;
+    }
   }
-  .selection-badge { font-size: 11px; inset-inline: 0; line-height: 1.2; }
-  .groups { gap: 6px; }
-  .group-title { margin-bottom: 3px; }
-  .container { min-width: 0; max-width: 100%; }
+  .selection-badge {
+    font-size: 10px;
+    line-height: 12px;
+  }
+  .groups {
+    gap: 6px;
+  }
+  .group-title {
+    margin-bottom: 3px;
+  }
+  .container {
+    min-width: 0;
+    max-width: 100%;
+  }
 }
 
-:global(html:is([data-duel-portrait], [data-duel-landscape])) .choice:global(.ant-modal) {
-  :global(.ant-modal-content) {
+:global(html:is([data-duel-portrait], [data-duel-landscape]))
+  .choice:global(.neos-modal) {
+  :global(.neos-modal-content) {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     grid-template-rows: auto minmax(0, 1fr);
   }
-  :global(.ant-modal-header) { grid-column: 1 / -1; }
-  :global(.ant-modal-footer) {
+  :global(.neos-modal-header) {
+    grid-column: 1 / -1;
+  }
+  :global(.neos-modal-footer) {
     display: grid;
     align-content: safe center;
     border-top: none;
-    border-left: 1px solid #c7d1ca;
+    border-left: 1px solid var(--edge);
     padding: 4px;
     max-width: 88px;
     overflow: auto;
-    button { padding-inline: 6px; }
+    button {
+      padding-inline: 6px;
+    }
   }
 }

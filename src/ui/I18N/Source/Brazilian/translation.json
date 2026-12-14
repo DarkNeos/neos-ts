@@ -1,4 +1,11 @@
 {
+  "Pagination": {
+    "Pages": "Paginação",
+    "Previous": "Página anterior",
+    "Next": "Próxima página",
+    "BackThree": "Voltar 3 páginas",
+    "ForwardThree": "Avançar 3 páginas"
+  },
   "Diagnostics": {
     "Case": "ID de diagnóstico",
     "Copy": "Copiar ID de diagnóstico",

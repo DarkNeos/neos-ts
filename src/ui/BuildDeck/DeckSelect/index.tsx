@@ -14,9 +14,8 @@ import {
   StarOutlined,
   UploadOutlined,
 } from "@ant-design/icons";
-import { App, Button, Dropdown, Input, MenuProps, UploadProps } from "antd";
 import type { OverlayScrollbarsComponentRef } from "overlayscrollbars-react";
-import React, { useLayoutEffect, useRef, useState } from "react";
+import React, { useLayoutEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { useSnapshot } from "valtio";
 import YGOProDeck from "ygopro-deck-encode";
@@ -24,6 +23,14 @@ import YGOProDeck from "ygopro-deck-encode";
 import { uploadDeck } from "@/api";
 import { accountStore, deckStore, IDeck } from "@/stores";
 import { deckLibraryStore } from "@/stores/deckLibraryStore";
+import {
+  Button,
+  Dropdown,
+  Input,
+  MenuProps,
+  UploadProps,
+  useFeedback,
+} from "@/ui/controls";
 
 import { ScrollableArea, Uploader } from "../../Shared";
 import {
@@ -58,8 +65,7 @@ export const DeckSelect: React.FC<{
   onDownload,
   onCopy,
 }) => {
-  const newDeck = useRef<IDeck[]>([]);
-  const { modal, message } = App.useApp();
+  const { modal, message } = useFeedback();
   const { t: i18n } = useTranslation("DeckSelect");
   // A controlled input must reflect each IME edit before React restores its value.
   const library = useSnapshot(deckLibraryStore, { sync: true });
@@ -109,31 +115,41 @@ export const DeckSelect: React.FC<{
     onSelect(deckName);
   };
 
-  const showUploadModal = () =>
+  const showUploadModal = () => {
+    const files: File[] = [];
     modal.info({
       width: 600,
       centered: true,
-      icon: null,
-      content: (
-        <DeckUploader
-          onLoaded={(deck) => {
-            newDeck.current.push(deck);
-          }}
-        />
-      ),
+
+      content: <DeckUploader onFile={(file) => files.push(file)} />,
       okText: i18n("Upload"),
       maskClosable: true,
       onOk: async () => {
         const results = await Promise.all(
-          newDeck.current.map((deck) => deckStore.add(deck)),
+          files.map(async (file) => {
+            try {
+              const deck = YGOProDeck.fromYdkString(await file.text());
+              if (deck.main.length + deck.extra.length + deck.side.length) {
+                return deckStore.add({
+                  deckName: file.name.replace(/\.ydk$/i, ""),
+                  ...deck,
+                });
+              }
+            } catch {
+              // Invalid or inaccessible files must not prevent the remaining imports.
+            }
+            message.error(i18n("InvalidDeckFile", { file: file.name }));
+            return false;
+          }),
         );
-        newDeck.current = [];
+
         if (results.length)
           results.every(Boolean)
             ? message.success(i18n("UploadSuccessful"))
             : message.error(i18n("SomeUploadsFailed"));
       },
     });
+  };
 
   /** 从剪贴板导入。为什么错误处理这么丑陋... */
   const importFromClipboard = () => {
@@ -479,6 +495,7 @@ export const DeckSelect: React.FC<{
                             type="button"
                             className={styles.deckName}
                             title={entry.deckName}
+                            aria-label={entry.deckName}
                             aria-pressed={active}
                             onClick={() =>
                               isCloud
@@ -532,40 +549,16 @@ export const DeckSelect: React.FC<{
   );
 };
 
-const DeckUploader: React.FC<{ onLoaded: (deck: IDeck) => void }> = ({
-  onLoaded,
+const DeckUploader: React.FC<{ onFile: (file: File) => void }> = ({
+  onFile,
 }) => {
-  const [uploadState, setUploadState] = useState("");
-  const { message } = App.useApp();
   const { t: i18n } = useTranslation("DeckSelect");
   const uploadProps: UploadProps = {
     name: "file",
     multiple: true,
-    onChange(info) {
-      if (uploadState !== "ERROR") {
-        info.file.status = "done";
-      }
-    },
     accept: ".ydk",
-    beforeUpload(file, _) {
-      console.log({ file });
-      const reader = new FileReader();
-      reader.readAsText(file);
-      reader.onload = (e) => {
-        const ydk = e.target?.result as string;
-        const deck = YGOProDeck.fromYdkString(ydk);
-
-        if (!(deck.main.length + deck.extra.length + deck.side.length === 0)) {
-          // YDK解析成功
-          onLoaded({ deckName: file.name.replace(/\.ydk/g, ""), ...deck });
-        } else {
-          message.error(i18n("InvalidDeckFile", { file: file.name }));
-          setUploadState("ERROR");
-        }
-      };
-    },
+    beforeUpload: onFile,
   };
-
   return (
     <Uploader
       {...uploadProps}

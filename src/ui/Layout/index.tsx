@@ -11,7 +11,6 @@ import {
   TeamOutlined,
   UserOutlined,
 } from "@ant-design/icons";
-import { Avatar, Button, Dropdown } from "antd";
 import classNames from "classnames";
 import React, { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -36,6 +35,7 @@ import { routeCategory } from "@/infra/diagnostics/cases";
 import { accountStore } from "@/stores";
 import { deckLibraryStore } from "@/stores/deckLibraryStore";
 import { mdproDeckStore } from "@/stores/mdproDeckStore";
+import { Avatar, Button, Dropdown } from "@/ui/controls";
 import { PageDiagnostics, RecentDiagnostics } from "@/ui/Shared/Diagnostics";
 
 import { setCssProperties } from "../Duel/PlayMat/css";
@@ -268,7 +268,7 @@ export const Component = () => {
             <picture>
               <source
                 media="(max-width: 767px)"
-                srcSet={`${NeosConfig.assetsPath}/neos-logo.svg#ink`}
+                srcSet={`${NeosConfig.assetsPath}/neos-logo.svg`}
               />
               <img
                 src={`${NeosConfig.assetsPath}/neos-emblem.svg`}

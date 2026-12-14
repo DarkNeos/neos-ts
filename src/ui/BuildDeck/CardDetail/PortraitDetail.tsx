@@ -1,5 +1,6 @@
-import type { DescriptionsProps } from "antd";
 import { useEffect, useRef } from "react";
+
+import type { DescriptionsProps } from "@/ui/controls";
 
 import { isDismissGesture, isReadingGesture } from "./swipe";
 import styles from "./workbench.module.scss";

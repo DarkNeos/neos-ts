@@ -1,11 +1,11 @@
 import { CheckOutlined, EyeOutlined, SearchOutlined } from "@ant-design/icons";
-import { App, Avatar, Empty, Input, Spin } from "antd";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import useWebSocket, { ReadyState } from "react-use-websocket";
 
 import { getUserInfo, type Room } from "@/api";
 import { useConfig } from "@/config";
+import { Avatar, Empty, Input, Spin, useFeedback } from "@/ui/controls";
 
 import styles from "./index.module.scss";
 
@@ -50,7 +50,7 @@ export function WatchContent({
 }) {
   const [rooms, setRooms] = useState<Room[]>([]);
   const [query, setQuery] = useState("");
-  const { message } = App.useApp();
+  const { message } = useFeedback();
   const { t } = useTranslation("WatchContent");
   const { readyState } = useWebSocket(watchUrl.toString(), {
     onMessage: (event) => {
@@ -106,7 +106,7 @@ export function WatchContent({
         {readyState === ReadyState.CONNECTING ? (
           <Spin />
         ) : !visible.length ? (
-          <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} />
+          <Empty />
         ) : (
           visible.map((r) => (
             <button

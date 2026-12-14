@@ -345,9 +345,9 @@ for (const firstTeam of [0, 1]) {
             );
             await detail
               .locator(
-                'xpath=ancestor::*[contains(@class,"ant-drawer-content")][1]',
+                'xpath=ancestor::*[contains(@class,"neos-drawer-content")][1]',
               )
-              .locator(".ant-drawer-close")
+              .locator(".neos-drawer-close")
               .click();
           }
         }

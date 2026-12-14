@@ -17,7 +17,7 @@
   .select {
     min-width: 5rem;
   }
-  .select :global(.ant-select-selector) {
+  .select :global(.neos-select-selector) {
     border-top-left-radius: 0;
     border-bottom-left-radius: 0;
   }
@@ -38,7 +38,7 @@
   }
 }
 
-.popup :global(.ant-select-item-option-content) {
+.popup :global(.neos-select-item-option-content) {
   white-space: normal;
   overflow-wrap: anywhere;
   text-overflow: clip;

@@ -22,8 +22,8 @@
 
     &:hover,
     &:focus-visible {
-      border-color: #315f64;
-      background: #e4edba;
+      border-color: var(--gold);
+      background: var(--raised);
     }
   }
 

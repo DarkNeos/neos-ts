@@ -1,4 +1,3 @@
-import { Button } from "antd";
 import { useEffect, useState } from "react";
 import { useSnapshot } from "valtio";
 
@@ -7,6 +6,7 @@ import { cardStore, matStore, replayStore } from "@/stores";
 import { connectionStore } from "@/stores/connectionStore";
 import { registerDuelDialogReset } from "@/stores/duelDialogs";
 import { fieldInteraction } from "@/stores/fieldCards";
+import { Button } from "@/ui/controls";
 import { LobbyDialog } from "@/ui/Shared/LobbyDialog";
 
 import { cancelOnRightClick } from "../../cancelOnRightClick";

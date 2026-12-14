@@ -1,4 +1,4 @@
-import { Button } from "antd";
+import { CheckOutlined } from "@ant-design/icons";
 import { useTranslation } from "react-i18next";
 import { useSnapshot } from "valtio";
 
@@ -6,6 +6,7 @@ import { ygopro } from "@/api";
 import { duelSelection } from "@/stores/duelSelection";
 import { fieldInteraction } from "@/stores/fieldCards";
 import { chooseFieldCandidate, fieldSelection } from "@/stores/fieldSelection";
+import { Button } from "@/ui/controls";
 
 import { cancelOnRightClick } from "../../cancelOnRightClick";
 import { showCardModal } from "../../Message/CardModal";
@@ -83,6 +84,7 @@ export const FieldSelection = () => {
                   card.location && ygopro.CardZone[card.location.zone]
                 }
                 aria-pressed={selected}
+                icon={selected && <CheckOutlined />}
                 type={selected ? "primary" : "default"}
                 disabled={!duelSelection.canChoose(index)}
                 onClick={() => {

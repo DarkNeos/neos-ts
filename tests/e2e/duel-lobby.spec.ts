@@ -71,11 +71,11 @@ test("sign-in returns to the lobby and both home actions work after reload", asy
   await expect(page.getByRole("button", { name: /MC娱乐匹配/ })).toBeVisible();
   await page.getByTestId("match-deck-select").click();
   await page
-    .locator(".ant-select-item-option")
+    .locator(".neos-select-item-option")
     .filter({ hasText: "Hero" })
     .click();
   await expect(page.getByTestId("match-deck-select")).toContainText("Hero");
-  await expect(page.locator(".ant-select-dropdown:visible")).toHaveCount(0);
+  await expect(page.locator(".neos-select-dropdown:visible")).toHaveCount(0);
   const deckPreview = page.getByRole("region", { name: "当前出战卡组" });
   await expect(deckPreview.getByRole("heading")).toHaveText("Hero");
   await expect(deckPreview.locator("dd")).toHaveCount(3);
@@ -361,6 +361,7 @@ test("the closed shutter blocks replay and the rail can cancel or finish navigat
     await page.keyboard.press("Escape");
     await expect(dialog).toBeHidden();
     await expect(replay).toBeFocused();
+    await expect(page.locator(".neos-modal-mask:visible")).toHaveCount(0);
     const slow = sampleShutter(page);
     await build.click();
     await waitClosed();
@@ -461,7 +462,7 @@ test("replay deck extraction takes focus and keeps the field sharp", async ({
   await trigger.press("Enter");
   const dialog = page.getByRole("dialog", { name: "提取录像卡组" });
   await expect(dialog.locator(":focus")).toHaveCount(1);
-  await expect(page.locator(".ant-modal-mask:visible")).toHaveCSS(
+  await expect(page.locator(".neos-modal-mask:visible")).toHaveCSS(
     "backdrop-filter",
     "none",
   );
@@ -471,4 +472,91 @@ test("replay deck extraction takes focus and keeps the field sharp", async ({
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
   await expect(trigger).toBeFocused();
+});
+
+test("the deck filter keeps keyboard selection until cleared and restores focus", async ({
+  page,
+}) => {
+  await mockLobbyResources(page);
+  await page.goto("/build", { waitUntil: "domcontentloaded" });
+  const trigger = page.getByRole("button", { name: /筛选/ }).first();
+  await trigger.click();
+  const dialog = page.getByRole("dialog", { name: "卡片筛选" });
+  const level = dialog.getByRole("combobox", { name: "星级" });
+  await level.click();
+  await level.press("ArrowDown");
+  await level.press("Enter");
+  const item = dialog.locator(".neos-select-selection-item");
+  await expect(item).toHaveCount(1);
+  await level.press("Escape");
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole("button", { name: "确定" }).click();
+  await expect(trigger).toBeFocused();
+  await trigger.press("Enter");
+  await expect(item).toHaveCount(1);
+  await dialog.getByRole("button", { name: "清空" }).click();
+  await expect(item).toHaveCount(0);
+  await dialog.getByRole("button", { name: "确定" }).click();
+  await trigger.click();
+  await expect(item).toHaveCount(0);
+  await dialog.getByRole("button", { name: "取消" }).click();
+  await expect(trigger).toBeFocused();
+});
+
+test("navigation dismisses the editor's unsaved deck confirmation", async ({
+  page,
+}) => {
+  await mockLobbyResources(page);
+  await page.goto("/match", { waitUntil: "domcontentloaded" });
+  const edit = page.getByRole("button", { name: /卡组编辑/ });
+  await edit.click();
+  const name = page.getByPlaceholder("请输入卡组名字");
+  await expect(name).toHaveValue("Drytron");
+  await name.click();
+  await name.fill("未保存草稿");
+  await expect(page.getByTestId("deck-save-status")).toHaveText("未保存的修改");
+  await page.getByRole("button", { name: "Hero", exact: true }).click();
+  const confirm = page.getByRole("button", {
+    name: "放弃修改并切换",
+    exact: true,
+  });
+  await expect(confirm).toBeVisible();
+  await page.goBack();
+  await expect(edit).toBeVisible();
+  await expect(confirm).toHaveCount(0);
+  await edit.click();
+  await expect(name).toHaveValue("未保存草稿");
+});
+
+test("sorted counts stay legible after choosing a deck search order", async ({
+  page,
+}, info) => {
+  await mockLobbyResources(page);
+  await page.goto("/build", { waitUntil: "domcontentloaded" });
+  const sort = page.getByRole("button", { name: /排列/ });
+  await sort.click();
+  await page.getByText("从新到旧", { exact: true }).click();
+  await page.mouse.move(0, 0);
+  const count = sort.locator("span").filter({ hasText: /^\(\d+\)$/ });
+  await expect(count).toHaveCSS("color", "rgb(8, 15, 28)");
+  await sort.focus();
+  await expect(count).toHaveCSS("color", "rgb(8, 15, 28)");
+  await sort.hover();
+  await expect(count).toHaveCSS("color", "rgb(8, 15, 28)");
+  await page.screenshot({ path: info.outputPath("sort-count.png") });
+});
+
+test("closing successive lobby dialogs leaves no visible mask", async ({
+  page,
+}) => {
+  await mockLobbyResources(page);
+  await page.goto("/match", { waitUntil: "domcontentloaded" });
+  const mask = page.locator(".neos-modal-mask:visible");
+  for (const mode of ["replay", "custom-room", "single-player", "appearance"]) {
+    await page.getByTestId("match-mode-" + mode).click();
+    await expect(mask).toHaveCount(1);
+    await page.getByRole("dialog").locator(".neos-modal-close").click();
+    await expect(page.getByRole("dialog")).toBeHidden();
+    await expect(mask).toHaveCount(0);
+  }
 });

@@ -1,7 +1,7 @@
-import { Select } from "antd";
 import { useTranslation } from "react-i18next";
 
 import { type AIBot, aiBots } from "@/config/aiBots";
+import { Select } from "@/ui/controls";
 import { YgoCard } from "@/ui/Shared";
 
 import styles from "./SinglePlayerContent.module.scss";

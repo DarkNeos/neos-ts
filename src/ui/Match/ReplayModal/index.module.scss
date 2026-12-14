@@ -1,13 +1,13 @@
 .drop {
-  :global(.ant-upload-drag) {
+  :global(.neos-upload-drag) {
     border: 1px dashed #77958e;
     border-radius: 2px;
     background:
       repeating-linear-gradient(135deg, transparent 0 7px, #617c7210 7px 8px)
         right bottom/70px 55px no-repeat,
-      #edf2e9;
+      var(--void);
   }
-  :global(.ant-upload-btn) {
+  :global(.neos-upload-btn) {
     padding: 26px 12px !important;
   }
   strong,
@@ -19,7 +19,7 @@
     font:
       700 15px/1.4 system-ui,
       sans-serif;
-    color: #233c40;
+    color: var(--ink-light);
   }
 }
 .fileIcon {
@@ -27,11 +27,11 @@
   width: 48px;
   height: 48px;
   place-items: center;
-  background: #253d42;
-  color: #e2ec59;
+  background: var(--panel);
+  color: var(--gold);
   font-size: 24px;
 }
 .hint {
-  color: #50645e;
+  color: var(--muted);
   font-size: 12px;
 }

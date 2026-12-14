@@ -1,0 +1,55 @@
+// One filtered layer per panel. Descendant wells and raised controls are painted
+// with gradients so that card grids never require per-card backdrop sampling.
+@mixin pane($radius: 16px, $blur: 18px, $tint: var(--glass)) {
+  background-color: $tint;
+  background-image: var(--reflection);
+  border: 1px solid var(--rim);
+  border-color: #dbf8ff80 var(--rim) #8ac7ec38;
+  border-radius: $radius;
+  box-shadow: var(--panel-shadow);
+  -webkit-backdrop-filter: saturate(145%) blur($blur);
+  backdrop-filter: saturate(145%) blur($blur);
+
+  @supports not (
+    (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))
+  ) {
+    background-color: var(--panel);
+  }
+  @media (prefers-reduced-transparency: reduce) {
+    background-color: var(--panel);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+@mixin dial {
+  content: "";
+  position: absolute;
+  width: 166px;
+  aspect-ratio: 1;
+  right: 4%;
+  top: 50%;
+  transform: translateY(-50%);
+  background: repeating-conic-gradient(
+    from 45deg,
+    #a5f8ff 0 1.5deg,
+    transparent 1.5deg 7.5deg
+  );
+  mask-image: radial-gradient(
+    circle,
+    transparent 42%,
+    black 43% 54%,
+    transparent 55%
+  );
+  pointer-events: none;
+  opacity: 0.2;
+}
+
+@mixin scenery {
+  background:
+    radial-gradient(ellipse at 86% 12%, #2f8ff647, transparent 54%),
+    radial-gradient(ellipse at 15% 90%, #4d268e55, transparent 48%),
+    linear-gradient(122deg, #061128ee 2%, #11264594 55%, #040c22f2),
+    var(--arena-art, none) center/cover no-repeat,
+    var(--void);
+}

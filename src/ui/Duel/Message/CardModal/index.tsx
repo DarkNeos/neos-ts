@@ -1,5 +1,4 @@
 import { LeftOutlined } from "@ant-design/icons";
-import { Divider, Drawer, Space, Tag } from "antd";
 import classnames from "classnames";
 import React, { useEffect, useLayoutEffect } from "react";
 import { useTranslation } from "react-i18next";
@@ -17,6 +16,7 @@ import {
 } from "@/stores";
 import { registerDuelDialogReset } from "@/stores/duelDialogs";
 import { fieldInteraction } from "@/stores/fieldCards";
+import { Divider, Drawer, Space, Tag } from "@/ui/controls";
 import { YgoCard } from "@/ui/Shared";
 
 import {

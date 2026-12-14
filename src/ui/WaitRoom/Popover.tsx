@@ -1,8 +1,8 @@
-import { Button, Popover, Space } from "antd";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { eventbus, Task } from "@/infra";
+import { Button, Popover, Space } from "@/ui/controls";
 
 import { IconFont } from "../Shared";
 
@@ -47,7 +47,6 @@ export const MoraPopover: React.FC<
 
   return (
     <Popover
-      overlayStyle={{ backdropFilter: "blur(10px)" }}
       content={
         <Space>
           {[Mora.Rock, Mora.Scissors, Mora.Paper].map((mora) => (
@@ -65,7 +64,6 @@ export const MoraPopover: React.FC<
         </Space>
       }
       open={open}
-      placement="bottom"
     >
       {children}
     </Popover>
@@ -101,7 +99,6 @@ export const TpPopover: React.FC<
 
   return (
     <Popover
-      overlayStyle={{ backdropFilter: "blur(0.625rem)" }}
       content={
         <Space>
           {[Tp.First, Tp.Second].map((item) => (
@@ -126,7 +123,6 @@ export const TpPopover: React.FC<
         </Space>
       }
       open={open}
-      placement="bottom"
     >
       {children}
     </Popover>

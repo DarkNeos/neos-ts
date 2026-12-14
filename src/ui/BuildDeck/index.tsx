@@ -8,15 +8,6 @@ import {
   SwapOutlined,
   UndoOutlined,
 } from "@ant-design/icons";
-import {
-  App,
-  Button,
-  ConfigProvider,
-  Input,
-  message,
-  theme,
-  Tooltip,
-} from "antd";
 import { HTML5toTouch } from "rdndmb-html5-to-touch";
 import { useEffect, useMemo, useState } from "react";
 import { useDragDropManager } from "react-dnd";
@@ -39,6 +30,13 @@ import {
 import { banlistStore } from "@/stores/banlistStore";
 import { deckDraftStore } from "@/stores/deckDraftStore";
 import { deckLibraryStore, localDeckId } from "@/stores/deckLibraryStore";
+import {
+  Button,
+  FeedbackProvider,
+  Input,
+  Tooltip,
+  useFeedback,
+} from "@/ui/controls";
 import { initializeApp } from "@/ui/Layout/utils";
 import { disconnectSession } from "@/ui/Match/util";
 import {
@@ -98,26 +96,9 @@ export const selectedCard = proxy({
 
 export const Component: React.FC = () => (
   <DndProvider options={HTML5toTouch}>
-    <ConfigProvider
-      theme={{
-        inherit: false,
-        algorithm: theme.defaultAlgorithm,
-        token: {
-          colorPrimary: "#235962",
-          colorLink: "#255e67",
-          colorText: "#1b2529",
-          colorTextSecondary: "#4e5d61",
-          colorBorder: "#b8c2c0",
-          borderRadius: 2,
-          fontFamily: "system-ui, sans-serif",
-          controlHeightSM: 28,
-        },
-      }}
-    >
-      <App component={false}>
-        <Workbench />
-      </App>
-    </ConfigProvider>
+    <FeedbackProvider>
+      <Workbench />
+    </FeedbackProvider>
   </DndProvider>
 );
 Component.displayName = "Build";
@@ -140,7 +121,7 @@ const Workbench = () => {
     loading,
     error: saveError,
   } = useSnapshot(deckDraftStore.state);
-  const { message, modal } = App.useApp();
+  const { message, modal } = useFeedback();
   const { t: i18n } = useTranslation("BuildDeck");
   useEffect(() => {
     deckDraftStore.resume();
@@ -217,10 +198,6 @@ const Workbench = () => {
     >
       <header className={styles.masthead}>
         <h1>{i18n("StudioTitle")}</h1>
-        <div className={styles.draftSummary}>
-          <span>{i18n("CurrentDeck")}</span>
-          <strong>{snapSelectedDeck.deckName || "—"}</strong>
-        </div>
       </header>
       <div className={styles.layout}>
         <div className={styles.sider}>
@@ -310,6 +287,7 @@ export const DeckEditor: React.FC<{
   onSort,
 }) => {
   // 同步回写受控输入框，避免旧值打断中文输入法的组合输入。
+  const { message } = useFeedback();
   const snapEditDeck = useSnapshot(editDeckStore, { sync: true });
   const { environment: env, selected, revision } = useSnapshot(banlistStore);
   const selectedBanlist = env === "408" ? forbidden_408 : forbidden;

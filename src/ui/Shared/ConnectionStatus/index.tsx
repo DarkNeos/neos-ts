@@ -1,4 +1,3 @@
-import { Alert, Button, Space } from "antd";
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
@@ -8,6 +7,7 @@ import { useSnapshot } from "valtio";
 import { activeId } from "@/infra/diagnostics";
 import { initStore, replayStore, resetUniverse, trainingStore } from "@/stores";
 import { connectionStore } from "@/stores/connectionStore";
+import { Alert, Button, Space } from "@/ui/controls";
 import { endModalStore } from "@/ui/Duel/Message/EndModal";
 import { initializeApp } from "@/ui/Layout/utils";
 import { checkSessionConnection, disconnectSession } from "@/ui/Match/util";
@@ -115,7 +115,6 @@ export const ConnectionStatus = () => {
         aria-live="polite"
       >
         <Alert
-          showIcon
           type={failed || state.offline || init.error ? "warning" : "info"}
           message={
             state.offline

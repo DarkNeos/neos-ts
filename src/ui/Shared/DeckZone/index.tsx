@@ -1,9 +1,9 @@
-import { App } from "antd";
 import classNames from "classnames";
 import React, { useState } from "react";
 import { useDrop } from "react-dnd";
 
 import { CardMeta } from "@/api";
+import { useFeedback } from "@/ui/controls";
 
 import { DeckCard, DeckCardDragItem, DeckCardMouseUpEvent } from "../DeckCard";
 import styles from "./index.module.scss";
@@ -44,7 +44,7 @@ export const DeckZone: React.FC<{
   is408,
   banlistHash,
 }) => {
-  const { message } = App.useApp();
+  const { message } = useFeedback();
   const [allowToDrop, setAllowToDrop] = useState(false);
   const [{ isOver }, dropRef] = useDrop<
     DeckCardDragItem,

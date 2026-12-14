@@ -1440,7 +1440,7 @@ async function closeVisibleDrawer(
     required?: boolean;
   } = {},
 ) {
-  const close = page.locator(".ant-drawer-close:visible").last();
+  const close = page.locator(".neos-drawer-close:visible").last();
 
   if (await close.isVisible()) {
     await close.dispatchEvent("click");
@@ -1456,7 +1456,7 @@ async function closeVisibleDrawer(
 
 async function expectSelectedDeck(deckSelect: Locator) {
   await expect(
-    deckSelect.locator(".ant-select-selection-item").first(),
+    deckSelect.locator(".neos-select-selection-item").first(),
     "Expected a deck to be selected before entering a live room.",
   ).not.toHaveText("", { timeout: 120000 });
 }

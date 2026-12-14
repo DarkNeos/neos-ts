@@ -103,17 +103,17 @@ test("large declaration searches bound card DOM and preserve choices across page
   await first.focus();
   await first.press("Space");
   await expect(first).toBeChecked();
-  await surface.locator(".ant-pagination-next").click();
+  await surface.locator(".neos-pagination-next").click();
   await expect(options).toHaveCount(30);
   await expect(surface.getByTestId("duel-announce-selected")).toHaveText(
     `已选：${firstName}（不在当前页）`,
   );
   await expect(page.getByTestId("duel-announce-submit")).toBeEnabled();
-  await surface.locator(".ant-pagination-prev").click();
+  await surface.locator(".neos-pagination-prev").click();
   await expect(first).toBeChecked();
 
   // 最后一页仍可达，选项提交卡号，不能提交当前页中的数组下标。
-  await surface.locator(".ant-pagination-item").last().click();
+  await surface.locator(".neos-pagination-item").last().click();
   await expect(options).toHaveCount(3);
   const last = options.last();
   const selectedCode = Number(await last.getAttribute("data-card-code"));
@@ -133,7 +133,7 @@ test("new searches and declaration requests reset pagination and selection", asy
   await setup(page);
   const surface = page.getByTestId("duel-announce-modal");
   const options = surface.getByTestId("duel-announce-card-option");
-  await surface.locator(".ant-pagination-next").click();
+  await surface.locator(".neos-pagination-next").click();
   await options.first().getByRole("checkbox").check();
   await page.getByTestId("duel-announce-name-only").check();
   await expect(
@@ -141,12 +141,12 @@ test("new searches and declaration requests reset pagination and selection", asy
   ).toContainText("当前显示 1–30");
   await expect(page.getByTestId("duel-announce-submit")).toBeDisabled();
 
-  await surface.locator(".ant-pagination-next").click();
+  await surface.locator(".neos-pagination-next").click();
   await options.first().getByRole("checkbox").check();
   await page.getByTestId("duel-announce-search").fill("分页候选 0001");
   await page.getByTestId("duel-announce-search-submit").click();
   await expect(options).toHaveCount(1);
-  await expect(surface.locator(".ant-pagination")).toHaveCount(0);
+  await expect(surface.locator(".neos-pagination")).toHaveCount(0);
   await expect(page.getByTestId("duel-announce-submit")).toBeDisabled();
   await options.first().getByRole("checkbox").check();
 
@@ -181,4 +181,28 @@ test("IME confirmation does not search until a separate Enter press", async ({
   await input.press("Enter");
   await expect(options).toHaveCount(1);
   await expect(page.getByTestId("duel-announce-submit")).toBeDisabled();
+});
+
+test("pagination advances once per key and labels three-page jumps", async ({
+  page,
+}, info) => {
+  await setup(page);
+  const pager = page.getByRole("navigation", { name: "分页" });
+  const current = pager.locator('[aria-current="page"]');
+  await expect(current).toHaveText("1");
+  const next = pager.getByRole("button", { name: "下一页" });
+  await pager.locator(".neos-pagination-item").last().focus();
+  await page.keyboard.press("Tab");
+  await expect(next).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(current).toHaveText("2");
+  await next.press("Space");
+  await expect(current).toHaveText("3");
+  const jump = pager.getByRole("button", { name: "向后 3 页" });
+  await expect(jump.locator("svg")).toBeVisible();
+  await jump.click();
+  await expect(current).toHaveText("6");
+  await pager.getByRole("button", { name: "向前 3 页" }).click();
+  await expect(current).toHaveText("3");
+  await page.screenshot({ path: info.outputPath("pager.png") });
 });

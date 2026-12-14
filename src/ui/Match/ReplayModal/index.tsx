@@ -1,5 +1,4 @@
 import { FileAddOutlined } from "@ant-design/icons";
-import { Button, message, Upload, type UploadProps } from "antd";
 import React, { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate, useSearchParams } from "react-router-dom";
@@ -8,6 +7,7 @@ import { proxy, useSnapshot } from "valtio";
 import { useEnv } from "@/hook";
 import { replayImport } from "@/service/replayImport";
 import type { ReplayImportOptions } from "@/stores/replayImportSession";
+import { Button, FileDrop, type UploadProps, useFeedback } from "@/ui/controls";
 import { LobbyDialog } from "@/ui/Shared/LobbyDialog";
 import { openReplayDecks, ReplayDecks } from "@/ui/Shared/ReplayDecks";
 
@@ -21,6 +21,7 @@ export const ReplayModal: React.FC = () => {
     replayImport.state,
   );
   const { t: i18n } = useTranslation("ReplayModal");
+  const { message } = useFeedback();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const { DEV } = useEnv();
@@ -58,9 +59,6 @@ export const ReplayModal: React.FC = () => {
 
   const uploadProps: UploadProps = {
     name: "replay",
-    onChange(info) {
-      info.file.status = "done";
-    },
     accept: ".yrp3d,.yrp,.yrp2",
     beforeUpload(file) {
       void replayImport.select(file);
@@ -105,7 +103,7 @@ export const ReplayModal: React.FC = () => {
           localStore.open = false;
         }}
       >
-        <Upload.Dragger {...uploadProps} className={styles.drop}>
+        <FileDrop {...uploadProps} className={styles.drop}>
           <span className={styles.fileIcon} aria-hidden>
             <FileAddOutlined />
           </span>
@@ -113,7 +111,7 @@ export const ReplayModal: React.FC = () => {
           <span className={styles.hint}>
             {i18n("SupportsReplayExtensions")}
           </span>
-        </Upload.Dragger>
+        </FileDrop>
         {busy && progress && <div role="status">{progress}</div>}
       </LobbyDialog>
     </>

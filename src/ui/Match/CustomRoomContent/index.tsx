@@ -4,12 +4,19 @@ import {
   KeyOutlined,
   PlusOutlined,
 } from "@ant-design/icons";
-import { App, Button, Checkbox, Input, Select, Tabs } from "antd";
 import { useTranslation } from "react-i18next";
 import { proxy, useSnapshot } from "valtio";
 
 import { defaultOptions, getPrivateRoomID, type Options } from "@/api";
 import { accountStore } from "@/stores";
+import {
+  Button,
+  Checkbox,
+  Input,
+  Select,
+  Tabs,
+  useFeedback,
+} from "@/ui/controls";
 
 import styles from "./index.module.scss";
 
@@ -23,7 +30,7 @@ interface Props {
 export function CustomRoomContent({ onCreateRoom, onJoinRoom, busy }: Props) {
   const { user } = useSnapshot(accountStore);
   const { options, friendCode } = useSnapshot(room);
-  const { message } = App.useApp();
+  const { message } = useFeedback();
   const { t } = useTranslation("CustomRoomContent");
   const { t: tDeck } = useTranslation("DeckSelect");
   const roomCode = String(getPrivateRoomID(user?.external_id ?? 0));

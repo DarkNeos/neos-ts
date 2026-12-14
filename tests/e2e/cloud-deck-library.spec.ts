@@ -929,7 +929,7 @@ test("a cloud deck is directly selectable in match and room and sends its exact 
   await matchSelect.click();
   await matchSelect.getByRole("combobox").fill("备用");
   await expect(
-    page.locator('.ant-select-item-option[title="同名卡组"]'),
+    page.locator('.neos-select-item-option[title="同名卡组"]'),
   ).toHaveCount(0);
   await expect(page.getByTitle("云端备用卡组", { exact: true })).toBeVisible();
   state.decks[1].deckYdk = ydk;

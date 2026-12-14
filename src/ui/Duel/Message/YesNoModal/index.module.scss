@@ -4,19 +4,19 @@
   margin: 0.75rem auto 0.5rem;
 }
 
-:global(html:is([data-duel-portrait], [data-duel-landscape])) .question:global(.ant-modal) {
-  :global(.ant-modal-content) {
+:global(html:is([data-duel-portrait], [data-duel-landscape])) .question:global(.neos-modal) {
+  :global(.neos-modal-content) {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr);
     grid-template-rows: auto minmax(0, 1fr);
   }
-  :global(.ant-modal-header) { grid-column: 1 / -1; }
-  :global(.ant-modal-body) { padding: 0 !important; }
+  :global(.neos-modal-header) { grid-column: 1 / -1; }
+  :global(.neos-modal-body) { padding: 0 !important; }
   .card {
     width: clamp(44px, calc(var(--duel-dock-limit) * 0.32), 58px);
     margin: 5px 0 5px 8px;
   }
-  :global(.ant-modal-footer) {
+  :global(.neos-modal-footer) {
     align-items: center;
     border: none;
     background: transparent;

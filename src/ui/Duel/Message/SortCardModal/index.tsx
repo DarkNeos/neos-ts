@@ -1,4 +1,3 @@
-import { Button } from "antd";
 import classNames from "classnames";
 import { useEffect, useState } from "react";
 import { proxy, useSnapshot } from "valtio";
@@ -6,6 +5,7 @@ import { proxy, useSnapshot } from "valtio";
 import { type CardMeta, sendSortCardResponse } from "@/api";
 import { getUIContainer } from "@/container/compat";
 import { createDuelDialog } from "@/stores/duelDialogs";
+import { Button } from "@/ui/controls";
 import { ScrollableArea, YgoCard } from "@/ui/Shared";
 
 import { showCardModal } from "../CardModal";

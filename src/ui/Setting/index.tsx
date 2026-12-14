@@ -4,11 +4,11 @@ import {
   SoundOutlined,
   TranslationOutlined,
 } from "@ant-design/icons";
-import { Grid, Tabs } from "antd";
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
 import { useTranslation } from "react-i18next";
 
+import { Tabs } from "@/ui/controls";
 import { LobbyDialog } from "@/ui/Shared/LobbyDialog";
 
 import { I18NProvider, I18NSelector } from "../I18N";
@@ -22,9 +22,14 @@ export interface SettingProps {
   defaultKey?: "audio" | "other" | "language" | "animation" | "duel";
 }
 
+const wide = window.matchMedia("(min-width: 576px)");
+const subscribe = (notify: () => void) => {
+  wide.addEventListener("change", notify);
+  return () => wide.removeEventListener("change", notify);
+};
 export const Setting = ({ defaultKey = "audio" }: SettingProps) => {
   const { t } = useTranslation("SystemSettings");
-  const { sm } = Grid.useBreakpoint();
+  const sm = useSyncExternalStore(subscribe, () => wide.matches);
   const items = [
     {
       key: "duel",

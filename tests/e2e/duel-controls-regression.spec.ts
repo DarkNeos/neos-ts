@@ -79,7 +79,7 @@ test("searching the shared deck picker preserves selection in the room and sends
   await select.click();
   await expect(select.locator("input")).toBeEditable();
   await select.locator("input").fill("Deck B");
-  await page.locator('.ant-select-item-option[title="Deck B"]').click();
+  await page.locator('.neos-select-item-option[title="Deck B"]').click();
   await navigate(page, "/waitroom");
   const roomSelect = page.getByTestId("waitroom-deck-select");
   await expect(roomSelect).toContainText("Deck B");
@@ -96,7 +96,7 @@ test("searching the shared deck picker preserves selection in the room and sends
   await roomSelect.click();
   await expect(roomSelect.locator("input")).toBeEditable();
   await roomSelect.locator("input").fill("Deck A");
-  await page.locator('.ant-select-item-option[title="Deck A"]').click();
+  await page.locator('.neos-select-item-option[title="Deck A"]').click();
   await expect(roomSelect).toContainText("Deck A");
   await page.getByTestId("waitroom-ready-toggle").click();
   const sent = await packets(page);
@@ -533,7 +533,7 @@ test("waiting remains visible across a public dice result until this seat receiv
   await page.evaluate(() => window.__phaseMessage([3]));
   await expect(waiting).toBeVisible();
   await page.evaluate(() => window.__phaseMessage([131, 1, 1, 6]));
-  const result = page.locator(".ant-message-notice").filter({ hasText: /6/ });
+  const result = page.locator(".neos-message-notice").filter({ hasText: /6/ });
   await expect(result).toBeVisible();
   await page.evaluate(() => window.__phaseMessage([3]));
   await expect(result).toBeHidden();

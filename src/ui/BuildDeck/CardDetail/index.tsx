@@ -1,4 +1,3 @@
-import { Button, Descriptions, type DescriptionsProps } from "antd";
 import classNames from "classnames";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
@@ -14,6 +13,7 @@ import {
   Race2StringCodeMap,
   Type2StringCodeMap,
 } from "@/common";
+import { Button, Descriptions, type DescriptionsProps } from "@/ui/controls";
 import { CardEffectText, IconFont, ScrollableArea, YgoCard } from "@/ui/Shared";
 
 import { portraitDeckQuery } from "../utils";
@@ -192,8 +192,8 @@ export const CardDetail: React.FC<{
           {artwork}
           <div className={styles.title}>{title}</div>
           <ScrollableArea>
-            <Descriptions layout="vertical" size="small" items={items} />
-            <Descriptions layout="vertical" size="small" items={effects} />
+            <Descriptions items={items} />
+            <Descriptions items={effects} />
           </ScrollableArea>
         </div>
       )}

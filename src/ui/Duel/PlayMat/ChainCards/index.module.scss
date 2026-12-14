@@ -1,3 +1,6 @@
+@use "/src/styles/glass";
+@use "/src/styles/utils.scss";
+
 .panel {
   position: fixed;
   right: max(12px, env(safe-area-inset-right));
@@ -8,10 +11,9 @@
   max-height: calc(100dvh - 300px);
   display: flex;
   flex-direction: column;
-  color: #1e2b30;
-  background: #f6f8f2;
-  border: 1px solid #a5b4ae;
-  border-radius: 2px;
+  color: var(--ink-light);
+  @include glass.pane(12px, 9px, var(--field-glass));
+  overflow: hidden;
   font:
     12px/1.4 system-ui,
     sans-serif;
@@ -19,9 +21,9 @@
 
 .heading {
   padding: 7px 8px;
-  background: #1b2b32;
-  color: #f6f8f2;
-  border-bottom: 3px solid #dfea53;
+  background: var(--metal);
+  color: var(--ink-light);
+  border-bottom: 1px solid var(--rim);
   font-weight: 600;
 }
 
@@ -44,9 +46,9 @@
   width: 100%;
   text-align: left;
   color: inherit;
-  background: #f6f8f2;
+  background: #23456b55;
   border: 1px solid #56818a;
-  border-radius: 2px;
+  border-radius: 9px;
   cursor: pointer;
   font: inherit;
 
@@ -54,13 +56,13 @@
     border-color: #aa695d;
   }
   &[data-solved="true"] {
-    background: #e5ebe4;
+    background: var(--void);
   }
   &:hover {
-    background: #dbe6df;
+    background: var(--hover);
   }
   &:focus-visible {
-    outline: 2px solid #315f64;
+    outline: 2px solid var(--signal);
     outline-offset: 1px;
   }
 }
@@ -89,7 +91,7 @@
   overflow-wrap: anywhere;
 }
 .status {
-  color: #485d58;
+  color: var(--muted);
 }
 .target {
   display: inline-flex;
@@ -97,15 +99,15 @@
   gap: 3px;
   padding: 2px 5px;
   border: 1px solid #c6a5f5;
-  border-radius: 2px;
-  background: #1b2b32;
+  border-radius: 9px;
+  background: var(--metal);
   color: #e2d0fa;
   font: 600 14px/1.2 var(--theme-font);
 }
 .card[data-negated] {
   border-color: #a95240;
   .status {
-    color: #893c30;
+    color: var(--warning);
   }
 }
 
@@ -116,10 +118,10 @@
 
 .card[data-resolving="true"] {
   border-color: #9b7129;
-  background: #fff0c9;
+  background: #403622;
   box-shadow: inset 3px 0 #9b7129;
   .status {
-    color: #684a16;
+    color: var(--gold);
   }
 }
 
@@ -228,25 +230,48 @@
     flex-direction: row;
     overflow: auto;
     overscroll-behavior: contain;
-    > li { flex: 1 0 min(100%, 158px); }
+    > li {
+      flex: 1 0 min(100%, 158px);
+    }
   }
-  .card { min-height: 48px; align-items: center; padding: 3px; }
+  .card {
+    min-height: 48px;
+    align-items: center;
+    padding: 3px;
+  }
   .thumbnail {
     width: 30px;
-    > .badge { width: 22px; height: 22px; --chain-number-size: 14px; }
+    > .badge {
+      width: 22px;
+      height: 22px;
+      --chain-number-size: 14px;
+    }
   }
   .info {
     flex-flow: row wrap;
     gap: 2px 6px;
-    > strong { display: none; }
+    > strong {
+      display: none;
+    }
   }
-  .name { order: -1; flex-basis: 100%; font-weight: 600; }
+  .name {
+    order: -1;
+    flex-basis: 100%;
+    font-weight: 600;
+  }
 }
 
 @media (max-height: 640px) {
   :global(html[data-duel-portrait]) {
-    .panel { margin: 0; max-height: 60px; }
-    .heading { display: none; }
-    .cards > li { flex-basis: 100%; }
+    .panel {
+      margin: 0;
+      max-height: 60px;
+    }
+    .heading {
+      display: none;
+    }
+    .cards > li {
+      flex-basis: 100%;
+    }
   }
 }

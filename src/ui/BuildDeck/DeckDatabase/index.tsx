@@ -6,9 +6,6 @@ import {
   SearchOutlined,
   SortAscendingOutlined,
 } from "@ant-design/icons";
-import type { InputRef } from "antd";
-import { App, Button, Checkbox, Dropdown, Input } from "antd";
-import { MenuProps } from "antd/lib";
 import { isEqual } from "lodash-es";
 import { OverlayScrollbarsComponentRef } from "overlayscrollbars-react";
 import React, { useCallback, useEffect, useRef, useState } from "react";
@@ -20,6 +17,14 @@ import { CardMeta, searchCards } from "@/api";
 import { isToken } from "@/common";
 import { emptySearchConditions, FtsConditions } from "@/middleware/sqlite/fts";
 import { mdproDeckStore } from "@/stores/mdproDeckStore";
+import {
+  Button,
+  Checkbox,
+  Dropdown,
+  Input,
+  type InputRef,
+  type MenuProps,
+} from "@/ui/controls";
 import { DeckCardDragItem, ScrollableArea, Select } from "@/ui/Shared";
 
 import { Filter } from "../Filter";
@@ -31,7 +36,12 @@ import { DeckResults } from "./DeckResults";
 
 /** 卡片库，选择卡片加入正在编辑的卡组 */
 export const DeckDatabase: React.FC = () => {
-  const { modal } = App.useApp();
+  const [filterOpen, setFilterOpen] = useState(false);
+  const filterButton = useRef<HTMLButtonElement>(null);
+  const closeFilter = () => {
+    setFilterOpen(false);
+    filterButton.current?.focus({ preventScroll: true });
+  };
   const keywordInput = useRef<InputRef>(null);
   useEffect(() => {
     const viewport = window.visualViewport;
@@ -138,27 +148,6 @@ export const DeckDatabase: React.FC = () => {
     },
   });
 
-  const showFilterModal = () => {
-    const { destroy } = modal.info({
-      width: 500,
-      centered: true,
-      title: null,
-      icon: null,
-      content: (
-        <Filter
-          conditions={searchConditions}
-          onConfirm={(newConditions) => {
-            setSearchConditions(newConditions);
-            destroy();
-            setTimeout(() => handleSearch(newConditions), 200); // 先收起再搜索
-          }}
-          onCancel={() => destroy()}
-        />
-      ),
-      footer: null,
-    });
-  };
-
   /** 滚动条的ref，用来在翻页之后快速回顶 */
   const ref = useRef<OverlayScrollbarsComponentRef<"div">>(null);
   const scrollToTop = useCallback(() => {
@@ -168,6 +157,17 @@ export const DeckDatabase: React.FC = () => {
   const { t: i18n } = useTranslation("BuildDeck");
   return (
     <div className={styles.container} ref={dropRef}>
+      {filterOpen && (
+        <Filter
+          conditions={searchConditions}
+          onConfirm={(next) => {
+            setSearchConditions(next);
+            closeFilter();
+            handleSearch(next);
+          }}
+          onCancel={closeFilter}
+        />
+      )}
       <div
         className={styles.sourceTabs}
         role="group"
@@ -228,13 +228,13 @@ export const DeckDatabase: React.FC = () => {
             title=""
             data-testid="mdpro-deck-scope"
             style={{ width: "100%" }}
-            value={onlyMine}
+            value={onlyMine ? "mine" : "all"}
             options={[
-              { value: true, label: i18n("OnlyShowDecksIUploaded") },
-              { value: false, label: i18n("ShowAllOnlineDecks") },
+              { value: "mine", label: i18n("OnlyShowDecksIUploaded") },
+              { value: "all", label: i18n("ShowAllOnlineDecks") },
             ]}
             onChange={(value) =>
-              void mdproDeckStore.search(searchWord, value === true)
+              void mdproDeckStore.search(searchWord, value === "mine")
             }
           />
         ) : (
@@ -244,8 +244,9 @@ export const DeckDatabase: React.FC = () => {
                 ? "text"
                 : "primary"
             }
+            ref={filterButton}
             icon={<FilterOutlined />}
-            onClick={showFilterModal}
+            onClick={() => setFilterOpen(true)}
           >
             {i18n("Filter")}
           </Button>

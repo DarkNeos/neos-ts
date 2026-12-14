@@ -1,6 +1,6 @@
 .intro {
   margin: 0 0 14px;
-  color: #4b605d;
+  color: var(--muted);
   font-size: 13px;
 }
 .studio {
@@ -15,23 +15,23 @@
 }
 .previews button,
 .catalog button {
-  border: 1px solid #c6d2c9;
-  background: #fff;
-  color: #263b40;
+  border: 1px solid var(--edge);
+  background: var(--panel);
+  color: var(--ink-light);
   cursor: pointer;
   font: inherit;
   &:hover {
-    border-color: #648581;
+    border-color: var(--signal);
   }
   &:focus-visible {
-    outline: 2px solid #2f717a;
+    outline: 2px solid var(--signal);
     outline-offset: -2px;
   }
   &[aria-pressed="true"] {
-    border-color: #283e44;
-    background: #283e44;
-    color: #fff;
-    box-shadow: inset 3px 0 #deeb53;
+    border-color: var(--hover);
+    background: var(--hover);
+    color: var(--ink-light);
+    box-shadow: inset 3px 0 var(--gold);
   }
 }
 .previews button {
@@ -56,7 +56,7 @@
   font:
     650 12px/1.45 system-ui,
     sans-serif;
-  color: #4c615d;
+  color: var(--muted);
 }
 .catalog {
   display: grid;
@@ -83,7 +83,7 @@
     line-height: 1.3;
     overflow-wrap: anywhere;
   }
-  :global(.ant-empty) {
+  :global(.neos-empty) {
     grid-column: 1/-1;
   }
 }

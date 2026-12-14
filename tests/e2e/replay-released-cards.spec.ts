@@ -159,10 +159,10 @@ async function openLocalReplay(page: Page, file: string) {
   await Promise.race([
     page.waitForURL(/\/duel/, { timeout: 30_000 }),
     page
-      .locator(".ant-message-error")
+      .locator(".neos-message-error")
       .waitFor({ state: "visible", timeout: 30_000 })
       .then(async () => {
-        throw new Error(await page.locator(".ant-message-error").innerText());
+        throw new Error(await page.locator(".neos-message-error").innerText());
       }),
   ]);
 }

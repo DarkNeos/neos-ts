@@ -1,4 +1,3 @@
-import { Button } from "antd";
 import React from "react";
 import { proxy, useSnapshot } from "valtio";
 
@@ -6,6 +5,7 @@ import { sendSelectEffectYnResponse } from "@/api";
 import { getUIContainer } from "@/container/compat";
 import { matStore } from "@/stores";
 import { DuelChoice } from "@/stores/duelChoice";
+import { Button } from "@/ui/controls";
 import { YgoCard } from "@/ui/Shared";
 
 import { useDecisionPriority } from "../../useDecisionPriority";

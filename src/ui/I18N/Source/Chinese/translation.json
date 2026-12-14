@@ -1,4 +1,11 @@
 {
+  "Pagination": {
+    "Pages": "分页",
+    "Previous": "上一页",
+    "Next": "下一页",
+    "BackThree": "向前 3 页",
+    "ForwardThree": "向后 3 页"
+  },
   "Diagnostics": {
     "Case": "诊断编号",
     "Copy": "复制诊断编号",

@@ -1,9 +1,9 @@
 .root {
-  :global(.ant-drawer-content-wrapper) {
+  :global(.neos-drawer-content-wrapper) {
     right: 12px;
   }
 
-  :global(.ant-drawer-content) {
+  :global(.neos-drawer-content) {
     width: 100%;
     display: flex;
     flex-direction: column;
@@ -18,18 +18,18 @@
   height: var(--height) !important;
   max-height: 100%;
   position: relative;
-  border-radius: 0.375rem;
+  border-radius: 14px;
 
-  :global(.ant-drawer-header) {
+  :global(.neos-drawer-header) {
     padding: 1rem 0;
 
-    :global(.ant-drawer-header-title) {
+    :global(.neos-drawer-header-title) {
       flex-direction: row-reverse;
       padding-left: 1.5rem;
     }
   }
 
-  :global(.ant-drawer-body) {
+  :global(.neos-drawer-body) {
     min-height: 0;
     overflow: hidden;
   }
@@ -62,7 +62,7 @@
           height: auto;
         }
 
-        color: #385967;
+        color: var(--signal);
       }
 
       .op-container {
@@ -77,7 +77,7 @@
           align-items: flex-end;
           justify-content: center;
           margin-bottom: 0.2rem;
-          color: #245d53;
+          color: var(--muted);
         }
 
         .op-icon {
@@ -90,7 +90,7 @@
 
       .target {
         min-width: 0;
-        color: #8a442d;
+        color: var(--gold);
       }
     }
   }
@@ -108,7 +108,7 @@
 }
 
 .side {
-  color: #4b605b;
+  color: var(--muted);
   font-size: 0.625rem;
 }
 .note {
@@ -116,14 +116,14 @@
   align-items: center;
   gap: 8px;
   padding: 8px 0;
-  border-top: 1px solid #b5c2bc;
-  color: #273d43;
+  border-top: 1px solid var(--edge);
+  color: var(--ink-light);
   font-size: 12px;
   line-height: 1.5;
   overflow-wrap: anywhere;
   small {
     flex-shrink: 0;
-    color: #4b605b;
+    color: var(--muted);
   }
   > span {
     min-width: 0;

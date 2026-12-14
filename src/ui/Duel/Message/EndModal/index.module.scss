@@ -6,11 +6,11 @@
     font-size: 1.875rem;
     font-family: var(--theme-font);
     font-weight: 800;
-    color: #246054;
+    color: var(--signal);
   }
 
   &[data-duel-result="defeated"] .result {
-    color: #983b39;
+    color: var(--warning);
   }
   .reason {
     font-size: 1.25rem;

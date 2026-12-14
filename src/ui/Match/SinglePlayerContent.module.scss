@@ -8,9 +8,9 @@
 
 .preview {
   padding: 0.75rem;
-  border: 1px solid #bac9c0;
+  border: 1px solid var(--edge);
   border-radius: 2px;
-  background: #e9eee7;
+  background: var(--raised);
 }
 
 .heading {
@@ -19,7 +19,7 @@
   gap: 0.5rem;
   margin-bottom: 0.75rem;
   span {
-    color: #4e6260;
+    color: var(--muted);
     font-size: 0.75rem;
   }
 }
@@ -32,7 +32,7 @@
     margin: 0 0 0.5rem;
     font-size: 0.75rem;
     font-weight: normal;
-    color: #314f53;
+    color: var(--muted);
   }
   section + section {
     margin-top: 0.75rem;
@@ -64,7 +64,7 @@
 
 .note {
   margin: 0;
-  color: #4e6260;
+  color: var(--muted);
   font-size: 0.75rem;
   line-height: 1.5;
 }
@@ -81,9 +81,9 @@
 
 .content > label {
   font-weight: 700;
-  color: #314549;
+  color: var(--ink-light);
 }
 .heading {
-  border-bottom: 2px solid #334b4e;
+  border-bottom: 2px solid var(--edge);
   padding-bottom: 8px;
 }

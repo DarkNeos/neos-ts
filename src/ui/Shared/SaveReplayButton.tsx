@@ -1,9 +1,9 @@
 import { DownloadOutlined } from "@ant-design/icons";
-import { Button, type ButtonProps } from "antd";
 import { useTranslation } from "react-i18next";
 import { useSnapshot } from "valtio";
 
 import { replayStore } from "@/stores";
+import { Button, type ButtonProps } from "@/ui/controls";
 
 export const SaveReplayButton = ({
   previous = false,

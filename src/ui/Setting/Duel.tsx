@@ -1,10 +1,10 @@
 import { PictureOutlined } from "@ant-design/icons";
-import { Select } from "antd";
 import { useTranslation } from "react-i18next";
 import { useSnapshot } from "valtio";
 
 import { ChainSetting } from "@/stores/matStore/types";
 import { settingStore } from "@/stores/settingStore";
+import { Select } from "@/ui/controls";
 
 import { Toggle } from "./Controls";
 import styles from "./index.module.scss";

@@ -1,12 +1,11 @@
+@use "/src/styles/glass";
 .container {
   position: absolute;
   inset: 0;
   overflow: auto;
-  color: #1b2a2e;
-  color-scheme: light;
-  background: radial-gradient(ellipse at 12% 0%, #d6eceb, transparent 53%),
-    repeating-linear-gradient(90deg, transparent 0 63px, #33494a0a 63px 64px),
-    #eff1e9;
+  color: var(--ink-light);
+
+  @include glass.scenery;
   font:
     500 14px/1.45 system-ui,
     sans-serif;
@@ -31,7 +30,7 @@
   justify-content: space-between;
   gap: 18px;
   padding-bottom: 18px;
-  border-bottom: 4px solid #23363b;
+  border-bottom: 4px solid var(--edge);
 }
 .header {
   gap: clamp(12px, 2vw, 24px);
@@ -64,24 +63,24 @@
 .board,
 .chatPanel,
 .offline {
-  border: 1px solid #afbfba;
-  background: #fbfcf5;
+  @include glass.pane;
   min-width: 0;
+  overflow: hidden;
 }
 .board > h2,
 .chatPanel h2 {
   margin: 0;
   padding: 12px 18px;
-  border-left: 5px solid #deea52;
+  border-left: 5px solid var(--gold);
   background:
     repeating-linear-gradient(125deg, transparent 0 7px, #ffffff09 7px 8px)
       right / 32% 100% no-repeat,
-    #1c2d34;
-  color: #fbfcf7;
+    var(--metal);
+  color: var(--ink-light);
   font-size: 18px;
 }
 .chatPanel h2 {
-  border-color: #8bd2da;
+  border-color: var(--edge);
 }
 .roster {
   display: grid;
@@ -97,11 +96,12 @@
   min-width: 0;
   min-height: 171px;
   padding: clamp(12px, 1.4vw, 22px);
-  border: 1px solid #aebeb8;
-  border-top: 4px solid #699ca2;
-  background: linear-gradient(135deg, transparent 72%, #dce7e0), #f2f5ee;
+  border: 1px solid var(--edge);
+  border-top: 4px solid var(--edge);
+  background: linear-gradient(145deg, #99d4ff23, #172a5755);
+  border-radius: 12px;
   &.own {
-    border-top-color: #b9c93e;
+    border-top-color: var(--gold);
   }
   &.empty {
     background: repeating-linear-gradient(
@@ -109,7 +109,7 @@
         #56686307 0 1px,
         transparent 1px 7px
       ),
-      #edf0e9;
+      #02112d37;
   }
 }
 .seatTop {
@@ -117,30 +117,30 @@
   flex-wrap: wrap;
   gap: 5px;
   font-weight: 750;
-  color: #405554;
+  color: var(--muted);
 }
 .state {
   font-size: 11px;
   white-space: nowrap;
-  border: 1px solid #abb9b0;
-  color: #3d524e;
+  border: 1px solid var(--edge);
+  color: var(--muted);
   padding: 2px 6px;
   display: inline-flex;
   align-items: center;
   gap: 4px;
   &.ready {
-    color: #253b1c;
-    border-color: #9cb23d;
-    background: #dfeaa4;
+    color: var(--ink-light);
+    border-color: var(--edge);
+    background: var(--panel);
   }
 }
 .identity {
   gap: 12px;
   min-width: 0;
-  :global(.ant-avatar) {
+  :global(.neos-avatar) {
     flex-shrink: 0;
-    background: #253b43;
-    color: #e4ed9b;
+    background: var(--panel);
+    color: var(--ink-light);
     font-weight: 800;
   }
   strong {
@@ -152,13 +152,13 @@
   }
 }
 .empty .identity {
-  color: #60716c;
+  color: var(--muted);
   strong {
     font-size: 18px;
   }
-  :global(.ant-avatar) {
-    background: #d5dfd7;
-    color: #566b66;
+  :global(.neos-avatar) {
+    background: var(--raised);
+    color: var(--muted);
   }
 }
 .seatAction {
@@ -172,8 +172,8 @@
   justify-content: space-between;
   gap: 12px;
   flex-wrap: wrap;
-  border-top: 1px solid #c3cec6;
-  background: #e7ece4;
+  border-top: 1px solid var(--edge);
+  background: var(--raised);
 }
 .picker {
   min-width: 0;
@@ -192,16 +192,16 @@
   height: auto;
   min-height: 36px;
 }
-.container :global(.ant-btn-primary:not(:disabled)) {
-  background: #dce850;
-  color: #1b2826;
-  border-color: #94a244;
+.container :global(.neos-btn-primary:not(:disabled)) {
+  background: var(--gold);
+  color: var(--void);
+  border-color: var(--edge);
   font-weight: 750;
 }
 .offline {
   max-width: 660px;
   padding: clamp(22px, 4vw, 48px);
-  border-top: 5px solid #25383a;
+  border-top: 5px solid var(--edge);
 }
 .offline p {
   margin: 22px 0;

@@ -1,6 +1,4 @@
 import { CheckOutlined, LockOutlined } from "@ant-design/icons";
-import { CheckCard } from "@ant-design/pro-components";
-import { Button, Card, Space, Tooltip } from "antd";
 import classnames from "classnames";
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
@@ -11,6 +9,7 @@ import { fetchStrings } from "@/api";
 import { matStore } from "@/stores";
 import type { CardSelectionProcess } from "@/stores/cardSelectionProcess";
 import type { CardSelectionOption as Option } from "@/stores/cardSelectionTypes";
+import { Button, Space, Tooltip } from "@/ui/controls";
 
 export type { CardSelectionOption as Option } from "@/stores/cardSelectionTypes";
 import { ScrollableArea, YgoCard } from "@/ui/Shared";
@@ -59,16 +58,14 @@ export const SelectCardsModal: React.FC<SelectCardsModalProps> = ({
     isChain = false,
   } = state.request;
   // 分组只调整展示顺序；勾选仍取原候选索引，响应仍使用服务器序号。
-  // card.selected 展示累计已选的蓝框，checked 只表示玩家本次勾选。
+  // card.selected 展示累计已选的边框，checked 只表示玩家本次勾选。
   const grouped = groupBy(selectables, (option) => option.location?.zone!);
   const multipleZones = grouped.length > 1;
   const preHintMsg = hint.esHint || "";
   const selectHintMsg = hint.esSelectHint || "请选择卡片";
   const minMaxText = min === max ? min : `${min}-${max}`;
   const selectedCount = state.selected.length;
-  const selectionProgress = single
-    ? `本次已选 ${selectedCount} 张`
-    : `已选 ${selectedCount} 张`;
+  const selectionProgress = `${selectedCount} / ${single ? 1 : minMaxText}`;
   const [submitText, finishText, cancelText] = [1211, 1296, 1295].map((n) =>
     fetchStrings(Region.System, n),
   );
@@ -85,12 +82,14 @@ export const SelectCardsModal: React.FC<SelectCardsModalProps> = ({
           <span>{preHintMsg}</span>
           {preHintMsg && " "}
           <span>{selectHintMsg}</span>
-          <span>
-            ({i18n("PleaseSelect")} {minMaxText} {i18n("Cards")})
-          </span>
-          <span>{single ? i18n("SelectOneCardAtTime") : ""}</span>
+          {single && max > 1 && (
+            <span>
+              {" "}
+              · {minMaxText} {i18n("Cards")}
+            </span>
+          )}
         </>
-      } // TODO: 这里可以再细化一些
+      }
       width={"38.25rem"}
       okButtonProps={{
         disabled: !state.valid,
@@ -146,9 +145,12 @@ export const SelectCardsModal: React.FC<SelectCardsModalProps> = ({
           aria-live="polite"
           aria-atomic="true"
         >
-          {selectionProgress}
-          {mustSelects.length > 0 && `，另有 ${mustSelects.length} 张必选`}
-          {state.valid ? " · 可以确认" : " · 请按要求选择卡片"}
+          <span>{selectionProgress}</span>
+          {mustSelects.length > 0 && (
+            <span aria-label={`${mustSelects.length} 张必选`}>
+              <LockOutlined /> {mustSelects.length}
+            </span>
+          )}
         </p>
         <ScrollableArea maxHeight="50vh" className={styles.groups}>
           {mustSelects.length > 0 && (
@@ -176,17 +178,18 @@ export const SelectCardsModal: React.FC<SelectCardsModalProps> = ({
                       }，必选，查看详情`}
                       onClick={() => showCardModal(card)}
                     >
-                      <CheckCard
-                        checked
-                        cover={
-                          <YgoCard
-                            code={card.meta.id}
-                            targeted={card.targeted}
-                            className={styles.card}
-                          />
-                        }
-                        className={styles["check-card"]}
-                      />
+                      <span
+                        className={classnames(
+                          styles["check-card"],
+                          "neos-choice neos-choice-checked",
+                        )}
+                      >
+                        <YgoCard
+                          code={card.meta.id}
+                          targeted={card.targeted}
+                          className={styles.card}
+                        />
+                      </span>
                       <LockOutlined
                         className={styles["mandatory-lock"]}
                         aria-hidden
@@ -239,32 +242,30 @@ export const SelectCardsModal: React.FC<SelectCardsModalProps> = ({
                           process.toggle(index);
                         }}
                       >
-                        <CheckCard
-                          cover={
-                            <YgoCard
-                              code={card.meta.id}
-                              targeted={card.targeted}
-                              disabled={card.disabled}
-                              className={styles.card}
-                            />
-                          }
-                          className={classnames(styles["check-card"], {
-                            [styles.selected]: card.selected,
-                          })}
-                          checked={checked}
-                        />
+                        <span
+                          className={classnames(
+                            styles["check-card"],
+                            "neos-choice",
+                            {
+                              [styles.selected]: card.selected,
+                              "neos-choice-checked": checked,
+                            },
+                          )}
+                        >
+                          <YgoCard
+                            code={card.meta.id}
+                            targeted={card.targeted}
+                            disabled={card.disabled}
+                            className={styles.card}
+                          />
+                        </span>
                         {(checked || card.selected) && (
                           <span
+                            data-testid="duel-select-card-mark"
                             className={styles["selection-badge"]}
                             aria-hidden="true"
                           >
-                            {checked ? (
-                              <>
-                                <CheckOutlined /> 本次已选
-                              </>
-                            ) : (
-                              "已选 · 可撤销"
-                            )}
+                            {checked ? <CheckOutlined /> : "↶"}
                           </span>
                         )}
                       </button>
@@ -275,43 +276,46 @@ export const SelectCardsModal: React.FC<SelectCardsModalProps> = ({
             </CardZoneGroup>
           ))}
         </ScrollableArea>
-        {selecteds.length > 0 && <p>{fetchStrings(Region.System, 212)}</p>}
         {selecteds.length > 0 && (
-          <div className={styles["check-group"]}>
-            {selecteds.map((card, i) => (
-              <Tooltip
-                title={card.effectDesc}
-                placement="bottom"
-                key={grouped.length + i}
-              >
-                <button
-                  type="button"
-                  className={styles.option}
-                  data-testid="duel-select-card-selected-option"
-                  data-card-code={card.meta.id}
-                  data-card-response={card.response}
-                  aria-label={`${
-                    card.meta.text.name || "未知卡片"
-                  }，已选择，查看详情`}
-                  onClick={() => showCardModal(card)}
+          <section>
+            <h3 className={styles["group-title"]}>
+              {fetchStrings(Region.System, 212)}
+            </h3>
+            <div className={styles["check-group"]}>
+              {selecteds.map((card, i) => (
+                <Tooltip
+                  title={card.effectDesc}
+                  placement="bottom"
+                  key={grouped.length + i}
                 >
-                  <Card
-                    cover={
+                  <button
+                    type="button"
+                    className={styles.option}
+                    data-testid="duel-select-card-selected-option"
+                    data-card-code={card.meta.id}
+                    data-card-response={card.response}
+                    aria-label={`${
+                      card.meta.text.name || "未知卡片"
+                    }，已选择，查看详情`}
+                    onClick={() => showCardModal(card)}
+                  >
+                    <span
+                      className={classnames(
+                        styles["check-card"],
+                        styles.selected,
+                      )}
+                    >
                       <YgoCard
                         code={card.meta.id}
                         targeted={card.targeted}
                         className={styles.card}
                       />
-                    }
-                    className={classnames(
-                      styles["check-card"],
-                      styles.selected,
-                    )}
-                  />
-                </button>
-              </Tooltip>
-            ))}
-          </div>
+                    </span>
+                  </button>
+                </Tooltip>
+              ))}
+            </div>
+          </section>
         )}
       </Space>
     </NeosModal>

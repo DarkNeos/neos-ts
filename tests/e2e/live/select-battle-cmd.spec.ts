@@ -46,7 +46,7 @@ test.describe("live select_battle_cmd interaction", () => {
       cardCode: JINZO_7,
       sequence: 2,
     });
-    await page.locator(".ant-drawer-close:visible").last().click();
+    await page.locator(".neos-drawer-close:visible").last().click();
     await expect(page.getByTestId("duel-card-detail")).toBeHidden({
       timeout: 5000,
     });

@@ -1,3 +1,4 @@
+@use "/src/styles/glass";
 :global(#root):has(.lobbyNav) {
   --lobby-rail: clamp(62px, 4.7vw, 84px);
 }
@@ -12,8 +13,9 @@
   flex-flow: column nowrap;
   overflow: hidden;
   padding: clamp(12px, 2vh, 24px) 0;
-  background: #fff;
-  color: #191b1d;
+  @include glass.pane(0, 20px, var(--field-glass));
+  border-width: 0;
+  color: var(--ink-light);
   border-right: 1px solid #ffffff50;
   font:
     650 14px/1.15 system-ui,
@@ -34,6 +36,9 @@
   flex: none;
   height: clamp(45px, 7vh, 72px);
   img {
+    @media (min-width: 768px) {
+      filter: invert(1);
+    }
     display: block;
     width: clamp(38px, 3.1vw, 56px);
     height: auto;
@@ -51,7 +56,7 @@
   align-items: center;
   height: clamp(40px, 5.7vh, 60px);
   margin-right: 8px;
-  color: #666c70;
+  color: var(--muted);
   text-decoration: none;
   overflow: hidden;
   transition: color 0.25s ease;
@@ -61,14 +66,15 @@
     position: absolute;
     inset: 0;
     z-index: -1;
-    background: linear-gradient(90deg, transparent 72%, #d8ee4524 100%), #e9eae8;
+    background: linear-gradient(90deg, transparent 72%, #ffda8224 100%),
+      var(--hover);
     transform: scaleX(0);
     transform-origin: left;
     transition: transform 0.38s cubic-bezier(0.16, 0.84, 0.24, 1);
   }
   &:global(.active),
   &:not(.disabled):hover {
-    color: #151719;
+    color: var(--ink-light);
     &::after {
       transform: none;
     }
@@ -85,8 +91,8 @@
     position: absolute;
     inset: 0 auto 0 0;
     width: 4px;
-    background: #171a1c;
-    box-shadow: 2px 0 0 #d8ee45;
+    background: var(--raised);
+    box-shadow: 2px 0 0 var(--gold);
     transform-origin: center;
     animation: railMarker 0.46s cubic-bezier(0.16, 0.84, 0.24, 1) both;
   }
@@ -127,7 +133,7 @@
 .utilities {
   width: 38px;
   margin-left: calc((var(--lobby-rail) - 38px) / 2);
-  background: #f0f1ee;
+  background: var(--raised);
   border-radius: 24px;
   padding-block: 4px;
   overflow: hidden;
@@ -147,7 +153,7 @@
   border: none;
   padding: 0 8px;
   border-radius: 0;
-  color: #52595a;
+  color: var(--muted);
   background: transparent;
   cursor: pointer;
   font: inherit;
@@ -158,7 +164,7 @@
     display: grid;
     place-items: center;
   }
-  :global(.ant-avatar) {
+  :global(.neos-avatar) {
     background: #424849;
     color: #fff;
     font-size: 13px;
@@ -170,8 +176,8 @@
     transition: transform 0.3s cubic-bezier(0.16, 0.84, 0.24, 1);
   }
   &:hover {
-    background: #dfe2df;
-    color: #111;
+    background: var(--hover);
+    color: var(--ink-light);
     > :first-child {
       transform: scale(1.1);
     }
@@ -183,7 +189,7 @@
     left: 13px;
     right: 13px;
     height: 1px;
-    background: #d5d8d4;
+    background: var(--edge);
   }
 }
 .switcher {
@@ -196,7 +202,7 @@
   margin: 14px 0 0 calc((var(--lobby-rail) - 40px) / 2);
   background: repeating-linear-gradient(-48deg, #222 0 3px, #151515 3px 7px);
   border: 0;
-  border-bottom: 2px solid #d8ee45;
+  border-bottom: 2px solid var(--gold);
   color: #fff;
   cursor: pointer;
   font-size: 18px;
@@ -204,7 +210,7 @@
     border-color 0.25s ease,
     color 0.25s ease;
   &:hover {
-    color: #d8ee45;
+    color: var(--gold);
     border-bottom-color: #fff;
   }
 }
@@ -237,64 +243,19 @@
     @include rail-open;
   }
 }
-.menuPopup {
-  :global(.ant-dropdown-menu) {
-    min-width: 185px;
-    padding: 6px;
-    border: 1px solid #22292e;
-    border-top: 4px solid #15191c;
-    background: #f8f9f5;
-    border-radius: 0;
-    box-shadow: 4px 5px 0 #1b252a26;
-  }
-  :global(.ant-dropdown-menu .ant-dropdown-menu-item) {
-    border-radius: 0;
-    color: #21282c;
-    padding: 9px 12px;
-    font:
-      650 13px/1.4 system-ui,
-      sans-serif;
-    :global(.ant-dropdown-menu-item-icon) {
-      color: #515c63;
-      font-size: 16px;
-    }
-    svg {
-      width: 16px;
-      height: 16px;
-    }
-    transition:
-      background-color 0.22s ease,
-      box-shadow 0.28s cubic-bezier(0.16, 0.84, 0.24, 1),
-      padding 0.28s cubic-bezier(0.16, 0.84, 0.24, 1);
-    &:hover,
-    &:focus-visible,
-    &:global(.ant-dropdown-menu-item-active) {
-      background: #e4e9e4;
-      box-shadow:
-        inset 3px 0 #161b1d,
-        inset 5px 0 #d8ee45;
-      padding-inline-start: 16px;
-    }
-    &:global(.ant-dropdown-menu-item-disabled) {
-      color: #818785;
-    }
-    &:global(.ant-dropdown-menu-item-danger) {
-      color: #a02c21;
-      border-top: 1px solid #ccd1ce;
-    }
-  }
+.menuPopup :global(.neos-dropdown-menu) {
+  min-width: 185px;
+  font-weight: 650;
 }
 .main {
   flex: 1;
 }
 .lobbyBackdrop {
   position: absolute;
-  inset: 0 0 0 var(--lobby-rail);
+  inset: 0;
   z-index: -1;
   pointer-events: none;
-  background: radial-gradient(ellipse at 10% 0%, #d8f2f5, transparent 50%),
-    repeating-linear-gradient(90deg, transparent 0 63px, #49596809 63px 64px),
-    #f1f2ed;
+  @include glass.scenery;
 }
 @media (max-width: 767px) {
   :global(#root):has(.lobbyNav) {
@@ -312,7 +273,7 @@
     align-items: center;
     padding: 0 12px;
     border: 0;
-    border-bottom: 1px solid #c2c7c6;
+    border-bottom: 1px solid var(--edge);
     transition: none;
   }
   .brand {
@@ -337,11 +298,8 @@
   }
   .mobileMenu {
     display: inline-flex;
-    color: #111;
+    color: var(--ink-light);
     font-size: 19px;
-  }
-  .lobbyBackdrop {
-    top: var(--header-height);
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -482,7 +440,7 @@
   margin-top: -2px;
   overflow: hidden;
   background: #11191e;
-  box-shadow: 0 4px 0 -1px #d8ee45;
+  box-shadow: 0 4px 0 -1px var(--gold);
   transform-origin: left;
   opacity: 0;
 }
@@ -514,7 +472,7 @@
       position: absolute;
       inset: 0 auto 0 0;
       width: 16%;
-      background: linear-gradient(90deg, transparent, #d8ee45, transparent);
+      background: linear-gradient(90deg, transparent, var(--gold), transparent);
       transform: translateX(-100%);
       animation: veilScan 1.15s 0.44s cubic-bezier(0.45, 0, 0.55, 1) infinite;
     }

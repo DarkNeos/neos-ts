@@ -1,5 +1,4 @@
 import { PlayCircleOutlined } from "@ant-design/icons";
-import { Alert, App, Checkbox, Form, InputNumber, Radio } from "antd";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
@@ -10,6 +9,7 @@ import {
   type TrainingOptions,
   trainingStore,
 } from "@/stores";
+import { Alert, Checkbox, InputNumber, useFeedback } from "@/ui/controls";
 import { disconnectSession } from "@/ui/Match/util";
 import { LobbyDialog } from "@/ui/Shared/LobbyDialog";
 
@@ -34,7 +34,7 @@ export const TrainingModal: React.FC<{
   getDeck: () => IDeck;
 }> = ({ open, onClose, getDeck }) => {
   const { t } = useTranslation("BuildDeck");
-  const { message } = App.useApp();
+  const { message } = useFeedback();
   const navigate = useNavigate();
   const [options, setOptions] =
     useState<TrainingFormOptions>(readTrainingOptions);
@@ -99,30 +99,27 @@ export const TrainingModal: React.FC<{
         onClose();
       }}
     >
-      <Form layout="vertical" disabled={loading}>
-        <Form.Item label={t("TrainingTurnOrder")}>
-          <Radio.Group
-            value={options.first}
-            onChange={(event) =>
-              setOptions({ ...options, first: event.target.value })
-            }
-          >
-            <Radio value={true} data-testid="training-first">
-              {t("TrainingFirst")}
-            </Radio>
-            <Radio value={false} data-testid="training-second">
-              {t("TrainingSecond")}
-            </Radio>
-          </Radio.Group>
-        </Form.Item>
-        <Form.Item
-          label={t("TrainingHandSize")}
-          extra={t("TrainingHandSizeRange", {
-            min: MIN_TRAINING_HAND_SIZE,
-            max: MAX_TRAINING_HAND_SIZE,
-          })}
-        >
+      <fieldset className="neos-training" disabled={loading}>
+        <fieldset>
+          <legend>{t("TrainingTurnOrder")}</legend>
+          {[true, false].map((first) => (
+            <label key={String(first)}>
+              <input
+                type="radio"
+                name="first"
+                data-testid={first ? "training-first" : "training-second"}
+                checked={options.first === first}
+                onChange={() => setOptions({ ...options, first })}
+              />
+              {t(first ? "TrainingFirst" : "TrainingSecond")}
+            </label>
+          ))}
+        </fieldset>
+        <div>
+          <label htmlFor="training-size">{t("TrainingHandSize")}</label>
           <InputNumber
+            id="training-size"
+            disabled={loading}
             aria-label={t("TrainingHandSize")}
             data-testid="training-hand-size"
             min={MIN_TRAINING_HAND_SIZE}
@@ -131,20 +128,24 @@ export const TrainingModal: React.FC<{
             value={options.handSize}
             onChange={(handSize) => setOptions({ ...options, handSize })}
           />
-        </Form.Item>
-        <Form.Item>
-          <Checkbox
-            data-testid="training-no-shuffle"
-            checked={options.noShuffle}
-            onChange={(event) =>
-              setOptions({ ...options, noShuffle: event.target.checked })
-            }
-          >
-            {t("TrainingNoShuffle")}
-          </Checkbox>
-        </Form.Item>
-      </Form>
-      <Alert type="info" showIcon message={t("TrainingCurrentDeck")} />
+          <p className="neos-secondary">
+            {t("TrainingHandSizeRange", {
+              min: MIN_TRAINING_HAND_SIZE,
+              max: MAX_TRAINING_HAND_SIZE,
+            })}
+          </p>
+        </div>
+        <Checkbox
+          data-testid="training-no-shuffle"
+          checked={options.noShuffle}
+          onChange={(event) =>
+            setOptions({ ...options, noShuffle: event.target.checked })
+          }
+        >
+          {t("TrainingNoShuffle")}
+        </Checkbox>
+      </fieldset>
+      <Alert type="info" message={t("TrainingCurrentDeck")} />
     </LobbyDialog>
   );
 };

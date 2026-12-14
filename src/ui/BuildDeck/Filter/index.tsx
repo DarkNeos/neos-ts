@@ -1,11 +1,4 @@
 import { InfoCircleFilled } from "@ant-design/icons";
-import {
-  Button,
-  InputNumber,
-  type InputNumberProps,
-  Select,
-  Tooltip,
-} from "antd";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -15,7 +8,18 @@ import {
   Race2StringCodeMap,
   Type2StringCodeMap,
 } from "@/common";
-import { FtsConditions } from "@/middleware/sqlite/fts";
+import {
+  emptySearchConditions,
+  type FtsConditions,
+} from "@/middleware/sqlite/fts";
+import {
+  Button,
+  InputNumber,
+  type InputNumberProps,
+  Select,
+  Tooltip,
+} from "@/ui/controls";
+import { LobbyDialog } from "@/ui/Shared/LobbyDialog";
 
 import styles from "./index.module.scss";
 
@@ -60,25 +64,45 @@ export const Filter: React.FC<{
   ] as const;
 
   const handleInputNumberChange =
-    (attibute: "atk" | "def", index: "min" | "max") => (value: any) => {
+    (attibute: "atk" | "def", index: "min" | "max") =>
+    (value: string | number | null) => {
       setNewConditions((prev) => ({
         ...prev,
         [attibute]: {
           ...prev[attibute],
-          [index]: value,
+          [index]: value === null ? null : Number(value),
         },
       }));
     };
 
   return (
-    <>
-      <div className={styles.title}>{i18n("CardFilter")}</div>
+    <LobbyDialog
+      open
+      title={i18n("CardFilter")}
+      width={500}
+      onCancel={onCancel}
+      footer={
+        <>
+          <Button
+            type="text"
+            onClick={() => setNewConditions(emptySearchConditions)}
+          >
+            {i18n("BuildDeck:Clear")}
+          </Button>
+          <Button onClick={onCancel}>{i18n("Cancel")}</Button>
+          <Button type="primary" onClick={() => onConfirm(newConditions)}>
+            {i18n("Confirm")}
+          </Button>
+        </>
+      }
+    >
       <div className={styles.form}>
         {T.map(([options, title, key]) => (
           <Item title={title} key={key}>
             <CustomSelect
+              title={title}
               options={options}
-              defaultValue={conditions[key]}
+              value={newConditions[key]}
               onChange={handleSelectChange(key)}
             />
           </Item>
@@ -114,20 +138,7 @@ export const Filter: React.FC<{
           </div>
         </Item>
       </div>
-      <div className={styles.btns}>
-        <Button
-          type="primary"
-          onClick={() => {
-            onConfirm(newConditions);
-          }}
-        >
-          {i18n("Confirm")}
-        </Button>
-        <Button type="text" onClick={onCancel}>
-          {i18n("Cancel")}
-        </Button>
-      </div>
-    </>
+    </LobbyDialog>
   );
 };
 
@@ -148,22 +159,25 @@ const CustomInputNumber = (props: InputNumberProps) => (
 );
 
 const CustomSelect: React.FC<{
+  title: string;
   options: {
     label: string;
     value: number;
   }[];
-  defaultValue: number[];
+  value: number[];
   onChange: (values: number[]) => void;
-}> = ({ options, defaultValue, onChange }) => {
+}> = ({ title, options, value, onChange }) => {
   const { t: i18n } = useTranslation("Filter");
   return (
-    <Select
+    <Select<number[]>
+      aria-label={title}
+      showSearch={false}
       mode="multiple"
       allowClear
       style={{ width: "100%" }}
       placeholder={i18n("Select")}
       options={options}
-      defaultValue={defaultValue}
+      value={value}
       onChange={onChange}
     />
   );

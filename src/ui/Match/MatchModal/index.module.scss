@@ -10,7 +10,7 @@
   align-content: start;
   gap: 5px;
   label {
-    color: #3a5150;
+    color: var(--muted);
     font-size: 13px;
     font-weight: 650;
   }
@@ -23,15 +23,15 @@
   font-family: ui-monospace, monospace;
 }
 .server-address input:read-only {
-  background: #e7ede7;
-  color: #425752;
+  background: var(--raised);
+  color: var(--muted);
 }
 .address-hint {
-  color: #50655f;
+  color: var(--muted);
   font-size: 12px;
 }
 .address-error {
-  color: #a53e30;
+  color: var(--warning);
   font-size: 12px;
 }
 @media (max-width: 450px) {

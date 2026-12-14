@@ -12,12 +12,12 @@
   position: relative;
   display: flex;
   min-width: 0;
-  border: 1px solid #bfcac6;
-  background: #fff;
-  color: #24333a;
+  border: 1px solid var(--edge);
+  background: var(--panel);
+  color: var(--ink-light);
   &:hover,
   &:focus-within {
-    border-color: #48666c;
+    border-color: var(--edge);
     box-shadow: 0 2px 0 #90cbd0;
   }
 }
@@ -45,7 +45,7 @@
       transparent 0 5px,
       #bccfc82f 5px 6px
     ),
-    #edf1eb;
+    var(--raised);
   img {
     display: block;
     width: 40px;
@@ -73,14 +73,14 @@
     gap: 4px;
     font-size: 11px;
     line-height: 1.3;
-    color: #596867;
+    color: var(--muted);
     overflow-wrap: anywhere;
   }
 }
 .openArrow {
   align-self: start;
   margin-top: 2px;
-  color: #70807e;
+  color: var(--muted);
   font-size: 11px;
   transform: rotate(-40deg);
 }
@@ -88,17 +88,17 @@
   align-self: stretch;
   width: 23px;
   padding: 0;
-  background: #f0f3ee;
-  color: #405453;
+  background: var(--panel);
+  color: var(--muted);
   border: none;
-  border-left: 1px solid #d7dfda;
+  border-left: 1px solid var(--edge);
   cursor: pointer;
 }
 .pager {
   display: flex;
   justify-content: center;
   padding: 6px 6px 16px;
-  :global(.ant-pagination) {
+  :global(.neos-pagination) {
     display: flex;
     flex-wrap: wrap;
     justify-content: center;
@@ -111,5 +111,5 @@
   place-content: center;
   justify-items: center;
   gap: 12px;
-  color: #617372;
+  color: var(--muted);
 }

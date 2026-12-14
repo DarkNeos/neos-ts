@@ -1,5 +1,4 @@
 import { RightOutlined } from "@ant-design/icons";
-import { Drawer } from "antd";
 import type { OverlayScrollbarsComponentRef } from "overlayscrollbars-react";
 import React, { useCallback, useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
@@ -9,6 +8,7 @@ import { fetchStrings, Region, ygopro } from "@/api";
 import { useConfig } from "@/config";
 import { History, HistoryOp, historyStore, matStore } from "@/stores";
 import { registerDuelDialogReset } from "@/stores/duelDialogs";
+import { Drawer } from "@/ui/controls";
 import { ScrollableArea, YgoCard } from "@/ui/Shared";
 
 import { cancelOnRightClick } from "../../cancelOnRightClick";

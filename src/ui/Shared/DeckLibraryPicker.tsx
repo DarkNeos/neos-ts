@@ -1,15 +1,10 @@
-import {
-  CheckOutlined,
-  CloudOutlined,
-  DownOutlined,
-  ReloadOutlined,
-} from "@ant-design/icons";
-import { App, Button, Select } from "antd";
+import { CloudOutlined, DownOutlined, ReloadOutlined } from "@ant-design/icons";
 import { type CSSProperties, useId } from "react";
 import { useTranslation } from "react-i18next";
 import { useSnapshot } from "valtio";
 
 import { deckLibraryStore } from "@/stores/deckLibraryStore";
+import { Button, Select, useFeedback } from "@/ui/controls";
 
 import styles from "./DeckLibraryPicker.module.scss";
 
@@ -27,7 +22,7 @@ export const DeckLibraryPicker = ({
   onSelected?: () => void;
 }) => {
   const snap = useSnapshot(deckLibraryStore);
-  const { message } = App.useApp();
+  const { message } = useFeedback();
   const { t } = useTranslation("DeckSelect");
   const inputId = useId();
   const value = snap.selectedEntry?.id ?? (snap.selectedId || undefined);
@@ -63,12 +58,6 @@ export const DeckLibraryPicker = ({
               })),
           }))
           .filter((group) => group.options.length)}
-        optionRender={(option) => (
-          <span className={styles.option}>
-            <span>{option.label}</span>
-            {option.value === value && <CheckOutlined aria-hidden />}
-          </span>
-        )}
         onChange={async (id) => {
           try {
             const deck = await deckLibraryStore.select(String(id), "play");
