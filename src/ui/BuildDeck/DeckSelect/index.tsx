@@ -94,7 +94,7 @@ export const DeckSelect: React.FC<{
     // The page may also need to move if the list has too little room or scroll range.
     const visible = row.getBoundingClientRect();
     if (visible.top < top || visible.bottom > bottom)
-      row.scrollIntoView({ block: "nearest", inline: "nearest" });
+      row.scrollIntoView({ block: "center", inline: "nearest" });
   }, [library.collapsed]);
 
   /** 创建卡组，直接给一个命名，用户可以手动修改，无需modal打断流程 */
