@@ -107,7 +107,7 @@ npm run test:replay-comparison
 
 The generated puzzle uses actual engine effects for counter addition, removal
 and clearing, ATK/DEF changes and recovery, a nonzero status bit, Xyz material
-and two mandatory triggers. Its batch-level differences are retained. The
+and two mandatory triggers. All of its checkpoints must agree. The
 `long.yrp` fixture uses `long-resources/` and records 2,400 choices.
 The Chrome regression checks every paired checkpoint in clean replays and
 compares a copy of a passing puzzle checkpoint after independently changing

@@ -4,6 +4,7 @@ import { mkdtemp, readFile, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
+import { differences } from "../../../scripts/yrp-comparison/compare.mjs";
 import { generate } from "./generate.ts";
 
 test("lobby reconstruction writes independently readable core and rendered boards", async (t) => {
@@ -54,7 +55,7 @@ test("lobby reconstruction writes independently readable core and rendered board
         }
     }
   }
-  const doc = await compare("board", 1, path.join(dir, "board-resources"));
+  const doc = await compare("board", 0, path.join(dir, "board-resources"));
   assert.equal(doc.termination, "win");
   for (const feature of [
     "counters",
@@ -80,6 +81,14 @@ test("lobby reconstruction writes independently readable core and rendered board
       [side.chainHistory[0].code],
     );
   }
+
+  const wrongLink = structuredClone(solved.neosState);
+  wrongLink.chains[0].code++;
+  wrongLink.chainHistory[1].solved = false;
+  assert.deepEqual(
+    differences(solved.coreState, wrongLink).map((diff) => diff.path),
+    ["/chains/0/code", "/chainHistory/1/solved"],
+  );
 
   const amounts = doc.checkpoints.map(
     (c) => c.coreState.players[0].zones.MZONE[2]?.counters["1"] ?? 0,
