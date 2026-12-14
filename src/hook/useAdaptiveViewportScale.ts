@@ -1,6 +1,7 @@
 import { useLayoutEffect } from "react";
 
 import {
+  DUEL_CONTROLS_RESIZED,
   fitViewport,
   TOUCH_DUEL_DESIGN_HEIGHT,
   type ViewportLayout,
@@ -52,19 +53,23 @@ const setViewportScale = ({
     landscapeDuel ? document.body.clientHeight : window.innerHeight,
     1,
   );
-  const { rail, scale } = fitViewport(
+  const controlsTop = root.style.getPropertyValue("--duel-controls-top");
+  const { rail, scale, offsetY } = fitViewport(
     viewportWidth,
     viewportHeight,
     designWidth,
     designHeight,
     minScale,
     layout,
+    controlsTop ? parseFloat(controlsTop) : viewportHeight,
   );
-  if (layout === "portraitDuel")
+  if (layout === "portraitDuel") {
+    root.style.setProperty("--duel-board-offset-y", `${offsetY}px`);
     root.style.setProperty(
       "--duel-scaled-height",
       `${TOUCH_DUEL_DESIGN_HEIGHT * scale}px`,
     );
+  }
   if (landscapeDuel) root.style.setProperty("--duel-rail", `${rail}px`);
 
   root.style.setProperty("--neos-adaptive-scale", `${scale}`);
@@ -108,6 +113,7 @@ export const useAdaptiveViewportScale = (
     };
 
     update();
+    if (duel) window.addEventListener(DUEL_CONTROLS_RESIZED, scheduleUpdate);
     portrait.addEventListener("change", scheduleUpdate);
     landscape.addEventListener("change", scheduleUpdate);
     const observer = new ResizeObserver(scheduleUpdate);
@@ -119,6 +125,8 @@ export const useAdaptiveViewportScale = (
     return () => {
       cancelAnimationFrame(frame);
       observer.disconnect();
+      window.removeEventListener(DUEL_CONTROLS_RESIZED, scheduleUpdate);
+      document.documentElement.style.removeProperty("--duel-board-offset-y");
       portrait.removeEventListener("change", scheduleUpdate);
       landscape.removeEventListener("change", scheduleUpdate);
       document.documentElement.style.removeProperty("--duel-scaled-height");

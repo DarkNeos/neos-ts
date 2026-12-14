@@ -30,6 +30,7 @@ import { useSnapshot } from "valtio";
 
 import { sendSurrender, ygopro } from "@/api";
 import { getUIContainer } from "@/container/compat";
+import { DUEL_CONTROLS_RESIZED } from "@/hook/viewportScale";
 import {
   ChainSetting,
   DEFAULT_REPLAY_ADVANCE_MASK,
@@ -115,19 +116,26 @@ export const Menu = () => {
   const toolbarRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     let frame = 0;
+    const rail = toolbarRef.current?.parentElement;
     const update = () => {
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(() => {
         const top = toolbarRef.current?.getBoundingClientRect().top;
-        if (top !== undefined)
-          document.documentElement.style.setProperty(
-            "--duel-toolbar-top",
-            `${top}px`,
-          );
+        if (top === undefined) return;
+        const style = document.documentElement.style;
+        style.setProperty("--duel-toolbar-top", `${top}px`);
+        // In portrait the rail wraps both the toolbar and any field confirmation.
+        const bounds = rail?.getBoundingClientRect();
+        const controlsTop = `${bounds?.height ? bounds.top : top}px`;
+        if (style.getPropertyValue("--duel-controls-top") !== controlsTop) {
+          style.setProperty("--duel-controls-top", controlsTop);
+          window.dispatchEvent(new Event(DUEL_CONTROLS_RESIZED));
+        }
       });
     };
     const observer = new ResizeObserver(update);
     if (toolbarRef.current) observer.observe(toolbarRef.current);
+    if (rail) observer.observe(rail);
     const root = document.getElementById("root");
     if (root) observer.observe(root);
     window.addEventListener("resize", update);
@@ -139,6 +147,7 @@ export const Menu = () => {
       window.removeEventListener("resize", update);
       window.visualViewport?.removeEventListener("resize", update);
       document.documentElement.style.removeProperty("--duel-toolbar-top");
+      document.documentElement.style.removeProperty("--duel-controls-top");
     };
   }, []);
   const container = getUIContainer();

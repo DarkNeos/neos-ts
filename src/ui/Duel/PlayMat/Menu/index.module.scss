@@ -1,3 +1,5 @@
+@use "/src/styles/utils.scss";
+
 .menu-container {
   position: fixed;
   display: flex;
@@ -99,6 +101,10 @@
       min-height: 32px;
     }
   }
+}
+
+@include utils.portrait-duel-phone {
+  .menu-container { position: static; width: 100%; }
 }
 
 :global(html[data-duel-landscape]) {

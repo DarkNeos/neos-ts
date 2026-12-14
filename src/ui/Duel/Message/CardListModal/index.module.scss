@@ -37,7 +37,7 @@
     .drawer :global(.ant-drawer-content) { flex-direction: row; }
     .drawer :global(.ant-drawer-header) { padding: 0 3px; }
     .drawer :global(.ant-drawer-header-title) { flex-direction: column; }
-    .drawer :global(.ant-drawer-title) { font-size: 12px; }
+    .drawer :global(.ant-drawer-title) { font-size: 12px; line-height: 14px; }
     .drawer :global(.ant-drawer-close) { margin: 0; }
   }
   .entries {

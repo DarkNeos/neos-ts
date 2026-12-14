@@ -204,6 +204,11 @@
     height: 100% !important;
 
     :global(.ant-drawer-header) { padding: 3px 8px; }
+    :global(.ant-drawer-title) {
+      max-height: 2.6em;
+      line-height: 1.3;
+      overflow-y: auto;
+    }
     :global(.ant-drawer-body) { padding: 6px 8px; }
   }
 

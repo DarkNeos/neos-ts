@@ -10,7 +10,9 @@ import {
   CTOS_TP_RESULT,
   CTOS_UPDATE_DECK,
   MSG_DRAW,
+  MSG_MOVE,
   MSG_NEW_TURN,
+  MSG_SELECT_CARD,
   MSG_SELECT_IDLE_CMD,
   MSG_SIBYL_NAME,
   MSG_START,
@@ -378,8 +380,13 @@ test.describe("portrait training inspection", () => {
     await entries.last().tap();
     await expect(detail).toContainText("训练效果 4");
     const detailsPanel = page.getByRole("dialog").filter({ has: detail });
-    for (const height of [812, 568]) {
-      await page.setViewportSize({ width: 375, height });
+    const closeList = list.getByRole("button", { name: "Close" });
+    for (const [width, height] of [
+      [375, 812],
+      [375, 568],
+      [280, 480],
+    ]) {
+      await page.setViewportSize({ width, height });
       const hand = (player: number) =>
         page.locator(
           `[data-testid="duel-card"][data-card-zone="HAND"][data-card-controller="${player}"]`,
@@ -401,7 +408,15 @@ test.describe("portrait training inspection", () => {
           );
         })
         .toBe(true);
+      await expect(closeList).toBeInViewport({ ratio: 1 });
+      await entries.first().tap();
+      await entries.last().tap();
+      await expect(detail).toContainText("训练效果 4");
       await stack.tap(); // Both panels are open.
+      await closeList.tap();
+      await expect(list).toBeHidden();
+      await stack.tap();
+      await expect(list).toBeVisible();
     }
     await page.setViewportSize({ width: 812, height: 375 });
     await expect(page.locator("html")).toHaveAttribute(
@@ -420,26 +435,11 @@ test.describe("portrait training inspection", () => {
     await entries.last().tap();
 
     // The server offers a special summon from the stack while both panels are open.
-    const idle = Buffer.from([
-      MSG_SELECT_IDLE_CMD,
-      0,
-      0,
-      1,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0x40,
-      14,
-      0,
-      0,
-      0,
-      0,
-      0,
-      1,
-      0,
-    ]);
+    const idle = Buffer.alloc(18);
+    idle[0] = MSG_SELECT_IDLE_CMD;
+    idle[3] = 1; // One special summon candidate.
+    idle.set([0, 0x40, 14], 8);
+    idle[16] = 1; // End phase available.
     idle.writeUInt32LE(extra[14], 4);
     session.socket.send(
       Buffer.concat([
@@ -454,6 +454,45 @@ test.describe("portrait training inspection", () => {
     await expect
       .poll(() => sent(session, CTOS_RESPONSE).at(-1)?.readInt32LE(3))
       .toBe(1);
+    // Complete a field choice with both inspection drawers still open.
+    const moveToField = (sequence: number, zoneSlot: number) => {
+      const move = Buffer.alloc(17);
+      move[0] = MSG_MOVE;
+      move.writeUInt32LE(extra[sequence], 1);
+      move.set([0, 0x40, sequence, 8, 0, 4, zoneSlot, 1], 5);
+      return packet(STOC_GAME_MSG, move);
+    };
+    const option = (code: number, zoneSlot: number) => {
+      const entry = Buffer.alloc(8);
+      entry.writeUInt32LE(code);
+      entry.set([0, 4, zoneSlot, 1], 4);
+      return entry;
+    };
+    session.socket.send(
+      Buffer.concat([
+        moveToField(14, 2),
+        moveToField(13, 3),
+        packet(STOC_GAME_MSG, [
+          MSG_SELECT_CARD,
+          0,
+          0,
+          1,
+          1,
+          2,
+          ...option(extra[14], 2),
+          ...option(extra[13], 3),
+        ]),
+      ]),
+    );
+    const submit = page.getByTestId("field-selection-submit");
+    await expect(submit).toBeVisible();
+    await page
+      .locator('[data-card-zone="MZONE"][data-card-sequence="2"]')
+      .tap();
+    await expect(list).toBeVisible();
+    await expect(detail).toBeVisible();
+    await submit.tap();
+    await expect.poll(() => sent(session, CTOS_RESPONSE).length).toBe(2);
     await detailsPanel.getByRole("button", { name: "Close" }).tap();
     await list.getByRole("button", { name: "Close" }).tap();
     await expect(detail).toBeHidden();
