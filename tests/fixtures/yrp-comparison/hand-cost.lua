@@ -1,0 +1,41 @@
+local function registerTrap(c)
+  local activation=Effect.CreateEffect(c)
+  activation:SetType(0x10)
+  activation:SetCode(1027) -- EVENT_CHAINING
+  c:RegisterEffect(activation)
+  local hand=Effect.CreateEffect(c)
+  hand:SetType(1)
+  hand:SetCode(15) -- EFFECT_TRAP_ACT_IN_HAND
+  hand:SetDescription(123)
+  hand:SetCost(function(e,tp,eg,ep,ev,re,r,rp,chk,act)
+    if chk==0 then return true end
+    assert(act and act:GetHandler()==c,"missing triggering effect")
+    Duel.PayLPCost(tp,1000)
+  end)
+  c:RegisterEffect(hand)
+end
+
+local setup=Effect.GlobalEffect()
+setup:SetType(0x802)
+setup:SetCode(1040)
+setup:SetOperation(function(effect)
+  effect:Reset()
+  local monster=Duel.CreateToken(0,89631139)
+  Duel.MoveToField(monster,0,0,4,1,true,4)
+  local atk=Effect.CreateEffect(monster)
+  atk:SetType(1)
+  atk:SetCode(100) -- EFFECT_UPDATE_ATTACK
+  atk:SetCondition(function(e) return e:GetHandler():IsFaceup() end)
+  atk:SetValue(300)
+  monster:RegisterEffect(atk)
+  local draw=Effect.CreateEffect(monster)
+  draw:SetType(0x202)
+  draw:SetRange(4)
+  draw:SetCode(1110) -- EVENT_DRAW
+  draw:SetCountLimit(1)
+  monster:RegisterEffect(draw)
+  local trap=Duel.CreateToken(0,90000163)
+  registerTrap(trap)
+  Duel.SendtoHand(trap,0,0x40)
+end)
+Duel.RegisterEffect(setup,0)
