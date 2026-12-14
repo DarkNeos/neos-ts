@@ -13,6 +13,7 @@ import { Container } from "@/container";
 import { ReplayGameEvent } from "@/infra/localReplayStream";
 import { replayPlayback, replayStore } from "@/stores/replayStore";
 
+import { finishNegatedLinks } from "./duel/chainSolved";
 import handleGameMsg from "./duel/gameMsg";
 import handleTimeLimit from "./duel/timeLimit";
 import handleDeckCount from "./mora/deckCount";
@@ -89,6 +90,7 @@ function dispatchReplayGame(
         stoc_game_msg: message,
       });
       if (sources && !container.conn.cancelled) {
+        finishNegatedLinks(container, sources.length);
         const { matStore, cardStore } = container.context;
         sources.forEach((location, index) => {
           const entry = matStore.chainCards[index];
