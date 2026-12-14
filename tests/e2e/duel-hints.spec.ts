@@ -471,7 +471,8 @@ test("auxiliary hints preserve the active decision and clock", async ({
   page,
 }) => {
   await setup(page);
-  await send(page, [11, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1]);
+  // Player 0, six empty action lists, battle/end available, no shuffle.
+  await send(page, [11, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0]);
   await page.evaluate(async () => {
     const { matStore } = await import("/src/stores/index.ts");
     matStore.timeLimits.set(0, 180);
