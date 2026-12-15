@@ -68,6 +68,20 @@ export class RoomStore implements NeosStore {
       : undefined;
   }
 
+  /** 自动操作仅适用于已确认入房、且本地身份唯一的单局玩家。 */
+  get confirmedSingleSeat() {
+    const seat = this.localSeat;
+    if (
+      this.joined &&
+      this.mode === 0 &&
+      (seat === 0 || seat === 1) &&
+      this.players[seat]?.isMe &&
+      this.players.filter((player) => player?.isMe).length === 1
+    )
+      return seat;
+    return undefined;
+  }
+
   // Active room seats indexed by engine side. Only live tag duels set this pair.
   tagSeats?: [number, number] = undefined;
 

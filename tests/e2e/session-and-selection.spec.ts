@@ -2911,6 +2911,7 @@ test.describe("direct main phase bridge", () => {
     expect(second.requestId).not.toBe(first.requestId);
     const after = (id: number) => window.neosDuelAgent.waitForDecision(id);
     expect(await page.evaluate(after, first.requestId)).toBeNull();
+    expect(await page.evaluate(submit, first)).toBe("rejected");
     expect(await page.evaluate(() => window.__sent.length)).toBe(1);
     await expect(page.getByTestId("agent-stop")).toBeVisible();
     expect(await page.evaluate(submit, second)).toBe("submitted");
@@ -2940,6 +2941,8 @@ test.describe("direct main phase bridge", () => {
         first,
       ),
     ).toBe("rejected");
+    expect(await page.evaluate(() => window.neosDuelAgent.observe())).toEqual(current);
+    await page.evaluate(() => window.neosDuelAgent.stop());
     await attach(page);
     expect(
       await page.evaluate(async () => [

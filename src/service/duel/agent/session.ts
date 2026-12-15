@@ -78,6 +78,7 @@ export function createSession(
   let revision = 0;
   let signature = "";
   let submitted = 0;
+  const issued = new Set<number>();
   let readingAnswer = false;
   let waiting: ((decision: Decision | null) => void) | undefined;
   let finish!: (reason: StopReason) => void;
@@ -114,6 +115,7 @@ export function createSession(
     const view = project();
     if (!view) return stop("changed");
     const { board, requestId, choices, prompt } = view;
+    if (requestId > 0) issued.add(requestId);
     const actions = choices.map(({ description }, i) => ({
       id: `a${requestId}_${i + 1}`,
       description,
@@ -182,7 +184,16 @@ export function createSession(
       let requestId, revision, actionId;
       readingAnswer = true;
       try {
-        ({ requestId, revision, actionId } = answer);
+        requestId = answer.requestId;
+        // A late global act can reach a replacement session. Only answers
+        // for prompts this session issued may invalidate its controller.
+        if (
+          Number.isSafeInteger(requestId) &&
+          requestId > 0 &&
+          !issued.has(requestId)
+        )
+          return "rejected";
+        ({ revision, actionId } = answer);
       } catch {
         stop("changed");
         return "rejected";

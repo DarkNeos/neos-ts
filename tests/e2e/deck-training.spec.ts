@@ -1428,6 +1428,56 @@ test.describe("CDP lobby", () => {
     await page.evaluate(() => window.neosAgent.stop());
   });
 
+  for (const prompt of ["hand", "turn"]) {
+    test("training never submits " + prompt + " without a player seat", async ({
+      page,
+    }) => {
+      const sessions = await mockServer(page, { delaySeat: true });
+      await openEditor(page, currentDeck);
+      const room = await page.evaluate(
+        (deckName) => window.neosAgent.joinRoom({ mode: "training", deckName }),
+        currentDeck.deckName,
+      );
+      expect(room).toBeTruthy();
+      const pending = await page.evaluateHandle(
+        (id) => ({ step: window.neosAgent.waitForAction(id) }),
+        room,
+      );
+      const [session] = sessions;
+      session.socket.send(
+        packet(prompt === "hand" ? STOC_SELECT_HAND : STOC_SELECT_TP),
+      );
+      expect(await pending.evaluate(({ step }) => step)).toBeNull();
+      await expect(page.getByTestId("training-auto-start")).toHaveCount(0);
+      session.socket.send(packet(STOC_TYPE_CHANGE, [0]));
+      await expect(page.getByTestId(
+        prompt === "hand" ? "waitroom-mora-rock" : "waitroom-tp-first",
+      )).toBeVisible();
+      for (const type of [CTOS_UPDATE_DECK, CTOS_HS_READY, CTOS_HAND_RESULT, CTOS_TP_RESULT])
+        expect(sent(session, type)).toHaveLength(0);
+    });
+  }
+
+  test("a delayed player seat can start automatic training before the first prompt", async ({
+    page,
+  }) => {
+    const sessions = await mockServer(page, { delaySeat: true });
+    await openEditor(page, currentDeck);
+    const room = await page.evaluate(
+      (deckName) => window.neosAgent.joinRoom({ mode: "training", deckName }),
+      currentDeck.deckName,
+    );
+    expect(room).toBeTruthy();
+    const [session] = sessions;
+    session.socket.send(packet(STOC_TYPE_CHANGE, [0]));
+    await expect.poll(() => sent(session, CTOS_HS_READY).length).toBe(1);
+    session.socket.send(packet(STOC_SELECT_HAND));
+    await expect(page).toHaveURL(/\/duel$/);
+    for (const type of [CTOS_UPDATE_DECK, CTOS_HS_READY, CTOS_HAND_RESULT, CTOS_TP_RESULT])
+      expect(sent(session, type)).toHaveLength(1);
+    await page.evaluate(() => window.neosAgent.stop());
+  });
+
   for (const cancel of ["stop", "Escape"]) {
     test(cancel + " returns delayed training setup to the player", async ({
       page,
@@ -1795,6 +1845,44 @@ test.describe("CDP lobby", () => {
       },
     );
   }
+  for (const change of ["opponent replacement", "ready reversal"]) {
+    test(change + " cannot trigger a second Ready", async ({ page }) => {
+      const sessions = await mockServer(page);
+      await openEditor(page, savedDeck);
+      const room = await page.evaluate(
+        (deckName) => window.neosAgent.joinRoom({ mode: "practice", deckName }),
+        savedDeck.deckName,
+      );
+      const first = await page.evaluate(
+        (id) => window.neosAgent.waitForAction(id),
+        room,
+      );
+      expect(first.action).toBe("ready");
+      expect(
+        await page.evaluate((id) => window.neosAgent.ready(id), first.requestId),
+      ).toBe("submitted");
+      const pending = await page.evaluateHandle(
+        (id) => ({ step: window.neosAgent.waitForAction(id) }),
+        room,
+      );
+      const [session] = sessions;
+      session.socket.send(
+        Buffer.concat(
+          change === "opponent replacement"
+            ? [packet(STOC_HS_PLAYER_CHANGE, [0x1b]), playerEnter("Rainbow", 1)]
+            : [packet(STOC_HS_PLAYER_CHANGE, [9]), packet(STOC_HS_PLAYER_CHANGE, [10])],
+        ),
+      );
+      expect(await pending.evaluate(({ step }) => step)).toBeNull();
+      expect(
+        await page.evaluate((id) => window.neosAgent.waitForAction(id), room),
+      ).toBeNull();
+      await expect(page.getByTestId("waitroom-ready-toggle")).toBeVisible();
+      expect(sent(session, CTOS_UPDATE_DECK)).toHaveLength(1);
+      expect(sent(session, CTOS_HS_READY)).toHaveLength(1);
+    });
+  }
+
   for (const cause of ["takeover", "stop", "disconnect"]) {
     test(cause + " cancels a waiting room request", async ({ page }) => {
       const sessions = await mockServer(page);

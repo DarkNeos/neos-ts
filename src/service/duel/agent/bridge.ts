@@ -57,7 +57,6 @@ let session: ReturnType<typeof createSession> | undefined;
 function eligible(container: Container) {
   const { matStore: mat, roomStore: room } = container.context;
   const { MAIN1, MAIN2 } = ygopro.StocGameMessage.MsgNewPhase.PhaseType;
-  const seat = room.localSeat;
   return (
     room.requestedAI &&
     supportsAgent() &&
@@ -71,14 +70,10 @@ function eligible(container: Container) {
     !container.conn.cancelled &&
     container.conn.ws.readyState === WebSocket.OPEN &&
     !replayStore.isReplay &&
-    room.joined &&
-    room.mode === 0 &&
+    room.confirmedSingleSeat !== undefined &&
     room.stage === RoomStage.DUEL_START &&
     !mat.duelEnd &&
     !fieldInteraction.active &&
-    (seat === 0 || seat === 1) &&
-    room.players[seat]?.isMe === true &&
-    room.players.filter((player) => player?.isMe).length === 1 &&
     [1, 2].includes(mat.selfType) &&
     mat.isMe(mat.currentPlayer) &&
     [MAIN1, MAIN2].includes(mat.phase.currentPhase)

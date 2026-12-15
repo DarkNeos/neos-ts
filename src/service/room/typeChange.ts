@@ -1,5 +1,4 @@
 import { sendHsReady, sendUpdateDeck, ygopro } from "@/api";
-import SelfType = ygopro.StocTypeChange.SelfType;
 import { Container } from "@/container";
 
 export default function handleTypeChange(
@@ -32,8 +31,7 @@ export default function handleTypeChange(
     training.session &&
     !training.manualSetup &&
     !training.readySent &&
-    context.roomStore.joined &&
-    (selfType === SelfType.PLAYER1 || selfType === SelfType.PLAYER2)
+    room.confirmedSingleSeat !== undefined
   ) {
     training.readySent = true;
     const deck = training.session.deck;

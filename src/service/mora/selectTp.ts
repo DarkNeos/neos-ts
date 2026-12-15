@@ -10,7 +10,10 @@ export default function handleSelectTp(
   // 训练沿用开始前选择的先后攻，普通对局继续显示手动选择界面。
   const training = context.trainingStore.session;
   if (training && !context.trainingStore.manualSetup) {
-    if (sendTpResult(container.conn, training.first)) {
+    if (
+      context.roomStore.confirmedSingleSeat !== undefined &&
+      sendTpResult(container.conn, training.first)
+    ) {
       context.roomStore.stage = RoomStage.TP_SELECTED;
       return;
     }

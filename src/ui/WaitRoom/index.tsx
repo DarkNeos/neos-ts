@@ -392,7 +392,8 @@ const ActiveRoom: React.FC = () => {
                     </Button>
                   </Space>
                 ) : null}
-                {(!training || manualSetup) && (
+                {(!training ||
+                  (manualSetup && room.confirmedSingleSeat !== undefined)) && (
                   <ActionButton
                     ready={confirmedReady}
                     onStart={start}

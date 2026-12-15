@@ -102,7 +102,10 @@ test("event wait wakes for a fresh id even when the options look identical", asy
   const next = await waiting;
   assert.equal(next?.requestId, 2);
   assert.ok(next!.revision > answer.revision);
+  assert.equal(api.act({ ...answer, requestId: 999 }), "rejected");
+  assert.equal(api.observe()?.requestId, 2);
   assert.equal(api.act(answer), "rejected");
+  assert.equal(api.observe(), null);
   assert.deepEqual(sent, []);
   api.stop();
 });

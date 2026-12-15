@@ -9,7 +9,10 @@ export default function handleSelectHand(
   const context = container.context;
   // 训练密码 SS 让 AI 固定出剪刀，玩家出石头后可直接选择先后攻。
   if (context.trainingStore.session && !context.trainingStore.manualSetup) {
-    if (sendHandResult(container.conn, "rock")) {
+    if (
+      context.roomStore.confirmedSingleSeat !== undefined &&
+      sendHandResult(container.conn, "rock")
+    ) {
       context.roomStore.stage = RoomStage.HAND_SELECTED;
       return;
     }

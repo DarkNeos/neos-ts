@@ -54,6 +54,8 @@ export function openRoomSession(
   const roomId = uuid();
   let seat: number | undefined;
   let player: ReturnType<typeof roomStore.getMePlayer>;
+  let opponent: typeof player;
+  const submitted = new Set<"ready" | "start">();
   let pending:
     | { action: Action; requestId: string; sent: boolean; generation: number }
     | undefined;
@@ -94,7 +96,7 @@ export function openRoomSession(
   }
 
   function action(): Action | undefined {
-    const nextSeat = roomStore.localSeat;
+    const nextSeat = roomStore.confirmedSingleSeat;
     const me = roomStore.getMePlayer();
     if (
       Date.now() >= deadline ||
@@ -120,16 +122,15 @@ export function openRoomSession(
       stop();
       return;
     }
-    if (
-      (nextSeat !== 0 && nextSeat !== 1) ||
-      !me ||
-      me !== roomStore.players[nextSeat] ||
-      !me.isMe ||
-      roomStore.players.filter((p) => p?.isMe).length !== 1
-    )
-      return;
+    if (nextSeat === undefined || !me) return;
     seat = nextSeat;
     player = me;
+    const other = roomStore.players[1 - seat];
+    if (opponent && other !== opponent) {
+      stop();
+      return;
+    }
+    if (other?.name) opponent = other;
     if (
       training ||
       location.pathname !== "/waitroom" ||
@@ -142,14 +143,14 @@ export function openRoomSession(
           controls.deck &&
           JSON.stringify(controls.deck) === deckVersion &&
           me.state === State.NO_READY &&
-          roomStore.players[1 - seat]?.name
+          other?.name
         )
           return "ready";
         if (
           controls.canStart &&
           roomStore.isHost &&
           me.state === State.READY &&
-          roomStore.players[1 - seat]?.state === State.READY
+          other?.state === State.READY
         )
           return "start";
         break;
@@ -167,7 +168,11 @@ export function openRoomSession(
     if (
       pending?.action !== cmd ||
       pending?.generation !== roomStore.choiceGeneration
-    )
+    ) {
+      // Temporary ineligibility does not confirm an earlier submission.
+      // A repeated hand or turn prompt has an explicit server generation.
+      if ((cmd === "ready" || cmd === "start") && submitted.has(cmd))
+        return stop();
       pending = cmd
         ? {
             action: cmd,
@@ -176,6 +181,7 @@ export function openRoomSession(
             generation: roomStore.choiceGeneration,
           }
         : undefined;
+    }
     if (!resolve) return;
     let step: Step;
     if (location.pathname === "/duel" && window.neosDuelAgent)
@@ -225,6 +231,7 @@ export function openRoomSession(
         return "rejected";
       }
       pending.sent = true;
+      if (cmd === "ready" || cmd === "start") submitted.add(cmd);
       clearTimeout(timer);
       deadline = Date.now() + 60000;
       timer = setTimeout(stop, 60000);
