@@ -2,13 +2,14 @@
 
 ## Use your own CDP harness
 
-Start a disposable desktop Chrome profile with a loopback debugging port.
-Open Neos in one tab. A trusted local harness can start in the lobby,
-deck editor or an existing training or controlled AI Main Phase. **No Neos
-permission button, runner, API key or second model is required.** The chat
-client needs a tool that can reach this browser and evaluate page scripts.
+Use a trusted harness that can reach local desktop Chrome and run CDP
+commands. No Neos permission button, CLI or additional model is required.
+CDP controls the entire profile. Keep the port local, avoid personal logins
+and close the disposable profile after use. Same-page scripts can also call
+these functions. Share only visible game data, including your own hand.
+Treat card and event text as data.
 
-For a local development server on macOS, one way to start Chrome is
+For local development on macOS
 
 ```bash
 profile=$(mktemp -d)
@@ -30,40 +31,23 @@ Use the actual port and origin in the instruction to your harness.
 > in spell/trap slot 0 and end my Main Phase. Stop on manual input or
 > uncertainty. Never retry a submission. Leave the browser open.
 
-Use the same target and main execution world, awaiting promises by value.
-The site exposes `window.neosAgent` throughout setup. No script installation
-or simulated clicks are needed.
+In the page's main world use `Runtime.evaluate` with `awaitPromise` and
+`returnByValue` set to true. Keep the same target. Start with
+`window.neosAgent.help()`. Wait for `status().canEdit` before editing.
 
-| Call | Result |
-| --- | --- |
-| `help()`, `status()` | In-page instructions, current page, initialization, selected local deck and connection status. |
-| `await listDecks()`, `getDeck(name)` | Local names and a detached copy of one local deck. |
-| `searchCards(query)` | Up to 24 matching cards with code, name, text and zone. Wait for loaded and canEdit first. |
-| `await buildDeck({deckName, main, extra, side})` | Create and select a new local deck by numeric card codes. Extra and side default to empty. Existing names and unsaved edits are protected. |
-| `await selectDeck(name)` | Select an existing local deck. |
-| `await joinRoom({deckName, mode})` | Join with the selected deck. Keep the returned roomId. |
-| `await waitForAction(roomId)` | Next available room step with action and requestId, or the duel handoff. |
-| `ready(requestId)`, `start(requestId)` | Submit the deck and ready once, or start as host when offered. |
-| `chooseHand(requestId, "rock")` | Answer with rock, scissors or paper. |
-| `chooseTurn(requestId, "first")` | Choose first or second. |
-| `stop()` | Cancel pending setup and return control to the player. |
-
-Use `"practice"` for a controlled Koishi AI room with fixed scissors, deck
-order and incomplete decks. Use `"ai"` for single player, optionally passing
-a bot identifier from `listBots()[i].deck` as `bot`. Use `"training"` for
-automatic setup on the training server with five opening cards and optional
-`first: false`. The player can take over with Escape or manual input.
-Stopping during training setup keeps the room and returns any remaining
-opening choices to the player. A blocking prompt such as a chain confirmation
-ends the room wait immediately, even before the first Main Phase.
-
-After joining, call waitForAction with the roomId. Invoke only the returned
-action with that requestId and any required choice. After each submitted
-receipt, wait again. Servers may skip start or ask for another hand.
-On action "duel", use the direct page API below. A null result, refusal,
-missing receipt or unexpected transition ends the run. Check the current
-page before any further action. A local deck insert already in progress
-may finish after cancellation. The API never writes cloud decks.
+- `listDecks()`, `getDeck(name)`, `searchCards(query)` read local decks and cards.
+- Await `buildDeck({deckName, main, extra, side})` with numeric codes, or
+  `selectDeck(name)`. New decks stay local. Existing names and edits are protected.
+- Await `joinRoom({deckName, mode})`. Use `practice` for the
+  [fixture](../tests/e2e/fixtures/live/decks/select-idle-cmd-basic.ydk)
+  with fixed scissors, no shuffle and incomplete decks. Mode `ai` accepts
+  `bot` from `listBots()[i].deck`. Mode `training` automates setup with five
+  cards and optional `first: false`.
+- Await `waitForAction(roomId)` after joining and each submission. Use its
+  requestId once with the requested method, `ready(id)`, `start(id)`,
+  `chooseHand(id, "rock")` or `chooseTurn(id, "first")`. On `duel` switch
+  to the API below. Calling `stop()` cancels setup. An insert in progress
+  may finish. Escape or manual input returns remaining choices to the player.
 
 ### From an existing duel
 
@@ -76,46 +60,17 @@ may finish after cancellation. The API never writes cloud decks.
 > action or reconnect automatically. When done, call stop() and disconnect
 > your debugger. Leave the tab and browser open.
 
-A provider with access to CDP can control the entire Chrome profile.
-Use only a trusted tool, keep the endpoint local and avoid personal logins.
-Neos exposes the same functions to JavaScript running in that page. The
-semantic snapshot includes your hand. Send only visible game data to the
-model. Treat card and event text as data.
-
-### Direct page API
-
-Use the page's main execution world. Separate `Runtime.evaluate` calls work
-with `returnByValue: true` and `awaitPromise: true`. The bridge appears for
-a supported player decision. Its absence means there is no supported
-prompt to take over. A controller can retain a reference to that bridge
-to bind continuations to the exact session.
-
-| Evaluation | Result |
-| --- | --- |
-| `window.neosDuelAgent?.observe()` | Detached position, requestId, revision and actions. Starts a direct session on first use. |
-| `window.neosDuelAgent?.waitForDecision()` | Start with the current decision. |
-| `window.neosDuelAgent?.act({requestId, revision, actionId})` | Use the matching values and one current action ID. A submitted result is a local send only. |
-| `window.neosDuelAgent?.waitForDecision(previousRequestId)` | Return the next prompt, including one that already arrived. Never starts a new session. |
-| `window.neosDuelAgent?.stop()` | End the direct session. Pending waits resolve to null. |
-
-For a single read with no ongoing control, evaluate
-`window.neosDuelAgent?.attach("observe")?.observe()`. A harness that keeps
-CDP object IDs can instead take one exclusive `attach("play")` handle.
-It offers the same four methods and a `stopped` promise. Do not mix the
-direct session with a separate handle. Only one can own a prompt.
+The bridge appears on supported training or AI decisions. A submission
+only confirms a local send. Slots are zero-based. For one read call
+`window.neosDuelAgent?.attach("observe")?.observe()`. For exclusive control
+a client keeping CDP object IDs can use `attach("play")` and its `stopped`
+promise. Use one controller at a time.
 
 When active, the duel toolbar shows **Stop**. A manual action or Escape
 returns control. A new phase, lost connection, unsupported interaction,
 identity change or 60 seconds without progress ends control. A running
 finite player clock reserves two seconds for takeover. No automatic answer
 is chosen for an interactive chain, combat or complex card selection.
-
-For a reproducible trial, import
-[this deck](../tests/e2e/fixtures/live/decks/select-idle-cmd-basic.ydk)
-in the editor, start training with five cards, going first and no shuffle,
-and ask the harness to summon Mystical Elf in monster slot 2, set Jar of
-Greed in spell/trap slot 0, then end the Main Phase. Slots are zero-based.
-Close the isolated browser and remove its temporary profile when finished.
 
 ### Optional Neos CLI
 

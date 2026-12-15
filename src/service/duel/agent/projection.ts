@@ -1,4 +1,5 @@
 import { getCardDisplayName, ygopro } from "@/api";
+import { isGraveInspectionBlocked } from "@/api/duelHints";
 import type { Container } from "@/container";
 import { type CardType, HistoryOp, InteractType } from "@/stores";
 import { remainingTime } from "@/stores/matStore/clock";
@@ -166,6 +167,7 @@ export function createProjection(container: Container) {
           a.location.sequence - b.location.sequence,
       );
     for (const card of cards) {
+      if (isGraveInspectionBlocked(card.location, mat)) continue;
       const { zone, controller } = card.location;
       const side = sideOf(controller);
       const counts = board.counts[side];

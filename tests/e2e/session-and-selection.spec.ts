@@ -2766,7 +2766,8 @@ test.describe("direct main phase bridge", () => {
       const { connectionStore } = await import(
         "/src/stores/connectionStore.ts"
       );
-      const { RoomStage } = await import("/src/stores/index.ts");
+      window.__stores = await import("/src/stores/index.ts");
+      const { RoomStage } = window.__stores;
       const { default: dispatch } = await import(
         "/src/service/duel/gameMsg.ts"
       );
@@ -2785,10 +2786,26 @@ test.describe("direct main phase bridge", () => {
         ygopro.StocGameMessage.MsgNewPhase.PhaseType.MAIN1;
       window.__game = (msg) =>
         dispatch(c, { msg: "stoc_game_msg", stoc_game_msg: msg });
-      window.__idle = () =>
+      window.__duel = c;
+      window.__protocol = ygopro;
+      window.__card = (zone, sequence, code, controller = 0) => ({
+        code,
+        uuid: [zone, sequence, controller].join("-"),
+        meta: { id: code, data: {}, text: {} },
+        location: new ygopro.CardLocation({
+          zone, sequence, controller, position: ygopro.CardPosition.FACEUP_ATTACK,
+        }),
+        counters: {},
+        idleInteractivities: [],
+        selectInfo: { selectable: false, selected: false },
+        status: 0,
+        isToken: false,
+        targeted: false,
+      });
+      window.__idle = (player = 0) =>
         window.__game({
           gameMsg: "select_idle_cmd",
-          select_idle_cmd: { player: 0, idle_cmds: [], enable_ep: true },
+          select_idle_cmd: { player, idle_cmds: [], enable_ep: true },
         });
       await window.__idle();
     });
@@ -2852,26 +2869,14 @@ test.describe("direct main phase bridge", () => {
     page,
   }) => {
     const { original, changed, renamed, unavailable } = await page.evaluate(async () => {
-      const { cardStore } = await import("/src/stores/index.ts");
-      const { ygopro } = await import("/src/api/index.ts");
+      const { cardStore } = window.__stores;
       const { TYPE_MONSTER, TYPE_LINK } = await import("/src/common.ts");
-      const { getUIContainer } = await import("/src/container/compat.ts");
       const { default: update } = await import("/src/service/duel/updateData.ts");
-      const { MZONE } = ygopro.CardZone;
-      const { IdleType } = ygopro.StocGameMessage.MsgSelectIdleCmd.IdleCmd;
+      const { MZONE } = window.__protocol.CardZone;
+      const { IdleType } = window.__protocol.StocGameMessage.MsgSelectIdleCmd.IdleCmd;
       cardStore.inner = [TYPE_MONSTER, TYPE_MONSTER | TYPE_LINK].map((type, sequence) => ({
-        code: 1000002,
-        uuid: "visible-" + sequence,
+        ...window.__card(MZONE, sequence, 1000002),
         meta: { id: 1000002, data: { type, atk: 1000, def: 2, alias: 0 }, text: {name: "original"} },
-        location: new ygopro.CardLocation({
-          zone: MZONE, controller: 0, sequence, position: ygopro.CardPosition.FACEUP_ATTACK,
-        }),
-        counters: {},
-        idleInteractivities: [],
-        selectInfo: { selectable: false, selected: false },
-        status: 0,
-        isToken: false,
-        targeted: false,
       }));
       const prompt = (idle_type) => window.__game({
         gameMsg: "select_idle_cmd",
@@ -2886,7 +2891,7 @@ test.describe("direct main phase bridge", () => {
       await prompt(IdleType.ACTIVATE);
       const api = window.neosDuelAgent;
       const original = api.observe();
-      const apply = (values) => update(getUIContainer(), {
+      const apply = (values) => update(window.__duel, {
         player: 0, zone: MZONE, actions: [{location: {sequence: 0}, ...values}],
       });
       await apply({attack: 2400, defense: 1900});
@@ -2910,23 +2915,13 @@ test.describe("direct main phase bridge", () => {
     page,
   }) => {
     const { before, after, moved } = await page.evaluate(async () => {
-      const { cardStore } = await import("/src/stores/index.ts");
+      const { cardStore } = window.__stores;
       const { settingStore } = await import("/src/stores/settingStore/index.ts");
-      const { ygopro } = await import("/src/api/index.ts");
-      const { HAND, MZONE } = ygopro.CardZone;
+      const { HAND, MZONE } = window.__protocol.CardZone;
       settingStore.animation.enabled = false;
-      cardStore.inner = [1000001, 1000002, 1000001].map((code, sequence) => ({
-        code,
-        uuid: "hand-" + sequence,
-        meta: { id: code, data: {}, text: {} },
-        location: new ygopro.CardLocation({ zone: HAND, controller: 0, sequence }),
-        counters: {},
-        idleInteractivities: [],
-        selectInfo: { selectable: false, selected: false },
-        status: 0,
-        isToken: false,
-        targeted: false,
-      }));
+      cardStore.inner = [1000001, 1000002, 1000001].map((code, i) =>
+        window.__card(HAND, i, code),
+      );
       const read = () => window.neosDuelAgent.observe().cards;
       const before = read();
       await window.__game({
@@ -2937,7 +2932,7 @@ test.describe("direct main phase bridge", () => {
       });
       const after = read();
       Object.assign(cardStore.inner[2].location, {
-        zone: MZONE, position: ygopro.CardPosition.FACEUP_ATTACK,
+        zone: MZONE, position: window.__protocol.CardPosition.FACEUP_ATTACK,
       });
       return { before, after, moved: read() };
     });
@@ -2947,19 +2942,20 @@ test.describe("direct main phase bridge", () => {
     expect(moved.find((card) => card.zone === "MZONE").id).toBe(after[2].id);
   });
 
+  const submit = (d: {
+    requestId: number;
+    revision: number;
+    actions: { id: string }[];
+  }) =>
+    window.neosDuelAgent.act({
+      requestId: d.requestId,
+      revision: d.revision,
+      actionId: d.actions[0].id,
+    });
+
   test("a delayed continuation cannot follow another harness after takeover", async ({
     page,
   }) => {
-    const submit = (d: {
-      requestId: number;
-      revision: number;
-      actions: { id: string }[];
-    }) =>
-      window.neosDuelAgent.act({
-        requestId: d.requestId,
-        revision: d.revision,
-        actionId: d.actions[0].id,
-      });
     const first = await page.evaluate(() => window.neosDuelAgent.observe());
     expect(await page.evaluate(submit, first)).toBe("submitted");
     await page.keyboard.press("Escape");
@@ -2988,17 +2984,7 @@ test.describe("direct main phase bridge", () => {
     await page.evaluate(() => window.__idle());
     const current = await page.evaluate(() => window.neosDuelAgent.observe());
     expect(first.requestId).not.toBe(current.requestId);
-    expect(
-      await page.evaluate(
-        (d) =>
-          window.neosDuelAgent.act({
-            requestId: d.requestId,
-            revision: d.revision,
-            actionId: d.actions[0].id,
-          }),
-        first,
-      ),
-    ).toBe("rejected");
+    expect(await page.evaluate(submit, first)).toBe("rejected");
     expect(await page.evaluate(() => window.neosDuelAgent.observe())).toEqual(current);
     await page.evaluate(() => window.neosDuelAgent.stop());
     await attach(page);
@@ -3034,9 +3020,7 @@ test.describe("direct main phase bridge", () => {
   }) => {
     for (const reason of ["replay", "observer", "room"]) {
       await page.evaluate(async (reason) => {
-        const { replayStore, roomStore, matStore } = await import(
-          "/src/stores/index.ts"
-        );
+        const { replayStore, roomStore, matStore } = window.__stores;
         replayStore.isReplay = reason === "replay";
         matStore.selfType = reason === "observer" ? 3 : 1;
         roomStore.requestedAI = reason !== "room";
@@ -3045,14 +3029,14 @@ test.describe("direct main phase bridge", () => {
       expect(await page.evaluate(() => !!window.neosDuelAgent)).toBe(false);
     }
     await page.evaluate(async () => {
-      const { roomStore } = await import("/src/stores/index.ts");
+      const { roomStore } = window.__stores;
       roomStore.requestedAI = true;
       roomStore.players.push({ name: "other", isMe: true, state: 1 });
       await window.__idle();
     });
     expect(await page.evaluate(() => !!window.neosDuelAgent)).toBe(false);
     await page.evaluate(async () => {
-      const { roomStore } = await import("/src/stores/index.ts");
+      const { roomStore } = window.__stores;
       roomStore.players.pop();
       await window.__idle();
     });
@@ -3067,7 +3051,7 @@ test.describe("direct main phase bridge", () => {
   }) => {
     for (const change of ["player", "seat", "perspective"]) {
       await page.evaluate(async (change) => {
-        const { roomStore, matStore } = await import("/src/stores/index.ts");
+        const { roomStore, matStore } = window.__stores;
         if (change === "player")
           roomStore.players[0] = {
             ...roomStore.players[0],
@@ -3175,7 +3159,6 @@ test.describe("direct main phase bridge", () => {
     expect(await page.evaluate(() => !!window.neosDuelAgent)).toBe(false);
     expect(await page.evaluate(() => window.__sent.length)).toBe(1);
     await page.evaluate(async () => {
-      const { ygopro } = await import("/src/api/index.ts");
       await window.__game({
         gameMsg: "select_place",
         select_place: {
@@ -3183,7 +3166,7 @@ test.describe("direct main phase bridge", () => {
           count: 1,
           places: [0, 1].map((sequence) => ({
             controller: 0,
-            zone: ygopro.CardZone.SZONE,
+            zone: window.__protocol.CardZone.SZONE,
             sequence,
           })),
         },
@@ -3200,7 +3183,7 @@ test.describe("direct main phase bridge", () => {
   }) => {
     for (const limit of [0, 180]) {
       await page.evaluate(async (limit) => {
-        const { roomStore, matStore } = await import("/src/stores/index.ts");
+        const { roomStore, matStore } = window.__stores;
         roomStore.timeLimit = limit;
         matStore.timeLimits.set(0, limit);
       }, limit);
@@ -3228,19 +3211,19 @@ test.describe("direct main phase bridge", () => {
   }) => {
     await attach(page);
     await page.evaluate(async () => {
-      const { matStore, roomStore } = await import("/src/stores/index.ts");
+      const { matStore, roomStore } = window.__stores;
       roomStore.timeLimit = 0;
       matStore.timeLimits.set(0, 0);
     });
     await expect(page.getByTestId("agent-stop")).toBeVisible();
     await page.evaluate(async () => {
-      const { matStore, roomStore } = await import("/src/stores/index.ts");
+      const { matStore, roomStore } = window.__stores;
       roomStore.timeLimit = 120;
       matStore.timeLimits.set(1, 1);
     });
     await expect(page.getByTestId("agent-stop")).toBeVisible();
     await page.evaluate(async () => {
-      const { matStore } = await import("/src/stores/index.ts");
+      const { matStore } = window.__stores;
       matStore.timeLimits.set(0, 3);
     });
     await expect(page.getByTestId("agent-stop")).toHaveCount(0);
@@ -3248,13 +3231,13 @@ test.describe("direct main phase bridge", () => {
       await page.evaluate(() => [window.__late(), window.__sent.length]),
     ).toEqual(["rejected", 0]);
     await page.evaluate(async () => {
-      const { matStore } = await import("/src/stores/index.ts");
+      const { matStore } = window.__stores;
       matStore.timeLimits.set(0, 30);
       await window.__idle();
     });
     await attach(page);
     const late = await page.evaluate(async () => {
-      const { matStore } = await import("/src/stores/index.ts");
+      const { matStore } = window.__stores;
       matStore.timeLimits.set(0, 0);
       return [window.__late(), window.__sent.length];
     });
@@ -3269,8 +3252,7 @@ test.describe("direct main phase bridge", () => {
       const { yieldToPlayer } = await import(
         "/src/service/duel/agent/bridge.ts"
       );
-      const { getUIContainer } = await import("/src/container/compat.ts");
-      const current = getUIContainer();
+      const current = window.__duel;
       yieldToPlayer({ ...current });
       current.context.roomStore.timeLimit = 120;
       const clock = current.context.matStore.timeLimits;
@@ -3283,7 +3265,7 @@ test.describe("direct main phase bridge", () => {
     // Sending stops the old clock. A fresh time-limit message can start a
     // new countdown before the next decision prompt arrives.
     await page.evaluate(async () => {
-      const { matStore } = await import("/src/stores/index.ts");
+      const { matStore } = window.__stores;
       matStore.timeLimits.set(0, 4);
     });
     await expect(page.getByTestId("agent-stop")).toHaveCount(0, {
@@ -3299,7 +3281,7 @@ test.describe("direct main phase bridge", () => {
   }) => {
     await attach(page);
     const events = await page.evaluate(async () => {
-      const { matStore } = await import("/src/stores/index.ts");
+      const { matStore } = window.__stores;
       const clear = matStore.clearPhaseCommands;
       matStore.clearPhaseCommands = () => {
         matStore.clearPhaseCommands = clear;
@@ -3316,13 +3298,11 @@ test.describe("direct main phase bridge", () => {
   }) => {
     const result = await page.evaluate(async () => {
       const { choosePlace } = await import("/src/service/duel/choosePlace.ts");
-      const { getUIContainer } = await import("/src/container/compat.ts");
-      const { ygopro } = await import("/src/api/index.ts");
-      const container = getUIContainer();
+      const container = window.__duel;
       const { placeStore } = container.context;
       const places = [0, 1, 2].map((sequence) => ({
         controller: 0,
-        zone: ygopro.CardZone.MZONE,
+        zone: window.__protocol.CardZone.MZONE,
         sequence,
       }));
       await window.__game({
@@ -3357,35 +3337,53 @@ test.describe("direct main phase bridge", () => {
     expect(result).toEqual([true, false, [0], 0, true, 1, 0]);
   });
 
+  for (const player of [0, 1]) {
+    test("grave inspection respects player hints for seat " + player, async ({ page }) => {
+      const { visible, blocked, restored, late } = await page.evaluate(async (player) => {
+        const { cardStore, matStore } = window.__stores;
+        const { default: event } = await import("/src/service/duel/duelEvent.ts");
+        const hint = (type) => event(window.__duel, {
+          kind: "player-hint", player, type, value: 38723936,
+        });
+        matStore.selfType = player + 1;
+        matStore.currentPlayer = player;
+        const card = window.__card(window.__protocol.CardZone.GRAVE, 0, 98765432, player);
+        card.meta.text = { name: "secret name", desc: "secret text" };
+        cardStore.inner = [card];
+        matStore.chainCards = [{ controller: player, cardUuid: card.uuid, solved: false }];
+        await window.__idle(player);
+        const api = window.neosDuelAgent;
+        const visible = api.observe();
+        await hint(6);
+        const blocked = api.observe();
+        await hint(7);
+        const restored = api.observe();
+        const late = api.act({ ...visible, actionId: visible.actions[0].id });
+        return { visible, blocked, restored, late };
+      }, player);
+      expect(visible.cards[0].code).toBe(98765432);
+      expect(blocked.cards).toEqual([]);
+      expect(blocked.chains[0].cardId).toBeUndefined();
+      expect(JSON.stringify(buildAttachedRequest(blocked))).not.toMatch(/98765432|secret/);
+      expect(blocked.revision).toBeGreaterThan(visible.revision);
+      expect(restored.cards[0].id).not.toBe(visible.cards[0].id);
+      expect(late).toBe("rejected");
+    });
+  }
+
   test("hidden metadata stays out of observations, candidates, provider input and logs", async ({
     page,
   }) => {
     await page.evaluate(async () => {
-      const { ygopro } = await import("/src/api/index.ts");
-      const { cardStore, historyStore, matStore } = await import(
-        "/src/stores/index.ts"
-      );
-      const { SZONE, HAND, DECK } = ygopro.CardZone;
-      cardStore.inner = [SZONE, SZONE, HAND, DECK].map((zone, index) => ({
-        code: 98765432,
-        uuid: "secret-" + index,
-        meta: {
-          id: 98765432,
-          data: {},
-          text: { name: "secret name", desc: "secret text" },
-        },
-        location: new ygopro.CardLocation({
-          zone,
-          controller: index === 0 ? 0 : 1,
-          position: ygopro.CardPosition.FACEDOWN_DEFENSE,
-        }),
-        counters: {},
-        idleInteractivities: [],
-        selectInfo: { selectable: false, selected: false },
-        status: 0,
-        isToken: false,
-        targeted: false,
-      }));
+      const { cardStore, historyStore, matStore } = window.__stores;
+      const { SZONE, HAND, DECK } = window.__protocol.CardZone;
+      cardStore.inner = [SZONE, SZONE, HAND, DECK].map((zone, i) => {
+        const card = window.__card(zone, 0, 98765432, i ? 1 : 0);
+        card.uuid = "secret-" + i;
+        card.location.position = window.__protocol.CardPosition.FACEDOWN_DEFENSE;
+        card.meta.text = { name: "secret name", desc: "secret text" };
+        return card;
+      });
       matStore.chainCards = [
         { code: 98765432, controller: 1, cardUuid: "secret-1", solved: false },
       ];
