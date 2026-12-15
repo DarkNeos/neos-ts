@@ -14,7 +14,8 @@ function syncMusicSettings() {
 }
 
 syncMusicSettings();
-subscribe(settingStore.audio, syncMusicSettings);
+// 即使紧接着重新开启，也要先关闭此前的音频上下文。
+subscribe(settingStore.audio, syncMusicSettings, true);
 
 export function changeScene(scene: AudioActionType) {
   if (replayPresentation.seeking) return;
