@@ -179,6 +179,20 @@
     width: auto;
     gap: 6px;
   }
+  .life-bar {
+    padding: 3px 5px;
+    gap: 3px;
+    .name,
+    .hints {
+      font-size: 11px;
+    }
+    .life {
+      font-size: 16px;
+    }
+  }
+  .clock {
+    font-size: 11px;
+  }
   .player,
   .player[data-player="me"] {
     flex: 1;

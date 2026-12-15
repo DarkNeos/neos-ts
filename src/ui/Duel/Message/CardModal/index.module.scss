@@ -28,6 +28,10 @@
   }
 }
 
+.effects {
+  display: contents;
+}
+
 .container {
   position: relative;
   height: 100%;
@@ -293,6 +297,60 @@
     }
     :global(.neos-drawer-body) {
       padding: 0 38px 0 3px;
+    }
+  }
+}
+
+// The inspector can share a phone's width with a pile. Only split the body
+// when both the effect and the card facts have a readable column.
+:global(html[data-duel-portrait]) .drawer {
+  @container card-inspector (min-width: 240px) {
+    .container {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) clamp(98px, 36%, 146px);
+      grid-template-rows: minmax(0, 1fr);
+      height: 100%;
+      gap: 6px;
+    }
+
+    .effects {
+      display: block;
+    }
+
+    .effects,
+    .summary {
+      overflow: auto;
+      overflow-wrap: anywhere;
+      overscroll-behavior: contain;
+    }
+
+    .summary {
+      display: grid;
+      grid-template-columns: clamp(
+          24px,
+          calc((100cqh - 58px) * var(--card-ratio)),
+          46px
+        ) minmax(0, 1fr);
+      align-items: start;
+      align-content: start;
+      padding-left: 5px;
+      border-left: 1px solid var(--edge);
+
+      + :global(.neos-divider) {
+        display: none;
+      }
+    }
+
+    .info {
+      font-size: 10px;
+      .number {
+        font-size: 11px;
+      }
+      :global(.neos-tag) {
+        padding: 0 3px;
+        font-size: 10px;
+        line-height: 14px;
+      }
     }
   }
 }

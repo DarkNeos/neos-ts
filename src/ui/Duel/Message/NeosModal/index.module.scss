@@ -128,3 +128,10 @@
     }
   }
 }
+
+:global(html[data-duel-portrait]) .drag-handle {
+  font-size: 13px;
+  .grip {
+    min-width: 24px;
+  }
+}

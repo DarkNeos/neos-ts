@@ -224,3 +224,16 @@
     }
   }
 }
+
+@media (max-height: 680px) {
+  // Put progress beside the art so the check below each candidate stays visible.
+  :global(html[data-duel-portrait]) .picker {
+    display: grid;
+    grid-template-columns: minmax(38px, 20%) minmax(0, 1fr);
+    align-items: center;
+    .progress {
+      font-size: 11px;
+      line-height: 14px;
+    }
+  }
+}

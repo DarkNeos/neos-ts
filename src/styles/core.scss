@@ -211,6 +211,12 @@ html[data-neos-animation="disabled"] {
   .duel-inspection-list {
     // Secondary readers can overlay the lower edge of a very short board.
     --reader-height: 100px;
+    &.duel-inspection-detail {
+      --reader-height: 60px;
+    }
+    &.duel-inspection-list {
+      --reader-height: 44px;
+    }
     &.duel-chat {
       --reader-height: 160px;
     }
@@ -227,7 +233,35 @@ html[data-duel-portrait] {
   --duel-dock-inset: 8px;
   --duel-dock-width: calc(100% - 16px);
   --duel-dock-top: var(--duel-player-edge, 44px);
-  --duel-dock-limit: clamp(184px, 26dvh, 222px);
+  // Panels fit the fixed hand envelope. Their contents never resize it.
+  --duel-hand-gap: calc((100dvh - var(--duel-scaled-height)) / 2 - 4px);
+  --duel-dock-limit: min(
+    222px,
+    calc(
+      var(--duel-hand-gap) + var(--duel-board-offset-y) - var(--duel-dock-top)
+    )
+  );
+  --duel-lower-space: calc(
+    var(--duel-hand-gap) - var(--duel-board-offset-y) - max(
+        8px,
+        env(safe-area-inset-bottom)
+      )
+  );
+
+  .duel-right-rail {
+    --duel-tools-height: 40px;
+    max-height: var(--duel-lower-space);
+    &:has(.duel-chain-panel) {
+      --duel-tools-height: 104px;
+    }
+    .neos-btn {
+      padding-inline: 7px;
+      font-size: 12px;
+    }
+  }
+  .duel-inspection-detail .neos-drawer-title {
+    font-size: 13px;
+  }
 
   // Both halves of the inspector replace the transient reader until closed.
   &[data-duel-reader="inspection-list"]
@@ -240,14 +274,15 @@ html[data-duel-portrait] {
     }
   }
 
-  @media (max-height: 640px) {
-    --duel-dock-limit: 148px;
-
+  @media (max-height: 768px) {
     // Fit the active chain and a scrolling toolbar on the same line.
     .duel-right-rail:has(.duel-chain-panel) {
+      --duel-tools-height: 48px;
       display: grid;
-      grid-template-columns: minmax(0, 1fr) min(45%, 136px);
+      grid-template-columns: minmax(0, 1fr) min(45%, 128px);
+      align-content: end;
       column-gap: 4px;
+      align-items: end;
       > * {
         grid-column: 1 / -1;
       }

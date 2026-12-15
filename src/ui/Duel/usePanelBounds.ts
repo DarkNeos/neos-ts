@@ -1,7 +1,5 @@
 import { useLayoutEffect } from "react";
 
-import { DUEL_CONTROLS_RESIZED } from "@/hook/viewportScale";
-
 // Portals mount independently of the board, sometimes after the opening render.
 export function usePanelBounds(
   element: HTMLElement | null,
@@ -23,7 +21,6 @@ export function usePanelBounds(
       const value = `${size}px`;
       if (style.getPropertyValue(property) === value) return;
       style.setProperty(property, value);
-      window.dispatchEvent(new Event(DUEL_CONTROLS_RESIZED));
     };
     const observer = new ResizeObserver(resize);
     observer.observe(element);
@@ -33,7 +30,6 @@ export function usePanelBounds(
       observer.disconnect();
       window.removeEventListener("resize", resize);
       style.removeProperty(property);
-      window.dispatchEvent(new Event(DUEL_CONTROLS_RESIZED));
     };
   }, [element, property]);
 }

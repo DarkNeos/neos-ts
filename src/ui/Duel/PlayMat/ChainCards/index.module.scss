@@ -208,13 +208,15 @@
     transform: none;
     width: 100%;
     flex-direction: row;
-    max-height: 76px;
+    height: 60px;
+    font-size: 11px;
+    flex: none;
     margin-bottom: 4px;
     min-height: 0;
   }
   .heading {
     padding: 5px;
-    width: 88px;
+    width: 76px;
     flex: none;
     text-align: center;
     justify-content: center;
@@ -261,11 +263,21 @@
   }
 }
 
-@media (max-height: 640px) {
+@media (max-height: 768px) {
   :global(html[data-duel-portrait]) {
     .panel {
       margin: 0;
-      max-height: 60px;
+      height: 48px;
+    }
+    .cards {
+      padding: 0 2px;
+    }
+    .card {
+      min-height: 44px;
+      padding: 1px 3px;
+    }
+    .thumbnail {
+      width: 26px;
     }
     .heading {
       display: none;
