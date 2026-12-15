@@ -78,6 +78,7 @@ export function createSession(
   let revision = 0;
   let signature = "";
   let submitted = 0;
+  let readingAnswer = false;
   let waiting: ((decision: Decision | null) => void) | undefined;
   let finish!: (reason: StopReason) => void;
   const stopped = new Promise<StopReason>((resolve) => {
@@ -162,10 +163,23 @@ export function createSession(
       });
     },
     act(answer, expiresAt) {
-      if (!active || permission !== "play" || !answer) return "rejected";
+      if (!active || permission !== "play") return "rejected";
       // Read untrusted properties before acquiring any submission capability.
-      // Accessors may synchronously revoke this grant or change the prompt.
-      const { requestId, revision, actionId } = answer;
+      // Accessors may revoke the grant, throw, or try to submit recursively.
+      if (!answer || readingAnswer) {
+        stop("changed");
+        return "rejected";
+      }
+      let requestId, revision, actionId;
+      readingAnswer = true;
+      try {
+        ({ requestId, revision, actionId } = answer);
+      } catch {
+        stop("changed");
+        return "rejected";
+      } finally {
+        readingAnswer = false;
+      }
       if (
         !Number.isSafeInteger(requestId) ||
         !Number.isSafeInteger(revision) ||

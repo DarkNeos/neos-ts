@@ -3010,6 +3010,31 @@ test.describe("consented main phase bridge", () => {
     expect(late).toEqual(["rejected", 0]);
   });
 
+  test("an unrelated dialog cannot revoke play and the player clock still runs after submission", async ({
+    page,
+  }) => {
+    await attach(page);
+    const receipt = await page.evaluate(async () => {
+      const { yieldToPlayer } = await import(
+        "/src/service/duel/agent/bridge.ts"
+      );
+      const { getUIContainer } = await import("/src/container/compat.ts");
+      const current = getUIContainer();
+      yieldToPlayer({ ...current });
+      current.context.roomStore.timeLimit = 120;
+      current.context.matStore.timeLimits.set(0, 4);
+      return window.__late();
+    });
+    expect(receipt).toBe("submitted");
+    await expect(page.getByTestId("agent-stop")).toBeVisible();
+    await expect(page.getByTestId("agent-stop")).toHaveCount(0, {
+      timeout: 6000,
+    });
+    expect(
+      await page.evaluate(() => [window.__late(), window.__sent.length]),
+    ).toEqual(["rejected", 1]);
+  });
+
   test("a failed placement rolls back only the last selection for manual continuation", async ({
     page,
   }) => {

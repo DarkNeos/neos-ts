@@ -4,7 +4,7 @@ import { ChainSetting, fetchSelectHintMeta } from "@/stores";
 import { displayYesNoModal } from "@/ui/Duel/Message/YesNoModal";
 
 import { fetchCheckCardMeta } from "../utils";
-import { stopAgent } from "./agent/bridge";
+import { yieldToPlayer } from "./agent/bridge";
 import { selectCards } from "./cardSelection";
 
 type MsgSelectChain = ygopro.StocGameMessage.MsgSelectChain;
@@ -20,7 +20,7 @@ export default async (container: Container, selectChain: MsgSelectChain) => {
   const forceCount = chains.filter((chain) => chain.forced).length;
 
   if (chains.length === 0 && chainSetting === ChainSetting.CHAIN_ALL) {
-    stopAgent("unsupported");
+    yieldToPlayer(container);
     const confirmed = await displayYesNoModal("没有卡片可以连锁。", true);
     if (confirmed && !conn.cancelled && !conn.isClosed())
       sendSelectSingleResponse(conn, -1);
@@ -39,7 +39,7 @@ export default async (container: Container, selectChain: MsgSelectChain) => {
     return;
   }
 
-  stopAgent("unsupported");
+  yieldToPlayer(container);
   fetchSelectHintMeta({ selectHintData: 203 });
   const { selectables } = await fetchCheckCardMeta(context, chains);
   await selectCards(container, {

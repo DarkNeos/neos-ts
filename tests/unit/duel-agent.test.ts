@@ -162,3 +162,26 @@ test("reading a submitted answer can revoke the handle before dispatch", () => {
   );
   assert.deepEqual(sent, []);
 });
+
+for (const invalid of ["missing", "throwing", "recursive"]) {
+  test(invalid + " answers stop the grant and release any waiter", async () => {
+    const { api, sent, answer } = setup();
+    const waiting = api.waitForDecision(answer.requestId);
+    const bad =
+      invalid === "missing"
+        ? null
+        : {
+            ...answer,
+            get actionId() {
+              if (invalid === "throwing") throw new Error("unreadable");
+              api.act(answer);
+              return answer.actionId;
+            },
+          };
+    assert.equal(api.act(bad as typeof answer), "rejected");
+    assert.equal(api.act(answer), "rejected");
+    assert.equal(await waiting, null);
+    assert.equal(await api.stopped, "changed");
+    assert.deepEqual(sent, []);
+  });
+}

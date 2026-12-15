@@ -80,6 +80,13 @@ function clearPending() {
   agentStatus.ready = false;
 }
 
+/** Only a blocking prompt belonging to the live UI can take back control. */
+export function yieldToPlayer(container: Container) {
+  if (!hasUIConnection() || getUIContainer() !== container) return;
+  clearPending();
+  stopAgent("unsupported");
+}
+
 registerDuelDialogReset(() => {
   stopAgent("changed");
   clearPending();
@@ -191,7 +198,6 @@ export function authorizeAgent(permission: Permission) {
   const clockDeadline = () => {
     const clock = mat.timeLimits;
     if (
-      !pending ||
       permission !== "play" ||
       clock.activePlayer === null ||
       !mat.isMe(clock.activePlayer) ||

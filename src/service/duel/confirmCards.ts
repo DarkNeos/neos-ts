@@ -6,7 +6,7 @@ import { registerDuelDialogReset } from "@/stores/duelDialogs";
 import { displayConfirmCardsModal } from "@/ui/Duel/Message/ConfirmCardsModal";
 import { callCardConfirm } from "@/ui/Duel/PlayMat/Card";
 
-import { beforeAgentMessage } from "./agent/bridge";
+import { yieldToPlayer } from "./agent/bridge";
 
 export default async (
   container: Container,
@@ -69,7 +69,7 @@ export default async (
       isPlayer &&
       !replayStore.isReplay
     ) {
-      beforeAgentMessage(container, "confirm_cards", true);
+      yieldToPlayer(container);
       playEffect(AudioActionType.SOUND_REVEAL);
       // 只等待本地确认，不向服务器发送选卡响应。
       await displayConfirmCardsModal(targets);

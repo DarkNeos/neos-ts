@@ -113,15 +113,20 @@ async function play(
   const step = <T>(fn: (signal: AbortSignal) => Promise<T>) =>
     bounded(config.actionTimeoutMs, fn, interrupted.signal);
   const next = async (after?: number) => {
-    const decision = await step(() =>
-      handle.evaluate((api, id) => api.waitForDecision(id), after),
-    );
-    // The null result can overtake the independent stop notification.
-    if (!decision) {
+    try {
+      const decision = await step(() =>
+        handle.evaluate((api, id) => api.waitForDecision(id), after),
+      );
+      if (decision) return decision;
+      // A null result can overtake the independent stop notification.
       await step(() => stopped);
-      if (!phaseChanged) throw new Error("Control revoked");
+      throw new Error("Control revoked");
+    } catch (error) {
+      // Only feedback after a positive receipt can complete a phase. A phase
+      // notification must never mask a failed or unconfirmed submission.
+      if (after !== undefined && phaseChanged) return null;
+      throw error;
     }
-    return decision;
   };
   try {
     let current = await next();
@@ -187,8 +192,6 @@ async function play(
         );
       }
     }
-  } catch (error) {
-    if (!phaseChanged) throw error;
   } finally {
     if (stoppedDuringSend)
       console.log(JSON.stringify({ stopped: stoppedDuringSend }));

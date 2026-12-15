@@ -49,7 +49,9 @@ Interrupting a queued submission prevents the next step. The CLI reports the
 uncertainty and waits for the current receipt or deadline. Compare the grant,
 request, revision, projected board and currently offered action synchronously
 at submission. Clock ticks do not change the position revision. A running, finite player
-clock shortens the deadline to reserve two seconds for manual takeover. Direct card
+clock reserves two seconds for manual takeover, including while waiting
+for feedback. Only a new prompt or phase change following a positive receipt
+can confirm progress. Direct card
 commands and phase changes use ActiveActionProcess. Placement uses the same
 selection and send path as a board click. A failed send rolls back the final
 selection. Consume the decision before sending.

@@ -68,7 +68,12 @@ test("fixture plays an identified Elf and refuses an unknown choice", () => {
   );
 });
 
-for (const scenario of ["queued interrupt", "early revocation"] as const) {
+for (const scenario of [
+  "queued interrupt",
+  "early revocation",
+  "phase before rejection",
+  "phase before lost receipt",
+] as const) {
   test("attached client waits for " + scenario, async (t) => {
     const config = await loadAgentConfig([
       "attach-play",
@@ -93,7 +98,11 @@ for (const scenario of ["queued interrupt", "early revocation"] as const) {
     const api: DuelAgent = {
       observe: () => snapshot,
       stopped: queued.then(() =>
-        scenario === "early revocation" ? "unsupported" : "stopped",
+        scenario === "early revocation"
+          ? "unsupported"
+          : scenario.startsWith("phase")
+          ? "phase-changed"
+          : "stopped",
       ),
       waitForDecision: async () => {
         events.push("read");
@@ -104,6 +113,8 @@ for (const scenario of ["queued interrupt", "early revocation"] as const) {
         return snapshot;
       },
       act: () => {
+        if (scenario === "phase before rejection") return "rejected";
+        if (scenario === "phase before lost receipt") throw new Error("lost");
         events.push("submitted");
         return "submitted";
       },
@@ -116,6 +127,8 @@ for (const scenario of ["queued interrupt", "early revocation"] as const) {
         if (arg && typeof arg === "object" && "answer" in arg) {
           started();
           await queued;
+          if (scenario.startsWith("phase"))
+            await new Promise<void>((resolve) => setImmediate(resolve));
         }
         return fn(api, arg);
       },
