@@ -46,7 +46,9 @@ profile=$(mktemp -d)
    Do not use the script on an unrelated board. The model can make different
    choices. Attach never falls back to the script.
 4. Stop with the highlighted toolbar control, take a manual action, or use
-   Ctrl+C. Keep playing on the same page. Each permission is single-use,
+   Ctrl+C. If a submission is already in flight, the CLI waits for its result
+   or deadline before exiting. Check the board if the outcome is uncertain.
+   Keep playing on the same page. Each permission is single-use,
    expires after 60 seconds without progress and ends on a new phase, lost
    connection, unsupported interaction or changed player. When your own finite
    server clock is running, play stops with two seconds reserved for you.

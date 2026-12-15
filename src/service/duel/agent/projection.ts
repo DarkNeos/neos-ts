@@ -117,7 +117,9 @@ export function createProjection(container: Container) {
     const now = Date.now();
     const clock = mat.timeLimits;
     const seconds = (side: "me" | "op") => {
-      if (clock[side] < 0) return null;
+      const limit = container.context.roomStore.timeLimit;
+      if (!limit && !clock.limit) return null;
+      if (clock[side] < 0) return limit || null;
       return clock.activePlayer !== null &&
         mat.isMe(clock.activePlayer) === (side === "me")
         ? remainingTime(clock[side], clock.receivedAt, now)

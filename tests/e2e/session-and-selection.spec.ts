@@ -2880,6 +2880,64 @@ test.describe("consented main phase bridge", () => {
     await rejected();
   });
 
+  test("manual phase and placement submissions retire the menu before server feedback", async ({
+    page,
+  }) => {
+    await page.getByTestId("duel-phase-select").click();
+    await page.getByTestId("duel-phase-end").click();
+    await expect(page.getByTestId("agent-grant")).toHaveCount(0);
+    expect(await page.evaluate(() => window.__sent.length)).toBe(1);
+    await page.evaluate(async () => {
+      const { ygopro } = await import("/src/api/index.ts");
+      await window.__game({
+        gameMsg: "select_place",
+        select_place: {
+          player: 0,
+          count: 1,
+          places: [0, 1].map((sequence) => ({
+            controller: 0,
+            zone: ygopro.CardZone.SZONE,
+            sequence,
+          })),
+        },
+      });
+    });
+    await expect(page.getByTestId("agent-grant")).toBeVisible();
+    await page.locator('[data-place-selectable="true"]').first().click();
+    await expect(page.getByTestId("agent-grant")).toHaveCount(0);
+    expect(await page.evaluate(() => window.__sent.length)).toBe(2);
+  });
+
+  test("one read consumes permission and reports unlimited and unsynced clocks as on the board", async ({
+    page,
+  }) => {
+    for (const limit of [0, 180]) {
+      await page.evaluate(async (limit) => {
+        const { roomStore, matStore } = await import("/src/stores/index.ts");
+        roomStore.timeLimit = limit;
+        matStore.timeLimits.set(0, limit);
+      }, limit);
+      await page.getByTestId("agent-grant").click();
+      await page.getByTestId("agent-observe").click();
+      const result = await page.evaluate(async () => {
+        const api = window.neosDuelAgent.attach("observe");
+        const decision = await api.waitForDecision();
+        return [
+          decision.seconds,
+          api.observe(),
+          await api.waitForDecision(),
+          !!window.neosDuelAgent,
+        ];
+      });
+      expect(result).toEqual([
+        { self: limit || null, opponent: limit || null },
+        null,
+        null,
+        false,
+      ]);
+    }
+  });
+
   test("only the running player clock shortens control, including a late time correction", async ({
     page,
   }) => {

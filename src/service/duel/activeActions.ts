@@ -157,6 +157,7 @@ export function openActiveActions(
         );
       },
       clear: () => {
+        if (matStore.phase.command?.id === id) matStore.phase.command = null;
         for (const card of cardStore.inner) card.idleInteractivities = [];
       },
     },

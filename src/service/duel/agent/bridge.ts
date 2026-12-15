@@ -35,6 +35,7 @@ let pending:
       id: number;
       generation: number;
       current: () => boolean;
+      unsubscribe: () => void;
     }
   | undefined;
 let session: ReturnType<typeof createSession> | undefined;
@@ -74,6 +75,7 @@ export function stopAgent(reason: StopReason = "stopped") {
 }
 
 function clearPending() {
+  pending?.unsubscribe();
   pending = undefined;
   agentStatus.ready = false;
 }
@@ -132,20 +134,36 @@ export function publishAgentPrompt(
   const { matStore: mat, placeStore: places } = container.context;
   if (!eligible(container) || !mat.isMe(player))
     return stopAgent("unsupported");
-  if (pending) stopAgent("changed");
+  if (pending) {
+    stopAgent("changed");
+    clearPending();
+  }
   const command = mat.phase.command;
   const responses = places.selectPlaceResponses;
   if (kind === "place" && places.selectPlaceRequiredCount !== 1)
     return stopAgent("unsupported");
+  // A player can consume the request long before the next server packet.
+  // Keep the menu bound to its owner, including cancellation and rollback.
+  const ownsPrompt =
+    kind === "idle"
+      ? () => command?.type === "idle" && command === mat.phase.command
+      : () => responses === places.selectPlaceResponses;
   pending = {
     container,
     kind,
     id: ++serial,
     generation: connectionStore.generation,
-    current:
-      kind === "idle"
-        ? () => command?.type === "idle" && command === mat.phase.command
-        : () => responses === places.selectPlaceResponses && !responses.length,
+    current: () => ownsPrompt() && (kind === "idle" || !responses.length),
+    unsubscribe: subscribe(
+      kind === "idle" ? mat.phase : places,
+      () => {
+        if (!ownsPrompt()) {
+          clearPending();
+          stopAgent("changed");
+        }
+      },
+      true,
+    ),
   };
   agentStatus.ready = true;
   session?.publish();

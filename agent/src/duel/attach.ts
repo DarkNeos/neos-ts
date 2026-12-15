@@ -86,23 +86,45 @@ async function play(
 ) {
   const llm = createLlmClient(config);
   const interrupted = new AbortController();
-  const interrupt = () => interrupted.abort();
-  process.once("SIGINT", interrupt);
-  process.once("SIGTERM", interrupt);
+  let sending = false;
+  let stoppedDuringSend: string | undefined;
+  const interrupt = () => {
+    if (sending && !interrupted.signal.aborted) {
+      console.error(
+        "Submission in flight. Waiting for the result or deadline. Do not retry.",
+      );
+    }
+    interrupted.abort();
+  };
+  process.on("SIGINT", interrupt);
+  process.on("SIGTERM", interrupt);
   let phaseChanged = false;
   const stopped = handle
     .evaluate((api) => api.stopped)
-    .then((reason) => {
-      phaseChanged = reason === "phase-changed";
-      console.log(JSON.stringify({ stopped: reason }));
-      interrupt();
-    }, interrupt);
+    .then(
+      (reason) => {
+        phaseChanged = reason === "phase-changed";
+        if (sending) stoppedDuringSend = reason;
+        else console.log(JSON.stringify({ stopped: reason }));
+        interrupted.abort();
+      },
+      () => interrupted.abort(),
+    );
   const step = <T>(fn: (signal: AbortSignal) => Promise<T>) =>
     bounded(config.actionTimeoutMs, fn, interrupted.signal);
-  try {
-    let current = await step(() =>
-      handle.evaluate((api) => api.waitForDecision()),
+  const next = async (after?: number) => {
+    const decision = await step(() =>
+      handle.evaluate((api, id) => api.waitForDecision(id), after),
     );
+    // The null result can overtake the independent stop notification.
+    if (!decision) {
+      await step(() => stopped);
+      if (!phaseChanged) throw new Error("Control revoked");
+    }
+    return decision;
+  };
+  try {
+    let current = await next();
     for (let i = 0; current && i < config.maxSteps; i++) {
       checkTarget();
       const decision = current;
@@ -110,22 +132,36 @@ async function play(
       const request = buildAttachedRequest(decision);
       const start = performance.now();
       const expiresAt = Date.now() + config.actionTimeoutMs;
-      const { actionId, ms, result } = await step(async (signal) => {
-        const output =
-          config.llm.provider === "stub"
-            ? fixtureDecision(decision)
-            : await llm.decide(request, [], signal);
-        const { actionId } = validateHarnessDecision(output, request);
-        const ms = Math.round(performance.now() - start);
-        checkTarget();
-        signal.throwIfAborted();
-        if (Date.now() >= expiresAt) throw new Error("Expired decision");
-        const result = await handle.evaluate(
-          (api, { answer, expiresAt }) => api.act(answer, expiresAt),
-          { answer: { requestId, revision, actionId }, expiresAt },
+      const output = await step((signal) =>
+        config.llm.provider === "stub"
+          ? Promise.resolve(fixtureDecision(decision))
+          : llm.decide(request, [], signal),
+      );
+      const { actionId } = validateHarnessDecision(output, request);
+      const ms = Math.round(performance.now() - start);
+      checkTarget();
+      interrupted.signal.throwIfAborted();
+      const remaining = expiresAt - Date.now();
+      if (remaining <= 0) throw new Error("Expired decision");
+      // Once queued, CDP cannot recall the send. SIGINT prevents another
+      // decision but the current send must settle or reach its own deadline.
+      sending = true;
+      let result;
+      try {
+        result = await bounded(remaining, () =>
+          handle.evaluate(
+            (api, { answer, expiresAt }) => api.act(answer, expiresAt),
+            { answer: { requestId, revision, actionId }, expiresAt },
+          ),
         );
-        return { actionId, ms, result };
-      });
+      } catch (error) {
+        console.error(
+          "Submission outcome unknown. Check the board before acting.",
+        );
+        throw error;
+      } finally {
+        sending = false;
+      }
       console.log(
         JSON.stringify({
           requestId,
@@ -138,9 +174,7 @@ async function play(
         }),
       );
       if (result !== "submitted") throw new Error("Rejected");
-      current = await step(() =>
-        handle.evaluate((api, after) => api.waitForDecision(after), requestId),
-      );
+      current = await next(requestId);
       if (current) {
         if (current.requestId === requestId)
           throw new Error("Duplicate prompt");
@@ -151,11 +185,13 @@ async function play(
             hand: current.counts.self.hand,
           }),
         );
-      } else await step(() => stopped);
+      }
     }
   } catch (error) {
     if (!phaseChanged) throw error;
   } finally {
+    if (stoppedDuringSend)
+      console.log(JSON.stringify({ stopped: stoppedDuringSend }));
     process.off("SIGINT", interrupt);
     process.off("SIGTERM", interrupt);
   }

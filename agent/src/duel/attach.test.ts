@@ -1,8 +1,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import type { Decision } from "../../../src/service/duel/agent/session.ts";
+import { chromium } from "@playwright/test";
+import { loadAgentConfig } from "../config.ts";
+import type {
+  Decision,
+  DuelAgent,
+} from "../../../src/service/duel/agent/session.ts";
 import { buildAttachedRequest } from "./attachedRequest.ts";
-import { fixtureDecision } from "./attach.ts";
+import { fixtureDecision, runAttached } from "./attach.ts";
 
 const snapshot = {
   requestId: 15,
@@ -62,3 +67,79 @@ test("fixture plays an identified Elf and refuses an unknown choice", () => {
     }),
   );
 });
+
+for (const scenario of ["queued interrupt", "early revocation"] as const) {
+  test("attached client waits for " + scenario, async (t) => {
+    const config = await loadAgentConfig([
+      "attach-play",
+      "--cdp-port",
+      "9222",
+      "--base-url",
+      "http://localhost:5173",
+      "--llm-provider",
+      "stub",
+      "--action-timeout-ms",
+      "5000",
+    ]);
+    const events: string[] = [];
+    let release!: () => void;
+    const queued = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let started!: () => void;
+    const pending = new Promise<void>((resolve) => {
+      started = resolve;
+    });
+    const api: DuelAgent = {
+      observe: () => snapshot,
+      stopped: queued.then(() =>
+        scenario === "early revocation" ? "unsupported" : "stopped",
+      ),
+      waitForDecision: async () => {
+        events.push("read");
+        if (scenario === "early revocation") {
+          started();
+          return null;
+        }
+        return snapshot;
+      },
+      act: () => {
+        events.push("submitted");
+        return "submitted";
+      },
+      stop: () => {
+        events.push("cleanup");
+      },
+    };
+    const handle = {
+      async evaluate<A, R>(fn: (api: DuelAgent, arg: A) => R, arg: A) {
+        if (arg && typeof arg === "object" && "answer" in arg) {
+          started();
+          await queued;
+        }
+        return fn(api, arg);
+      },
+    };
+    const page = {
+      url: () => config.baseURL + "/duel",
+      evaluateHandle: async () => handle,
+    };
+    t.mock.method(chromium, "connectOverCDP", async () => ({
+      contexts: () => [{ pages: () => [page] }],
+      close: async () => events.push("disconnected"),
+    }));
+    const done = assert.rejects(runAttached(config));
+    await pending;
+    if (scenario === "queued interrupt") process.emit("SIGINT", "SIGINT");
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    assert.deepEqual(events, ["read"]);
+    release();
+    await done;
+    assert.deepEqual(
+      events,
+      scenario === "queued interrupt"
+        ? ["read", "submitted", "cleanup", "disconnected"]
+        : ["read", "cleanup", "disconnected"],
+    );
+  });
+}
