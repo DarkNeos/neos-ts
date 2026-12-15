@@ -33,6 +33,41 @@ async function mockLobbyResources(page: Page) {
   );
 }
 
+test("Safari and the web app manifest share a full-size Home Screen icon", async ({
+  page,
+}) => {
+  await page.goto("/match", { waitUntil: "domcontentloaded" });
+  const touch = page.locator('link[rel="apple-touch-icon"]');
+  const manifest = page.locator('link[rel="manifest"]');
+  const manifestURL = await manifest.evaluate(
+    (link: HTMLLinkElement) => link.href,
+  );
+  const response = await page.request.get(manifestURL);
+  const { icons } = await response.json();
+  const icon = icons.find(
+    (item: { sizes: string }) => item.sizes === "512x512",
+  );
+  expect(icon).toMatchObject({ type: "image/png" });
+  await expect(touch).toHaveAttribute("sizes", "512x512");
+  const url = new URL(icon.src, manifestURL).href;
+  // Vite fingerprints the HTML link but the manifest keeps its relative URL.
+  const touchURL = await touch.evaluate((link: HTMLLinkElement) => link.href);
+  const [apple, installed] = await Promise.all([
+    page.request.get(touchURL),
+    page.request.get(url),
+  ]);
+  await expect(apple).toBeOK();
+  await expect(installed).toBeOK();
+  expect((await apple.body()).equals(await installed.body())).toBe(true);
+  const size = await page.evaluate(async (src) => {
+    const image = new Image();
+    image.src = src;
+    await image.decode();
+    return [image.naturalWidth, image.naturalHeight];
+  }, url);
+  expect(size).toEqual([512, 512]);
+});
+
 test("sign-in returns to the lobby and both home actions work after reload", async ({
   page,
 }) => {

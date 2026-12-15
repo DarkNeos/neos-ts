@@ -227,7 +227,10 @@ export const Component: React.FC = () => {
       <div className={styles.container}>
         <div className={styles.wrap}>
           <header className={styles.header}>
-            <h1>{i18n("LobbyTitle")}</h1>
+            <h1>
+              {i18n("LobbyTitle")}
+              <img src={`${assetsPath}/neos-logo.svg`} alt="" />
+            </h1>
             <div className={styles.deckTools}>
               <DeckLibraryPicker
                 testId="match-deck-select"
