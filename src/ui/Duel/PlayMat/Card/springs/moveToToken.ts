@@ -3,7 +3,10 @@ import { asyncStart } from "./utils";
 
 export const moveToToken: MoveFunc = async (props) => {
   const { api } = props;
-  await asyncStart(api)({
+  await asyncStart(
+    api,
+    props.options?.immediate,
+  )({
     height: 0,
     opacity: 0,
     config: {

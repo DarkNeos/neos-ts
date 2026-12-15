@@ -1,7 +1,7 @@
-import React, { useState } from "react";
+import React from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
-import { proxy, useSnapshot } from "valtio";
+import { proxy, ref, useSnapshot } from "valtio";
 
 import { fetchStrings, Region } from "@/api";
 import { getUIContainer } from "@/container/compat";
@@ -17,6 +17,7 @@ interface EndProps {
   isOpen: boolean;
   isWin: boolean | null;
   reason?: string;
+  saving?: { games: number; spectatorAdvanced: boolean };
 }
 
 const defaultProps: EndProps = {
@@ -30,14 +31,20 @@ export const EndModal: React.FC = () => {
   const { t } = useTranslation("ReplayModal");
   const container = getUIContainer();
   const { message } = useFeedback();
-  const { isOpen, isWin, reason } = useSnapshot(endModalStore);
+  const { isOpen, isWin, reason, saving } = useSnapshot(endModalStore);
   const { isReplay } = useSnapshot(replayStore);
-  const [saving, setSaving] = useState(false);
   const navigate = useNavigate();
 
   const onReturn = () => {
-    if (isReplay) {
-      rs();
+    // 仅 MC 观战有已排队的后局结算时，断线后仍需先派发该结果。
+    const request = endModalStore.saving;
+    if (
+      isReplay ||
+      (request?.spectatorAdvanced &&
+        replayStore.hasCurrentResult &&
+        !container.conn.cancelled)
+    ) {
+      closeEndModal();
       return;
     }
     // 训练结果页退出时清理连接并回编辑器，未保存卡组由编辑器状态保留。
@@ -55,7 +62,7 @@ export const EndModal: React.FC = () => {
       return;
     }
     // 多局保留结算场地，直到换副卡组、整场结束或下一局开局。
-    rs();
+    closeEndModal();
 
     if (container.conn.isClosed()) {
       message.info(t("ServerClosed"));
@@ -71,21 +78,32 @@ export const EndModal: React.FC = () => {
       zIndex={3100}
       okText={isReplay ? t("ContinueWatching") : t("SaveReplay")}
       cancelText={isReplay ? t("Close") : t("SkipSaving")}
-      confirmLoading={saving}
+      confirmLoading={!!saving}
       onOk={async () => {
-        setSaving(true);
+        if (endModalStore.saving) return;
+        const request = ref({
+          games: replayStore.recordedGames,
+          spectatorAdvanced: false,
+        });
+        endModalStore.saving = request;
         try {
           if (!isReplay) {
+            const { games } = request;
             const complete = container.conn.isClosed()
-              ? replayStore.serverReplays >= replayStore.recordedGames
+              ? replayStore.serverReplays >= games
               : await replayStore.waitForServerReplay();
-            if (!endModalStore.isOpen) return;
+            if (
+              endModalStore.saving !== request ||
+              getUIContainer() !== container
+            )
+              return;
             if (!complete) message.info(t("SavedWithoutDecks"));
-            replayStore.download();
+            replayStore.download(request.spectatorAdvanced ? games : undefined);
           }
           onReturn();
         } finally {
-          setSaving(false);
+          if (endModalStore.saving === request)
+            endModalStore.saving = undefined;
         }
       }}
       onCancel={onReturn}
@@ -111,16 +129,25 @@ const dialog = createDuelDialog(
     endModalStore.isOpen = false;
     endModalStore.isWin = false;
     endModalStore.reason = undefined;
+    endModalStore.saving = undefined;
   },
   undefined,
   true,
 );
-const rs = dialog.finish;
+const closeEndModal = dialog.finish;
+
+// 用户已主动保存时由本次保存结束结算，等待期间仍正常接收录像和下一局数据。
+export const advanceSpectatorResult = () => {
+  const request = endModalStore.saving;
+  if (request) request.spectatorAdvanced = true;
+  else closeEndModal();
+};
 
 export const displayEndModal = async (
   isWin: boolean | null,
   reason?: string,
 ) => {
+  endModalStore.saving = undefined;
   endModalStore.isWin = isWin;
   endModalStore.reason = reason;
   endModalStore.isOpen = true;

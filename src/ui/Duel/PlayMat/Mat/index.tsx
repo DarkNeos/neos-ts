@@ -1,8 +1,9 @@
-import { useEffect } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import { useSnapshot } from "valtio";
 
 import { ygopro } from "@/api";
 import { cardStore, replayStore } from "@/stores";
+import { connectionStore } from "@/stores/connectionStore";
 import { fieldInspection } from "@/stores/fieldInspection";
 
 import { AttackDeclaration } from "../AttackDeclaration";
@@ -49,6 +50,7 @@ export const Mat: React.FC = () => {
 };
 
 const Cards: React.FC = () => {
+  const { catchingUp, layoutRevision } = useSnapshot(connectionStore);
   const { inner } = useSnapshot(cardStore);
   const { activeCards } = useFieldRelations();
   const { rebuilding, renderPending, revision } = useSnapshot(replayStore);
@@ -61,7 +63,13 @@ const Cards: React.FC = () => {
     });
     return () => cancelAnimationFrame(frame);
   }, [renderPending, revision]);
-  if (rebuilding) return null;
+  // 只在本轮补发后的首次布局直接落位，后续新卡仍正常演出。
+  const placedRevision = useRef(0);
+  const placeImmediately = layoutRevision !== placedRevision.current;
+  useLayoutEffect(() => {
+    if (!rebuilding && !catchingUp) placedRevision.current = layoutRevision;
+  }, [rebuilding, catchingUp, layoutRevision]);
+  if (rebuilding || catchingUp) return null;
   const stackSizes = new Map<string, number>();
   const { DECK, EXTRA, GRAVE, REMOVED, TZONE } = ygopro.CardZone;
   for (const { location } of inner) {
@@ -85,8 +93,9 @@ const Cards: React.FC = () => {
               (stackSizes.get(`${controller}-${zone}`) ?? 0) - 3);
         return (
           <Card
-            key={card.uuid}
+            key={`${layoutRevision}-${card.uuid}`}
             card={cardStore.inner[i]}
+            placeImmediately={placeImmediately}
             relationActive={activeCards.has(card.uuid)}
             visible={visible}
             extraStackIndex={extraStackIndex}

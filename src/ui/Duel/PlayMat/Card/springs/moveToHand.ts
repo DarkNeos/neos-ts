@@ -60,8 +60,11 @@ export function handPosition(card: CardType) {
   };
 }
 
-export const moveToHand: MoveFunc = async ({ card, api }) => {
-  await asyncStart(api)({
+export const moveToHand: MoveFunc = async ({ card, api, options }) => {
+  await asyncStart(
+    api,
+    options?.immediate,
+  )({
     ...handPosition(card),
     config: {
       duration: getDuration(),

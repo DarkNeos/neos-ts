@@ -6,12 +6,14 @@ import { adaptStoc } from "@/api/ocgcore/ocgAdapter/adapter";
 import { duelMessageName } from "@/api/ocgcore/ocgAdapter/duelEvent";
 import { YgoProPacket } from "@/api/ocgcore/ocgAdapter/packet";
 import { STOC_REPLAY } from "@/api/ocgcore/ocgAdapter/protoDecl";
-import type { ygopro } from "@/api/ocgcore/protocol";
+import { ygopro } from "@/api/ocgcore/protocol";
 import { resolveGameMessageCardCodes } from "@/api/ocgcore/replayReleasedCards";
 import { resolveReleasedCardCode } from "@/api/releasedCardCode";
 import { Container } from "@/container";
 import { ReplayGameEvent } from "@/infra/localReplayStream";
+import { connectionStore } from "@/stores/connectionStore";
 import { replayPlayback, replayStore } from "@/stores/replayStore";
+import { advanceSpectatorResult } from "@/ui/Duel/Message/EndModal";
 
 import { finishNegatedLinks } from "./duel/chainSolved";
 import handleGameMsg from "./duel/gameMsg";
@@ -77,6 +79,20 @@ async function _handle(container: Container, e: MessageEvent) {
         resolveReleasedCardCode,
       );
       if (!(await dispatchReplayGame(container, game))) return;
+    } else if (
+      e instanceof LiveFrame &&
+      e.history &&
+      message.msg === "stoc_game_msg"
+    ) {
+      const observing =
+        container.context.roomStore.selfType ===
+        ygopro.StocTypeChange.SelfType.OBSERVER;
+      connectionStore.setCatchingUp(
+        observing && e.history.before(packet, advanceSpectatorResult),
+      );
+      await handlePacket(container, packet, message);
+      if (!container.conn.cancelled)
+        connectionStore.setCatchingUp(observing && e.history.after(packet));
     } else await handlePacket(container, packet, message);
     if (
       e instanceof LiveFrame &&

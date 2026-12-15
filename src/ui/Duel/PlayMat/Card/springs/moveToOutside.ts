@@ -35,7 +35,10 @@ export function outsidePoint({ zone, controller }: ygopro.CardLocation) {
 export const moveToOutside: MoveFunc = async (props) => {
   const { card, api } = props;
   const { controller, position, sequence } = card.location;
-  await asyncStart(api)({
+  await asyncStart(
+    api,
+    props.options?.immediate,
+  )({
     ...outsidePoint(card.location),
     z: 0,
     height: CARD_HEIGHT_O,

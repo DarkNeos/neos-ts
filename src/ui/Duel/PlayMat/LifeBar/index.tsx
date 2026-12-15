@@ -1,12 +1,13 @@
 import classNames from "classnames";
-import React, { useEffect, useState } from "react";
+import React, { useLayoutEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { useSnapshot } from "valtio";
 
 import { descriptionHintText } from "@/api/duelHints";
 import { duelAnimation, presentationDuration } from "@/infra/duelAnimation";
-import { replayPresentation } from "@/infra/replayPresentation";
+import { isRebuilding } from "@/infra/replayPresentation";
 import { isMe, matStore, replayStore, roomStore } from "@/stores";
+import { connectionStore } from "@/stores/connectionStore";
 import { remainingTime } from "@/stores/matStore/clock";
 import { settingStore } from "@/stores/settingStore";
 
@@ -193,12 +194,16 @@ const useAnimatedLifeNumber = (life: number) => {
   const [displayLife, setDisplayLife] = useState(life);
   const displayLifeRef = React.useRef(life);
 
-  useEffect(() => {
+  const { layoutRevision } = useSnapshot(connectionStore);
+  const appliedRevision = React.useRef(layoutRevision);
+  useLayoutEffect(() => {
+    const caughtUp = appliedRevision.current !== layoutRevision;
+    appliedRevision.current = layoutRevision;
     const from = displayLifeRef.current;
     const to = life;
 
     if (from === to) return;
-    if (document.hidden || !enabled || replayPresentation.seeking) {
+    if (caughtUp || document.hidden || !enabled || isRebuilding()) {
       displayLifeRef.current = to;
       setDisplayLife(to);
       return;
@@ -235,7 +240,7 @@ const useAnimatedLifeNumber = (life: number) => {
       cancelAnimationFrame(frame);
       document.removeEventListener("visibilitychange", finishWhenHidden);
     };
-  }, [life, enabled, speed]);
+  }, [life, enabled, speed, layoutRevision]);
 
   return displayLife;
 };

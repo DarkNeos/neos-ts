@@ -12,6 +12,7 @@ import {
   MSG_SIBYL_NAME,
   MSG_START,
   MSG_TAG_SWAP,
+  MSG_WIN,
   STOC_GAME_MSG,
   STOC_HS_PLAYER_CHANGE,
   STOC_HS_PLAYER_ENTER,
@@ -53,24 +54,39 @@ class ReplayStore implements NeosStore {
   private recordingTeams?: string[][];
   private recordingActive = [false, true];
   recordedCount = 0;
-  recordedGames = 0;
-  serverReplays = 0;
+  private recordingGames: { start: number; hasReplay: boolean }[] = [];
+  private lastResult = 0;
+  get recordedGames() {
+    return this.recordingGames.length;
+  }
+  get hasCurrentResult() {
+    return this.lastResult > 0 && this.lastResult === this.recordedGames;
+  }
+  get serverReplays() {
+    return this.recordingGames.filter((game) => game.hasReplay).length;
+  }
+  private completeThrough(count: number) {
+    return (
+      this.recordingGames.length >= count &&
+      this.recordingGames.slice(0, count).every((game) => game.hasReplay)
+    );
+  }
   lastReplay: { buffers: ArrayBuffer[]; filename: string } | null = null;
   /** 保留当前录像的快照，离开对局清空记录后仍可下载最后一份。 */
-  archive() {
+  archive(throughGame = this.recordedGames) {
     if (!this.isReplay && this.inner.length) {
       this.recordingFilename ??= `${new Date()
         .toISOString()
         .replace(/[:.]/g, "-")}.neos.yrp3d`;
       this.lastReplay = ref({
-        buffers: this.encode(),
+        buffers: this.encode(throughGame),
         filename: this.recordingFilename,
       });
     }
   }
 
-  download() {
-    this.archive();
+  download(throughGame = this.recordedGames) {
+    this.archive(throughGame);
     if (!this.lastReplay) return;
     const url = URL.createObjectURL(
       new Blob(this.lastReplay.buffers, { type: "application/octet-stream" }),
@@ -86,7 +102,7 @@ class ReplayStore implements NeosStore {
 
   /** 等待已录制各局的服务器录像，其中包含本地动作记录没有的完整卡组信息。 */
   async waitForServerReplay() {
-    if (this.serverReplays >= this.recordedGames) return true;
+    if (this.completeThrough(this.recordedGames)) return true;
     // 固定本次等待的局数；记录被重置时及时结束，避免继续等待旧对局。
     const games = this.recordedGames;
     return new Promise<boolean>((resolve) => {
@@ -96,7 +112,7 @@ class ReplayStore implements NeosStore {
         resolve(complete);
       };
       const unsubscribe = subscribe(replayStore, () => {
-        if (this.serverReplays >= games) finish(true);
+        if (this.completeThrough(games)) finish(true);
         else if (this.recordedGames < games) finish(false);
       });
       // 预留浏览器响应保存点击并发起下载的时间。
@@ -203,20 +219,27 @@ class ReplayStore implements NeosStore {
       return;
     }
     if (![STOC_GAME_MSG, STOC_REPLAY].includes(ygoPacket.proto)) return;
-    if (ygoPacket.proto === STOC_GAME_MSG && ygoPacket.exData[0] === MSG_START)
-      this.recordedGames += 1;
-    if (ygoPacket.proto === STOC_REPLAY) this.serverReplays += 1;
+    const packet = ygoPacket2replayPacket(ygoPacket);
     this.recordedCount += 1;
-    this.inner.push({
-      packet: ygoPacket2replayPacket(ygoPacket),
-    });
-    if (ygoPacket.proto === STOC_GAME_MSG && ygoPacket.exData[0] === MSG_START)
-      this.recordPlayerNames(ygoPacket.exData[1]);
-    else if (
-      ygoPacket.proto === STOC_GAME_MSG &&
-      ygoPacket.exData[0] === MSG_TAG_SWAP &&
-      this.recordingTag
-    ) {
+    if (ygoPacket.proto === STOC_REPLAY) {
+      // 服务器录像没有局号，按最近一次结算归属。某局可能没有录像，
+      // 不能用已收到的录像数量推断局次。
+      const game = this.lastResult || this.recordedGames;
+      if (game) this.recordingGames[game - 1].hasReplay = true;
+      const next = this.recordingGames[game];
+      if (next) {
+        // YRP3D 以 START 分局，迟到的卡组也必须写在下一局开头之前。
+        this.inner.splice(next.start, 0, { packet });
+        for (const later of this.recordingGames.slice(game)) later.start++;
+      } else this.inner.push({ packet });
+      return;
+    }
+    if (packet.func === MSG_START)
+      this.recordingGames.push({ start: this.inner.length, hasReplay: false });
+    if (packet.func === MSG_WIN) this.lastResult = this.recordedGames;
+    this.inner.push({ packet });
+    if (packet.func === MSG_START) this.recordPlayerNames(ygoPacket.exData[1]);
+    else if (packet.func === MSG_TAG_SWAP && this.recordingTag) {
       const side = ygoPacket.exData[1];
       if (side === 0 || side === 1) {
         this.recordingActive[side] = !this.recordingActive[side];
@@ -281,10 +304,12 @@ class ReplayStore implements NeosStore {
     replayPlayback.advance(advanceMask);
   }
 
-  encode(): ArrayBuffer[] {
+  encode(throughGame = this.recordedGames): ArrayBuffer[] {
+    const next = this.recordingGames[throughGame];
+    const records = next ? this.inner.slice(0, next.start) : this.inner;
     return [
       writeYrp3dPackets(
-        this.inner.map(({ packet }) => ({
+        records.map(({ packet }) => ({
           type: packet.func,
           payload: new Uint8Array(packet.extraData),
         })),
@@ -294,8 +319,8 @@ class ReplayStore implements NeosStore {
   reset() {
     this.archive();
     this.recordedCount = 0;
-    this.recordedGames = 0;
-    this.serverReplays = 0;
+    this.recordingGames = [];
+    this.lastResult = 0;
     this.decks = [];
     this.deckError = "";
     this.cancelPlayback();

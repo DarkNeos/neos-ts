@@ -13,7 +13,7 @@ import {
 } from "@/common";
 import { duelAnimation, presentationDuration } from "@/infra/duelAnimation";
 import { presentationDelay } from "@/infra/presentationDelay";
-import { replayPresentation } from "@/infra/replayPresentation";
+import { isRebuilding } from "@/infra/replayPresentation";
 import { createDuelDialog } from "@/stores/duelDialogs";
 import { settingStore } from "@/stores/settingStore";
 
@@ -46,7 +46,7 @@ export function displaySummonEffect(
   if (
     !mounted ||
     document.hidden ||
-    replayPresentation.seeking ||
+    isRebuilding() ||
     !settingStore.animation.enabled
   )
     return Promise.resolve();

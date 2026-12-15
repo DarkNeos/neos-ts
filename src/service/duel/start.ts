@@ -6,6 +6,7 @@ import { useConfig } from "@/config";
 import { Container } from "@/container";
 import { sleep } from "@/infra";
 import { liveProgress } from "@/infra/diagnostics";
+import { isRebuilding } from "@/infra/replayPresentation";
 import { replayStore, resetDuel, RoomStage, SideStage } from "@/stores";
 import { settingStore } from "@/stores/settingStore";
 
@@ -154,7 +155,6 @@ export default async (
     replayStore.playbackReady = true;
   }
 
-  // 初始化完后，sleep 1s，让UI初始化完成，
-  // 否则在和AI对战时，由于后端给传给前端的`MSG`频率太高，会导致一些问题。
-  if (!replayStore.seeking) await sleep(useConfig().startDelay);
+  // 开局停顿只控制节奏，不能保证懒加载的决斗页面已经挂载。
+  if (!isRebuilding()) await sleep(useConfig().startDelay);
 };

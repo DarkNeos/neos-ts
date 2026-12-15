@@ -1,7 +1,7 @@
 import { EventEmitter } from "eventemitter3";
 import { v4 as v4uuid } from "uuid";
 
-import { replayPresentation } from "./replayPresentation";
+import { isRebuilding } from "./replayPresentation";
 
 const eventEmitter = new EventEmitter();
 
@@ -41,7 +41,7 @@ const callWithSignal = (
 ) =>
   new Promise<void>((rs) => {
     // 定位重建时牌面暂时卸载，跳过演出等待，协议状态才能继续重建。
-    if (replayPresentation.seeking || signal?.aborted) {
+    if (isRebuilding() || signal?.aborted) {
       rs();
       return;
     }

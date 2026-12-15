@@ -1,6 +1,6 @@
 import { subscribe } from "valtio";
 
-import { replayPresentation } from "@/infra/replayPresentation";
+import { isRebuilding } from "@/infra/replayPresentation";
 import { settingStore } from "@/stores/settingStore";
 import { defaultAudioConfig } from "@/stores/settingStore/audio";
 
@@ -18,7 +18,7 @@ syncMusicSettings();
 subscribe(settingStore.audio, syncMusicSettings, true);
 
 export function changeScene(scene: AudioActionType) {
-  if (replayPresentation.seeking) return;
+  if (isRebuilding()) return;
   audioManager.changeScene(
     scene,
     settingStore.audio.enableMusicSwitchByEnv ?? false,
