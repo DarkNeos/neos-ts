@@ -46,3 +46,12 @@ test("a decode finishing after music is disabled cannot create a source", async 
   await playback;
   assert.equal(createSource.mock.callCount(), 0);
 });
+
+test("a context reports closure once even when cleanup overlaps", (t) => {
+  const { context } = suspendedContext(t);
+  const closed = t.mock.fn();
+  context.on("closed", closed);
+  context.close();
+  context.close();
+  assert.equal(closed.mock.callCount(), 1);
+});

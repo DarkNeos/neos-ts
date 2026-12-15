@@ -62,21 +62,31 @@ export async function openAudioSettings(page: Page) {
   await expect(page.getByRole("checkbox", { name: "开启音乐" })).toBeVisible();
 }
 
-// Match the decoded draw asset even when the second draw uses IndexedDB.
+// Compare decoded durations so a cached second draw is also counted.
 // Device sample rates can round the last frame differently.
 export async function expectOpeningDraws(page: Page, volume: number) {
-  const duration = await page.evaluate(async () => {
+  const [draw, phase] = await page.evaluate(async () => {
     const context = new OfflineAudioContext(1, 1, 48000);
-    const data = await fetch("/neos-assets/sound/draw.wav");
-    return (await context.decodeAudioData(await data.arrayBuffer())).duration;
+    return Promise.all(
+      ["draw", "phase"].map(async (name) => {
+        const data = await fetch(`/neos-assets/sound/${name}.wav`);
+        return (await context.decodeAudioData(await data.arrayBuffer()))
+          .duration;
+      }),
+    );
   });
   const sound = { audible: true, volume };
   await expect
-    .poll(async () =>
-      // A live opponent may have drawn again before our first action.
-      (await playback(page))
-        .filter((track) => Math.abs(track.duration - duration) < 0.001)
-        .slice(0, 2),
-    )
+    .poll(async () => {
+      const tracks = await playback(page);
+      // Ignore later draws even when the AI goes first.
+      const firstPhase = tracks.findIndex(
+        (track) => Math.abs(track.duration - phase) < 0.001,
+      );
+      if (firstPhase < 0) return [];
+      return tracks
+        .slice(0, firstPhase)
+        .filter((track) => Math.abs(track.duration - draw) < 0.001);
+    })
     .toMatchObject([sound, sound]);
 }

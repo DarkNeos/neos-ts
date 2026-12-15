@@ -106,3 +106,36 @@ test("disabling music during loading keeps later clicks silent", async ({
     .poll(() => playback(page))
     .toMatchObject([{ state: "running", audible: true }]);
 });
+
+test("disabling effects after leaving a replay discards the pending draw", async ({
+  page,
+}) => {
+  test.setTimeout(120000);
+  const effects = page.getByRole("checkbox", { name: "开启音效" });
+  await effects.check();
+  const pending = Promise.withResolvers<Route>();
+  await page.route("**/sound/draw.wav", (route) => pending.resolve(route), {
+    times: 1,
+  });
+  await uploadReplay(page, "tests/e2e/fixtures/replays/1/replay.yrp3d");
+  const request = await pending.promise;
+  // Stay in the same document so the delayed request survives navigation.
+  await page.getByTestId("duel-leave").click();
+  await openAudioSettings(page);
+  await effects.uncheck();
+  const previous = (await playback(page)).length;
+  const completed = page.waitForResponse(
+    (response) => response.request() === request.request(),
+  );
+  await request.continue();
+  await (await completed).finished();
+  await page.getByRole("checkbox", { name: "开启音乐" }).check();
+  await expect
+    .poll(async () =>
+      (await playback(page)).some(
+        (track) => track.duration > 10 && track.audible,
+      ),
+    )
+    .toBe(true);
+  expect((await playback(page)).slice(previous)).toHaveLength(1);
+});

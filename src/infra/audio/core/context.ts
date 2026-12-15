@@ -1,6 +1,6 @@
 import EventEmitter from "eventemitter3";
 
-export class NeosAudioContext extends EventEmitter<AudioScheduledSourceNodeEventMap> {
+export class NeosAudioContext extends EventEmitter<"ended" | "closed"> {
   private _musicAudioContext = new AudioContext();
   private _gainNode = this._musicAudioContext.createGain();
   private _isClosed = false;
@@ -82,6 +82,7 @@ export class NeosAudioContext extends EventEmitter<AudioScheduledSourceNodeEvent
   public close() {
     if (this._isClosed) return;
     this._isClosed = true;
+    this.emit("closed");
     document.removeEventListener("click", this.resumeOnInteraction);
     document.removeEventListener("keydown", this.resumeOnInteraction);
     return this._musicAudioContext.close();

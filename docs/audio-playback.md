@@ -10,7 +10,10 @@ listener and resume when the player enabled sound effects.
 
 The draw and phase handlers already call `playEffect` independently. In Chrome,
 replay fixture 1 produced two audible draw buffers with effects alone and none
-with effects off. Keep those handlers, their timing and the replay seek guard.
+with effects off. With a draw request still pending, leaving the replay and
+disabling effects did allow a late draw to play in the lobby. Keep the event
+handlers, their timing and the replay seek guard. Apply setting changes to
+pending and active sounds in the audio manager.
 
 ## Playback rules
 
@@ -26,8 +29,10 @@ with effects off. Keep those handlers, their timing and the replay seek guard.
   A stale load, decode, user gesture or end event must never start a track or
   advance a newer playlist. An active context can resume on interaction after
   refresh, including when the interaction precedes decoding.
-- Effects still use their own contexts, switch and gain. No new assets, storage
-  keys, protocol messages, or changes to live or replay dispatch are needed.
+- Track each effect from creation until its context closes, including failures.
+  Apply gain changes to this set and close all of them when disabling effects.
+  Re-enabling effects cannot revive the previous sounds. Music has its own
+  context and gain. No new assets, storage keys or protocol messages are needed.
 
 ## Verification
 
@@ -35,6 +40,8 @@ Exercise cancellation during decoding and gesture handling in Node. In Chrome,
 use the lobby audio settings, check music with environment switching off,
 change volume, reload and interact, then disable during a delayed download.
 Import `tests/e2e/fixtures/replays/1/replay.yrp3d` at normal speed with effects
-on and off. Verify both five-card hands and both draw sounds. Check both
+on and off. Verify both five-card hands and both draw sounds before the first
+phase. Hold back a draw response, leave the replay without reloading, disable
+effects and release the response. Only newly enabled music should play. Check both
 channels together in a live AI duel. Measure the signal after gain, including
 muted playback, and compare the replay board against its existing checkpoints.

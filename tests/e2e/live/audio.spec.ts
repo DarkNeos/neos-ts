@@ -38,10 +38,11 @@ test("AI duel plays music and opening effects at independent volumes", async ({
   try {
     await expectMyTurn(page, 30000);
     await expectOpeningDraws(page, 46);
-    const tracks = await playback(page);
-    expect(tracks.filter((track) => track.duration > 10)).toMatchObject([
-      { volume: 32, audible: true, state: "running" },
-    ]);
+    await expect
+      .poll(async () =>
+        (await playback(page)).filter((track) => track.duration > 10),
+      )
+      .toMatchObject([{ volume: 32, audible: true, state: "running" }]);
   } finally {
     await surrenderAndClosePage(page);
   }

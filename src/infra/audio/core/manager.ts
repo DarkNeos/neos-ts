@@ -28,6 +28,7 @@ async function playResource(context: NeosAudioContext, name: string) {
 }
 
 class AudioManager {
+  private readonly effects = new Set<NeosAudioContext>();
   private musicContext?: NeosAudioContext;
   private currentMusicPath?: string;
   private scene?: AudioActionType;
@@ -73,10 +74,21 @@ class AudioManager {
     if (!context.closed) this.currentMusicPath = name;
   }
 
-  public async playEffect(effect: AudioActionType, volume = 1) {
+  public updateEffects(enabled: boolean, volume: number) {
+    for (const context of this.effects) {
+      if (enabled) context.updateVolume(volume);
+      else context.close();
+    }
+  }
+
+  public async playEffect(effect: AudioActionType, volume: number) {
     const context = createContext(volume);
-    if (context) await playResource(context, getEffectName(effect));
+    if (!context) return;
+    // 加载和解码期间也要响应静音和音量调整。
+    this.effects.add(context);
+    context.once("closed", () => this.effects.delete(context));
+    await playResource(context, getEffectName(effect));
   }
 }
 
-export const audioContextManger = new AudioManager();
+export const audioManager = new AudioManager();
