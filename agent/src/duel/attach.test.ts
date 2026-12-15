@@ -331,7 +331,42 @@ test("a lost stop receipt at the step limit requires manual verification", async
   );
   assert.deepEqual(events, [
     "submitted",
-    "Could not confirm permission release. Check the duel tab and press Stop if still active.",
+    "Could not confirm permission release. Check the duel tab and press Stop if your grant is still active.",
+    "close",
+  ]);
+});
+
+test("a lost attachment receipt warns the player without attempting a second grant", async (t) => {
+  const config = await loadAgentConfig([
+    "attach-observe",
+    "--cdp-port",
+    "9222",
+    "--base-url",
+    "http://localhost:5173",
+    "--action-timeout-ms",
+    "10",
+  ]);
+  const events: string[] = [];
+  t.mock.method(console, "error", (message: string) => events.push(message));
+  await assert.rejects(
+    runAttached(config, async () => ({
+      async attach() {
+        events.push("consumed");
+        await new Promise<void>((resolve) => setTimeout(resolve, 30));
+        throw new Error("private transport failure");
+      },
+      checkTarget: async () => {
+        events.push("unexpected verification");
+      },
+      close: () => {
+        events.push("close");
+      },
+    })),
+    /Unconfirmed release/,
+  );
+  assert.deepEqual(events, [
+    "consumed",
+    "Could not confirm permission release. Check the duel tab and press Stop if your grant is still active.",
     "close",
   ]);
 });

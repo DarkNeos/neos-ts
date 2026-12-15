@@ -191,6 +191,15 @@ async function play(
   }
 }
 
+// A lost acquisition receipt can leave the page attached without giving
+// the CLI a handle. Never reconnect to find it or stop a different grant.
+function unconfirmedRelease(): never {
+  console.error(
+    "Could not confirm permission release. Check the duel tab and press Stop if your grant is still active.",
+  );
+  throw new Error("Unconfirmed release");
+}
+
 export async function runAttached(config: AgentConfig, connect = openDuelPage) {
   if (!config.cdpPort) throw new Error("Missing local port");
   const mode: Permission =
@@ -221,7 +230,7 @@ export async function runAttached(config: AgentConfig, connect = openDuelPage) {
       const expiresAt = Date.now() + config.actionTimeoutMs;
       const handle = await bounded(config.actionTimeoutMs, () =>
         page.attach(mode, expiresAt),
-      );
+      ).catch(unconfirmedRelease);
       try {
         await bounded(
           remaining(expiresAt),
@@ -239,14 +248,9 @@ export async function runAttached(config: AgentConfig, connect = openDuelPage) {
           console.log(JSON.stringify(state));
         } else await play(handle, config, page.checkTarget, control);
       } finally {
-        try {
-          await bounded(1000, () => handle.evaluate((api) => api.stop()));
-        } catch {
-          console.error(
-            "Could not confirm permission release. Check the duel tab and press Stop if still active.",
-          );
-          throw new Error("Unconfirmed release");
-        }
+        await bounded(1000, () => handle.evaluate((api) => api.stop())).catch(
+          unconfirmedRelease,
+        );
       }
     } finally {
       page.close();

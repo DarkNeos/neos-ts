@@ -24,8 +24,9 @@ and invokes only the original grant's remote object. It never creates
 a page, changes storage, reads browser credentials, navigates, or opens
 a game socket. It disconnects the page debugger after stopping the grant.
 The separate Playwright launch commands keep their existing behavior. Switching to the terminal with Command+Tab or Alt+Tab
-preserves the grant. Duel input revokes it. A failed or timed out stop call
-causes a nonzero CLI exit and directs the player to check the Stop button.
+preserves the grant. Duel input revokes it. A failed or timed out attachment
+or stop call causes a nonzero CLI exit and directs the player to check the
+Stop button. A missing handle cannot be recovered by consuming a new grant.
 
 ## Decision boundary
 
