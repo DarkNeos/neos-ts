@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { chromium } from "@playwright/test";
+import { takeGrant, type GrantHandle } from "./duelPage.ts";
 import { loadAgentConfig } from "../config.ts";
 import type {
   Decision,
@@ -74,7 +74,7 @@ for (const scenario of [
   "phase before rejection",
   "phase before lost receipt",
 ] as const) {
-  test("attached client waits for " + scenario, async (t) => {
+  test("attached client waits for " + scenario, async () => {
     const config = await loadAgentConfig([
       "attach-play",
       "--cdp-port",
@@ -122,26 +122,26 @@ for (const scenario of [
         events.push("cleanup");
       },
     };
-    const handle = {
-      async evaluate<A, R>(fn: (api: DuelAgent, arg: A) => R, arg: A) {
+    const handle: GrantHandle = {
+      async evaluate(fn, arg) {
         if (arg && typeof arg === "object" && "answer" in arg) {
           started();
           await queued;
           if (scenario.startsWith("phase"))
             await new Promise<void>((resolve) => setImmediate(resolve));
         }
-        return fn(api, arg);
+        return await fn(api, arg!);
       },
     };
-    const page = {
-      url: () => config.baseURL + "/duel",
-      evaluateHandle: async () => handle,
-    };
-    t.mock.method(chromium, "connectOverCDP", async () => ({
-      contexts: () => [{ pages: () => [page] }],
-      close: async () => events.push("disconnected"),
-    }));
-    const done = assert.rejects(runAttached(config));
+    const done = assert.rejects(
+      runAttached(config, async () => ({
+        attach: async () => handle,
+        checkTarget: async () => {},
+        close: () => {
+          events.push("disconnected");
+        },
+      })),
+    );
     await pending;
     if (scenario === "queued interrupt") process.emit("SIGINT", "SIGINT");
     await new Promise<void>((resolve) => setImmediate(resolve));
@@ -157,7 +157,7 @@ for (const scenario of [
   });
 }
 
-test("expired browser evaluation cannot consume a pending grant", async (t) => {
+test("expired browser evaluation cannot consume a pending grant", async () => {
   const config = await loadAgentConfig([
     "attach-observe",
     "--base-url",
@@ -167,20 +167,6 @@ test("expired browser evaluation cannot consume a pending grant", async (t) => {
   ]);
   let consumed = false;
   const url = config.baseURL + "/duel";
-  const page = {
-    url: () => url,
-    async evaluateHandle<T extends { expiresAt: number }>(
-      fn: (arg: T) => unknown,
-      arg: T,
-    ) {
-      t.mock.method(Date, "now", () => arg.expiresAt + 1);
-      return fn(arg);
-    },
-  };
-  t.mock.method(chromium, "connectOverCDP", async () => ({
-    contexts: () => [{ pages: () => [page] }],
-    close: async () => {},
-  }));
   const previous = Object.getOwnPropertyDescriptors(globalThis);
   try {
     Object.defineProperties(globalThis, {
@@ -196,7 +182,10 @@ test("expired browser evaluation cannot consume a pending grant", async (t) => {
       },
       location: { configurable: true, value: { href: url } },
     });
-    await assert.rejects(runAttached(config), /Expired or changed target/);
+    assert.throws(
+      () => takeGrant(url, "observe", Date.now() - 1),
+      /Expired or changed target/,
+    );
     assert.equal(consumed, false);
   } finally {
     for (const key of ["window", "location"] as const) {

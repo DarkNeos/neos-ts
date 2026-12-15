@@ -1,13 +1,12 @@
-import { chromium, type Browser, type JSHandle } from "@playwright/test";
 import type {
   Decision,
-  DuelAgent,
   Permission,
 } from "../../../src/service/duel/agent/session.ts";
 import { validateHarnessDecision } from "../harness/decision.ts";
 import { createLlmClient } from "../llm/client.ts";
 import type { AgentConfig, LlmDecisionResponse } from "../types.ts";
 
+import { openDuelPage, type GrantHandle } from "./duelPage.ts";
 import { buildAttachedRequest } from "./attachedRequest.ts";
 
 /** Explicit demonstration policy for the documented live deck. Never use as
@@ -48,16 +47,7 @@ export function fixtureDecision(snapshot: Decision): LlmDecisionResponse {
   };
 }
 
-function uniquePage(browser: Browser, baseURL: string) {
-  const pages = browser
-    .contexts()
-    .flatMap((context) => context.pages())
-    .filter((page) => page.url() === `${baseURL}/duel`);
-  if (pages.length !== 1) throw new Error("Ambiguous target");
-  return pages[0];
-}
-
-// CDP evaluations do not have a Playwright action timeout. Bound both the
+// CDP evaluations can stall indefinitely. Bound both the
 // round trip and the browser-side send, including a suspended renderer.
 async function bounded<T>(
   timeoutMs: number,
@@ -80,9 +70,9 @@ async function bounded<T>(
 }
 
 async function play(
-  handle: JSHandle<DuelAgent>,
+  handle: GrantHandle,
   config: AgentConfig,
-  checkTarget: () => void,
+  checkTarget: (signal: AbortSignal) => Promise<void>,
 ) {
   const llm = createLlmClient(config);
   const interrupted = new AbortController();
@@ -131,7 +121,7 @@ async function play(
   try {
     let current = await next();
     for (let i = 0; current && i < config.maxSteps; i++) {
-      checkTarget();
+      await step(checkTarget);
       const decision = current;
       const { requestId, revision } = decision;
       const request = buildAttachedRequest(decision);
@@ -144,7 +134,7 @@ async function play(
       );
       const { actionId } = validateHarnessDecision(output, request);
       const ms = Math.round(performance.now() - start);
-      checkTarget();
+      await step(checkTarget);
       interrupted.signal.throwIfAborted();
       const remaining = expiresAt - Date.now();
       if (remaining <= 0) throw new Error("Expired decision");
@@ -200,50 +190,35 @@ async function play(
   }
 }
 
-export async function runAttached(config: AgentConfig) {
+export async function runAttached(config: AgentConfig, connect = openDuelPage) {
   if (!config.cdpPort) throw new Error("Missing local port");
   const mode: Permission =
     config.command === "attach-play" ? "play" : "observe";
-  const browser = await chromium.connectOverCDP(
-    `http://127.0.0.1:${config.cdpPort}`,
-    { timeout: 5000 },
+  const port = config.cdpPort;
+  const page = await bounded(5000, (signal) =>
+    connect(port, config.baseURL + "/duel", signal),
   );
   try {
-    const page = uniquePage(browser, config.baseURL);
-    const checkTarget = () => {
-      if (page !== uniquePage(browser, config.baseURL))
-        throw new Error("Target changed");
-    };
     // A document-bound handle cannot follow a navigation or a new grant.
     const expiresAt = Date.now() + config.actionTimeoutMs;
     const handle = await bounded(config.actionTimeoutMs, () =>
-      page.evaluateHandle(
-        ({ permission, expiresAt, url }) => {
-          if (location.href !== url || Date.now() >= expiresAt)
-            throw new Error("Expired or changed target");
-          const api = window.neosDuelAgent?.attach(permission);
-          if (!api) throw new Error("No matching permission");
-          return api;
-        },
-        { permission: mode, expiresAt, url: page.url() },
-      ),
+      page.attach(mode, expiresAt),
     );
     try {
-      checkTarget();
+      await bounded(config.actionTimeoutMs, page.checkTarget);
       if (mode === "observe") {
         const state = await bounded(config.actionTimeoutMs, () =>
           handle.evaluate((api) => api.observe()),
         );
         if (!state) throw new Error("No decision");
         console.log(JSON.stringify(state));
-      } else await play(handle, config, checkTarget);
+      } else await play(handle, config, page.checkTarget);
     } finally {
       await bounded(1000, () => handle.evaluate((api) => api.stop())).catch(
         () => {},
       );
     }
   } finally {
-    // On this connected handle close only disconnects our Playwright client.
-    await browser.close();
+    page.close();
   }
 }

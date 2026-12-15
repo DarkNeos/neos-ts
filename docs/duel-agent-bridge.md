@@ -16,11 +16,14 @@ browser-wide privileges, so use a trusted local process and an isolated profile.
 The room mode is a client-side restriction based on the requested AI rules.
 It cannot authenticate a remote server or prove its opponent is a bot.
 
-The CLI matches an exact origin and /duel path across all contexts and takes a
-handle to one grant. It never creates a page, changes storage, reads browser
-credentials, navigates, or opens a game socket. It disconnects the borrowed
-CDP client after stopping the grant. The separate launch commands keep their
-existing behavior.
+The CLI lists page targets on the local CDP port. It matches an exact
+origin and /duel path and connects directly to that page's debugger.
+A browser-wide connection can change unrelated tabs' focus, media and
+download settings. The client rechecks the unique target before submitting
+and invokes only the original grant's remote object. It never creates
+a page, changes storage, reads browser credentials, navigates, or opens
+a game socket. It disconnects the page debugger after stopping the grant.
+The separate Playwright launch commands keep their existing behavior.
 
 ## Decision boundary
 
@@ -55,7 +58,9 @@ can confirm progress. Direct card
 commands and phase changes use ActiveActionProcess. Placement uses the same
 selection and send path as a board click. A failed send rolls back the final
 selection. Consume the decision before sending.
-A positive send is local only. Wait for the next prompt or phase transition,
+A positive send is local only. A later cleanup failure cannot undo a
+completed socket send. An exception during submission has an unknown
+outcome and revokes the grant without retrying. Wait for the next prompt or phase transition,
 without resending on silence. Combat, chained choices, multi-card effects and
 play across turns are outside this pilot.
 

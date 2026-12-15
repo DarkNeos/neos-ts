@@ -217,7 +217,10 @@ export function createSession(
           return "submitted";
         }
       } catch {
-        // The send outcome is uncertain. Never replay a response.
+        // The caller cannot tell how far dispatch got. Do not expose the
+        // underlying error or encourage a retry with a negative receipt.
+        stop("changed");
+        throw new Error("Submission outcome unknown");
       }
       stop("changed");
       return "rejected";

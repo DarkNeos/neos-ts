@@ -163,6 +163,10 @@ export function sendSocketData(
     return fail("closed", "连接已断开，操作尚未发送");
   try {
     conn.ws.send(payload);
+  } catch {
+    return fail("error", "发送失败，请检查连接状态");
+  }
+  try {
     if (
       live &&
       payload[2] === CTOS_UPDATE_DECK &&
@@ -173,10 +177,11 @@ export function sendSocketData(
       matStore.stopClock();
       matStore.clearPhaseCommands();
     }
-    return true;
   } catch {
-    return fail("error", "发送失败，请检查连接状态");
+    // WebSocket.send 已成功，后续清理失败不能让调用方再次提交同一响应。
+    fail("error", "已发送，但本地状态更新失败，请核对局面");
   }
+  return true;
 }
 
 export function closeSocket(conn: WebSocketStream) {

@@ -3043,6 +3043,23 @@ test.describe("consented main phase bridge", () => {
     ).toEqual(["rejected", 1]);
   });
 
+  test("a local cleanup error after socket dispatch never invites a second response", async ({
+    page,
+  }) => {
+    await attach(page);
+    const events = await page.evaluate(async () => {
+      const { matStore } = await import("/src/stores/index.ts");
+      const clear = matStore.clearPhaseCommands;
+      matStore.clearPhaseCommands = () => {
+        matStore.clearPhaseCommands = clear;
+        throw new Error("interrupted cleanup");
+      };
+      return [window.__late(), window.__late(), window.__sent.length];
+    });
+    expect(events).toEqual(["submitted", "rejected", 1]);
+    await expect(page.getByTestId("agent-stop")).toHaveCount(0);
+  });
+
   test("a failed placement rolls back only the last selection for manual continuation", async ({
     page,
   }) => {

@@ -185,3 +185,18 @@ for (const invalid of ["missing", "throwing", "recursive"]) {
     assert.deepEqual(sent, []);
   });
 }
+
+test("an uncertain dispatch revokes the grant without reporting a rejection or leaking the cause", async () => {
+  const { api, prompt, sent, answer } = setup();
+  const pending = api.waitForDecision(answer.requestId);
+  prompt.choices[0].submit = () => {
+    sent.push("end");
+    throw new Error("private transport detail");
+  };
+  assert.throws(() => api.act(answer), {
+    message: "Submission outcome unknown",
+  });
+  assert.equal(await pending, null);
+  assert.equal(api.act(answer), "rejected");
+  assert.deepEqual(sent, ["end"]);
+});

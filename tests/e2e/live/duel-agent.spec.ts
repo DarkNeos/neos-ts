@@ -122,7 +122,27 @@ for (const tp of ["first", "second"] as const) {
       await expect(
         duelCard(page, { controller, zone: "HAND", code: 15025844 }).first(),
       ).toBeVisible();
+      // An unconsented attachment must leave browser-wide defaults alone too.
+      await other.emulateMedia({
+        colorScheme: "dark",
+        reducedMotion: "reduce",
+        media: "print",
+      });
+      const settings = () =>
+        other.evaluate(() => ({
+          print: matchMedia("print").matches,
+          dark: matchMedia("(prefers-color-scheme: dark)").matches,
+          reduced: matchMedia("(prefers-reduced-motion: reduce)").matches,
+          focus: document.hasFocus(),
+        }));
+      const unchanged = await settings();
+      expect(unchanged).toMatchObject({
+        print: true,
+        dark: true,
+        reduced: true,
+      });
       await expect(run("observe")).rejects.toThrow(/Agent stopped/);
+      expect(await settings()).toEqual(unchanged);
       async function grant(mode: string) {
         await page.getByTestId("agent-grant").click();
         await page.getByTestId("agent-" + mode).click();
@@ -140,6 +160,7 @@ for (const tp of ["first", "second"] as const) {
         await other.goto("about:blank");
       }
       const [state] = await run("observe");
+      expect(await settings()).toEqual(unchanged);
       expect(state).toMatchObject({
         perspective: tp,
         actor: "self",
@@ -241,6 +262,7 @@ for (const tp of ["first", "second"] as const) {
         submissions.length,
       );
       await screenshot("result");
+      expect(await settings()).toEqual(unchanged);
       expect(
         await page.evaluate(() => [
           performance.timeOrigin,
@@ -274,6 +296,7 @@ for (const tp of ["first", "second"] as const) {
             ),
           ).rejects.toThrow(/Agent stopped/);
           const release = await pending;
+          expect(await settings()).toEqual(unchanged);
           await screenshot("playing");
           if (event === "stop") await page.getByTestId("agent-stop").click();
           if (event === "manual")
