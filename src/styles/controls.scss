@@ -676,6 +676,8 @@
   color: var(--warning);
 }
 .neos-popover {
+  // Keep the measured height stable when positioned against the right edge.
+  width: max-content;
   padding: 10px;
 }
 .neos-tooltip {

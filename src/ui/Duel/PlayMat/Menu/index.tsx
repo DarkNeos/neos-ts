@@ -182,7 +182,7 @@ export const Menu = () => {
       className={styles["menu-container"]}
     >
       <ReplayControl />
-      <LiveCaseButton />
+      <LiveCaseButton className={styles.caseButton} />
       {isReplay && <ReplayDecks rightClickCancelable />}
       {training && (
         <>
@@ -237,6 +237,9 @@ export const Menu = () => {
         </Button>
       ) : (
         <DropdownWithTitle
+          placement="topRight"
+          align={{ offset: [0, -8] }}
+          overlayClassName={styles.surrenderMenu}
           title={i18n("DoYouSurrunder")}
           menu={{ items: surrenderMenuItems }}
         >

@@ -25,6 +25,10 @@
   overflow: hidden;
 }
 
+.surrenderMenu {
+  width: max-content;
+}
+
 // Keep the destructive action out of reach until the player minimizes or submits.
 :global(html[data-duel-portrait] body:has(.duel-card-choice .neos-modal-mask)) .surrender {
   visibility: hidden;
@@ -136,6 +140,22 @@
     gap: 2px;
     justify-content: safe center;
     > * { flex-shrink: 0; }
+
+    // A live player needs all three icon targets without scrolling.
+    &:has(> .surrender) {
+      align-self: flex-end;
+      align-items: stretch;
+      min-width: min-content;
+
+      > .caseButton {
+        flex-shrink: 1;
+        padding: 1px 2px;
+        border-radius: 10px;
+        line-height: 1.15;
+        text-wrap: balance;
+        overflow-wrap: anywhere;
+      }
+    }
   }
 }
 

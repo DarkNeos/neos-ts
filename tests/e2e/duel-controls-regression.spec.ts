@@ -171,6 +171,98 @@ test("rock, scissors and paper use the server's wire values and display each pla
   }
 });
 
+test.describe("landscape player controls", () => {
+  test.use({ hasTouch: true, isMobile: true });
+
+  test("a scrolled room keeps repeated hand choices clear of the prompt", async ({
+    page,
+  }) => {
+    // Safari reports the width between the two landscape insets.
+    await page.setViewportSize({ width: 750, height: 280 });
+    await setup(page);
+    await navigate(page, "/waitroom");
+    const start = page.getByTestId("waitroom-start");
+    await expect(start).toBeVisible();
+    await start.evaluate((element) => element.scrollIntoView({ block: "end" }));
+    for (const hand of ["rock", "scissors", "paper"]) {
+      await page.evaluate(async () => {
+        const { default: selectHand } = await import(
+          "/src/service/mora/selectHand.ts"
+        );
+        const { getUIContainer } = await import("/src/container/compat.ts");
+        selectHand(getUIContainer(), {
+          msg: "stoc_select_hand",
+          stoc_select_hand: {},
+        });
+      });
+      await expect(start).toHaveText("请猜拳");
+      await expect(start).toBeInViewport({ ratio: 1 });
+      const popup = page.locator(".neos-popover:visible");
+      await expect(popup).toBeInViewport({ ratio: 1 });
+      const panel = (await popup.boundingBox())!;
+      const prompt = (await start.boundingBox())!;
+      expect(panel.y + panel.height).toBeLessThan(prompt.y);
+      const buttons = popup.getByRole("button");
+      await expect(buttons).toHaveText(["石头", "剪刀", "布"]);
+      for (const button of await buttons.all()) {
+        await expect(button).toBeInViewport({ ratio: 1 });
+      }
+      await page.getByTestId(`waitroom-mora-${hand}`).tap();
+      await expect(popup).toBeHidden();
+    }
+  });
+
+  test("surrender fits beside diagnostics and requires a separate confirmation", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 844, height: 390 });
+    await setup(page);
+    await page.evaluate(async () => {
+      const { beginLive } = await import("/src/infra/diagnostics/index.ts");
+      beginLive();
+    });
+    await page.addStyleTag({
+      content:
+        "html[data-duel-landscape] { --duel-safe-left: 47px; --duel-safe-right: 47px; }",
+    });
+    await navigate(page, "/duel");
+    const toolbar = page.getByTestId("duel-toolbar");
+    const surrender = page.getByTestId("duel-surrender");
+    const confirm = page.getByTestId("duel-surrender-confirm");
+    await expect(toolbar).toContainText("诊断编号");
+    await expect(toolbar.getByRole("button")).toHaveCount(4);
+    // Check before tap(), which would scroll a clipped button into view.
+    for (const button of await toolbar.getByRole("button").all()) {
+      await expect(button).toBeInViewport({ ratio: 1 });
+    }
+    const box = (await surrender.boundingBox())!;
+    expect(box.width).toBeGreaterThanOrEqual(36);
+    expect(box.x + box.width).toBeLessThanOrEqual(844 - 47);
+    const sent = await packets(page);
+    await surrender.tap();
+    await expect(confirm).toBeInViewport({ ratio: 1 });
+    const menu = page.getByRole("menu");
+    const popup = (await menu.boundingBox())!;
+    expect(popup.y + popup.height).toBeLessThan(
+      (await toolbar.boundingBox())!.y,
+    );
+    const question = menu.getByText("是否投降？");
+    expect(
+      await question.evaluate((element) => {
+        const range = document.createRange();
+        range.selectNodeContents(element);
+        return range.getClientRects().length;
+      }),
+    ).toBe(1);
+    await page.getByRole("menuitem", { name: "取消" }).tap();
+    await expect(confirm).toBeHidden();
+    expect(await packets(page)).toEqual(sent);
+    await surrender.tap();
+    await confirm.tap();
+    expect(await packets(page)).toEqual([...sent, [1, 0, 0x14]]);
+  });
+});
+
 test("field controls follow the EX zone and own deck across viewport sizes and remain operable", async ({
   page,
 }, testInfo) => {
