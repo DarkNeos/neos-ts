@@ -50,8 +50,11 @@ A win with another start queued is historical. Otherwise the result
 remains visible and can be saved. If another game arrives while that
 dialog is open, the same socket can release its wait. An explicit save
 keeps the dialog until the server replay arrives or the existing wait
-expires. The request is scoped to its result and connection so a stale
-completion cannot download or dismiss a later result. Normal players,
+expires. The download includes games through the one selected when saving
+and their server replays, even if the socket has since queued another
+game. Closing the old result lets that queue drain even on disconnect.
+The request is scoped to its result and connection so a stale completion
+cannot download or dismiss a later result. Normal players,
 other rooms and replays keep their result handling.
 
 ## Verification

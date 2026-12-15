@@ -78,8 +78,9 @@ export const EndModal: React.FC = () => {
         endModalStore.saving = request;
         try {
           if (!isReplay) {
+            const games = replayStore.recordedGames;
             const complete = container.conn.isClosed()
-              ? replayStore.serverReplays >= replayStore.recordedGames
+              ? replayStore.serverReplays >= games
               : await replayStore.waitForServerReplay();
             if (
               endModalStore.saving !== request ||
@@ -87,7 +88,9 @@ export const EndModal: React.FC = () => {
             )
               return;
             if (!complete) message.info(t("SavedWithoutDecks"));
-            replayStore.download();
+            replayStore.download(games);
+            // 即使连接已关闭，也要先让队列展示后续局的结果。
+            if (replayStore.recordedGames > games) return closeEndModal();
           }
           onReturn();
         } finally {

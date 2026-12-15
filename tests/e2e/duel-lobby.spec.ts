@@ -1,4 +1,4 @@
-import { writeFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 import { expect, type Page, test, type WebSocketRoute } from "@playwright/test";
@@ -844,10 +844,13 @@ test("unavailable refresh and save buttons use the shared disabled appearance", 
   await expect(save).not.toHaveCSS("background-image", active);
 });
 
-for (const delayed of [true, false]) {
-  test(`MC spectator reaches the live game with a ${
-    delayed ? "slow" : "ready"
-  } duel route`, async ({ page }) => {
+for (const scenario of [
+  "slow route",
+  "ready route",
+  "disconnect during save",
+]) {
+  test(`MC spectator reaches the live game: ${scenario}`, async ({ page }) => {
+    const delayed = scenario !== "ready route";
     await mockLobbyResources(page);
     await page.route("**/accounts/authUser", (route) =>
       route.fulfill({ json: { u16Secret: 1 } }),
@@ -981,14 +984,38 @@ for (const delayed of [true, false]) {
       // A new game must not cancel an explicit save waiting for server decks.
       const downloaded = page.waitForEvent("download", { timeout: 7000 });
       server!.send(Buffer.concat([...opening, win]));
-      server!.send(
-        Buffer.from(
-          new YGOProStocReplay()
-            .fromPayload(serverReplayPayload(false))
-            .toFullPayload(),
-        ),
+      const disconnected = scenario === "disconnect during save";
+      if (disconnected) await server!.close();
+      else
+        server!.send(
+          Buffer.from(
+            new YGOProStocReplay()
+              .fromPayload(serverReplayPayload(false))
+              .toFullPayload(),
+          ),
+        );
+      const file = await downloaded;
+      expect(file.suggestedFilename()).toMatch(/\.yrp3d$/);
+      const saved = await page.evaluate(
+        async (bytes) => {
+          const { parseYrp3dRecords } = await import(
+            "/src/api/ocgcore/replay.ts"
+          );
+          const { extractReplayDecks } = await import(
+            "/src/api/ocgcore/replayDecks.ts"
+          );
+          const data = Uint8Array.from(bytes).buffer;
+          return {
+            games: (await extractReplayDecks(data)).map((deck) => deck.game),
+            records: parseYrp3dRecords(data)
+              .map(({ func }) => func)
+              .filter((id) => [4, 5, 231].includes(id)),
+          };
+        },
+        [...(await readFile(await file.path()))],
       );
-      expect((await downloaded).suggestedFilename()).toMatch(/\.yrp3d$/);
+      expect(saved.records).toEqual(disconnected ? [4, 5] : [4, 5, 231]);
+      expect(saved.games).toEqual(disconnected ? [] : [1, 1]);
       await expect(status).toHaveText("TURN 1");
       await expect(page.getByTestId("duel-end-modal")).toBeVisible();
       await expect(save).not.toHaveClass(/loading/);

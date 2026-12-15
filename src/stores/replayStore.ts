@@ -33,6 +33,8 @@ export {
   ReplayAdvanceFlag,
 } from "./replayPlayback";
 
+const SERVER_REPLAY_RECORD = 231;
+
 // 对局中每一次状态改变的记录
 interface ReplaySpot {
   packet: ReplayPacket; // 将会保存在回放文件中的数据
@@ -57,20 +59,20 @@ class ReplayStore implements NeosStore {
   serverReplays = 0;
   lastReplay: { buffers: ArrayBuffer[]; filename: string } | null = null;
   /** 保留当前录像的快照，离开对局清空记录后仍可下载最后一份。 */
-  archive() {
+  archive(throughGame = this.recordedGames) {
     if (!this.isReplay && this.inner.length) {
       this.recordingFilename ??= `${new Date()
         .toISOString()
         .replace(/[:.]/g, "-")}.neos.yrp3d`;
       this.lastReplay = ref({
-        buffers: this.encode(),
+        buffers: this.encode(throughGame),
         filename: this.recordingFilename,
       });
     }
   }
 
-  download() {
-    this.archive();
+  download(throughGame = this.recordedGames) {
+    this.archive(throughGame);
     if (!this.lastReplay) return;
     const url = URL.createObjectURL(
       new Blob(this.lastReplay.buffers, { type: "application/octet-stream" }),
@@ -281,10 +283,23 @@ class ReplayStore implements NeosStore {
     replayPlayback.advance(advanceMask);
   }
 
-  encode(): ArrayBuffer[] {
+  encode(throughGame = this.recordedGames): ArrayBuffer[] {
+    // 保存等待期间可能已收到下一局。只截取请求的局数及对应的迟到录像，
+    // 不改变正在继续录制的消息流。
+    let game = 0;
+    let decks = 0;
+    const records =
+      throughGame < this.recordedGames
+        ? this.inner.filter(({ packet }) => {
+            if (packet.func === SERVER_REPLAY_RECORD)
+              return ++decks <= throughGame;
+            if (packet.func === MSG_START) game++;
+            return game <= throughGame;
+          })
+        : this.inner;
     return [
       writeYrp3dPackets(
-        this.inner.map(({ packet }) => ({
+        records.map(({ packet }) => ({
           type: packet.func,
           payload: new Uint8Array(packet.extraData),
         })),
@@ -318,7 +333,10 @@ class ReplayStore implements NeosStore {
 
 // 231 是文件格式中的服务器录像记录号；GAME_MSG 则保存内部消息号与后续数据。
 const ygoPacket2replayPacket = (ygoPacket: YgoProPacket): ReplayPacket => ({
-  func: ygoPacket.proto === STOC_REPLAY ? 231 : ygoPacket.exData[0],
+  func:
+    ygoPacket.proto === STOC_REPLAY
+      ? SERVER_REPLAY_RECORD
+      : ygoPacket.exData[0],
   // 拷贝有效范围，兼容 Buffer 子视图，避免记录整个底层缓冲区。
   extraData: new Uint8Array(
     ygoPacket.proto === STOC_REPLAY
