@@ -5,7 +5,13 @@ import { YgoProPacket } from "../../src/api/ocgcore/ocgAdapter/packet.ts";
 import type { ygopro } from "../../src/api/ocgcore/protocol.ts";
 import { DuelResume } from "../../src/service/duelResume.ts";
 
-function handshake(currentPlayer = 0, mode = 0, turnCount = 1) {
+function turns(...owners: number[]) {
+  return owners.map(
+    (player) => new YgoProPacket(3, 1, Uint8Array.of(40, player)),
+  );
+}
+
+function handshake(received = turns(0), mode = 0) {
   const original = {
     mode,
     selfType: 1,
@@ -19,7 +25,11 @@ function handshake(currentPlayer = 0, mode = 0, turnCount = 1) {
     const packet = new YgoProPacket(2, 1, Uint8Array.of(++sequence));
     const message = { msg, [msg]: fields } as ygopro.YgoStocMsg;
     const snapshot = resume.accept(packet, message);
-    const accepted = resume.reconcileTurns(snapshot, currentPlayer, turnCount);
+    const { recording: accepted } = resume.reconcileTurns(
+      snapshot,
+      received,
+      received.length,
+    );
     return { packet, accepted, snapshot };
   };
   const game = (gameMsg: string, fields: object = {}) =>
@@ -106,7 +116,7 @@ test("a lobby, expired match or different perspective never unlocks the board", 
 });
 
 test("the two turn markers of a second-player snapshot do not advance turn 2", () => {
-  const { verify, game } = handshake(1);
+  const { verify, game } = handshake(turns(0, 1));
   verify();
   game("start", { playerType: 2 });
   game("new_turn", { player: 0 });
@@ -167,7 +177,7 @@ test("the adapter's UNKNOWN phase cannot unlock the board", () => {
   assert.equal(resume.restored, false);
 });
 
-test("tag snapshots restore both partners and advance each consumer independently", () => {
+test("tag snapshots restore both partners and avoid duplicating received turns", () => {
   const active = [
     [false, true],
     [false, false],
@@ -175,7 +185,7 @@ test("tag snapshots restore both partners and advance each consumer independentl
     [true, true],
   ];
   for (const [i, partners] of active.entries()) {
-    const { game, verify, resume } = handshake(0, 2, 1);
+    const { game, verify, resume } = handshake(turns(0), 2);
     verify();
     game("start", { playerType: 2 });
     for (let n = 0; n <= i; ++n) game("new_turn", { player: n % 2 });
@@ -184,12 +194,16 @@ test("tag snapshots restore both partners and advance each consumer independentl
     assert.deepEqual(resume.tagPartners, partners);
     assert.equal(field.accepted.length, i + 2);
     assert.deepEqual(field.accepted.slice(-2), [phase.packet, field.packet]);
-    assert.equal(resume.reconcileTurns(field.snapshot, i % 2, i + 1).length, 2);
+    const received = turns(0, 1, 0, 1).slice(0, i + 1);
+    assert.equal(
+      resume.reconcileTurns(field.snapshot, received, 1).recording.length,
+      2,
+    );
   }
 });
 
 test("a tag snapshot wraps from turn three to turn five without dropping turn four", () => {
-  const { game, verify, resume } = handshake(0, 2, 3);
+  const { game, verify, resume } = handshake(turns(0, 1, 0), 2);
   verify();
   game("start", { playerType: 2 });
   const turn = game("new_turn", { player: 0 });
@@ -202,4 +216,42 @@ test("a tag snapshot wraps from turn three to turn five without dropping turn fo
     phase.packet,
     field.packet,
   ]);
+});
+
+for (const mode of [0, 2]) {
+  test(`a queued turn and a full cycle back to the displayed player in mode ${mode}`, () => {
+    const { game, verify, resume } = handshake(turns(0), mode);
+    verify();
+    game("start", { playerType: 2 });
+    const turn = game("new_turn", { player: 0 });
+    const phase = game("new_phase", { phase_type: 3 });
+    const field = game("reload_field");
+    const received = mode === 2 ? turns(0, 1, 0, 1) : turns(0, 1);
+    const [later] = turns(1);
+    const frame = resume.reconcileTurns(
+      [...field.snapshot, later],
+      received,
+      1,
+    );
+    assert.deepEqual(frame.recording, [
+      turn.packet,
+      phase.packet,
+      field.packet,
+      later,
+    ]);
+    assert.deepEqual(frame.display, [...received.slice(1), ...frame.recording]);
+  });
+}
+
+test("queued extra turns keep their actual owner without re-recording them", () => {
+  const { game, verify, resume } = handshake();
+  verify();
+  game("start", { playerType: 2 });
+  game("new_turn", { player: 0 });
+  const phase = game("new_phase", { phase_type: 3 });
+  const field = game("reload_field");
+  const received = turns(0, 0);
+  const frame = resume.reconcileTurns(field.snapshot, received, 1);
+  assert.deepEqual(frame.recording, [phase.packet, field.packet]);
+  assert.deepEqual(frame.display, [received[1], phase.packet, field.packet]);
 });

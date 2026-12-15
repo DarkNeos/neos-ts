@@ -9,6 +9,7 @@ import { YgoProPacket } from "@/api/ocgcore/ocgAdapter/packet";
 import {
   CTOS_RESPONSE,
   CTOS_UPDATE_DECK,
+  MSG_NEW_TURN,
   MSG_START,
   MSG_WIN,
   STOC_DUEL_END,
@@ -34,6 +35,7 @@ import handleSocketOpen from "../service/onSocketOpen";
 export interface LiveDuel {
   deck?: Uint8Array<ArrayBuffer>;
   playing: boolean;
+  turns: YgoProPacket[];
 }
 
 // A side-deck upload or a later library change must not replace the opening deck.
@@ -82,30 +84,23 @@ export function initSocket(initInfo: {
       const partners = restoring ? resume.tagPartners : undefined;
       if (partners && !replayStore.isReplay)
         replayStore.restoreTagPartners(partners);
-      const recording = restoring
-        ? resume.reconcileTurns(
-            packets,
-            replayStore.recordedTurnPlayer,
-            replayStore.recordedTurnCount,
-          )
-        : packets;
-      for (const packet of recording) {
+      const frame = restoring
+        ? resume.reconcileTurns(packets, duel.turns, matStore.turnCount)
+        : undefined;
+      for (const packet of frame?.recording ?? packets) {
         if (packet.proto === STOC_GAME_MSG) {
-          if (packet.exData[0] === MSG_START) duel.playing = true;
+          if (packet.exData[0] === MSG_START) {
+            duel.playing = true;
+            duel.turns = [];
+          }
+          if (packet.exData[0] === MSG_NEW_TURN) duel.turns.push(packet);
           // A surrender request may be declined. Only a server result ends play.
           if (packet.exData[0] === MSG_WIN) duel.playing = false;
         } else if (packet.proto === STOC_DUEL_END) duel.playing = false;
         if (!replayStore.isReplay) replayStore.record(packet);
       }
-      return restoring && initInfo.onRestored
-        ? new ResumeFrame(
-            resume.reconcileTurns(
-              packets,
-              matStore.currentPlayer,
-              matStore.turnCount,
-            ),
-            initInfo.onRestored,
-          )
+      return frame && initInfo.onRestored
+        ? new ResumeFrame(frame.display, initInfo.onRestored)
         : event;
     },
   );

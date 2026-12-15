@@ -117,20 +117,32 @@ export class DuelResume {
     return [this.tagTurn >= 3, this.tagTurn === 1 || this.tagTurn === 4];
   }
 
-  // Recording can be ahead of the animation queue. Reconcile only the
-  // synthetic boundary, never a later turn that arrived in the same frame.
+  // Freeze the received turns before recording this frame. The old queue
+  // may have been cancelled after receipt but before NEW_TURN was displayed.
   reconcileTurns(
     packets: YgoProPacket[],
-    currentPlayer: number | undefined,
-    turnCount: number,
+    received: readonly YgoProPacket[],
+    displayed: number,
+  ) {
+    const recording = this.freshPackets(packets, received);
+    const display = [...received.slice(displayed), ...recording];
+    return { recording, display };
+  }
+
+  private freshPackets(
+    packets: YgoProPacket[],
+    received: readonly YgoProPacket[],
   ) {
     const turn = this.turn;
     if (!this.restored || !turn || packets[0] !== turn.packet) return packets;
     if (!this.tagTurn)
-      return turn.player === currentPlayer ? packets.slice(1) : packets;
+      return turn.player === received.at(-1)?.exData[1]
+        ? packets.slice(1)
+        : packets;
 
     // A partner can play while this seat is away. Use the shortest forward
     // distance in the four-turn cycle, including when the cycle wraps.
+    const turnCount = received.length;
     const advance =
       turnCount === 0 ? this.tagTurn : (this.tagTurn - (turnCount % 4) + 4) % 4;
     if (!advance) return packets.slice(1);

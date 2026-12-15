@@ -2561,97 +2561,113 @@ test("standalone suspension keeps recovery armed when the socket stays open duri
   ).toEqual([16, 18]);
 });
 
-test("standalone suspension dispatches a queued turn once without recording it twice", async ({
-  page,
-}) => {
-  const start = await standaloneDuel(page);
-  await page.getByRole("button", { name: "聊天室", exact: true }).click();
-  const chat = page.locator(".duel-chat textarea");
-  await chat.fill("draft");
-  await page.evaluate(async () => {
-    const { chatStore } = await import("/src/stores/index.ts");
-    chatStore.sender = 0;
-    chatStore.message = "before disconnect";
-  });
-  const previous = page.locator(".duel-chat").getByText("before disconnect");
-  await expect(previous).toBeVisible();
-  const turn = (player: number) =>
-    new YGOProStocGameMsg()
-      .fromPartial({ msg: new YGOProMsgNewTurn().fromPartial({ player }) })
-      .toFullPayload();
-  await page.evaluate(
-    async (turn) => {
-      const { matStore } = await import("/src/stores/index.ts");
-      matStore.currentPlayer = 0;
-      matStore.turnCount = 1;
-      // Close in the same task, after recording but before the dispatch queue runs.
-      window.__hidden(true);
-      window.__socket.onmessage(
-        new MessageEvent("message", { data: Uint8Array.from(turn).buffer }),
-      );
-      window.__socket.onerror(new Event("error"));
-      window.__hidden(false);
-    },
-    [...turn(1)],
-  );
-  await expect(page.getByTestId("connection-status")).toHaveAttribute(
-    "data-phase",
-    "resuming",
-  );
-  await chat.press("Enter");
-  await expect(chat).toHaveValue("draft");
-  expect(
-    await page.evaluate(() => window.__sent.map((bytes) => bytes[2])),
-  ).toEqual([16, 18]);
-  const player = {
-    lp: 8000,
-    mzone: Array(7).fill({ occupied: 0 }),
-    szone: Array(8).fill({ occupied: 0 }),
-    deckCount: 5,
-    handCount: 5,
-  };
-  const field = new YGOProMsgReloadField().fromPartial({
-    duelRule: 5,
-    players: [player, player],
-    chains: [],
-  });
-  const seats = ["Test", "Other"].flatMap((name, pos) => [
-    ...new YGOProStocHsPlayerEnter().fromPartial({ name, pos }).toFullPayload(),
-  ]);
-  await page.evaluate(
-    (bytes) => {
-      window.__socket.onmessage(
-        new MessageEvent("message", { data: Uint8Array.from(bytes).buffer }),
-      );
-    },
-    [
-      ...new YGOProStocTypeChange().fromPartial({ type: 0 }).toFullPayload(),
-      ...seats,
-      ...start,
-      ...turn(0),
-      ...turn(1),
-      ...new YGOProStocGameMsg()
-        .fromPartial({ msg: new YGOProMsgNewPhase().fromPartial({ phase: 4 }) })
-        .toFullPayload(),
-      ...new YGOProStocGameMsg().fromPartial({ msg: field }).toFullPayload(),
-    ],
-  );
-  await expect(page.getByTestId("connection-status")).toBeHidden();
-  await expect(page.getByTestId("duel-phase-turn")).toHaveText("TURN 2");
-  expect(
+for (const restoredTurn of [2, 3]) {
+  test(`standalone suspension dispatches a queued turn once when resuming on turn ${restoredTurn}`, async ({
+    page,
+  }) => {
+    const start = await standaloneDuel(page);
+    await page.getByRole("button", { name: "聊天室", exact: true }).click();
+    const chat = page.locator(".duel-chat textarea");
+    await chat.fill("draft");
     await page.evaluate(async () => {
-      const { replayStore } = await import("/src/stores/index.ts");
-      const { parseYrp3dRecords } = await import("/src/api/ocgcore/replay.ts");
-      return parseYrp3dRecords(replayStore.encode()[0]).map((r) => r.func);
-    }),
-  ).toEqual([4, 40, 41, 162]);
-  await expect(chat).toHaveValue("draft");
-  await expect(previous).toBeVisible();
-  await expect(
-    page
-      .locator(".neos-notification-notice")
-      .filter({ hasText: "before disconnect" }),
-  ).toHaveCount(0);
-  await chat.press("Enter");
-  expect(await page.evaluate(() => window.__sent.at(-1)[2])).toBe(22);
-});
+      const { chatStore } = await import("/src/stores/index.ts");
+      chatStore.sender = 0;
+      chatStore.message = "before disconnect";
+    });
+    const previous = page.locator(".duel-chat").getByText("before disconnect");
+    await expect(previous).toBeVisible();
+    const turn = (player: number) =>
+      new YGOProStocGameMsg()
+        .fromPartial({ msg: new YGOProMsgNewTurn().fromPartial({ player }) })
+        .toFullPayload();
+    await page.evaluate(
+      (turn) => {
+        window.__socket.onmessage(
+          new MessageEvent("message", { data: Uint8Array.from(turn).buffer }),
+        );
+      },
+      [...turn(0)],
+    );
+    await expect(page.getByTestId("duel-phase-turn")).toHaveText("TURN 1");
+    await page.evaluate(
+      (turn) => {
+        // Close in the same task, after recording but before the dispatch queue runs.
+        window.__hidden(true);
+        window.__socket.onmessage(
+          new MessageEvent("message", { data: Uint8Array.from(turn).buffer }),
+        );
+        window.__socket.onerror(new Event("error"));
+        window.__hidden(false);
+      },
+      [...turn(1)],
+    );
+    await expect(page.getByTestId("connection-status")).toHaveAttribute(
+      "data-phase",
+      "resuming",
+    );
+    await chat.press("Enter");
+    await expect(chat).toHaveValue("draft");
+    expect(
+      await page.evaluate(() => window.__sent.map((bytes) => bytes[2])),
+    ).toEqual([16, 18]);
+    const player = {
+      lp: 8000,
+      mzone: Array(7).fill({ occupied: 0 }),
+      szone: Array(8).fill({ occupied: 0 }),
+      deckCount: 5,
+      handCount: 5,
+    };
+    const field = new YGOProMsgReloadField().fromPartial({
+      duelRule: 5,
+      players: [player, player],
+      chains: [],
+    });
+    const seats = ["Test", "Other"].flatMap((name, pos) => [
+      ...new YGOProStocHsPlayerEnter()
+        .fromPartial({ name, pos })
+        .toFullPayload(),
+    ]);
+    await page.evaluate(
+      (bytes) => {
+        window.__socket.onmessage(
+          new MessageEvent("message", { data: Uint8Array.from(bytes).buffer }),
+        );
+      },
+      [
+        ...new YGOProStocTypeChange().fromPartial({ type: 0 }).toFullPayload(),
+        ...seats,
+        ...start,
+        ...turn(0),
+        ...(restoredTurn === 2 ? turn(1) : []),
+        ...new YGOProStocGameMsg()
+          .fromPartial({
+            msg: new YGOProMsgNewPhase().fromPartial({ phase: 4 }),
+          })
+          .toFullPayload(),
+        ...new YGOProStocGameMsg().fromPartial({ msg: field }).toFullPayload(),
+      ],
+    );
+    await expect(page.getByTestId("connection-status")).toBeHidden();
+    await expect(page.getByTestId("duel-phase-turn")).toHaveText(
+      `TURN ${restoredTurn}`,
+    );
+    expect(
+      await page.evaluate(async () => {
+        const { replayStore } = await import("/src/stores/index.ts");
+        const { parseYrp3dRecords } = await import(
+          "/src/api/ocgcore/replay.ts"
+        );
+        return parseYrp3dRecords(replayStore.encode()[0]).map((r) => r.func);
+      }),
+    ).toEqual([4, ...Array(restoredTurn).fill(40), 41, 162]);
+    await expect(chat).toHaveValue("draft");
+    await expect(previous).toBeVisible();
+    await expect(
+      page
+        .locator(".neos-notification-notice")
+        .filter({ hasText: "before disconnect" }),
+    ).toHaveCount(0);
+    await chat.press("Enter");
+    expect(await page.evaluate(() => window.__sent.at(-1)[2])).toBe(22);
+  });
+}

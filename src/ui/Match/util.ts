@@ -324,6 +324,7 @@ export const connectSrvpro = async (params: {
         player: params.player,
         passWd: params.passWd,
         playing: false,
+        turns: [],
         background: false,
         interrupted: false,
       };
