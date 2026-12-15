@@ -3010,7 +3010,7 @@ test.describe("consented main phase bridge", () => {
     expect(late).toEqual(["rejected", 0]);
   });
 
-  test("an unrelated dialog cannot revoke play and the player clock still runs after submission", async ({
+  test("only the owning dialog can revoke play and a new clock update still counts after submission", async ({
     page,
   }) => {
     await attach(page);
@@ -3022,11 +3022,19 @@ test.describe("consented main phase bridge", () => {
       const current = getUIContainer();
       yieldToPlayer({ ...current });
       current.context.roomStore.timeLimit = 120;
-      current.context.matStore.timeLimits.set(0, 4);
-      return window.__late();
+      const clock = current.context.matStore.timeLimits;
+      clock.set(0, 30);
+      const result = window.__late();
+      return [result, clock.activePlayer];
     });
-    expect(receipt).toBe("submitted");
+    expect(receipt).toEqual(["submitted", null]);
     await expect(page.getByTestId("agent-stop")).toBeVisible();
+    // Sending stops the old clock. A fresh time-limit message can start a
+    // new countdown before the next decision prompt arrives.
+    await page.evaluate(async () => {
+      const { matStore } = await import("/src/stores/index.ts");
+      matStore.timeLimits.set(0, 4);
+    });
     await expect(page.getByTestId("agent-stop")).toHaveCount(0, {
       timeout: 6000,
     });
