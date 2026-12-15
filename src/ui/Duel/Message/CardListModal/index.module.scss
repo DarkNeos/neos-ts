@@ -51,6 +51,12 @@
       margin: 0;
     }
   }
+  @container inspection-list (max-height: 72px) {
+    .drawer :global(.neos-drawer-body) { padding-block: 2px; }
+    .drawer :global(.neos-drawer-header-title) { flex-direction: row; gap: 2px; }
+    .drawer :global(.neos-drawer-title) { width: 24px; }
+    .entries .card { width: calc((100cqh - 8px) * var(--card-ratio)); }
+  }
   .entries {
     flex-direction: row;
     align-items: flex-start;

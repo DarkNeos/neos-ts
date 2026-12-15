@@ -18,7 +18,6 @@ import { useSnapshot } from "valtio";
 
 import { sendSurrender, ygopro } from "@/api";
 import { getUIContainer } from "@/container/compat";
-import { DUEL_CONTROLS_RESIZED } from "@/hook/viewportScale";
 import {
   ChainSetting,
   DEFAULT_REPLAY_ADVANCE_MASK,
@@ -122,10 +121,7 @@ export const Menu = () => {
         // In portrait the rail wraps both the toolbar and any field confirmation.
         const bounds = rail?.getBoundingClientRect();
         const controlsTop = `${bounds?.height ? bounds.top : top}px`;
-        if (style.getPropertyValue("--duel-controls-top") !== controlsTop) {
-          style.setProperty("--duel-controls-top", controlsTop);
-          window.dispatchEvent(new Event(DUEL_CONTROLS_RESIZED));
-        }
+        style.setProperty("--duel-controls-top", controlsTop);
       });
     };
     const observer = new ResizeObserver(update);

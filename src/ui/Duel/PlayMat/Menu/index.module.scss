@@ -161,8 +161,10 @@
 
 :global(html[data-duel-portrait]) {
   .menu-container {
-    padding: 3px 5px;
-    gap: 4px;
+    flex: none;
+    height: 40px;
+    padding: 1px 3px;
+    gap: 2px;
     flex-wrap: nowrap;
     overflow-x: auto;
     justify-content: safe flex-end;

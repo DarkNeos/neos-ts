@@ -146,7 +146,6 @@
 
 :global(html[data-duel-portrait]) .notices {
   width: 100%;
-  max-height: min(15dvh, 112px);
   :global(.neos-notification-notice-wrapper),
   :global(.neos-notification-notice) {
     width: 100% !important;
@@ -196,10 +195,8 @@
   }
 }
 
-@media (max-height: 640px) {
-  :global(html[data-duel-portrait]) .notices {
-    @include compact-notices;
-  }
+:global(html[data-duel-portrait]) .notices {
+  @include compact-notices;
 }
 
 :global(html[data-duel-landscape]) .notices {

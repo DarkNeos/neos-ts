@@ -1,7 +1,6 @@
 import { useLayoutEffect } from "react";
 
 import {
-  DUEL_CONTROLS_RESIZED,
   fitViewport,
   TOUCH_DUEL_DESIGN_HEIGHT,
   type ViewportLayout,
@@ -54,14 +53,12 @@ const setViewportScale = ({
     landscapeDuel ? document.body.clientHeight : window.innerHeight,
     1,
   );
-  const controlsTop = root.style.getPropertyValue("--duel-controls-top");
-  // A docked choice moves the inspector to the other side of the board.
-  const players =
-    parseFloat(root.style.getPropertyValue("--duel-player-edge")) || 0;
-  const prompt =
-    parseFloat(root.style.getPropertyValue("--duel-prompt-height")) || 0;
-  // A field action occupies the lower rail rather than the modal dock.
-  const inField = root.hasAttribute("data-duel-decision") && !prompt;
+  const bottomInset =
+    layout === "portraitDuel"
+      ? parseFloat(
+          getComputedStyle(root).getPropertyValue("--duel-bottom-inset"),
+        ) || 0
+      : 0;
   const { rail, scale, offsetY } = fitViewport(
     viewportWidth,
     viewportHeight,
@@ -69,10 +66,17 @@ const setViewportScale = ({
     designHeight,
     minScale,
     layout,
-    controlsTop ? parseFloat(controlsTop) : viewportHeight,
-    players + (prompt || (inField ? 0 : 88)) + 6,
-    prompt ? "dock" : inField ? "field" : undefined,
-    inField && root.hasAttribute("data-duel-inspecting"),
+    bottomInset,
+  );
+  // A separate chain row needs 64px beyond the hand gap (4), action
+  // (44 + 4) and toolbar (40). Use viewport geometry only, never text.
+  const lowerSpace =
+    (viewportHeight - TOUCH_DUEL_DESIGN_HEIGHT * scale) / 2 -
+    offsetY -
+    Math.max(8, bottomInset);
+  root.toggleAttribute(
+    "data-duel-compact-tools",
+    layout === "portraitDuel" && lowerSpace < 156,
   );
   if (layout === "portraitDuel") {
     root.style.setProperty("--duel-board-offset-y", `${offsetY}px`);
@@ -131,7 +135,6 @@ export const useAdaptiveViewportScale = (
     };
 
     update();
-    if (duel) window.addEventListener(DUEL_CONTROLS_RESIZED, scheduleUpdate);
     portrait.addEventListener("change", scheduleUpdate);
     landscape.addEventListener("change", scheduleUpdate);
     const observer = new ResizeObserver(scheduleUpdate);
@@ -143,7 +146,6 @@ export const useAdaptiveViewportScale = (
     return () => {
       cancelAnimationFrame(frame);
       observer.disconnect();
-      window.removeEventListener(DUEL_CONTROLS_RESIZED, scheduleUpdate);
       document.documentElement.style.removeProperty("--duel-board-offset-y");
       portrait.removeEventListener("change", scheduleUpdate);
       landscape.removeEventListener("change", scheduleUpdate);
@@ -151,6 +153,7 @@ export const useAdaptiveViewportScale = (
       document.documentElement.removeAttribute("data-duel-reader");
       document.documentElement.removeAttribute("data-duel-landscape");
       document.documentElement.removeAttribute("data-duel-portrait");
+      document.documentElement.removeAttribute("data-duel-compact-tools");
       window.visualViewport?.removeEventListener("scroll", scheduleUpdate);
       window.removeEventListener("resize", scheduleUpdate);
       window.visualViewport?.removeEventListener("resize", scheduleUpdate);

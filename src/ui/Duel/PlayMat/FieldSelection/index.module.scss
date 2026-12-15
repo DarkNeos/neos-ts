@@ -80,24 +80,68 @@
 }
 
 @include utils.portrait-duel-phone {
+  // A field action and the toolbar can use the entire lower strip. Put
+  // incoming notices in the upper strip without displacing the submit button.
+  :global(body):has(.bar) {
+    :global(.duel-right-rail .duel-notices) {
+      position: fixed;
+      inset: auto 8px
+        calc(100dvh - var(--duel-hand-gap) - var(--duel-board-offset-y));
+      width: auto;
+    }
+    &:has(
+        :global(.duel-notices)
+          :is(
+            :global(.neos-notification-notice),
+            :global(.neos-message-notice),
+            [role="status"]
+          )
+      )
+      :global(.duel-inspection-detail) {
+      bottom: calc(50% - var(--duel-board-offset-y) + var(--hand-edge) + 38px);
+    }
+  }
+
   .bar {
     position: static;
     transform: none;
     width: 100%;
     max-width: none;
-    max-height: 22dvh;
+    // Keep progress and actions anchored while instructions scroll.
+    flex-wrap: nowrap;
+    height: clamp(
+      44px,
+      calc(var(--duel-lower-space) - var(--duel-tools-height) - 4px),
+      96px
+    );
+    min-height: 44px;
+    overflow-wrap: anywhere;
     overflow-y: auto;
     overscroll-behavior: contain;
-    padding: 5px 8px;
+    padding: 3px 6px;
     gap: 5px;
     margin-bottom: 4px;
-    font-size: 14px;
-    > span:first-child {
-      max-width: 100%;
-      overflow-wrap: anywhere;
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+    > button {
+      flex: none;
     }
+    > span:first-child,
+    .effect,
     .choices {
-      max-width: 100%;
+      flex: 1 1 0;
+      min-width: 0;
+      max-width: none;
+      max-height: 100%;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+    }
+    > span:empty {
+      display: none;
+    }
+    .choices > button {
+      max-width: none;
+      white-space: nowrap;
     }
   }
 }

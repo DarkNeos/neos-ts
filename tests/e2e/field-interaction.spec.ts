@@ -2412,6 +2412,139 @@ test.describe("landscape touch board", () => {
 test.describe("small touch duels", () => {
   test.use({ hasTouch: true, isMobile: true });
 
+  for (const [width, height] of [
+    [390, 797],
+    [320, 480],
+  ]) {
+    test(`portrait field stays still during inspection and decisions at ${width}×${height}`, async ({
+      page,
+    }, info) => {
+      await page.setViewportSize({ width, height });
+      await setup(page);
+      await page.evaluate(async () => {
+        const { cardStore } = await import("/src/stores/index.ts");
+        cardStore.inner[0].meta.text = { name: "短卡", desc: "抽一张卡。" };
+        cardStore.inner[1].meta.text = {
+          name: "长名称的效果怪兽".repeat(5),
+          desc:
+            "①：" +
+            "自己场上有怪兽存在的场合才能发动。".repeat(15) +
+            "②：回复生命值。",
+        };
+      });
+
+      const zone = page.locator(
+        '[data-testid="duel-zone"][data-zone="SZONE"][data-controller="0"][data-sequence="0"]',
+      );
+      // Observe every frame, including the two frames between a portal resize
+      // and a possible viewport update. A final bounding box misses rebounds.
+      const original = (await zone.boundingBox())!;
+      const stop = await zone.evaluateHandle((slot) => {
+        const bounds = (selector: string) =>
+          document.querySelector(selector)!.getBoundingClientRect();
+        const frames: number[][] = [];
+        const sample = () => {
+          const field = bounds(".duel-mat-plane");
+          const rect = slot.getBoundingClientRect();
+          frames.push([
+            field.top,
+            field.bottom,
+            rect.y + rect.height / 2,
+            bounds('[data-testid="duel-phase-select"]').y,
+            bounds('[data-testid="duel-toolbar"]').y,
+            bounds('[data-testid="duel-player-life"]').y,
+          ]);
+          frame = requestAnimationFrame(sample);
+        };
+        let frame: number;
+        sample();
+        return () => {
+          cancelAnimationFrame(frame);
+          return frames;
+        };
+      });
+      const name = page.getByTestId("duel-card-name");
+      const detail = page.getByTestId("duel-card-detail");
+      await card(page, "a").tap();
+      await expect(name).toContainText("短卡");
+      const art = detail.locator("img").first();
+      await expect(art).toBeInViewport({ ratio: 1 });
+      const effect = (await detail.getByText("抽一张卡。").boundingBox())!;
+      const image = (await art.boundingBox())!;
+      expect(effect.x + effect.width).toBeLessThan(image.x);
+      expect(effect.y).toBeLessThan(image.y + image.height);
+      await card(page, "b").tap();
+      await expect(name).toContainText("长名称");
+      const lastLine = detail.getByText("回复生命值。", { exact: true });
+      await lastLine.scrollIntoViewIfNeeded();
+      await expect(lastLine).toBeInViewport({ ratio: 1 });
+      await expect(art).toBeInViewport({ ratio: 1 });
+      await card(page, "a").tap();
+      await expect(detail).toContainText("抽一张卡。");
+
+      await page.evaluate(async () => {
+        const { matStore } = await import("/src/stores/index.ts");
+        matStore.hint.esSelectHint = "请选择要返回手卡的卡。".repeat(16);
+      });
+      await choose(page, "card", { ids: ["a", "b", "c"], min: 2, max: 2 });
+      const progress = page.getByTestId("field-selection-progress");
+      await expect(progress).toHaveText("0 / 2");
+      const hint = page
+        .getByTestId("field-selection")
+        .getByText(/请选择要返回/);
+      const scrollToEnd = (node: HTMLElement) => {
+        node.scrollTop = node.scrollHeight;
+        return node.scrollTop;
+      };
+      expect(await hint.evaluate(scrollToEnd)).toBeGreaterThan(0);
+      const submit = page.getByTestId("field-selection-submit");
+      await expect(submit).toBeInViewport({ ratio: 1 });
+      const button = await submit.boundingBox();
+      await card(page, "a").tap();
+      await expect(progress).toHaveText("1 / 2");
+      await card(page, "c").tap();
+      await expect(progress).toHaveText("2 / 2");
+      expect(await submit.boundingBox()).toEqual(button);
+      await submit.tap();
+      await expect(progress).toBeHidden();
+      expect((await sent(page)).at(-1).slice(3)).toEqual([2, 0, 2]);
+
+      await page.evaluate(async () => {
+        const { displayYesNoModal } = await import(
+          "/src/ui/Duel/Message/index.ts"
+        );
+        void displayYesNoModal(
+          "是否发动这张卡的效果？".repeat(16),
+          false,
+          1000001,
+        );
+      });
+      const prompt = page.getByTestId("duel-selection-prompt");
+      await expect(prompt).toBeVisible();
+      expect(await prompt.evaluate(scrollToEnd)).toBeGreaterThan(0);
+      await page.getByTestId("duel-yesno-yes").tap();
+      await expect(prompt).toBeHidden();
+      expect((await sent(page)).at(-1).slice(3)).toEqual([1, 0, 0, 0]);
+
+      await page.evaluate(() => window.__wire([18, 0, 1, 255, 252, 255, 255]));
+      await expect(zone).toHaveAttribute("data-place-selectable", "true");
+      await page.touchscreen.tap(
+        original.x + original.width / 2,
+        original.y + original.height / 2,
+      );
+      expect((await sent(page)).at(-1).slice(3)).toEqual([0, 8, 0]);
+      const samples = await stop.evaluate((finish) => finish());
+      await info.attach("field-coordinates.json", {
+        body: JSON.stringify(samples),
+        contentType: "application/json",
+      });
+      for (const column of samples[0].keys()) {
+        const values = samples.map((sample) => sample[column]);
+        expect(Math.max(...values) - Math.min(...values)).toBeLessThan(0.1);
+      }
+    });
+  }
+
   test("a notification during a choice leaves both hands, the field and links tappable", async ({
     page,
   }) => {
@@ -2470,20 +2603,146 @@ test.describe("small touch duels", () => {
     expect((await sent(page))[0].slice(3)).toEqual([1, 1]);
   });
 
+  test("portrait player hints leave deck choices and confirmation in place", async ({
+    page,
+  }, info) => {
+    await page.setViewportSize({ width: 320, height: 480 });
+    await setup(page);
+    await page.evaluate(async () => {
+      const { ygopro } = await import("/src/api/index.ts");
+      const { getUIContainer } = await import("/src/container/compat.ts");
+      const { default: selectCard } = await import(
+        "/src/service/duel/selectCard.ts"
+      );
+      void selectCard(getUIContainer(), {
+        cancelable: true,
+        min: 1,
+        max: 1,
+        cards: [0, 1].map((response) => ({
+          code: 1000001 + response,
+          response,
+          location: new ygopro.CardLocation({
+            zone: ygopro.CardZone.DECK,
+            controller: 0,
+            sequence: response,
+          }),
+        })),
+      });
+    });
+    const submit = page.getByTestId("duel-select-card-submit");
+    const first = page.getByTestId("duel-select-card-option").first();
+    await expect(first).toBeVisible();
+    const original = (await submit.boundingBox())!;
+    await page.evaluate(async () => {
+      const { matStore } = await import("/src/stores/index.ts");
+      matStore.playerHints[1] = { 1211: 1, 1295: 1 };
+    });
+    await expect(page.getByTestId("duel-player-hint")).toHaveCount(2);
+    await first.tap();
+    await expect(page.getByTestId("duel-select-card-cancel")).toBeInViewport({
+      ratio: 1,
+    });
+    await expect(page.getByTestId("duel-select-card-progress")).toBeInViewport({
+      ratio: 1,
+    });
+    await expect(page.getByTestId("duel-select-card-mark")).toBeInViewport({
+      ratio: 0.95,
+    });
+    await expect(submit).toBeInViewport({ ratio: 1 });
+    expect(await submit.boundingBox()).toEqual(original);
+    await page.screenshot({ path: info.outputPath("player-hints.png") });
+    await page.touchscreen.tap(
+      original.x + original.width / 2,
+      original.y + original.height / 2,
+    );
+    expect((await sent(page))[0].slice(3)).toEqual([1, 0]);
+  });
+
+  test("portrait mixed choices keep submit in place as a check mark appears", async ({
+    page,
+  }) => {
+    await setup(page);
+    const submit = page.getByTestId("field-selection-submit");
+    const toolbar = page.getByTestId("duel-toolbar");
+    const link = page.getByTestId("duel-chain-cards");
+    await page.evaluate(async () => {
+      const { cardStore } = await import("/src/stores/index.ts");
+      const { ygopro } = await import("/src/api/index.ts");
+      cardStore.inner.push(window.__make("grave", 0, 0, ygopro.CardZone.GRAVE));
+    });
+    for (const [width, height] of [
+      [360, 560],
+      [320, 480],
+      [460, 780],
+      [390, 797],
+    ]) {
+      await page.setViewportSize({ width, height });
+      await expect(page.locator("html")).toHaveAttribute(
+        "data-duel-portrait",
+        "",
+      );
+      await expect
+        .poll(async () => (await toolbar.boundingBox())!.y)
+        .toBe(height - 48);
+      const originalY = (await toolbar.boundingBox())!.y;
+      await choose(page, "card", { ids: ["a", "grave", "op"] });
+      // choose() resets the previous chain. Exercise both rail layouts.
+      if (width !== 360) {
+        await page.evaluate(async () => {
+          const { matStore } = await import("/src/stores/index.ts");
+          matStore.chainCards = [
+            { code: 1000001, controller: 1, solved: false },
+          ];
+        });
+        await expect(link).toBeInViewport({ ratio: 1 });
+        const chain = (await link.boundingBox())!;
+        const tools = (await toolbar.boundingBox())!;
+        if (width === 390)
+          expect(chain.y + chain.height).toBeLessThanOrEqual(tools.y);
+        else expect(chain.x + chain.width).toBeLessThanOrEqual(tools.x);
+      }
+      await expect(submit).toBeInViewport({ ratio: 1 });
+      const button = (await submit.boundingBox())!;
+      const option = page.getByTestId("duel-select-card-option");
+      await option.tap();
+      await expect(option).toHaveAttribute("aria-pressed", "true");
+      await expect(submit).toBeInViewport({ ratio: 1 });
+      expect(await submit.boundingBox()).toEqual(button);
+      expect((await toolbar.boundingBox())!.y).toBe(originalY);
+      await page.touchscreen.tap(
+        button.x + button.width / 2,
+        button.y + button.height / 2,
+      );
+      await expect(submit).toBeHidden();
+      expect((await sent(page))[0].slice(3)).toEqual([1, 1]);
+    }
+  });
+
   test("mixed field choices keep a target tappable on a short portrait screen", async ({
     page,
   }) => {
     await page.setViewportSize({ width: 320, height: 480 });
     await setup(page);
     await page.evaluate(async () => {
-      const { cardStore, matStore } = await import("/src/stores/index.ts");
+      const { cardStore } = await import("/src/stores/index.ts");
       const { ygopro } = await import("/src/api/index.ts");
       cardStore.inner.push(window.__make("grave", 0, 0, ygopro.CardZone.GRAVE));
-      matStore.chainCards = [{ code: 1000001, controller: 1, solved: false }];
     });
     await choose(page, "card", { ids: ["a", "grave", "op"] });
     const candidate = card(page, "a");
     await expect(page.getByTestId("field-selection")).toBeVisible();
+    const toolbar = page.getByTestId("duel-toolbar");
+    await expect(toolbar).toBeInViewport({ ratio: 1 });
+    const originalToolbar = await toolbar.boundingBox();
+    await page.evaluate(async () => {
+      const { chatStore } = await import("/src/stores/index.ts");
+      chatStore.sender = 8;
+      chatStore.message = "正在确认发动条件，请稍候。".repeat(6);
+    });
+    const close = page.locator(".neos-notification-notice-close");
+    await expect(close).toBeInViewport({ ratio: 1 });
+    expect(await toolbar.boundingBox()).toEqual(originalToolbar);
+    await close.tap();
     await expect
       .poll(async () => (await candidate.boundingBox())?.height)
       .toBeGreaterThan(22);

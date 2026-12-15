@@ -1804,32 +1804,24 @@ test.describe("portrait touch card choices", () => {
       })
       .toBe(true);
     await expectClear();
-    // Simulate a tall control rail. Both hands must fit between the prompt and rail.
-    const originalTop = (await hand(1).boundingBox())!.y;
-    const tallRail = await page.addStyleTag({
-      content: ".duel-right-rail { min-height: 340px; }",
+    // Link labels may wrap without moving the hand or the toolbar.
+    const originalHand = await hand(1).boundingBox();
+    const toolbar = page.getByTestId("duel-toolbar");
+    const originalToolbar = await toolbar.boundingBox();
+    await page.evaluate(async () => {
+      const { matStore } = await import("/src/stores/index.ts");
+      matStore.chainCards[0].code = 1000006;
     });
-    await expect
-      .poll(async () => {
-        const opponent = await hand(1).boundingBox();
-        const own = await hand(0).boundingBox();
-        const rail = await page.locator(".duel-right-rail").boundingBox();
-        return !!(
-          opponent &&
-          own &&
-          rail &&
-          opponent.y < originalTop &&
-          own.y + own.height <= rail.y
-        );
-      })
-      .toBe(true);
+    await expect(links.first()).toContainText("黑龙之艾克莉西娅");
     await expectClear();
+    expect(await hand(1).boundingBox()).toEqual(originalHand);
+    expect(await toolbar.boundingBox()).toEqual(originalToolbar);
     await expect(options.first()).toBeInViewport({ ratio: 1 });
     await expect(submit).toBeInViewport({ ratio: 1 });
-    await tallRail.evaluate((style) => style.remove());
-    await expect
-      .poll(async () => (await hand(1).boundingBox())!.y)
-      .toBeGreaterThan(180);
+    await page.evaluate(async () => {
+      const { matStore } = await import("/src/stores/index.ts");
+      matStore.chainCards[0].code = 1000002;
+    });
     // The dock keeps readers usable while shielding surrender until minimized or submitted.
     const toolbarHit = () =>
       page.getByTestId("duel-surrender").evaluate((button) => {

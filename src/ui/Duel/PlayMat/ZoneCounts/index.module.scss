@@ -70,3 +70,18 @@
     --x: calc(-1 * var(--deck-x));
   }
 }
+
+:global(html[data-duel-portrait]) .number {
+  font-size: max(18px, calc(11px / var(--neos-adaptive-scale)));
+  padding: 0.1em 0.2em;
+  &[data-zone="DECK"],
+  &[data-zone="EXTRA"] {
+    // Keep two-digit counts inside the viewport, beside the tilted stack.
+    --deck-x: calc(
+      var(--deck-offset-x) + 2 * (var(--block-width) + var(--col-gap)) + 32px
+    );
+    --y: calc(
+      var(--deck-offset-y) + 2 * (var(--block-height-m) + var(--row-gap)) - 78px
+    );
+  }
+}

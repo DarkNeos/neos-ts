@@ -112,7 +112,9 @@ export const FieldSelection = () => {
       {options.isChain &&
         !field.effects.length &&
         state.selected.length > 0 && (
-          <span>{options.selectables[state.selected[0]].effectDesc}</span>
+          <span className={styles.effect}>
+            {options.selectables[state.selected[0]].effectDesc}
+          </span>
         )}
       {cancelable && (
         <Button

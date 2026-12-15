@@ -11,7 +11,7 @@
 }
 
 @include utils.portrait-duel-phone {
-  .desc { font-size: 14px; }
+  .desc { font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }
 }
 
 :global(html[data-duel-landscape]) .desc {

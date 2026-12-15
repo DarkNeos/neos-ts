@@ -200,3 +200,26 @@ $dialog-ease: cubic-bezier(0.16, 0.84, 0.24, 1);
     padding: 6px 8px;
   }
 }
+
+:global(html[data-duel-portrait]) .dialog {
+  .banner {
+    min-height: 36px;
+    padding: 1px 40px 1px 5px;
+    font-size: 14px;
+  }
+  :global(.neos-modal-close) {
+    top: 0;
+    right: 2px;
+  }
+  :global(.neos-btn) {
+    font-size: 12px;
+    padding-inline: 8px;
+    min-height: 36px;
+  }
+  &:global(.neos-modal) :global(.neos-modal-body) {
+    font-size: 13px;
+  }
+  &.padded :global(.neos-modal-body) {
+    padding: 3px 6px;
+  }
+}
