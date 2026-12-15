@@ -11,7 +11,6 @@ function handshake(currentPlayer = 0) {
     selfType: 1,
     players: ["A", "B"],
     perspective: 2,
-    currentPlayer,
   };
   let uploads = 0;
   let sequence = 0;
@@ -19,7 +18,10 @@ function handshake(currentPlayer = 0) {
   const send = (msg: string, fields: object = {}) => {
     const packet = new YgoProPacket(2, 1, Uint8Array.of(++sequence));
     const message = { msg, [msg]: fields } as ygopro.YgoStocMsg;
-    const accepted = resume.accept(packet, message);
+    const accepted = resume.withoutRepeatedTurn(
+      resume.accept(packet, message),
+      currentPlayer,
+    );
     return { packet, accepted };
   };
   const game = (gameMsg: string, fields: object = {}) =>
@@ -48,7 +50,7 @@ for (const player of [0, 1]) {
       verify();
       assert.deepEqual(game("start", { playerType: 2 }).accepted, []);
       const turn = game("new_turn", { player });
-      const phase = game("new_phase");
+      const phase = game("new_phase", { phase_type: 3 });
       assert.deepEqual(turn.accepted, []);
       assert.deepEqual(phase.accepted, []);
       assert.equal(resume.restored, false);
@@ -107,7 +109,7 @@ test("the two turn markers of a second-player snapshot do not advance turn 2", (
   game("start", { playerType: 2 });
   game("new_turn", { player: 0 });
   game("new_turn", { player: 1 });
-  const phase = game("new_phase");
+  const phase = game("new_phase", { phase_type: 3 });
   const field = game("reload_field");
   assert.deepEqual(field.accepted, [phase.packet, field.packet]);
 });
@@ -123,6 +125,20 @@ test("spectators can arrive before or after the original seats", () => {
   send("stoc_hs_player_enter", { pos: 7, name: "Another watcher" });
   assert.equal(uploads(), 1);
   game("start", { playerType: 2 });
+  game("new_turn", { player: 0 });
+  game("new_phase", { phase_type: 3 });
   game("reload_field");
   assert.equal(resume.restored, true);
+});
+
+test("a snapshot must include the current turn and phase before unlocking", () => {
+  for (const missing of ["new_turn", "new_phase"]) {
+    const { game, verify, resume } = handshake();
+    verify();
+    game("start", { playerType: 2 });
+    if (missing !== "new_turn") game("new_turn", { player: 0 });
+    if (missing !== "new_phase") game("new_phase", { phase_type: 3 });
+    assert.throws(() => game("reload_field"), /wrong duel/);
+    assert.equal(resume.restored, false);
+  }
 });

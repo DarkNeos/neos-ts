@@ -6,7 +6,6 @@ interface OriginalDuel {
   selfType: number;
   players: string[];
   perspective: number;
-  currentPlayer: number;
 }
 
 /** SrvPro checks the opening deck, then sends the current field as a synthetic start. */
@@ -16,7 +15,7 @@ export class DuelResume {
   private seats = new Set<number>();
   private uploaded = false;
   private started = false;
-  private turn?: YgoProPacket;
+  private turn?: { player: number; packet: YgoProPacket };
   private phase?: YgoProPacket;
   restored = false;
 
@@ -77,28 +76,32 @@ export class DuelResume {
         if (game.gameMsg === "new_turn") {
           // Koishi sends 0, then 1 on the second player's turn. Only the last
           // marker identifies the current player, even halfway through a turn.
-          this.turn =
-            game.new_turn.player !== original.currentPlayer
-              ? packet
-              : undefined;
+          const { player } = game.new_turn;
+          if (player !== 0 && player !== 1) break;
+          this.turn = { player, packet };
           return [];
         }
-        if (game.gameMsg === "new_phase") {
+        if (game.gameMsg === "new_phase" && game.new_phase.phase_type) {
           this.phase = packet;
           return [];
         }
-        if (game.gameMsg === "reload_field") {
+        if (game.gameMsg === "reload_field" && this.turn && this.phase) {
           this.restored = true;
-          return [
-            ...(this.turn ? [this.turn] : []),
-            ...(this.phase ? [this.phase] : []),
-            packet,
-          ];
+          return [this.turn.packet, this.phase, packet];
         }
         break;
       }
     }
     throw new Error(this.failure);
+  }
+
+  // Recording can be ahead of the animation queue. Suppress only the synthetic
+  // marker already seen by this consumer, never a later turn in the same frame.
+  withoutRepeatedTurn(packets: YgoProPacket[], currentPlayer?: number) {
+    const turn = this.turn;
+    return turn && turn.player === currentPlayer
+      ? packets.filter((packet) => packet !== turn.packet)
+      : packets;
   }
 }
 

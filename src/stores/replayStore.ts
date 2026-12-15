@@ -9,6 +9,7 @@ import { writeYrp3dPackets } from "ygopro-yrp3d-encode";
 import { roomSeatsBySide } from "@/api/ocgcore/duelSeats";
 import { YgoProPacket } from "@/api/ocgcore/ocgAdapter/packet";
 import {
+  MSG_NEW_TURN,
   MSG_SIBYL_NAME,
   MSG_START,
   MSG_TAG_SWAP,
@@ -54,6 +55,7 @@ class ReplayStore implements NeosStore {
   private recordingActive = [false, true];
   recordedCount = 0;
   recordedGames = 0;
+  recordedTurnPlayer?: number;
   serverReplays = 0;
   lastReplay: { buffers: ArrayBuffer[]; filename: string } | null = null;
   /** 保留当前录像的快照，离开对局清空记录后仍可下载最后一份。 */
@@ -203,8 +205,13 @@ class ReplayStore implements NeosStore {
       return;
     }
     if (![STOC_GAME_MSG, STOC_REPLAY].includes(ygoPacket.proto)) return;
-    if (ygoPacket.proto === STOC_GAME_MSG && ygoPacket.exData[0] === MSG_START)
-      this.recordedGames += 1;
+    if (ygoPacket.proto === STOC_GAME_MSG) {
+      if (ygoPacket.exData[0] === MSG_START) {
+        this.recordedGames += 1;
+        this.recordedTurnPlayer = undefined;
+      } else if (ygoPacket.exData[0] === MSG_NEW_TURN)
+        this.recordedTurnPlayer = ygoPacket.exData[1];
+    }
     if (ygoPacket.proto === STOC_REPLAY) this.serverReplays += 1;
     this.recordedCount += 1;
     this.inner.push({
@@ -285,6 +292,7 @@ class ReplayStore implements NeosStore {
     this.archive();
     this.recordedCount = 0;
     this.recordedGames = 0;
+    this.recordedTurnPlayer = undefined;
     this.serverReplays = 0;
     this.decks = [];
     this.deckError = "";

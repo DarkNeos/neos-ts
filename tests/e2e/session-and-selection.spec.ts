@@ -1,6 +1,14 @@
 import { expect, type Page, test } from "@playwright/test";
 import initSqlJs from "sql.js";
-import { YGOProMsgStart, YGOProStocGameMsg } from "ygopro-msg-encode";
+import {
+  YGOProMsgNewPhase,
+  YGOProMsgNewTurn,
+  YGOProMsgReloadField,
+  YGOProMsgStart,
+  YGOProStocGameMsg,
+  YGOProStocHsPlayerEnter,
+  YGOProStocTypeChange,
+} from "ygopro-msg-encode";
 
 import { expectCardFace } from "./helpers/card-geometry";
 import { serverReplayPayload } from "./helpers/serverReplay";
@@ -2445,6 +2453,7 @@ async function standaloneDuel(page: Page) {
     "data-life",
     "8000",
   );
+  return packet;
 }
 
 test("standalone suspension drains a buffered WIN without starting another socket", async ({
@@ -2524,4 +2533,94 @@ test("standalone suspension waits for the network and cancellation invalidates b
   });
   await expect(banner).toBeHidden();
   expect(await page.evaluate(() => window.__socket.readyState)).toBe(3);
+});
+
+test("standalone suspension keeps recovery armed when the socket stays open during a long offline return", async ({
+  page,
+  context,
+}) => {
+  await standaloneDuel(page);
+  await page.clock.install();
+  await page.evaluate(() => window.__hidden(true));
+  await context.setOffline(true);
+  await page.evaluate(() => window.__hidden(false));
+  await page.clock.fastForward(30_000);
+  expect(await page.evaluate(() => window.__sent)).toEqual([]);
+  await context.setOffline(false);
+  await page.evaluate(() => window.__socket.onerror(new Event("error")));
+  await expect(page.getByTestId("connection-status")).toHaveAttribute(
+    "data-phase",
+    "resuming",
+  );
+  expect(
+    await page.evaluate(() => window.__sent.map((bytes) => bytes[2])),
+  ).toEqual([16, 18]);
+});
+
+test("standalone suspension dispatches a queued turn once without recording it twice", async ({
+  page,
+}) => {
+  const start = await standaloneDuel(page);
+  const turn = (player: number) =>
+    new YGOProStocGameMsg()
+      .fromPartial({ msg: new YGOProMsgNewTurn().fromPartial({ player }) })
+      .toFullPayload();
+  await page.evaluate(async (turn) => {
+    const { matStore } = await import("/src/stores/index.ts");
+    matStore.currentPlayer = 0;
+    matStore.turnCount = 1;
+    // Close in the same task, after recording but before the dispatch queue runs.
+    window.__hidden(true);
+    window.__socket.onmessage(
+      new MessageEvent("message", { data: Uint8Array.from(turn).buffer }),
+    );
+    window.__socket.onerror(new Event("error"));
+    window.__hidden(false);
+  }, [...turn(1)]);
+  await expect(page.getByTestId("connection-status")).toHaveAttribute(
+    "data-phase",
+    "resuming",
+  );
+  const player = {
+    lp: 8000,
+    mzone: Array(7).fill({ occupied: 0 }),
+    szone: Array(8).fill({ occupied: 0 }),
+    deckCount: 5,
+    handCount: 5,
+  };
+  const field = new YGOProMsgReloadField().fromPartial({
+    duelRule: 5,
+    players: [player, player],
+    chains: [],
+  });
+  const seats = ["Test", "Other"].flatMap((name, pos) => [
+    ...new YGOProStocHsPlayerEnter().fromPartial({ name, pos }).toFullPayload(),
+  ]);
+  await page.evaluate(
+    (bytes) => {
+      window.__socket.onmessage(
+        new MessageEvent("message", { data: Uint8Array.from(bytes).buffer }),
+      );
+    },
+    [
+      ...new YGOProStocTypeChange().fromPartial({ type: 0 }).toFullPayload(),
+      ...seats,
+      ...start,
+      ...turn(0),
+      ...turn(1),
+      ...new YGOProStocGameMsg()
+        .fromPartial({ msg: new YGOProMsgNewPhase().fromPartial({ phase: 4 }) })
+        .toFullPayload(),
+      ...new YGOProStocGameMsg().fromPartial({ msg: field }).toFullPayload(),
+    ],
+  );
+  await expect(page.getByTestId("connection-status")).toBeHidden();
+  await expect(page.getByTestId("duel-phase-turn")).toHaveText("TURN 2");
+  expect(
+    await page.evaluate(async () => {
+      const { replayStore } = await import("/src/stores/index.ts");
+      const { parseYrp3dRecords } = await import("/src/api/ocgcore/replay.ts");
+      return parseYrp3dRecords(replayStore.encode()[0]).map((r) => r.func);
+    }),
+  ).toEqual([4, 40, 41, 162]);
 });

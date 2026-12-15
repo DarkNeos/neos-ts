@@ -86,7 +86,7 @@ export function backgroundSession() {
 
 export function checkSessionConnection() {
   connectionStore.offline = !navigator.onLine;
-  if (live?.background && !document.hidden) {
+  if (live?.background && !document.hidden && navigator.onLine) {
     live.background = false;
     live.returnedAt = Date.now();
   }
@@ -182,7 +182,6 @@ function resumeIfNeeded() {
         selfType: roomStore.selfType,
         players,
         perspective: matStore.selfType,
-        currentPlayer: matStore.currentPlayer,
       },
       () => conn.ws.send(deck),
       failed,

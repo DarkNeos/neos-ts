@@ -79,7 +79,10 @@ export function initSocket(initInfo: {
           )
         : raw;
       if (!packets.length) return;
-      for (const packet of packets) {
+      const recording = restoring
+        ? resume.withoutRepeatedTurn(packets, replayStore.recordedTurnPlayer)
+        : packets;
+      for (const packet of recording) {
         if (packet.proto === STOC_GAME_MSG) {
           if (packet.exData[0] === MSG_START) duel.playing = true;
           // A surrender request may be declined. Only a server result ends play.
@@ -88,7 +91,10 @@ export function initSocket(initInfo: {
         if (!replayStore.isReplay) replayStore.record(packet);
       }
       return restoring && initInfo.onRestored
-        ? new ResumeFrame(packets, initInfo.onRestored)
+        ? new ResumeFrame(
+            resume.withoutRepeatedTurn(packets, matStore.currentPlayer),
+            initInfo.onRestored,
+          )
         : event;
     },
   );
