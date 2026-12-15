@@ -173,6 +173,7 @@ export function getMusicName(music: AudioActionType, current?: string) {
     default:
       break;
   }
+  if (res.length === 1) return res[0];
   const filterRes = res.filter((name) => name !== current);
   return filterRes[Math.floor(Math.random() * filterRes.length)];
 }
