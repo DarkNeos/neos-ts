@@ -49,6 +49,7 @@ import { DeckLibraryPicker } from "@/ui/Shared/DeckLibraryPicker";
 import { Chat } from "./Chat";
 import styles from "./index.module.scss";
 import { Mora, MoraPopover, Tp, TpPopover } from "./Popover";
+import { useDeckImagePreload } from "./useDeckImagePreload";
 
 const NeosConfig = useConfig();
 
@@ -141,6 +142,18 @@ const ActiveRoom: React.FC = () => {
     !!me &&
     seats.every((index) => players[index]?.state === PlayerState.READY);
   const navigate = useNavigate();
+
+  useDeckImagePreload(
+    room.joined &&
+      me &&
+      !menu &&
+      !training &&
+      !selectingId &&
+      room.stage !== RoomStage.DUEL_START
+      ? deck
+      : undefined,
+    seat,
+  );
 
   const uploaded = useRef<{ deck: IDeck; seat: number | undefined }>();
   const updateDeck = (deck: IDeck) => {

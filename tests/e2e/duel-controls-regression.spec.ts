@@ -702,3 +702,61 @@ test("Koishi server menu entries are excluded from waiting-room identities", asy
   await page.getByRole("button", { name: "返回大厅" }).click();
   await expect(page).toHaveURL(/\/match$/);
 });
+
+test("waiting room preloads only the seated player's current deck and locale", async ({
+  page,
+}) => {
+  await setup(page);
+  await roomPacket(page, 0x13, [7]); // Observer
+  await page.evaluate(async () => {
+    const { roomStore, deckStore } = await import("/src/stores/index.ts");
+    const { connectionStore } = await import("/src/stores/connectionStore.ts");
+    roomStore.joined = true;
+    connectionStore.set("connected");
+    deckStore.decks[0].main.push(89631139, 0, 999999999, 15025844, 55144522);
+    // Hold only speculative requests. Keep the callbacks to simulate late events.
+    window.__images = [];
+    const proto = HTMLImageElement.prototype;
+    const src = Object.getOwnPropertyDescriptor(proto, "src")!;
+    Object.defineProperty(proto, "src", {
+      ...src,
+      set(url) {
+        if (this.fetchPriority !== "low") return src.set!.call(this, url);
+        window.__images.push({ url, fail: this.onerror });
+      },
+    });
+  });
+  const urls = () =>
+    page.evaluate(() =>
+      window.__images.map((image) => image.url.split("/").slice(-2).join("/")),
+    );
+  await navigate(page, "/waitroom");
+  const picker = page.getByTestId("waitroom-deck-select");
+  await expect(picker).toContainText("Deck A");
+  expect(await urls()).toEqual([]);
+
+  await roomPacket(page, 0x13, [0]);
+  const zh = "ygopro-images-zh-CN/";
+  const en = "ygopro-images-en-US/";
+  const first = [zh + "89631139.webp", zh + "15025844.webp"];
+  await expect.poll(urls).toEqual(first);
+  await page.getByTestId("waitroom-ready-toggle").click();
+  expect((await packets(page)).at(-1)![2]).toBe(0x22);
+
+  await page.evaluate(() => {
+    localStorage.setItem("language", "en");
+    dispatchEvent(new StorageEvent("storage", { key: "language" }));
+  });
+  const second = [...first, en + "89631139.webp", en + "15025844.webp"];
+  await expect.poll(urls).toEqual(second);
+  await picker.click();
+  await page.locator('.neos-select-item-option[title="Deck B"]').click();
+  const third = [...second, en + "46986414.webp", en + "23995346.webp"];
+  await expect.poll(urls).toEqual(third);
+  await roomPacket(page, 0x13, [7]);
+  await expect(page.getByTestId("waitroom-ready-toggle")).toHaveCount(0);
+  await page.evaluate(() => {
+    for (const image of window.__images.slice()) image.fail();
+  });
+  expect(await urls()).toEqual(third);
+});
