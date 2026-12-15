@@ -136,9 +136,22 @@ test("a snapshot must include the current turn and phase before unlocking", () =
     const { game, verify, resume } = handshake();
     verify();
     game("start", { playerType: 2 });
-    if (missing !== "new_turn") game("new_turn", { player: 0 });
-    if (missing !== "new_phase") game("new_phase", { phase_type: 3 });
-    assert.throws(() => game("reload_field"), /wrong duel/);
+    assert.throws(() => {
+      if (missing !== "new_turn") game("new_turn", { player: 0 });
+      if (missing !== "new_phase") game("new_phase", { phase_type: 3 });
+      game("reload_field");
+    }, /wrong duel/);
     assert.equal(resume.restored, false);
   }
+});
+
+test("a phase preceding the final turn marker cannot unlock the board", () => {
+  const { game, verify, resume } = handshake();
+  verify();
+  game("start", { playerType: 2 });
+  game("new_turn", { player: 0 });
+  game("new_phase", { phase_type: 3 });
+  game("new_turn", { player: 1 });
+  assert.throws(() => game("reload_field"), /wrong duel/);
+  assert.equal(resume.restored, false);
 });

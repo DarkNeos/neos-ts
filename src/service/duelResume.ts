@@ -79,9 +79,14 @@ export class DuelResume {
           const { player } = game.new_turn;
           if (player !== 0 && player !== 1) break;
           this.turn = { player, packet };
+          this.phase = undefined;
           return [];
         }
-        if (game.gameMsg === "new_phase" && game.new_phase.phase_type) {
+        if (
+          game.gameMsg === "new_phase" &&
+          this.turn &&
+          game.new_phase.phase_type
+        ) {
           this.phase = packet;
           return [];
         }
