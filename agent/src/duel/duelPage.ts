@@ -21,8 +21,7 @@ export interface GrantHandle {
   ): Promise<R>;
 }
 
-// Runs in the selected document. A delayed evaluation must not start a
-// session on a changed page or after the CLI has given up.
+// Recheck target and deadline in the document after any CDP queueing.
 export function takeGrant(
   this: Window["neosDuelAgent"],
   url: string,
@@ -38,8 +37,7 @@ export function takeGrant(
   return this?.attach(permission) ?? null;
 }
 
-// Connecting browser-wide attaches to unrelated pages too. Even detaching an
-// idle debugger can reset Chrome's emulated media on those pages.
+// Browser-wide attachment can reset unrelated tabs’ media settings.
 export async function openDuelPage(
   port: number,
   url: string,
@@ -97,8 +95,7 @@ export async function openDuelPage(
       close();
     };
   });
-  // Bind to this document and prompt before asking it to begin a session.
-  // A later navigation or replacement cannot redirect the queued call.
+  // Capture the original bridge before queuing attachment.
   let entry: RemoteObject;
   signal.addEventListener("abort", close, { once: true });
   try {

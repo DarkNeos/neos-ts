@@ -1,3 +1,5 @@
+import { subscribe } from "valtio";
+
 import { getCardDisplayName, ygopro } from "@/api";
 import { isGraveInspectionBlocked } from "@/api/duelHints";
 import type { Container } from "@/container";
@@ -24,24 +26,31 @@ const direct = [
   InteractType.ACTIVATE,
 ];
 
+function visibleIdentity(card: CardType, side: Side) {
+  const { zone, position, is_overlay } = card.location;
+  if (!card.code || is_overlay) return false;
+  if (zone === HAND) return side === "self" || card.handCode === card.code;
+  return (
+    [GRAVE, REMOVED, MZONE, SZONE, EXTRA].includes(zone) &&
+    [FACEUP, FACEUP_ATTACK, FACEUP_DEFENSE].includes(position)
+  );
+}
+
 function cardView(
   card: CardType,
   side: Side,
   identify: () => string,
 ): CardView | undefined {
-  const { zone, sequence, position, is_overlay } = card.location;
-  if (is_overlay || ![HAND, GRAVE, REMOVED, MZONE, SZONE, EXTRA].includes(zone))
-    return;
-  if (zone === HAND && side === "opponent") return;
-  const faceUp = [FACEUP, FACEUP_ATTACK, FACEUP_DEFENSE].includes(position);
-  if (zone === EXTRA && !faceUp) return;
+  const { zone, sequence, position } = card.location;
+  const known = visibleIdentity(card, side);
+  if (!known && ![GRAVE, REMOVED, MZONE, SZONE].includes(zone)) return;
   const view: CardView = {
     side,
     zone: ygopro.CardZone[zone],
     sequence,
     position: zone === HAND ? "hand" : ygopro.CardPosition[position],
   };
-  if ((!faceUp && zone !== HAND) || !card.code) return view;
+  if (!known) return view;
   view.id = identify();
   view.code = card.code;
   if (card.meta.id === card.code) {
@@ -111,7 +120,7 @@ function placeChoices(container: Container, choices: Choice[]) {
 
 /** Project only primitive facts. Never copy raw history, card objects, hints
  * or effect references into the model-facing state. */
-export function createProjection(container: Container) {
+export function createProjection(container: Container, signal?: AbortSignal) {
   const { cardStore, matStore: mat, historyStore } = container.context;
   const sideOf = (player: number): Side =>
     mat.isMe(player) ? "self" : "opponent";
@@ -119,6 +128,25 @@ export function createProjection(container: Container) {
     string,
     { id: string; code: number; generation?: number }
   >();
+  // Cards can leave and re-enter public view between consecutive prompts.
+  if (signal) {
+    const retire = () => {
+      for (const card of cardStore.inner) {
+        const old = ids.get(card.uuid);
+        if (!old) continue;
+        if (
+          !visibleIdentity(card, sideOf(card.location.controller)) ||
+          old.code !== card.code ||
+          isGraveInspectionBlocked(card.location, mat)
+        )
+          ids.delete(card.uuid);
+      }
+    };
+    for (const store of [cardStore, mat.playerHints])
+      signal.addEventListener("abort", subscribe(store, retire, true), {
+        once: true,
+      });
+  }
   let serial = 0;
   return (requestId: number, prompt: Decision["prompt"]): Projection => {
     const now = Date.now();

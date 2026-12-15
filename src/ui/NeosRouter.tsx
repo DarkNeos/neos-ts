@@ -44,8 +44,7 @@ const router = createBrowserRouter([
 if (supportsAgent())
   window.neosAgent = createAgent(
     () => router.navigate("/waitroom"),
-    // The match loader clears the previous connection. Card data may be
-    // ready before that lazy route finishes initializing.
+    // Match can reset the connection after card data loads.
     () =>
       router.state.initialized &&
       router.state.navigation.state === "idle" &&

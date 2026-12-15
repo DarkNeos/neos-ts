@@ -38,8 +38,7 @@ export function supportsAgent() {
 export const agentStatus = proxy({
   permission: null as Permission | null,
 });
-// Direct harness calls can span page evaluations. Avoid reusing the same
-// request numbers when a controller accidentally changes documents or tabs.
+// Randomize the starting request number across documents.
 const seed = crypto.getRandomValues(new Uint32Array(2));
 let serial = (seed[0] % 65536) * 2 ** 32 + seed[1];
 let pending:
@@ -152,8 +151,7 @@ export function publishAgentPrompt(
   }
   if (!eligible(container) || !mat.isMe(player))
     return stopAgent("unsupported");
-  // Bind identity when the server publishes the prompt. A later session may
-  // only borrow this identity, never reassign the prompt to another player.
+  // Freeze identity at publication, including before attachment.
   const seat = room.localSeat;
   const perspective = mat.selfType;
   const identity = room.getMePlayer();
@@ -170,8 +168,7 @@ export function publishAgentPrompt(
   const responses = places.selectPlaceResponses;
   if (kind === "place" && places.selectPlaceRequiredCount !== 1)
     return stopAgent("unsupported");
-  // A player can consume the request long before the next server packet.
-  // A failed send can still roll the last placement back in the same array.
+  // Manual play can consume a prompt before the next packet.
   const ownsPrompt = () =>
     valid() &&
     (kind === "idle"
@@ -205,11 +202,9 @@ export function publishAgentPrompt(
   else exposeBridge();
 }
 
-// Direct CDP evaluations need no saved object ID. A client wanting an
-// exclusive remote handle (including the CLI) can use attach instead.
+// Only explicit attachments require a retained CDP handle.
 function exposeBridge() {
-  // Only a projected choice is a valid room handoff. This guard also runs
-  // on release, so a now unsupported prompt cannot re-advertise itself.
+  // Release can re-enter here after all choices disappear.
   if (!pending?.current()) return;
   const { container, id, kind } = pending;
   if (!createProjection(container)(id, kind).choices.length)
@@ -236,8 +231,7 @@ function exposeBridge() {
       direct?.stop();
     },
   };
-  // The CLI may already hold this object but still be waiting to call
-  // attach. Manual input retires even that as-yet-unclaimed reference.
+  // Invalidate even an unclaimed bridge already captured by the CLI.
   offered = new AbortController();
   onPlayerInput(offered.signal, () => {
     retireOffer();
@@ -251,13 +245,12 @@ function startSession(permission: Permission): DuelAgent | null {
   if (session || !pending || !pending.current()) return null;
   const { container, valid } = pending;
   const { matStore: mat, roomStore: room } = container.context;
-  const project = createProjection(container);
+  const cleanup = new AbortController();
+  const project = createProjection(container, cleanup.signal);
   // Reattaching to an unanswered prompt must not revive a previous answer.
   pending.id = ++serial;
-  const cleanup = new AbortController();
   const subscriptions: (() => void)[] = [];
-  // Preserve two seconds for the player only while their finite server clock
-  // is running. Incoming clock corrections must never extend the session lifetime.
+  // Reserve two seconds of the active player clock for takeover.
   const clockDeadline = () => {
     const clock = mat.timeLimits;
     if (
@@ -326,8 +319,7 @@ function startSession(permission: Permission): DuelAgent | null {
 }
 
 export function onPlayerInput(signal: AbortSignal, cancel: () => void) {
-  // Switching to the terminal is part of attaching. Actual keyboard input
-  // in the duel still takes control back before the page handles it.
+  // Allow switching to the terminal to start the harness.
   window.addEventListener(
     "keydown",
     (event) => {

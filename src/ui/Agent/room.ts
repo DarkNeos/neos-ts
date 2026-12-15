@@ -33,8 +33,7 @@ const State = ygopro.StocHsPlayerChange.State;
 const changed = new EventTarget();
 let controls: Controls | undefined;
 
-// Publish the mounted room's actual callbacks only after its passive deck
-// synchronization has finished. A rerender must not create another command.
+// Bind after deck sync. Rerenders preserve request IDs.
 export function bindRoomControls(value: Controls) {
   controls = value;
   changed.dispatchEvent(new Event("change"));
@@ -169,8 +168,7 @@ export function openRoomSession(
       pending?.action !== cmd ||
       pending?.generation !== roomStore.choiceGeneration
     ) {
-      // Temporary ineligibility does not confirm an earlier submission.
-      // A repeated hand or turn prompt has an explicit server generation.
+      // Transient eligibility changes cannot acknowledge earlier sends.
       if ((cmd === "ready" || cmd === "start") && submitted.has(cmd))
         return stop();
       pending = cmd

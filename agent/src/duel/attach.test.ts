@@ -9,6 +9,17 @@ import type {
 import { buildAttachedRequest } from "./attachedRequest.ts";
 import { fixtureDecision, runAttached } from "./attach.ts";
 
+function settings(command: string, ...args: string[]) {
+  return loadAgentConfig([
+    command,
+    "--cdp-port",
+    "9222",
+    "--base-url",
+    "http://localhost:5173",
+    ...args,
+  ]);
+}
+
 const snapshot = {
   requestId: 15,
   revision: 3,
@@ -45,12 +56,20 @@ test("only semantic state and public candidates enter a provider request", () =>
     ...snapshot,
     endpoint: "private",
     raw: "private",
+    cards: [{ ...snapshot.cards[0], debug: "private" }],
+    chains: [{ side: "self" as const, solved: true, raw: "private" }],
+    counts: {
+      ...snapshot.counts,
+      self: { ...snapshot.counts.self, data: "private" },
+    },
+    events: ["self MOVE", "opponent private"],
     actions: [
       { ...snapshot.actions[0], response: 123456789, execute: () => false },
     ],
   };
   const request = buildAttachedRequest(extra);
   assert.equal(request.stepId, 15);
+  assert.match(JSON.stringify(request), /self MOVE/);
   assert.deepEqual(request.legalActions, snapshot.actions);
   assert.doesNotMatch(
     JSON.stringify(request),
@@ -75,17 +94,13 @@ for (const scenario of [
   "phase before lost receipt",
 ] as const) {
   test("attached client waits for " + scenario, async () => {
-    const config = await loadAgentConfig([
+    const config = await settings(
       "attach-play",
-      "--cdp-port",
-      "9222",
-      "--base-url",
-      "http://localhost:5173",
       "--llm-provider",
       "stub",
       "--action-timeout-ms",
       "5000",
-    ]);
+    );
     const events: string[] = [];
     let release!: () => void;
     const queued = new Promise<void>((resolve) => {
@@ -158,13 +173,7 @@ for (const scenario of [
 }
 
 test("an expired evaluation or a replaced bridge cannot start a session", async () => {
-  const config = await loadAgentConfig([
-    "attach-observe",
-    "--base-url",
-    "http://localhost:5173",
-    "--cdp-port",
-    "9222",
-  ]);
+  const config = await settings("attach-observe");
   let consumed = false;
   const url = config.baseURL + "/duel";
   const previous = Object.getOwnPropertyDescriptors(globalThis);
@@ -206,19 +215,15 @@ for (const phase of [
     const events: string[] = [];
     const play =
       phase === "target" || phase === "budget" || phase === "expired";
-    const config = await loadAgentConfig([
+    const config = await settings(
       play ? "attach-play" : "attach-observe",
-      "--cdp-port",
-      "9222",
-      "--base-url",
-      "http://localhost:5173",
       "--llm-provider",
       "codex",
       "--codex-harness-url",
       "http://localhost:8787/decision",
       "--action-timeout-ms",
       "5000",
-    ]);
+    );
     let now = 10000;
     t.mock.method(Date, "now", () => now);
     const timeout = t.mock.method(AbortSignal, "timeout");
@@ -286,17 +291,13 @@ for (const phase of [
 }
 
 test("a lost stop receipt at the step limit requires manual verification", async (t) => {
-  const config = await loadAgentConfig([
+  const config = await settings(
     "attach-play",
-    "--cdp-port",
-    "9222",
-    "--base-url",
-    "http://localhost:5173",
     "--llm-provider",
     "stub",
     "--max-steps",
     "1",
-  ]);
+  );
   const events: string[] = [];
   const api: DuelAgent = {
     stopped: new Promise(() => {}),
@@ -337,15 +338,7 @@ test("a lost stop receipt at the step limit requires manual verification", async
 });
 
 test("a lost attachment receipt warns the player without attempting a second grant", async (t) => {
-  const config = await loadAgentConfig([
-    "attach-observe",
-    "--cdp-port",
-    "9222",
-    "--base-url",
-    "http://localhost:5173",
-    "--action-timeout-ms",
-    "10",
-  ]);
+  const config = await settings("attach-observe", "--action-timeout-ms", "10");
   const events: string[] = [];
   t.mock.method(console, "error", (message: string) => events.push(message));
   await assert.rejects(
@@ -372,13 +365,7 @@ test("a lost attachment receipt warns the player without attempting a second gra
 });
 
 test("an explicit refusal does not tell the user to stop another controller", async (t) => {
-  const config = await loadAgentConfig([
-    "attach-observe",
-    "--cdp-port",
-    "9222",
-    "--base-url",
-    "http://localhost:5173",
-  ]);
+  const config = await settings("attach-observe");
   const error = t.mock.method(console, "error", () => {});
   await assert.rejects(
     runAttached(config, async () => ({

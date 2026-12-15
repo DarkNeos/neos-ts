@@ -120,8 +120,7 @@ export function createSession(
       id: `a${requestId}_${i + 1}`,
       description,
     }));
-    // A running clock is informational. All other projected facts and the
-    // request generation participate in optimistic concurrency control.
+    // Exclude clock ticks from the board revision.
     const next = JSON.stringify({
       ...board,
       seconds: undefined,
@@ -156,8 +155,7 @@ export function createSession(
     waitForDecision(after) {
       const current = snapshot();
       if (!current || waiting) return Promise.resolve(null);
-      // A delayed page evaluation can resolve the global bridge again after
-      // manual takeover. Never let it follow a different session's decisions.
+      // A delayed global call must never follow a replacement session.
       if (
         after !== undefined &&
         (!Number.isSafeInteger(after) ||
@@ -175,8 +173,7 @@ export function createSession(
     },
     act(answer, expiresAt) {
       if (!active || permission !== "play") return "rejected";
-      // Read untrusted properties before acquiring any submission capability.
-      // Accessors may revoke the grant, throw, or try to submit recursively.
+      // Getters may revoke, throw or recursively submit.
       if (!answer || readingAnswer) {
         stop("changed");
         return "rejected";
@@ -185,8 +182,7 @@ export function createSession(
       readingAnswer = true;
       try {
         requestId = answer.requestId;
-        // A late global act can reach a replacement session. Only answers
-        // for prompts this session issued may invalidate its controller.
+        // A stale global act must not revoke a new controller.
         if (
           Number.isSafeInteger(requestId) &&
           requestId > 0 &&
@@ -222,8 +218,7 @@ export function createSession(
         stop("changed");
         return "rejected";
       }
-      // A queued CDP call may outlive the client's timeout while the tab is
-      // suspended. Check the trusted local deadline just before dispatch.
+      // Chrome can resume a queued call after the CLI deadline.
       const now = Date.now();
       if (now >= expires() || (expiresAt !== undefined && now >= expiresAt)) {
         stop("timeout");
@@ -237,8 +232,7 @@ export function createSession(
           return "submitted";
         }
       } catch {
-        // The caller cannot tell how far dispatch got. Do not expose the
-        // underlying error or encourage a retry with a negative receipt.
+        // Redact failures. The send may already have succeeded.
         stop("changed");
         throw new Error("Submission outcome unknown");
       }

@@ -197,8 +197,7 @@ export function createAgent(
           }
         });
         const { roomId } = room;
-        // Match already navigates on JOIN_GAME, including while the socket
-        // promise resolves. Other entry points own their transition.
+        // Match already navigates on JOIN_GAME.
         if (!matchPage) await navigate();
         if (!room?.current()) return null;
         return roomId;

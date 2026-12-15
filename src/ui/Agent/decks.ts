@@ -45,8 +45,7 @@ export function selectedLocal() {
   return entry?.source === "local" ? entry.deck : undefined;
 }
 
-// Apply the file import limits. A practice deck may intentionally be short
-// or contain repeated cards. The room still enforces its own deck rules.
+// Enforce import limits here and leave deck legality to the server.
 export function parseDeck(input: IDeck): IDeck | null {
   const { deckName, main, extra = [], side = [] } = structuredClone(input);
   if (
@@ -83,8 +82,7 @@ export function parseDeck(input: IDeck): IDeck | null {
 export async function selectLocal(name: string) {
   if (!canSelect() || !deckStore.get(name)) return null;
   const id = localDeckId(name);
-  // Await the editor transaction on every route. Selecting just the library
-  // can return while its subscriber is still installing the same local draft.
+  // Await the complete editor transaction on every route.
   await deckDraftStore.select(id);
   if (deckDraftStore.state.entryId !== id) return null;
   return selectedLocal()?.deckName === name && canSelect()

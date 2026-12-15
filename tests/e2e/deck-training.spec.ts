@@ -1342,6 +1342,8 @@ test("stops when the server ignores the fixed AI hand instead of repeating tied 
 });
 
 test.describe("CDP lobby", () => {
+  const stop = (page: Page) => page.evaluate(() => window.neosAgent.stop());
+
   async function agentRoom(page: Page, mode: "training" | "practice" | "ai", rules?: ServerRules) {
     const sessions = await mockServer(page, rules);
     const deck = mode === "training" ? currentDeck : savedDeck;
@@ -1462,7 +1464,7 @@ test.describe("CDP lobby", () => {
     await expect(page.getByTestId("training-waitroom")).toBeVisible();
     expect(sessions).toHaveLength(1);
     expect(sent(sessions[0], CTOS_HS_READY)).toHaveLength(1);
-    await page.evaluate(() => window.neosAgent.stop());
+    await stop(page);
   });
 
   for (const prompt of ["hand", "turn"]) {
@@ -1493,7 +1495,7 @@ test.describe("CDP lobby", () => {
       session.socket.send(packet(STOC_SELECT_HAND));
       const hand = holdResult === "hand";
       await expect.poll(() => sent(session, hand ? CTOS_HAND_RESULT : CTOS_TP_RESULT).length).toBe(1);
-      await page.evaluate(() => window.neosAgent.stop());
+      await stop(page);
       if (hand) {
         session.socket.send(packet(STOC_HAND_RESULT, [2, 2]));
       } else {
@@ -1520,7 +1522,7 @@ test.describe("CDP lobby", () => {
       await expect(page).toHaveURL(/\/duel$/);
       for (const type of [CTOS_UPDATE_DECK, CTOS_HS_READY, CTOS_HAND_RESULT, CTOS_TP_RESULT])
         expect(sent(session, type)).toHaveLength(1);
-      await page.evaluate(() => window.neosAgent.stop());
+      await stop(page);
     });
   }
 
@@ -1531,7 +1533,7 @@ test.describe("CDP lobby", () => {
       const { session, room } = await agentRoom(page, "training", { delaySeat: true });
       await expect(page.getByTestId("training-auto-start")).toBeVisible();
       const pending = await startWait(page, room);
-      if (cancel === "stop") await page.evaluate(() => window.neosAgent.stop());
+      if (cancel === "stop") await stop(page);
       else await page.keyboard.press("Escape");
       expect(await pending()).toBeNull();
       session.socket.send(packet(STOC_TYPE_CHANGE, [0]));
@@ -1639,7 +1641,7 @@ test.describe("CDP lobby", () => {
         ).toMatchObject({ action: "ready" });
         expect(sessions).toHaveLength(1);
         expect(sent(sessions[0], CTOS_UPDATE_DECK)).toHaveLength(0);
-        await page.evaluate(() => window.neosAgent.stop());
+        await stop(page);
       },
     );
   }
@@ -1900,7 +1902,7 @@ test.describe("CDP lobby", () => {
       const { session, room: id } = await agentRoom(page, "ai");
       const step = await nextStep(page, id);
       expect(step.action).toBe("ready");
-      if (cause === "stop") await page.evaluate(() => window.neosAgent.stop());
+      if (cause === "stop") await stop(page);
       if (cause === "takeover") await page.keyboard.press("Escape");
       if (cause === "disconnect") {
         await session.socket.close();

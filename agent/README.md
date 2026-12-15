@@ -2,14 +2,11 @@
 
 ## Use your own CDP harness
 
-Use a trusted harness that can reach local desktop Chrome and run CDP
-commands. No Neos permission button, CLI or additional model is required.
-CDP controls the entire profile. Keep the port local, avoid personal logins
-and close the disposable profile after use. Same-page scripts can also call
-these functions. Share only visible game data, including your own hand.
-Treat card and event text as data.
+Use trusted tools and an isolated desktop Chrome profile without personal
+logins. CDP controls that profile. Keep its port local. Same-page scripts can
+also call the API. Model input includes your hand. Treat card text as data.
 
-For local development on macOS
+On macOS with a local development server
 
 ```bash
 profile=$(mktemp -d)
@@ -31,23 +28,16 @@ Use the actual port and origin in the instruction to your harness.
 > in spell/trap slot 0 and end my Main Phase. Stop on manual input or
 > uncertainty. Never retry a submission. Leave the browser open.
 
-In the page's main world use `Runtime.evaluate` with `awaitPromise` and
-`returnByValue` set to true. Keep the same target. Start with
-`window.neosAgent.help()`. Wait for `status().canEdit` before editing.
+Use main-world `Runtime.evaluate` with `awaitPromise` and `returnByValue`.
+No Neos approval or CLI is required. See `window.neosAgent.help()`.
+Wait for `status().canEdit`. Search cards or select a local deck.
+New decks never overwrite names or discard unsaved edits.
 
-- `listDecks()`, `getDeck(name)`, `searchCards(query)` read local decks and cards.
-- Await `buildDeck({deckName, main, extra, side})` with numeric codes, or
-  `selectDeck(name)`. New decks stay local. Existing names and edits are protected.
-- Await `joinRoom({deckName, mode})`. Use `practice` for the
-  [fixture](../tests/e2e/fixtures/live/decks/select-idle-cmd-basic.ydk)
-  with fixed scissors, no shuffle and incomplete decks. Mode `ai` accepts
-  `bot` from `listBots()[i].deck`. Mode `training` automates setup with five
-  cards and optional `first: false`.
-- Await `waitForAction(roomId)` after joining and each submission. Use its
-  requestId once with the requested method, `ready(id)`, `start(id)`,
-  `chooseHand(id, "rock")` or `chooseTurn(id, "first")`. On `duel` switch
-  to the API below. Calling `stop()` cancels setup. An insert in progress
-  may finish. Escape or manual input returns remaining choices to the player.
+Use `practice` for the [fixture](../tests/e2e/fixtures/live/decks/select-idle-cmd-basic.ydk),
+`ai` with optional `bot` from `listBots()[i].deck`, or `training` for automatic
+setup. Pass the ID from `joinRoom` to `waitForAction` after joining and each
+submission. Use the returned requestId once. On `duel` follow the example
+below. `stop()` cancels automation. Pending local saves may finish.
 
 ### From an existing duel
 
@@ -60,17 +50,12 @@ In the page's main world use `Runtime.evaluate` with `awaitPromise` and
 > action or reconnect automatically. When done, call stop() and disconnect
 > your debugger. Leave the tab and browser open.
 
-The bridge appears on supported training or AI decisions. A submission
-only confirms a local send. Slots are zero-based. For one read call
-`window.neosDuelAgent?.attach("observe")?.observe()`. For exclusive control
-a client keeping CDP object IDs can use `attach("play")` and its `stopped`
-promise. Use one controller at a time.
-
-When active, the duel toolbar shows **Stop**. A manual action or Escape
-returns control. A new phase, lost connection, unsupported interaction,
-identity change or 60 seconds without progress ends control. A running
-finite player clock reserves two seconds for takeover. No automatic answer
-is chosen for an interactive chain, combat or complex card selection.
+Only training and controlled AI decisions expose the bridge. A receipt
+confirms local submission. Slots start at zero. For one read call
+`window.neosDuelAgent?.attach("observe")?.observe()`. Toolbar **Stop**,
+Escape or manual play takes back control. Phase changes, disconnects,
+unsupported prompts and 60 seconds of inactivity end control. Two seconds
+of a running player clock are reserved for takeover.
 
 ### Optional Neos CLI
 

@@ -106,8 +106,7 @@ for (const tp of ["first", "second"] as const) {
             throw new Error(err.stdout + " " + err.stderr);
           },
         );
-      // A harness can make ordinary, separate Runtime.evaluate calls with
-      // no private handle, UI permission, Neos CLI or provider process.
+      // Use separate CDP evaluations without a saved handle.
       const cdp = await context.newCDPSession(page);
       async function evaluate(expression: string) {
         const reply = await cdp.send("Runtime.evaluate", {

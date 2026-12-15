@@ -45,6 +45,8 @@ export default async (
       continue;
     }
     if (card.code !== 0) {
+      if (target.location.zone === ygopro.CardZone.HAND)
+        target.handCode = card.code;
       target.code = card.code;
       if (target.meta.id !== card.code) target.meta = fetchCard(card.code);
     }

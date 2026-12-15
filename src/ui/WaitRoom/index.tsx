@@ -203,8 +203,7 @@ const ActiveRoom: React.FC = () => {
     if (seat === undefined) uploaded.current = undefined;
     if (
       training ||
-      // Some AI rooms start as soon as a deck arrives. Wait for the
-      // explicit Ready command even if the player takes over midway.
+      // Deck upload alone can start a game, even after a takeover.
       room.deferDeckUpload ||
       !deck ||
       seat === undefined ||

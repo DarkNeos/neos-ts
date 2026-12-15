@@ -22,6 +22,7 @@ export interface CardType {
   uuid: string; // 一张卡的唯一标识
   /** 洗牌可复用同一个渲染位置，原卡片的可见身份已失效。 */
   shuffleGeneration?: number;
+  handCode?: number; // Identity disclosed by the server for this hand slot.
   /** 创建时记录的卡套归属，后续变更控制权时仍使用该归属。 */
   sleeveOwner?: number;
   sleeveType?: "main" | "extra";

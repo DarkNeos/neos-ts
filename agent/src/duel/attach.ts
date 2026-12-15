@@ -47,8 +47,7 @@ export function fixtureDecision(snapshot: Decision): LlmDecisionResponse {
   };
 }
 
-// CDP evaluations can stall indefinitely. Bound both the
-// round trip and the browser-side send, including a suspended renderer.
+// Bound the entire round trip, including suspended tabs.
 async function bounded<T>(
   timeoutMs: number,
   fn: (signal: AbortSignal) => Promise<T>,
@@ -116,8 +115,7 @@ async function play(
       await step(deadline, () => stopped);
       throw new Error("Control revoked");
     } catch (error) {
-      // Only feedback after a positive receipt can complete a phase. A phase
-      // notification must never mask a failed or unconfirmed submission.
+      // A phase change confirms progress only after a positive receipt.
       if (after !== undefined && phaseChanged) return null;
       throw error;
     }
@@ -141,8 +139,7 @@ async function play(
       await step(expiresAt, checkTarget);
       interrupted.signal.throwIfAborted();
       const sendBudget = remaining(expiresAt);
-      // Once queued, CDP cannot recall the send. SIGINT prevents another
-      // decision but the current send must settle or reach its own deadline.
+      // SIGINT cannot recall an in-flight send. Await its receipt or deadline.
       control.sending = true;
       let result;
       try {
@@ -191,8 +188,7 @@ async function play(
   }
 }
 
-// A lost acquisition receipt can leave the page attached without giving
-// the CLI a handle. Never reconnect to find it or stop another session.
+// A lost grant receipt cannot be recovered by reconnecting.
 function unconfirmedRelease(): never {
   console.error(
     "Could not confirm disconnection. Check the duel tab and press Stop if your session is still active.",
@@ -225,8 +221,7 @@ export async function runAttached(config: AgentConfig, connect = openDuelPage) {
     );
     try {
       interrupted.signal.throwIfAborted();
-      // Once queued, attachment can start a session. Wait for the original
-      // handle or its deadline even on interrupt so we can release it.
+      // Settle a queued attachment even after interrupt so it can be released.
       const expiresAt = Date.now() + config.actionTimeoutMs;
       const handle = await bounded(config.actionTimeoutMs, () =>
         page.attach(mode, expiresAt),
@@ -246,7 +241,8 @@ export async function runAttached(config: AgentConfig, connect = openDuelPage) {
           );
           interrupted.signal.throwIfAborted();
           if (!state) throw new Error("No decision");
-          console.log(JSON.stringify(state));
+          const { gameState, legalActions } = buildAttachedRequest(state);
+          console.log(JSON.stringify({ ...gameState, actions: legalActions }));
         } else await play(handle, config, page.checkTarget, control);
       } finally {
         await bounded(1000, () => handle.evaluate((api) => api.stop())).catch(

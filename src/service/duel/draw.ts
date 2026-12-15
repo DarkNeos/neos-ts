@@ -34,6 +34,7 @@ export default async (
       card.code = code & 0x7fffffff;
       card.meta = fetchCard(card.code);
     }
+    card.handCode = card.code;
     card.location.zone = ygopro.CardZone.HAND;
     card.location.sequence = Number(idx) + handsLength;
   }

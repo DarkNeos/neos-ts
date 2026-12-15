@@ -58,6 +58,7 @@ export default async (
           if (abort.signal.aborted || container.conn.cancelled) return;
           context.cardStore.resetFieldState(card);
           card.shuffleGeneration = (card.shuffleGeneration ?? 0) + 1;
+          if (zone === HAND) card.handCode = code;
           setCardCode(card, code);
           card.descriptionHints = {};
         };
