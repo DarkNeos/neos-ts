@@ -2817,6 +2817,7 @@ test.describe("consented main phase bridge", () => {
         replayStore.isReplay = reason === "replay";
         matStore.selfType = reason === "observer" ? 3 : 1;
         roomStore.requestedAI = reason !== "room";
+        await window.__idle();
       }, reason);
       await expect(page.getByTestId("agent-grant")).toHaveCount(0);
       expect(await page.evaluate(() => !!window.neosDuelAgent)).toBe(false);
@@ -2825,18 +2826,51 @@ test.describe("consented main phase bridge", () => {
       const { roomStore } = await import("/src/stores/index.ts");
       roomStore.requestedAI = true;
       roomStore.players.push({ name: "other", isMe: true, state: 1 });
+      await window.__idle();
     });
-    await page.getByTestId("agent-grant").click();
-    await page.getByTestId("agent-play").click();
+    await expect(page.getByTestId("agent-grant")).toHaveCount(0);
     expect(await page.evaluate(() => !!window.neosDuelAgent)).toBe(false);
     await page.evaluate(async () => {
       const { roomStore } = await import("/src/stores/index.ts");
       roomStore.players.pop();
+      await window.__idle();
     });
     await attach(page);
     expect(
       await page.evaluate(() => window.neosDuelAgent.attach("play")),
     ).toBeNull();
+  });
+
+  test("a pending prompt cannot transfer to a new player, seat or perspective before consent", async ({
+    page,
+  }) => {
+    for (const change of ["player", "seat", "perspective"]) {
+      await page.evaluate(async (change) => {
+        const { roomStore, matStore } = await import("/src/stores/index.ts");
+        if (change === "player")
+          roomStore.players[0] = {
+            ...roomStore.players[0],
+            name: "replacement",
+          };
+        if (change === "seat") {
+          roomStore.selfType = 2;
+          roomStore.selfType = 1;
+        }
+        if (change === "perspective") {
+          matStore.selfType = 2;
+          matStore.selfType = 1;
+        }
+        const { authorizeAgent } = await import(
+          "/src/service/duel/agent/bridge.ts"
+        );
+        authorizeAgent("play");
+      }, change);
+      expect(await page.evaluate(() => !!window.neosDuelAgent)).toBe(false);
+      await expect(page.getByTestId("agent-grant")).toHaveCount(0);
+      await page.evaluate(() => window.__idle());
+      await expect(page.getByTestId("agent-grant")).toBeVisible();
+    }
+    await attach(page);
   });
 
   test("stop, takeover, identical prompt, reconnection and unsupported input discard late replies", async ({

@@ -212,12 +212,18 @@ export async function runAttached(config: AgentConfig) {
         throw new Error("Target changed");
     };
     // A document-bound handle cannot follow a navigation or a new grant.
+    const expiresAt = Date.now() + config.actionTimeoutMs;
     const handle = await bounded(config.actionTimeoutMs, () =>
-      page.evaluateHandle((permission) => {
-        const api = window.neosDuelAgent?.attach(permission);
-        if (!api) throw new Error("No matching permission");
-        return api;
-      }, mode),
+      page.evaluateHandle(
+        ({ permission, expiresAt, url }) => {
+          if (location.href !== url || Date.now() >= expiresAt)
+            throw new Error("Expired or changed target");
+          const api = window.neosDuelAgent?.attach(permission);
+          if (!api) throw new Error("No matching permission");
+          return api;
+        },
+        { permission: mode, expiresAt, url: page.url() },
+      ),
     );
     try {
       checkTarget();

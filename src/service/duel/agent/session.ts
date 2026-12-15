@@ -162,18 +162,28 @@ export function createSession(
       });
     },
     act(answer, expiresAt) {
-      if (permission !== "play") return "rejected";
+      if (!active || permission !== "play" || !answer) return "rejected";
+      // Read untrusted properties before acquiring any submission capability.
+      // Accessors may synchronously revoke this grant or change the prompt.
+      const { requestId, revision, actionId } = answer;
+      if (
+        !Number.isSafeInteger(requestId) ||
+        !Number.isSafeInteger(revision) ||
+        typeof actionId !== "string" ||
+        (expiresAt !== undefined && !Number.isFinite(expiresAt))
+      ) {
+        stop("changed");
+        return "rejected";
+      }
       const view = read();
-      if (!view || !answer) return "rejected";
+      if (!view) return "rejected";
       const { snapshot, choices } = view;
-      const index = snapshot.actions.findIndex(
-        ({ id }) => id === answer.actionId,
-      );
+      const index = snapshot.actions.findIndex(({ id }) => id === actionId);
       if (
         index < 0 ||
         snapshot.requestId === submitted ||
-        answer.requestId !== snapshot.requestId ||
-        answer.revision !== snapshot.revision
+        requestId !== snapshot.requestId ||
+        revision !== snapshot.revision
       ) {
         stop("changed");
         return "rejected";
@@ -181,10 +191,11 @@ export function createSession(
       // A queued CDP call may outlive the client's timeout while the tab is
       // suspended. Check the trusted local deadline just before dispatch.
       const now = Date.now();
-      if (now >= expires() || (expiresAt !== undefined && !(now < expiresAt))) {
+      if (now >= expires() || (expiresAt !== undefined && now >= expiresAt)) {
         stop("timeout");
         return "rejected";
       }
+      if (!active) return "rejected";
       submitted = snapshot.requestId;
       try {
         if (choices[index].submit()) {

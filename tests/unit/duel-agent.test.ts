@@ -147,3 +147,18 @@ for (const cause of [
     assert.deepEqual(sent, []);
   });
 }
+
+test("reading a submitted answer can revoke the handle before dispatch", () => {
+  const { api, answer, sent } = setup();
+  assert.equal(
+    api.act({
+      ...answer,
+      get actionId() {
+        api.stop();
+        return answer.actionId;
+      },
+    }),
+    "rejected",
+  );
+  assert.deepEqual(sent, []);
+});

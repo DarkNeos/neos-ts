@@ -41,7 +41,8 @@ projected card. Only semantic facts and opaque choices cross the model
 boundary. Diagnostic logs omit provider errors, reasons, URLs and raw stores.
 
 A request has a fresh identity even for identical choices. A connection
-change retires the prompt even before consent. The local CLI bounds the
+or seat change retires the prompt even before consent. The browser checks
+the attachment deadline before consuming a grant. The local CLI bounds the
 provider and CDP submission together. Its absolute deadline is also checked in
 the document in case Chrome resumes after the CLI stopped waiting.
 Interrupting a queued submission prevents the next step. The CLI reports the

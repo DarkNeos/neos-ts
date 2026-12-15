@@ -143,3 +143,52 @@ for (const scenario of ["queued interrupt", "early revocation"] as const) {
     );
   });
 }
+
+test("expired browser evaluation cannot consume a pending grant", async (t) => {
+  const config = await loadAgentConfig([
+    "attach-observe",
+    "--base-url",
+    "http://localhost:5173",
+    "--cdp-port",
+    "9222",
+  ]);
+  let consumed = false;
+  const url = config.baseURL + "/duel";
+  const page = {
+    url: () => url,
+    async evaluateHandle<T extends { expiresAt: number }>(
+      fn: (arg: T) => unknown,
+      arg: T,
+    ) {
+      t.mock.method(Date, "now", () => arg.expiresAt + 1);
+      return fn(arg);
+    },
+  };
+  t.mock.method(chromium, "connectOverCDP", async () => ({
+    contexts: () => [{ pages: () => [page] }],
+    close: async () => {},
+  }));
+  const previous = Object.getOwnPropertyDescriptors(globalThis);
+  try {
+    Object.defineProperties(globalThis, {
+      window: {
+        configurable: true,
+        value: {
+          neosDuelAgent: {
+            attach: () => {
+              consumed = true;
+            },
+          },
+        },
+      },
+      location: { configurable: true, value: { href: url } },
+    });
+    await assert.rejects(runAttached(config), /Expired or changed target/);
+    assert.equal(consumed, false);
+  } finally {
+    for (const key of ["window", "location"] as const) {
+      if (previous[key]) Object.defineProperty(globalThis, key, previous[key]);
+      else Reflect.deleteProperty(globalThis, key);
+    }
+  }
+});

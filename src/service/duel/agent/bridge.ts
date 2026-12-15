@@ -33,7 +33,7 @@ let pending:
       container: Container;
       kind: "idle" | "place";
       id: number;
-      generation: number;
+      valid: () => boolean;
       current: () => boolean;
       unsubscribe: () => void;
     }
@@ -80,24 +80,6 @@ function clearPending() {
   agentStatus.ready = false;
 }
 
-// The prompt belongs to the connection that produced it, even before the
-// player grants access. Reconnection requires a fresh server prompt.
-subscribe(
-  connectionStore,
-  () => {
-    if (
-      pending &&
-      (connectionStore.generation !== pending.generation ||
-        connectionStore.phase !== "connected" ||
-        connectionStore.offline)
-    ) {
-      clearPending();
-      stopAgent("changed");
-    }
-  },
-  true,
-);
-
 registerDuelDialogReset(() => {
   stopAgent("changed");
   clearPending();
@@ -131,59 +113,74 @@ export function publishAgentPrompt(
   player: number,
 ) {
   if (!hasUIConnection() || getUIContainer() !== container) return;
-  const { matStore: mat, placeStore: places } = container.context;
-  if (!eligible(container) || !mat.isMe(player))
-    return stopAgent("unsupported");
+  const {
+    matStore: mat,
+    placeStore: places,
+    roomStore: room,
+  } = container.context;
   if (pending) {
     stopAgent("changed");
     clearPending();
   }
+  if (!eligible(container) || !mat.isMe(player))
+    return stopAgent("unsupported");
+  // Bind identity when the server publishes the prompt. A later grant may
+  // only borrow this identity, never reassign the prompt to another player.
+  const seat = room.localSeat;
+  const perspective = mat.selfType;
+  const identity = room.getMePlayer();
+  const name = identity?.name;
+  const generation = connectionStore.generation;
+  const valid = () =>
+    eligible(container) &&
+    room.localSeat === seat &&
+    room.getMePlayer() === identity &&
+    identity?.name === name &&
+    mat.selfType === perspective &&
+    connectionStore.generation === generation;
   const command = mat.phase.command;
   const responses = places.selectPlaceResponses;
   if (kind === "place" && places.selectPlaceRequiredCount !== 1)
     return stopAgent("unsupported");
   // A player can consume the request long before the next server packet.
-  // Keep the menu bound to its owner, including cancellation and rollback.
-  const ownsPrompt =
-    kind === "idle"
-      ? () => command?.type === "idle" && command === mat.phase.command
-      : () => responses === places.selectPlaceResponses;
+  // A failed send can still roll the last placement back in the same array.
+  const ownsPrompt = () =>
+    valid() &&
+    (kind === "idle"
+      ? command?.type === "idle" && command === mat.phase.command
+      : responses === places.selectPlaceResponses);
+  const invalidate = () => {
+    if (!ownsPrompt()) {
+      clearPending();
+      stopAgent("changed");
+    }
+  };
+  const subscriptions = [
+    connectionStore,
+    room,
+    mat,
+    replayStore,
+    fieldInteraction,
+  ].map((store) => subscribe(store, invalidate, true));
+  if (kind === "place") subscriptions.push(subscribe(places, invalidate, true));
   pending = {
     container,
     kind,
     id: ++serial,
-    generation: connectionStore.generation,
+    valid,
     current: () => ownsPrompt() && (kind === "idle" || !responses.length),
-    unsubscribe: subscribe(
-      kind === "idle" ? mat.phase : places,
-      () => {
-        if (!ownsPrompt()) {
-          clearPending();
-          stopAgent("changed");
-        }
-      },
-      true,
-    ),
+    unsubscribe: () => {
+      for (const remove of subscriptions) remove();
+    },
   };
   agentStatus.ready = true;
   session?.publish();
 }
 
 export function authorizeAgent(permission: Permission) {
-  if (session || !pending || !pending.current() || !eligible(pending.container))
-    return;
-  const { container, generation } = pending;
+  if (session || !pending || !pending.current()) return;
+  const { container, valid } = pending;
   const { matStore: mat, roomStore: room } = container.context;
-  const seat = room.localSeat;
-  const perspective = mat.selfType;
-  const player = room.getMePlayer();
-
-  const valid = () =>
-    eligible(container) &&
-    room.localSeat === seat &&
-    room.getMePlayer() === player &&
-    mat.selfType === perspective &&
-    connectionStore.generation === generation;
   const project = createProjection(container);
   // Re-authorizing an unanswered prompt must not revive a previous answer.
   pending.id = ++serial;
