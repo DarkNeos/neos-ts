@@ -7,11 +7,12 @@ export default function handleSelectTp(
   _: ygopro.YgoStocMsg,
 ) {
   const context = container.context;
+  context.roomStore.choiceGeneration++;
   // 训练沿用开始前选择的先后攻，普通对局继续显示手动选择界面。
   const training = context.trainingStore.session;
   if (training) {
-    sendTpResult(container.conn, training.first);
-    context.roomStore.stage = RoomStage.TP_SELECTED;
+    if (sendTpResult(container.conn, training.first))
+      context.roomStore.stage = RoomStage.TP_SELECTED;
     return;
   }
   if (context.sideStore.stage !== SideStage.NONE) {

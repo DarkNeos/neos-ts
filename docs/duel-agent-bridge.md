@@ -17,7 +17,12 @@ remain server decisions. Practice supports incomplete fixture decks.
 joinRoom uses configured AI servers and the normal connection lifecycle.
 It returns a room identifier for waitForAction. Each actionable waiting-room
 state supplies one short-lived request for ready, start, hand or turn choice.
-The UI and API use the same handlers. The fixture room uses the deterministic
+The UI and API use the same handlers. Explicit Ready uploads the selected
+deck once. Some AI rooms can start on upload alone, so a failed follow-up
+ready signal has an unknown outcome. A failed hand or turn send cannot
+advance the local stage. Each new server prompt retires its predecessor,
+including an identical prompt. Invalid choices for the live request end
+control. The fixture room uses the deterministic
 AI rules for repeatable openings. Training instead reuses the existing
 automatic preparation path. A duel notification leads to the four direct
 methods below. No room or deck API can send arbitrary packets, change the

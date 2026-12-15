@@ -2988,6 +2988,26 @@ test.describe("direct main phase bridge", () => {
     await attach(page);
   });
 
+  test("Escape retires a captured bridge before queued attachment", async ({
+    page,
+  }) => {
+    await page.evaluate(() => {
+      window.__oldBridge = window.neosDuelAgent;
+    });
+    await page.keyboard.press("Escape");
+    expect(
+      await page.evaluate(() => [
+        window.__oldBridge === window.neosDuelAgent,
+        window.__oldBridge.attach("play"),
+        window.__oldBridge.observe(),
+        window.__sent.length,
+      ]),
+    ).toEqual([false, null, null, 0]);
+    await expect(page.getByTestId("agent-stop")).toHaveCount(0);
+    await attach(page);
+    await expect(page.getByTestId("agent-stop")).toBeVisible();
+  });
+
   test("switching to a terminal preserves the session until duel input", async ({
     page,
   }) => {

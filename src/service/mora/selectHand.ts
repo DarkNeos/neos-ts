@@ -7,10 +7,11 @@ export default function handleSelectHand(
   _: ygopro.YgoStocMsg,
 ) {
   const context = container.context;
+  context.roomStore.choiceGeneration++;
   // 训练密码 SS 让 AI 固定出剪刀，玩家出石头后可直接选择先后攻。
   if (context.trainingStore.session) {
-    sendHandResult(container.conn, "rock");
-    context.roomStore.stage = RoomStage.HAND_SELECTED;
+    if (sendHandResult(container.conn, "rock"))
+      context.roomStore.stage = RoomStage.HAND_SELECTED;
     return;
   }
   context.roomStore.stage = RoomStage.HAND_SELECTING;

@@ -37,7 +37,6 @@ export default function handleTypeChange(
     training.readySent = true;
     const deck = training.session.deck;
     context.sideStore.setSideDeck(deck);
-    sendUpdateDeck(container.conn, deck);
-    sendHsReady(container.conn);
+    if (sendUpdateDeck(container.conn, deck)) sendHsReady(container.conn);
   }
 }

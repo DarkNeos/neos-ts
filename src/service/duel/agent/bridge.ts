@@ -89,10 +89,18 @@ export function stopAgent(reason: StopReason = "stopped") {
   session?.stop(reason);
 }
 
+let offered: AbortController | undefined;
+
+function retireOffer() {
+  offered?.abort();
+  offered = undefined;
+  delete window.neosDuelAgent;
+}
+
 function clearPending() {
   pending?.unsubscribe();
   pending = undefined;
-  if (!session) delete window.neosDuelAgent;
+  if (!session) retireOffer();
 }
 
 /** Only a blocking prompt belonging to the live UI can take back control. */
@@ -224,6 +232,13 @@ function exposeBridge() {
       direct?.stop();
     },
   };
+  // The CLI may already hold this object but still be waiting to call
+  // attach. Manual input retires even that as-yet-unclaimed reference.
+  offered = new AbortController();
+  onPlayerInput(offered.signal, () => {
+    retireOffer();
+    if (pending?.current()) exposeBridge();
+  });
   window.neosDuelAgent = Object.freeze(bridge);
   duelPrompts.dispatchEvent(new Event("prompt"));
 }
@@ -271,7 +286,7 @@ function startSession(permission: Permission): DuelAgent | null {
     () => {
       cleanup.abort();
       for (const remove of subscriptions) remove();
-      delete window.neosDuelAgent;
+      retireOffer();
       session = undefined;
       agentStatus.permission = null;
       if (pending?.current()) exposeBridge();
@@ -279,6 +294,8 @@ function startSession(permission: Permission): DuelAgent | null {
     60_000,
     clockDeadline,
   );
+  offered?.abort();
+  offered = undefined;
   session = grant;
   agentStatus.permission = permission;
   const cancel = () => grant.stop("changed");

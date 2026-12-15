@@ -42,10 +42,14 @@ declare global {
   }
 }
 
+function lobbyPath() {
+  return location.pathname.replace(/\/$/, "") || "/";
+}
+
 function lobby() {
   return (
     supportsAgent() &&
-    ["/", "/build", "/match"].includes(location.pathname) &&
+    ["/", "/build", "/match"].includes(lobbyPath()) &&
     !location.search &&
     !location.hash &&
     !hasUIConnection() &&
@@ -155,12 +159,7 @@ export function createAgent(navigate: () => Promise<void>) {
           !canSelect()
         )
           return null;
-        const server = useConfig().servers.find(
-          (item) => item.name === "koishi",
-        );
-        const opponent = aiBots.find((item) => item.deck === bot);
-        if (!server || (bot !== undefined && !opponent)) return null;
-        const matchPage = location.pathname === "/match";
+        const matchPage = lobbyPath() === "/match";
         let joined;
         if (mode === "training") {
           joined = await startTraining(
@@ -168,6 +167,11 @@ export function createAgent(navigate: () => Promise<void>) {
             signal,
           );
         } else {
+          const server = useConfig().servers.find(
+            (item) => item.name === "koishi",
+          );
+          const opponent = aiBots.find((item) => item.deck === bot);
+          if (!server || (bot !== undefined && !opponent)) return null;
           resetUniverse();
           joined = await connectSrvpro({
             ip: `${server.ip}:${server.port}`,

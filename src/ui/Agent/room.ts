@@ -22,10 +22,10 @@ interface Controls {
   container: Container;
   deck?: IDeck;
   canStart: boolean;
-  ready: () => void;
-  start: () => void;
-  chooseHand: (choice: Hand) => void;
-  chooseTurn: (first: boolean) => void;
+  ready: () => boolean | "partial";
+  start: () => boolean;
+  chooseHand: (choice: Hand) => boolean;
+  chooseTurn: (first: boolean) => boolean;
 }
 type Action = "ready" | "start" | "chooseHand" | "chooseTurn";
 type Step = { action: Action; requestId: string } | { action: "duel" };
@@ -54,7 +54,9 @@ export function openRoomSession(
   const roomId = uuid();
   let seat: number | undefined;
   let player: ReturnType<typeof roomStore.getMePlayer>;
-  let pending: { action: Action; requestId: string; sent: boolean } | undefined;
+  let pending:
+    | { action: Action; requestId: string; sent: boolean; generation: number }
+    | undefined;
   let resolve: ((step: Step | null) => void) | undefined;
   let active = true;
   const training = trainingStore.session;
@@ -152,9 +154,17 @@ export function openRoomSession(
     if (!active) return;
     const cmd = action();
     if (!active) return;
-    if (pending?.action !== cmd)
+    if (
+      pending?.action !== cmd ||
+      pending?.generation !== roomStore.choiceGeneration
+    )
       pending = cmd
-        ? { action: cmd, requestId: uuid(), sent: false }
+        ? {
+            action: cmd,
+            requestId: uuid(),
+            sent: false,
+            generation: roomStore.choiceGeneration,
+          }
         : undefined;
     if (!resolve) return;
     let step: Step;
@@ -190,28 +200,34 @@ export function openRoomSession(
         !controls ||
         !pending ||
         pending.sent ||
-        pending.action !== cmd ||
         requestId !== pending.requestId
       )
         return "rejected";
       if (
-        cmd === "chooseHand" &&
-        value !== "rock" &&
-        value !== "paper" &&
-        value !== "scissors"
-      )
+        pending.action !== cmd ||
+        (cmd === "chooseHand" &&
+          value !== "rock" &&
+          value !== "paper" &&
+          value !== "scissors") ||
+        (cmd === "chooseTurn" && value !== "first" && value !== "second")
+      ) {
+        stop();
         return "rejected";
-      if (cmd === "chooseTurn" && value !== "first" && value !== "second")
-        return "rejected";
+      }
       pending.sent = true;
       clearTimeout(timer);
       deadline = Date.now() + 60000;
       timer = setTimeout(stop, 60000);
       try {
-        if (cmd === "chooseHand") controls.chooseHand(value as Hand);
-        else if (cmd === "chooseTurn") controls.chooseTurn(value === "first");
-        else controls[cmd]();
-        return "submitted";
+        const sent =
+          cmd === "chooseHand"
+            ? controls.chooseHand(value as Hand)
+            : cmd === "chooseTurn"
+            ? controls.chooseTurn(value === "first")
+            : controls[cmd]();
+        if (sent === true) return "submitted";
+        stop();
+        return sent === "partial" ? "unknown" : "rejected";
       } catch {
         stop();
         return "unknown";

@@ -27,7 +27,7 @@ export function sendUpdateDeck(conn: WebSocketStream, deck: IDeck) {
 
   const payload = encodeCtos(updateDeck);
 
-  sendSocketData(conn, payload);
+  return sendSocketData(conn, payload);
 }
 
 export function sendHsReady(conn: WebSocketStream) {
@@ -37,7 +37,7 @@ export function sendHsReady(conn: WebSocketStream) {
   };
   const payload = encodeCtos(hasReady);
 
-  sendSocketData(conn, payload);
+  return sendSocketData(conn, payload);
 }
 
 export function sendHsNotReady(conn: WebSocketStream) {
@@ -77,7 +77,7 @@ export function sendHsStart(conn: WebSocketStream) {
   };
   const payload = encodeCtos(hasStart);
 
-  sendSocketData(conn, payload);
+  return sendSocketData(conn, payload);
 }
 
 export function sendPlayerInfo(ws: WebSocket, player: string) {
@@ -120,7 +120,7 @@ export function sendHandResult(conn: WebSocketStream, result: string) {
   };
   const payload = encodeCtos(handResult);
 
-  sendSocketData(conn, payload);
+  return sendSocketData(conn, payload);
 }
 
 export function sendTpResult(conn: WebSocketStream, isFirst: boolean) {
@@ -139,7 +139,7 @@ export function sendTpResult(conn: WebSocketStream, isFirst: boolean) {
   };
   const payload = encodeCtos(tpResult);
 
-  sendSocketData(conn, payload);
+  return sendSocketData(conn, payload);
 }
 
 export function sendTimeConfirm(conn: WebSocketStream) {

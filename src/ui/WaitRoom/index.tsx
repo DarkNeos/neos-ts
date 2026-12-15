@@ -145,10 +145,11 @@ const ActiveRoom: React.FC = () => {
 
   const uploaded = useRef<{ deck: IDeck; seat: number | undefined }>();
   const updateDeck = (deck: IDeck) => {
+    if (!sendUpdateDeck(container.conn, deck)) return false;
     uploaded.current = { deck, seat };
-    sendUpdateDeck(container.conn, deck);
     // 设置side里面的卡组
     sideStore.setSideDeck(deck);
+    return true;
   };
 
   const onDeckSelected = () => {
@@ -160,12 +161,13 @@ const ActiveRoom: React.FC = () => {
   };
 
   const ready = () => {
-    if (deck) {
-      updateDeck(deck);
-      sendHsReady(container.conn);
-    } else {
+    if (!deck) {
       message.error(i18n("SelectDeck"));
+      return false;
     }
+    if (!updateDeck(deck)) return false;
+    // The room may already have accepted the deck as an implicit Ready.
+    return sendHsReady(container.conn) || "partial";
   };
   const onReady = () => {
     if (
@@ -179,14 +181,22 @@ const ActiveRoom: React.FC = () => {
   };
   const start = () => sendHsStart(container.conn);
   const chooseHand = (mora: "rock" | "paper" | "scissors") => {
-    if (roomStore.stage !== RoomStage.HAND_SELECTING) return;
-    sendHandResult(container.conn, mora);
+    if (
+      roomStore.stage !== RoomStage.HAND_SELECTING ||
+      !sendHandResult(container.conn, mora)
+    )
+      return false;
     roomStore.stage = RoomStage.HAND_SELECTED;
+    return true;
   };
   const chooseTurn = (first: boolean) => {
-    if (roomStore.stage !== RoomStage.TP_SELECTING) return;
-    sendTpResult(container.conn, first);
+    if (
+      roomStore.stage !== RoomStage.TP_SELECTING ||
+      !sendTpResult(container.conn, first)
+    )
+      return false;
     roomStore.stage = RoomStage.TP_SELECTED;
+    return true;
   };
 
   useEffect(() => {
@@ -206,8 +216,7 @@ const ActiveRoom: React.FC = () => {
       return;
     // Some servers implicitly ready the seat on UPDATE_DECK. A passive library
     // sync must leave it unready, including after an explicit cancellation.
-    updateDeck(deck);
-    sendHsNotReady(container.conn);
+    if (updateDeck(deck)) sendHsNotReady(container.conn);
   }, [deck, seat, room.stage, room.deferDeckUpload, me?.state, training]);
   useEffect(() =>
     bindRoomControls({

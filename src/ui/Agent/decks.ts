@@ -62,8 +62,9 @@ export function parseDeck(input: IDeck): IDeck | null {
     side.length > 15
   )
     return null;
-  for (const zone of [main, extra, side]) {
-    for (const code of zone) {
+  const zones = { main, extra, side };
+  for (const zone of ["main", "extra", "side"] as const) {
+    for (const code of zones[zone]) {
       if (!Number.isSafeInteger(code) || code <= 0 || code > 0xffffffff)
         return null;
       const { data, text } = fetchCard(code);
@@ -71,7 +72,7 @@ export function parseDeck(input: IDeck): IDeck | null {
         !text.name ||
         !data.type ||
         isToken(data.type) ||
-        (zone !== side && isExtraDeckCard(data.type) !== (zone === extra))
+        (zone !== "side" && isExtraDeckCard(data.type) !== (zone === "extra"))
       )
         return null;
     }
@@ -82,10 +83,10 @@ export function parseDeck(input: IDeck): IDeck | null {
 export async function selectLocal(name: string) {
   if (!canSelect() || !deckStore.get(name)) return null;
   const id = localDeckId(name);
-  if (location.pathname === "/build") {
-    await deckDraftStore.select(id);
-    if (deckDraftStore.state.entryId !== id) return null;
-  } else if (!(await deckLibraryStore.select(id, "play"))) return null;
+  // Await the editor transaction on every route. Selecting just the library
+  // can return while its subscriber is still installing the same local draft.
+  await deckDraftStore.select(id);
+  if (deckDraftStore.state.entryId !== id) return null;
   return selectedLocal()?.deckName === name && canSelect()
     ? localDeck(name)
     : null;

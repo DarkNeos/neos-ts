@@ -42,6 +42,8 @@ export class RoomStore implements NeosStore {
   isSinglePlayer: boolean = false; // 从单人模式入口建立的 AI 对局
   requestedAI = false;
   deferDeckUpload = false;
+  // Repeated server prompts can have the same stage and options.
+  choiceGeneration = 0;
   enteredWithoutCode = false;
   localPlayerName = ""; // Nickname sent in PLAYER_INFO for this connection.
   players: (Player | undefined)[] = Array.from({ length: 4 }).map(
@@ -113,6 +115,7 @@ export class RoomStore implements NeosStore {
     this.localPlayerName = "";
     this.requestedAI = false;
     this.deferDeckUpload = false;
+    this.choiceGeneration = 0;
     this.enteredWithoutCode = false;
     this.observerCount = 0;
     this.isHost = false;
