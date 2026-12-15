@@ -10,6 +10,7 @@ import {
 } from "@playwright/test";
 import {
   type YGOProMsgBase,
+  YGOProMsgDamage,
   YGOProMsgDraw,
   YGOProMsgNewPhase,
   YGOProMsgNewTurn,
@@ -1025,7 +1026,42 @@ for (const scenario of [
         '[data-card-zone="HAND"][data-card-controller="0"]',
       );
       await expect(hand).toHaveCount(6);
-      server!.send(Buffer.concat([phase(2), draw(0, 1), phase(4)]));
+      const damage = (value: number) =>
+        game(new YGOProMsgDamage().fromPartial({ player: 0, value }));
+      const trace = await page.evaluateHandle(() => {
+        const deckSelector =
+          '[data-card-zone="DECK"][data-card-controller="1"][data-card-sequence="33"]';
+        const deckX = () => {
+          const card = document.querySelector(deckSelector);
+          return card
+            ? new DOMMatrix(getComputedStyle(card).transform).e
+            : undefined;
+        };
+        const initial = deckX();
+        const history: number[] = [];
+        const positions: number[] = [];
+        const live: number[] = [];
+        let frame = 0;
+        const sample = () => {
+          const life = document.querySelector('[data-target-life="7000"]');
+          if (life) {
+            history.push(Number(life.textContent));
+            const x = deckX();
+            if (x !== undefined) positions.push(x);
+          }
+          const next = document.querySelector('[data-target-life="6500"]');
+          if (next) live.push(Number(next.textContent));
+          frame = requestAnimationFrame(sample);
+        };
+        sample();
+        return () => {
+          cancelAnimationFrame(frame);
+          return { initial, positions, history, live };
+        };
+      });
+      server!.send(
+        Buffer.concat([phase(2), draw(0, 1), damage(1000), phase(4)]),
+      );
       await expect(hand).toHaveCount(7);
       // The new last card must join the fan and the old middle card must recenter.
       await expect
@@ -1047,6 +1083,22 @@ for (const scenario of [
           }),
         )
         .toBe(true);
+      await expect(page.locator('[data-target-life="7000"]')).toHaveText(
+        "7000",
+      );
+      await page.evaluate(() => new Promise(requestAnimationFrame));
+      server!.send(Buffer.from(damage(500)));
+      await expect(page.locator('[data-target-life="6500"]')).toHaveText(
+        "6500",
+      );
+      const samples = await trace.evaluate((stop) => stop());
+      expect(samples.history.length).toBeGreaterThan(0);
+      expect(samples.history.every((value) => value === 7000)).toBe(true);
+      expect(samples.positions.length).toBeGreaterThan(0);
+      expect(new Set(samples.positions)).toEqual(new Set([samples.initial]));
+      expect(samples.live.some((value) => value < 7000 && value > 6500)).toBe(
+        true,
+      );
     }
     server!.send(Buffer.from(win));
     await expect(page.getByTestId("duel-end-modal")).toBeVisible();

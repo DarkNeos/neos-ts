@@ -31,6 +31,7 @@ type OptionsToFunc<Options> = (props: {
 }) => Promise<void>;
 
 export interface MoveOptions {
+  immediate?: boolean;
   fromZone?: ygopro.CardZone;
   destruction?: { position: ygopro.CardPosition };
   overlayAnimation?: "prepare" | "attach" | "summon";

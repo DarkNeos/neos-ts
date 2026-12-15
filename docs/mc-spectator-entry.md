@@ -45,8 +45,9 @@ shuffle animations whose covered-card callbacks must still run. The
 last received game packet restores ordinary presentation. Ending a burst
 also increments the card layout revision so a batched React render still
 positions the cards again, even if it missed the intermediate state.
-The UI flag
-clears on exit or error, and a cancelled dispatcher cannot restore its
+That layout places the cards directly at their destinations and shows
+the current life totals before paint. Later live actions animate normally.
+The flag clears on exit or error, and a cancelled dispatcher cannot restore its
 old flag after an await. Replay state and playback speed stay independent.
 
 A win with another start queued is historical. Otherwise the result
@@ -75,6 +76,8 @@ checks a live draw, a current result and a later game. Parse the saved
 file and the full match after late or missing deck data. Check both save
 and cancel after disconnect. Measure actual hand transforms after two
 phase boundaries and a draw arrive in a single frame on a mounted board.
+Sample the stationary deck and life totals across frames, including
+a subsequent live damage animation.
 Unit tests cover queue boundaries, repeated
 bursts and session isolation. Also compare
 fresh and reloaded entry into the same ongoing MC matches, then check

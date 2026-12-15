@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import { useSnapshot } from "valtio";
 
 import { ygopro } from "@/api";
@@ -63,6 +63,12 @@ const Cards: React.FC = () => {
     });
     return () => cancelAnimationFrame(frame);
   }, [renderPending, revision]);
+  // 只在本轮补发后的首次布局直接落位，后续新卡仍正常演出。
+  const placedRevision = useRef(0);
+  const placeImmediately = layoutRevision !== placedRevision.current;
+  useLayoutEffect(() => {
+    if (!rebuilding && !catchingUp) placedRevision.current = layoutRevision;
+  }, [rebuilding, catchingUp, layoutRevision]);
   if (rebuilding || catchingUp) return null;
   const stackSizes = new Map<string, number>();
   const { DECK, EXTRA, GRAVE, REMOVED, TZONE } = ygopro.CardZone;
@@ -89,6 +95,7 @@ const Cards: React.FC = () => {
           <Card
             key={`${layoutRevision}-${card.uuid}`}
             card={cardStore.inner[i]}
+            placeImmediately={placeImmediately}
             relationActive={activeCards.has(card.uuid)}
             visible={visible}
             extraStackIndex={extraStackIndex}

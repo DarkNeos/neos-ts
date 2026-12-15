@@ -62,6 +62,7 @@ const mountedCards = new Set<string>();
 
 interface CardProps {
   card: CardType;
+  placeImmediately: boolean;
   extraStackIndex?: number;
   relationActive: boolean;
   visible: boolean;
@@ -114,7 +115,10 @@ export const Card: React.FC<CardProps> = React.memo((props) => {
 
   // 每张卡都需要移动到初始位置
   useLayoutEffect(() => {
-    addToAnimation(() => move({ card, api }), false);
+    addToAnimation(
+      () => move({ card, api, options: { immediate: props.placeImmediately } }),
+      false,
+    );
   }, []);
 
   const [classFocus, setClassFocus] = useState(false);

@@ -28,6 +28,7 @@ export const connectionStore = proxy({
   set(phase: ConnectionPhase, message = "") {
     if (phase === "idle" || phase === "error")
       connectionStore.setCatchingUp(false);
+    if (phase === "idle") connectionStore.layoutRevision = 0;
     connectionStore.phase = phase;
     connectionStore.message = message;
     connectionStore.returnedFromBackground = false;

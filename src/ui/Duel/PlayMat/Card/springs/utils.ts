@@ -15,10 +15,13 @@ export function setImmediate<T extends {}>(
 }
 
 /** 统一等待动画；后台或定位重建直接设置终态，回放倍速只缩放动画时长。 */
-export const asyncStart = <T extends {}>(api: SpringRef<T>) => {
+export const asyncStart = <T extends {}>(
+  api: SpringRef<T>,
+  immediate = false,
+) => {
   return (p: Partial<T> & { config?: SpringConfig }) => {
     const { config: _config, ...values } = p;
-    if (document.hidden || replayPresentation.seeking) {
+    if (immediate || document.hidden || replayPresentation.seeking) {
       setImmediate(api, values as Partial<T>);
       return Promise.resolve();
     }

@@ -106,7 +106,10 @@ export const moveToGround: MoveFunc = async (props) => {
         });
       }
       api.set({ opacity: 1, z: -0.1, subZ: 0, zIndex: 2 });
-      await asyncStart(api)({
+      await asyncStart(
+        api,
+        props.options?.immediate,
+      )({
         x,
         y,
         height,
@@ -121,7 +124,10 @@ export const moveToGround: MoveFunc = async (props) => {
           clamp: true,
         },
       });
-      await asyncStart(api)({
+      await asyncStart(
+        api,
+        props.options?.immediate,
+      )({
         opacity: 0,
         config: { duration: duelDuration(duelAnimation.overlay.fade) },
       });
@@ -143,7 +149,10 @@ export const moveToGround: MoveFunc = async (props) => {
       height: 0,
     });
   } else {
-    await asyncStart(api)({
+    await asyncStart(
+      api,
+      props.options?.immediate,
+    )({
       x,
       y,
       height,
@@ -158,7 +167,10 @@ export const moveToGround: MoveFunc = async (props) => {
     });
   }
 
-  await asyncStart(api)({
+  await asyncStart(
+    api,
+    props.options?.immediate,
+  )({
     height,
     z: 0,
     subZ: isToken ? 100 : 0,

@@ -72,7 +72,10 @@ export const moveToDeck: MoveFunc = async (props) => {
   const faceup =
     (zone === DECK && matStore.deckReserved) || isFaceup(location.position);
 
-  await asyncStart(api)({
+  await asyncStart(
+    api,
+    props.options?.immediate,
+  )({
     x,
     y,
     z,
