@@ -194,3 +194,93 @@ test("expired browser evaluation cannot consume a pending grant", async () => {
     }
   }
 });
+
+for (const phase of [
+  "attach",
+  "target",
+  "observe",
+  "budget",
+  "expired",
+] as const) {
+  test("attachment cleans up before disconnect during " + phase, async (t) => {
+    const events: string[] = [];
+    const play =
+      phase === "target" || phase === "budget" || phase === "expired";
+    const config = await loadAgentConfig([
+      play ? "attach-play" : "attach-observe",
+      "--cdp-port",
+      "9222",
+      "--base-url",
+      "http://localhost:5173",
+      "--llm-provider",
+      "codex",
+      "--codex-harness-url",
+      "http://localhost:8787/decision",
+      "--action-timeout-ms",
+      "5000",
+    ]);
+    let now = 10000;
+    t.mock.method(Date, "now", () => now);
+    const timeout = t.mock.method(AbortSignal, "timeout");
+    t.mock.method(globalThis, "fetch", async () => {
+      events.push("provider");
+      now += phase === "expired" ? 5000 : 4900;
+      return Response.json(fixtureDecision(snapshot));
+    });
+    const api: DuelAgent = {
+      stopped: new Promise(() => {}),
+      waitForDecision: async () => snapshot,
+      observe() {
+        events.push("observe");
+        process.emit("SIGTERM", "SIGTERM");
+        return snapshot;
+      },
+      act() {
+        throw new Error("unexpected send");
+      },
+      stop() {
+        events.push("stop");
+      },
+    };
+    const handle: GrantHandle = {
+      async evaluate(fn, arg) {
+        return await fn(api, arg!);
+      },
+    };
+    const listeners = () =>
+      ["SIGINT", "SIGTERM"].map((name) => process.listenerCount(name));
+    const before = listeners();
+    await assert.rejects(
+      runAttached(config, async () => ({
+        async attach() {
+          if (phase === "attach") {
+            process.emit("SIGINT", "SIGINT");
+            await new Promise<void>((resolve) => setImmediate(resolve));
+          }
+          events.push("grant");
+          return handle;
+        },
+        async checkTarget(signal) {
+          if (phase === "target") process.emit("SIGTERM", "SIGTERM");
+          if (events.includes("provider")) {
+            events.push("recheck " + timeout.mock.calls.at(-1)?.arguments[0]);
+            throw new Error("target unavailable");
+          }
+          signal.throwIfAborted();
+        },
+        close() {
+          events.push("close");
+        },
+      })),
+    );
+    assert.deepEqual(listeners(), before);
+    assert.deepEqual(events, [
+      "grant",
+      ...(phase === "observe" ? ["observe"] : []),
+      ...(phase === "budget" ? ["provider", "recheck 100"] : []),
+      ...(phase === "expired" ? ["provider"] : []),
+      "stop",
+      "close",
+    ]);
+  });
+}

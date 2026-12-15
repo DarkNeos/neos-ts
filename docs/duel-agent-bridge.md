@@ -46,9 +46,12 @@ boundary. Diagnostic logs omit provider errors, reasons, URLs and raw stores.
 A request has a fresh identity even for identical choices. A connection
 or seat change retires the prompt even before consent. The browser checks
 the attachment deadline before consuming a grant. The local CLI bounds the
-provider and CDP submission together. Its absolute deadline is also checked in
+two target checks, provider and CDP submission together. Its absolute deadline is also checked in
 the document in case Chrome resumes after the CLI stopped waiting.
-Interrupting a queued submission prevents the next step. The CLI reports the
+Interrupt handlers cover both modes from connection through cleanup.
+A queued acquisition waits for its handle or original deadline so the CLI
+can revoke consent before disconnecting. Interrupting a queued submission
+prevents the next step. The CLI reports the
 uncertainty and waits for the current receipt or deadline. Compare the grant,
 request, revision, projected board and currently offered action synchronously
 at submission. Clock ticks do not change the position revision. A running, finite player

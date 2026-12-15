@@ -69,47 +69,51 @@ async function bounded<T>(
   }
 }
 
+function remaining(expiresAt: number) {
+  const ms = expiresAt - Date.now();
+  if (ms <= 0) throw new Error("Deadline expired");
+  return ms;
+}
+
+interface Control {
+  interrupted: AbortController;
+  sending: boolean;
+}
+
 async function play(
   handle: GrantHandle,
   config: AgentConfig,
   checkTarget: (signal: AbortSignal) => Promise<void>,
+  control: Control,
 ) {
   const llm = createLlmClient(config);
-  const interrupted = new AbortController();
-  let sending = false;
+  const { interrupted } = control;
   let stoppedDuringSend: string | undefined;
-  const interrupt = () => {
-    if (sending && !interrupted.signal.aborted) {
-      console.error(
-        "Submission in flight. Waiting for the result or deadline. Do not retry.",
-      );
-    }
-    interrupted.abort();
-  };
-  process.on("SIGINT", interrupt);
-  process.on("SIGTERM", interrupt);
   let phaseChanged = false;
   const stopped = handle
     .evaluate((api) => api.stopped)
     .then(
       (reason) => {
         phaseChanged = reason === "phase-changed";
-        if (sending) stoppedDuringSend = reason;
+        if (control.sending) stoppedDuringSend = reason;
         else console.log(JSON.stringify({ stopped: reason }));
         interrupted.abort();
       },
       () => interrupted.abort(),
     );
-  const step = <T>(fn: (signal: AbortSignal) => Promise<T>) =>
-    bounded(config.actionTimeoutMs, fn, interrupted.signal);
+  const step = <T>(
+    expiresAt: number,
+    fn: (signal: AbortSignal) => Promise<T>,
+  ) => bounded(remaining(expiresAt), fn, interrupted.signal);
   const next = async (after?: number) => {
     try {
-      const decision = await step(() =>
+      const deadline = Date.now() + config.actionTimeoutMs;
+      const decision = await step(deadline, () =>
         handle.evaluate((api, id) => api.waitForDecision(id), after),
       );
       if (decision) return decision;
       // A null result can overtake the independent stop notification.
-      await step(() => stopped);
+      await step(deadline, () => stopped);
       throw new Error("Control revoked");
     } catch (error) {
       // Only feedback after a positive receipt can complete a phase. A phase
@@ -121,29 +125,28 @@ async function play(
   try {
     let current = await next();
     for (let i = 0; current && i < config.maxSteps; i++) {
-      await step(checkTarget);
+      const expiresAt = Date.now() + config.actionTimeoutMs;
+      await step(expiresAt, checkTarget);
       const decision = current;
       const { requestId, revision } = decision;
       const request = buildAttachedRequest(decision);
       const start = performance.now();
-      const expiresAt = Date.now() + config.actionTimeoutMs;
-      const output = await step((signal) =>
+      const output = await step(expiresAt, (signal) =>
         config.llm.provider === "stub"
           ? Promise.resolve(fixtureDecision(decision))
           : llm.decide(request, [], signal),
       );
       const { actionId } = validateHarnessDecision(output, request);
       const ms = Math.round(performance.now() - start);
-      await step(checkTarget);
+      await step(expiresAt, checkTarget);
       interrupted.signal.throwIfAborted();
-      const remaining = expiresAt - Date.now();
-      if (remaining <= 0) throw new Error("Expired decision");
+      const sendBudget = remaining(expiresAt);
       // Once queued, CDP cannot recall the send. SIGINT prevents another
       // decision but the current send must settle or reach its own deadline.
-      sending = true;
+      control.sending = true;
       let result;
       try {
-        result = await bounded(remaining, () =>
+        result = await bounded(sendBudget, () =>
           handle.evaluate(
             (api, { answer, expiresAt }) => api.act(answer, expiresAt),
             { answer: { requestId, revision, actionId }, expiresAt },
@@ -155,7 +158,7 @@ async function play(
         );
         throw error;
       } finally {
-        sending = false;
+        control.sending = false;
       }
       console.log(
         JSON.stringify({
@@ -185,8 +188,6 @@ async function play(
   } finally {
     if (stoppedDuringSend)
       console.log(JSON.stringify({ stopped: stoppedDuringSend }));
-    process.off("SIGINT", interrupt);
-    process.off("SIGTERM", interrupt);
   }
 }
 
@@ -195,30 +196,58 @@ export async function runAttached(config: AgentConfig, connect = openDuelPage) {
   const mode: Permission =
     config.command === "attach-play" ? "play" : "observe";
   const port = config.cdpPort;
-  const page = await bounded(5000, (signal) =>
-    connect(port, config.baseURL + "/duel", signal),
-  );
-  try {
-    // A document-bound handle cannot follow a navigation or a new grant.
-    const expiresAt = Date.now() + config.actionTimeoutMs;
-    const handle = await bounded(config.actionTimeoutMs, () =>
-      page.attach(mode, expiresAt),
-    );
-    try {
-      await bounded(config.actionTimeoutMs, page.checkTarget);
-      if (mode === "observe") {
-        const state = await bounded(config.actionTimeoutMs, () =>
-          handle.evaluate((api) => api.observe()),
-        );
-        if (!state) throw new Error("No decision");
-        console.log(JSON.stringify(state));
-      } else await play(handle, config, page.checkTarget);
-    } finally {
-      await bounded(1000, () => handle.evaluate((api) => api.stop())).catch(
-        () => {},
+  const interrupted = new AbortController();
+  const control: Control = { interrupted, sending: false };
+  const interrupt = () => {
+    if (control.sending && !interrupted.signal.aborted) {
+      console.error(
+        "Submission in flight. Waiting for the result or deadline. Do not retry.",
       );
     }
+    interrupted.abort();
+  };
+  process.on("SIGINT", interrupt);
+  process.on("SIGTERM", interrupt);
+  try {
+    const page = await bounded(
+      5000,
+      (signal) => connect(port, config.baseURL + "/duel", signal),
+      interrupted.signal,
+    );
+    try {
+      interrupted.signal.throwIfAborted();
+      // Once queued, acquisition can consume consent. Wait for the original
+      // handle or its deadline even on interrupt so we can release it.
+      const expiresAt = Date.now() + config.actionTimeoutMs;
+      const handle = await bounded(config.actionTimeoutMs, () =>
+        page.attach(mode, expiresAt),
+      );
+      try {
+        await bounded(
+          remaining(expiresAt),
+          page.checkTarget,
+          interrupted.signal,
+        );
+        if (mode === "observe") {
+          const state = await bounded(
+            remaining(expiresAt),
+            () => handle.evaluate((api) => api.observe()),
+            interrupted.signal,
+          );
+          interrupted.signal.throwIfAborted();
+          if (!state) throw new Error("No decision");
+          console.log(JSON.stringify(state));
+        } else await play(handle, config, page.checkTarget, control);
+      } finally {
+        await bounded(1000, () => handle.evaluate((api) => api.stop())).catch(
+          () => {},
+        );
+      }
+    } finally {
+      page.close();
+    }
   } finally {
-    page.close();
+    process.off("SIGINT", interrupt);
+    process.off("SIGTERM", interrupt);
   }
 }
