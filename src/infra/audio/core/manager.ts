@@ -7,84 +7,88 @@ import {
   removeAudio,
 } from "./resource";
 
-class AudioManager {
-  private musicContext = new NeosAudioContext();
-  private effectContextSet: WeakSet<NeosAudioContext> = new WeakSet();
-  /** 当前播放的音频路径 */
-  private _currentMusicPath: string = "";
-  private _scene: AudioActionType | null = null;
-  private _musicVolume = 1;
-
-  public enableBGM = false;
-  public get scene() {
-    return this._scene;
-  }
-
-  public set scene(scene: AudioActionType | null) {
-    this._scene = scene;
-    if (this.enableBGM) {
-      this.playMusic();
-    }
-  }
-
-  public async playMusic() {
-    if (!this.enableBGM || !this._scene) return;
-    if (!this.musicContext.closed) {
-      this.musicContext.close();
-    }
-    this.musicContext = new NeosAudioContext(this._musicVolume);
-    this.musicContext.once("ended", () => {
-      this.playMusic();
-    });
-    const name = getMusicName(this._scene, this._currentMusicPath);
-    try {
-      const resource = await loadAudio(name);
-      await this.musicContext.play(resource);
-      this._currentMusicPath = name;
-    } catch {
-      // 音频资源有问题
-      removeAudio(name);
-    }
-  }
-
-  public async playEffect(effect: AudioActionType, volume = 1) {
-    let name = getEffectName(effect);
-    try {
-      const audioContext = new NeosAudioContext(volume);
-      audioContext.once("ended", () => {
-        this.effectContextSet.delete(audioContext);
-      });
-      this.effectContextSet.add(audioContext);
-      const resource = await loadAudio(name);
-      await audioContext.play(resource);
-    } catch {
-      // 音频资源有问题
-      removeAudio(name);
-    }
-  }
-
-  public updateMusicVolume(volume = 1) {
-    this._musicVolume = volume;
-    this.musicContext.updateVolume(volume);
-  }
-
-  public enableMusic() {
-    this.enableBGM = true;
-    this.playMusic();
-  }
-
-  public disableMusic() {
-    this.enableBGM = false;
-    this.musicContext.suspend();
-  }
-
-  public switchDisableMusic() {
-    if (this.enableBGM) {
-      this.disableMusic();
-    } else {
-      this.enableMusic();
-    }
+function createContext(volume: number) {
+  try {
+    return new NeosAudioContext(volume);
+  } catch (error) {
+    console.warn("Unable to initialize Web Audio", error);
   }
 }
 
-export const audioContextManger = new AudioManager();
+async function playResource(context: NeosAudioContext, name: string) {
+  try {
+    const resource = await loadAudio(name);
+    if (!context.closed) await context.play(resource);
+  } catch (error) {
+    if (context.closed) return;
+    console.warn("Unable to play audio", name, error);
+    context.close();
+    void removeAudio(name);
+  }
+}
+
+class AudioManager {
+  private readonly effects = new Set<NeosAudioContext>();
+  private musicContext?: NeosAudioContext;
+  private currentMusicPath?: string;
+  private scene?: AudioActionType;
+  private musicVolume = 1;
+  private musicEnabled = false;
+
+  public changeScene(scene: AudioActionType, followEnvironment: boolean) {
+    if (this.scene === scene) return;
+    // 首次选曲和静音期间记录场景不受自动切歌开关限制。
+    if (this.musicEnabled && this.scene !== undefined && !followEnvironment)
+      return;
+    this.scene = scene;
+    if (this.musicEnabled) void this.playMusic();
+  }
+
+  public setMusicEnabled(enabled: boolean) {
+    if (this.musicEnabled === enabled) return;
+    this.musicEnabled = enabled;
+    if (enabled) {
+      void this.playMusic();
+    } else {
+      this.musicContext?.close();
+      this.musicContext = undefined;
+    }
+  }
+
+  public updateMusicVolume(volume: number) {
+    this.musicVolume = volume;
+    this.musicContext?.updateVolume(volume);
+  }
+
+  private async playMusic() {
+    if (this.scene === undefined) return;
+    this.musicContext?.close();
+    const context = createContext(this.musicVolume);
+    this.musicContext = context;
+    if (!context) return;
+    context.once("ended", () => {
+      if (this.musicContext === context) void this.playMusic();
+    });
+    const name = getMusicName(this.scene, this.currentMusicPath);
+    await playResource(context, name);
+    if (!context.closed) this.currentMusicPath = name;
+  }
+
+  public updateEffects(enabled: boolean, volume: number) {
+    for (const context of this.effects) {
+      if (enabled) context.updateVolume(volume);
+      else context.close();
+    }
+  }
+
+  public async playEffect(effect: AudioActionType, volume: number) {
+    const context = createContext(volume);
+    if (!context) return;
+    // 加载和解码期间也要响应静音和音量调整。
+    this.effects.add(context);
+    context.once("closed", () => this.effects.delete(context));
+    await playResource(context, getEffectName(effect));
+  }
+}
+
+export const audioManager = new AudioManager();
