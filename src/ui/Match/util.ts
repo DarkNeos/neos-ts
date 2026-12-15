@@ -286,6 +286,7 @@ export const connectSrvpro = async (params: {
   replayData?: ReplayPlaybackInput;
   customOnConnected?: (conn: WebSocketStream) => void;
   singlePlayer?: boolean;
+  deferDeckUpload?: boolean;
   training?: TrainingSession;
   signal?: AbortSignal;
 }): Promise<boolean> => {
@@ -306,6 +307,7 @@ export const connectSrvpro = async (params: {
   roomStore.localPlayerName = params.player;
   roomStore.enteredWithoutCode = !params.replay && !params.passWd;
   roomStore.isSinglePlayer = params.singlePlayer ?? false;
+  roomStore.deferDeckUpload = params.deferDeckUpload ?? false;
   roomStore.requestedAI = !params.replay && /^AI(?:,|#|$)/.test(params.passWd);
   connectionStore.set("initializing");
   let initialized = false;

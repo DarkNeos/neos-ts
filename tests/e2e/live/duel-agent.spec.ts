@@ -108,17 +108,96 @@ for (const tp of ["first", "second"] as const) {
             throw new Error(err.stdout + " " + err.stderr);
           },
         );
-      await installOnlyLiveDeck(
-        page,
-        await readYdkDeck(
-          "tests/e2e/fixtures/live/decks/select-idle-cmd-basic.ydk",
-          "Agent fixture",
-        ),
+      // A harness can make ordinary, separate Runtime.evaluate calls with
+      // no private handle, UI permission, Neos CLI or provider process.
+      const cdp = tp === "first" ? await context.newCDPSession(page) : null;
+      async function evaluate(expression: string) {
+        const reply = await cdp!.send("Runtime.evaluate", {
+          expression,
+          returnByValue: true,
+          awaitPromise: true,
+        });
+        expect(reply.exceptionDetails).toBeUndefined();
+        return reply.result.value;
+      }
+      const deck = await readYdkDeck(
+        "tests/e2e/fixtures/live/decks/select-idle-cmd-basic.ydk",
+        "Agent fixture",
       );
-      await startAiDuel(page, { tp, mora: "rock", chainSetting: "smart" });
-      await expectMyTurn(page, 60000);
-      const origin = await page.evaluate(() => performance.timeOrigin);
+      if (cdp) {
+        await page.goto("/build");
+        await expect(page.getByTestId("deck-start-training")).toBeVisible({
+          timeout: 60000,
+        });
+      } else {
+        await installOnlyLiveDeck(page, deck);
+        await startAiDuel(page, { tp, mora: "rock", chainSetting: "smart" });
+      }
+      const origin = await page.evaluate(() => {
+        window.__agentClicks = 0;
+        document.addEventListener("click", () => window.__agentClicks++, true);
+        return performance.timeOrigin;
+      });
       const before = loads;
+      if (cdp) {
+        await expect
+          .poll(
+            () =>
+              evaluate(
+                "window.neosAgent.status().canEdit && window.neosAgent.status().loaded",
+              ),
+            { timeout: 60000 },
+          )
+          .toBe(true);
+        expect(
+          await evaluate(
+            "window.neosAgent.buildDeck(" + JSON.stringify(deck) + ")",
+          ),
+        ).toEqual(deck);
+        await expect(page.getByPlaceholder("请输入卡组名字")).toHaveValue(
+          deck.deckName,
+        );
+        await screenshot("deck");
+        const id = await evaluate(
+          'window.neosAgent.joinRoom({mode:"practice",deckName:"Agent fixture"})',
+        );
+        expect(typeof id).toBe("string");
+        const steps: string[] = [];
+        const params = {
+          ready: [],
+          start: [],
+          chooseHand: ["rock"],
+          chooseTurn: ["first"],
+        };
+        for (let i = 0; i < 5; i++) {
+          const step = await evaluate(
+            "window.neosAgent.waitForAction(" + JSON.stringify(id) + ")",
+          );
+          expect(step).toBeTruthy();
+          steps.push(step.action);
+          if (step.action === "duel") break;
+          const choice = step.action as keyof typeof params;
+          expect(Object.keys(params)).toContain(choice);
+          if (choice === "ready") {
+            await expect(
+              page.getByTestId("waitroom-ready-toggle"),
+            ).toBeVisible();
+            await screenshot("room");
+          }
+          const args = JSON.stringify([step.requestId, ...params[choice]]);
+          expect(
+            await evaluate("window.neosAgent." + choice + "(..." + args + ")"),
+          ).toBe("submitted");
+        }
+        expect(steps.filter((s) => s !== "start")).toEqual([
+          "ready",
+          "chooseHand",
+          "chooseTurn",
+          "duel",
+        ]);
+        console.log("setup", JSON.stringify({ steps, size: deck.main.length }));
+      }
+      await expectMyTurn(page, 60000);
       const controller = tp === "first" ? 0 : 1;
       await expect(
         duelCard(page, { controller, zone: "HAND", code: 15025844 }).first(),
@@ -155,22 +234,6 @@ for (const tp of ["first", "second"] as const) {
         await other.goto("about:blank");
       }
       await screenshot("ready");
-      await page.evaluate(() => {
-        window.__agentClicks = 0;
-        document.addEventListener("click", () => window.__agentClicks++, true);
-      });
-      // A harness can make ordinary, separate Runtime.evaluate calls with
-      // no private handle, UI permission, Neos CLI or provider process.
-      const cdp = tp === "first" ? await context.newCDPSession(page) : null;
-      async function evaluate(expression: string) {
-        const reply = await cdp!.send("Runtime.evaluate", {
-          expression,
-          returnByValue: true,
-          awaitPromise: true,
-        });
-        expect(reply.exceptionDetails).toBeUndefined();
-        return reply.result.value;
-      }
       const state = cdp
         ? await evaluate("window.neosDuelAgent.observe()")
         : (await run("observe"))[0];

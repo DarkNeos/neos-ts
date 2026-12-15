@@ -41,6 +41,7 @@ export class RoomStore implements NeosStore {
   joined: boolean = false; // 是否已经加入房间
   isSinglePlayer: boolean = false; // 从单人模式入口建立的 AI 对局
   requestedAI = false;
+  deferDeckUpload = false;
   enteredWithoutCode = false;
   localPlayerName = ""; // Nickname sent in PLAYER_INFO for this connection.
   players: (Player | undefined)[] = Array.from({ length: 4 }).map(
@@ -111,6 +112,7 @@ export class RoomStore implements NeosStore {
     this.players = [];
     this.localPlayerName = "";
     this.requestedAI = false;
+    this.deferDeckUpload = false;
     this.enteredWithoutCode = false;
     this.observerCount = 0;
     this.isHost = false;

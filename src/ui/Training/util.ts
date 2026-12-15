@@ -75,6 +75,7 @@ export function getTrainingPassword(noShuffle: boolean, handSize: number) {
 /** 校验当前卡组后连接训练房间，成功时标记返回编辑器应保留未保存内容。 */
 export async function startTraining(
   session: TrainingSession,
+  signal?: AbortSignal,
 ): Promise<boolean> {
   const server = normalizeWebSocketAddress(session.server);
   const passWd = getTrainingPassword(session.noShuffle, session.handSize);
@@ -98,6 +99,7 @@ export async function startTraining(
     player: accountStore.user?.username ?? "Guest",
     passWd,
     training: { ...session, server },
+    signal,
   });
   if (connected) deckDraftStore.suspend();
   return connected;

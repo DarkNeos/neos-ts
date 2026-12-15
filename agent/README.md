@@ -3,11 +3,10 @@
 ## Use your own CDP harness
 
 Start a disposable desktop Chrome profile with a loopback debugging port.
-Open Neos, enter training or a controlled single-game AI room, and reach
-your Main Phase. Keep exactly one matching `/duel` tab. The player tells a
-trusted local harness which endpoint and page to use. **No Neos permission
-button, command-line runner, API key or second model is required.** A chat
-client needs a tool that can reach this browser and evaluate JavaScript.
+Open Neos in one tab. A trusted local harness can start in the lobby,
+deck editor or an existing training or controlled AI Main Phase. **No Neos
+permission button, runner, API key or second model is required.** The chat
+client needs a tool that can reach this browser and evaluate page scripts.
 
 For a local development server on macOS, one way to start Chrome is
 
@@ -19,6 +18,51 @@ profile=$(mktemp -d)
 ```
 
 Use the actual port and origin in the instruction to your harness.
+
+### From the deck editor
+
+> Connect over CDP to http://127.0.0.1:9222. Use only the unique Neos tab at
+> http://127.0.0.1:5173/build and follow that same target through the waiting
+> room and duel. Read window.neosAgent.help() first. Create a new local deck
+> called CDP trial with main cards 55144522, 15025844, 83968380 and eight
+> more copies of 15025844. Join practice, ready up, start if asked, choose
+> rock and go first. Summon Mystical Elf in monster slot 2, set Jar of Greed
+> in spell/trap slot 0 and end my Main Phase. Stop on manual input or
+> uncertainty. Never retry a submission. Leave the browser open.
+
+Use the same target and main execution world, awaiting promises by value.
+The site exposes `window.neosAgent` throughout setup. No script installation
+or simulated clicks are needed.
+
+| Call | Result |
+| --- | --- |
+| `help()`, `status()` | In-page instructions, current page, initialization, selected local deck and connection status. |
+| `await listDecks()`, `getDeck(name)` | Local names and a detached copy of one local deck. |
+| `searchCards(query)` | Up to 24 matching cards with code, name, text and zone. Wait for loaded and canEdit first. |
+| `await buildDeck({deckName, main, extra, side})` | Create and select a new local deck by numeric card codes. Extra and side default to empty. Existing names and unsaved edits are protected. |
+| `await selectDeck(name)` | Select an existing local deck. |
+| `await joinRoom({deckName, mode})` | Join with the selected deck. Keep the returned roomId. |
+| `await waitForAction(roomId)` | Next available room step with action and requestId, or the duel handoff. |
+| `ready(requestId)`, `start(requestId)` | Submit the deck and ready once, or start as host when offered. |
+| `chooseHand(requestId, "rock")` | Answer with rock, scissors or paper. |
+| `chooseTurn(requestId, "first")` | Choose first or second. |
+| `stop()` | Cancel pending setup and return control to the player. |
+
+Use `"practice"` for a controlled Koishi AI room with fixed scissors, deck
+order and incomplete decks. Use `"ai"` for single player, optionally passing
+a bot identifier from `listBots()[i].deck` as `bot`. Use `"training"` for
+automatic setup on the training server with five opening cards and optional
+`first: false`. The player can take over with Escape or manual input.
+
+After joining, call waitForAction with the roomId. Invoke only the returned
+action with that requestId and any required choice. After each submitted
+receipt, wait again. Servers may skip start or ask for another hand.
+On action "duel", use the direct page API below. A null result, refusal,
+missing receipt or unexpected transition ends the run. Check the current
+page before any further action. A local deck insert already in progress
+may finish after cancellation. The API never writes cloud decks.
+
+### From an existing duel
 
 > Connect over CDP to http://127.0.0.1:9222. Use only the unique page at
 > http://127.0.0.1:5173/duel. Play my Main Phase using window.neosDuelAgent.

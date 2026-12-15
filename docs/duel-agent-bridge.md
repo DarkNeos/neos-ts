@@ -5,6 +5,25 @@ number alone cannot identify the player going second. Equal-looking prompts
 can be different server requests. Card backs sometimes retain metadata. The
 attach client therefore borrows a document and asks the game for a decision.
 
+## From the deck editor to a decision
+
+A player can also ask the same harness to start in the lobby or editor.
+The desktop page publishes window.neosAgent on the SPA document. It searches
+the loaded card database, reads local decks, creates a new local deck or
+selects an existing one. A save uses the library's insert path and never
+overwrites an existing name or discards an edited deck. Ordinary deck rules
+remain server decisions. Practice supports incomplete fixture decks.
+
+joinRoom uses configured AI servers and the normal connection lifecycle.
+It returns a room identifier for waitForAction. Each actionable waiting-room
+state supplies one short-lived request for ready, start, hand or turn choice.
+The UI and API use the same handlers. The fixture room uses the deterministic
+AI rules for repeatable openings. Training instead reuses the existing
+automatic preparation path. A duel notification leads to the four direct
+methods below. No room or deck API can send arbitrary packets, change the
+target host, expose credentials, enter matchmaking or answer a duel choice.
+Manual input, loss of the room or a timeout cancels pending automation.
+
 ## Direct harness access
 
 The player starts an isolated desktop Chrome profile with a loopback debugging port

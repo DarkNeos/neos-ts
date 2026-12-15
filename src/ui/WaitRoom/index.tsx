@@ -40,6 +40,7 @@ import {
   trainingStore,
 } from "@/stores";
 import { deckLibraryStore } from "@/stores/deckLibraryStore";
+import { bindRoomControls } from "@/ui/Agent/room";
 import { Avatar, Button, Space, useFeedback } from "@/ui/controls";
 import { matchStore } from "@/ui/Match/MatchModal";
 import { disconnectSession } from "@/ui/Match/util";
@@ -158,6 +159,14 @@ const ActiveRoom: React.FC = () => {
       sendHsNotReady(container.conn);
   };
 
+  const ready = () => {
+    if (deck) {
+      updateDeck(deck);
+      sendHsReady(container.conn);
+    } else {
+      message.error(i18n("SelectDeck"));
+    }
+  };
   const onReady = () => {
     if (
       deckLibraryStore.selectingId ||
@@ -165,22 +174,28 @@ const ActiveRoom: React.FC = () => {
       roomStore.stage !== RoomStage.WAITING
     )
       return;
-    if (me.state === PlayerState.NO_READY) {
-      if (deck) {
-        updateDeck(deck);
-        sendHsReady(container.conn);
-      } else {
-        message.error(i18n("SelectDeck"));
-      }
-    } else {
-      sendHsNotReady(container.conn);
-    }
+    if (me.state === PlayerState.NO_READY) ready();
+    else sendHsNotReady(container.conn);
+  };
+  const start = () => sendHsStart(container.conn);
+  const chooseHand = (mora: "rock" | "paper" | "scissors") => {
+    if (roomStore.stage !== RoomStage.HAND_SELECTING) return;
+    sendHandResult(container.conn, mora);
+    roomStore.stage = RoomStage.HAND_SELECTED;
+  };
+  const chooseTurn = (first: boolean) => {
+    if (roomStore.stage !== RoomStage.TP_SELECTING) return;
+    sendTpResult(container.conn, first);
+    roomStore.stage = RoomStage.TP_SELECTED;
   };
 
   useEffect(() => {
     if (seat === undefined) uploaded.current = undefined;
     if (
       training ||
+      // Some AI rooms start as soon as a deck arrives. Wait for the
+      // explicit Ready command even if the player takes over midway.
+      room.deferDeckUpload ||
       !deck ||
       seat === undefined ||
       room.stage !== RoomStage.WAITING ||
@@ -193,7 +208,18 @@ const ActiveRoom: React.FC = () => {
     // sync must leave it unready, including after an explicit cancellation.
     updateDeck(deck);
     sendHsNotReady(container.conn);
-  }, [deck, seat, room.stage, me?.state, training]);
+  }, [deck, seat, room.stage, room.deferDeckUpload, me?.state, training]);
+  useEffect(() =>
+    bindRoomControls({
+      container,
+      deck,
+      canStart: confirmedReady,
+      ready,
+      start,
+      chooseHand,
+      chooseTurn,
+    }),
+  );
   useEffect(() => {
     if (room.stage === RoomStage.DUEL_START) {
       // 决斗开始，跳转决斗页面
@@ -357,14 +383,9 @@ const ActiveRoom: React.FC = () => {
                 ) : (
                   <ActionButton
                     ready={confirmedReady}
-                    onMoraSelect={(mora) => {
-                      sendHandResult(container.conn, mora);
-                      roomStore.stage = RoomStage.HAND_SELECTED;
-                    }}
-                    onTpSelect={(tp) => {
-                      sendTpResult(container.conn, tp === Tp.First);
-                      roomStore.stage = RoomStage.TP_SELECTED;
-                    }}
+                    onStart={start}
+                    onMoraSelect={chooseHand}
+                    onTpSelect={(tp) => chooseTurn(tp === Tp.First)}
                   />
                 )}
               </>
@@ -536,10 +557,10 @@ const SideButtons: React.FC<{
 
 const ActionButton: React.FC<{
   ready: boolean;
+  onStart: () => void;
   onMoraSelect: (mora: Mora) => void;
   onTpSelect: (tp: Tp) => void;
-}> = ({ ready, onMoraSelect, onTpSelect }) => {
-  const container = getUIContainer();
+}> = ({ ready, onStart, onMoraSelect, onTpSelect }) => {
   const room = useSnapshot(roomStore);
   const { stage, isHost } = room;
   const { t: i18n } = useTranslation("WaitRoom");
@@ -566,9 +587,7 @@ const ActionButton: React.FC<{
             aria-disabled={startDisabled}
             className={styles.actions}
             disabled={startDisabled}
-            onClick={() => {
-              sendHsStart(container.conn);
-            }}
+            onClick={onStart}
           >
             {stage === RoomStage.WAITING ? (
               <>

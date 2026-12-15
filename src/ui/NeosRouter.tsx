@@ -1,5 +1,8 @@
 import { createBrowserRouter, RouterProvider } from "react-router-dom";
 
+import { supportsAgent } from "@/service/duel/agent/bridge";
+
+import { createAgent } from "./Agent";
 import { Component, loader } from "./Layout";
 import { RouteError } from "./RouteError";
 
@@ -37,5 +40,8 @@ const router = createBrowserRouter([
     ],
   },
 ]);
+
+if (supportsAgent())
+  window.neosAgent = createAgent(() => router.navigate("/waitroom"));
 
 export const NeosRouter = () => <RouterProvider router={router} />;

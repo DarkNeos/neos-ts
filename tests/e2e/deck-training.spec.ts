@@ -4,6 +4,7 @@ import initSqlJs from "sql.js";
 import {
   CTOS_HAND_RESULT,
   CTOS_HS_READY,
+  CTOS_HS_START,
   CTOS_JOIN_GAME,
   CTOS_RESPONSE,
   CTOS_SURRENDER,
@@ -22,6 +23,7 @@ import {
   STOC_ERROR_MSG,
   STOC_GAME_MSG,
   STOC_HAND_RESULT,
+  STOC_HS_PLAYER_CHANGE,
   STOC_HS_PLAYER_ENTER,
   STOC_JOIN_GAME,
   STOC_REPLAY,
@@ -1330,4 +1332,199 @@ test("stops when the server ignores the fixed AI hand instead of repeating tied 
     .getByRole("button", { name: "返回编辑器" })
     .click();
   await assertEditorPreserved(page);
+});
+
+test.describe("CDP lobby", () => {
+  test("searches, builds and selects a local copy without overwriting or exposing stores", async ({
+    page,
+  }) => {
+    await openEditor(page, savedDeck);
+    const deck = { ...currentDeck, deckName: "CDP" };
+    await expect
+      .poll(() => page.evaluate(() => window.neosAgent.status().canEdit))
+      .toBe(true);
+    const result = await page.evaluate(async (deck) => {
+      const api = window.neosAgent;
+      const saved = await api.buildDeck(deck);
+      const ok = api.getDeck(deck.deckName);
+      if (ok) ok.main.splice(0);
+      const bad = [];
+      for (const main of [[], [999999], [1000002], Array(61).fill(1000001)]) {
+        bad.push(await api.buildDeck({ deckName: "invalid", main }));
+      }
+      return {
+        saved,
+        again: api.getDeck(deck.deckName),
+        bad,
+        duplicate: await api.buildDeck({ ...deck, main: [1000001] }),
+        names: await api.listDecks(),
+        cards: api.searchCards("训练测试卡 0"),
+        selected: api.status().deckName,
+      };
+    }, deck);
+    expect(result).toMatchObject({
+      saved: deck,
+      again: deck,
+      duplicate: null,
+      bad: [null, null, null, null],
+      selected: deck.deckName,
+    });
+    expect(result.names).toContain(savedDeck.deckName);
+    expect(result.cards).toContainEqual(
+      expect.objectContaining({ code: 1000001, zone: "main" }),
+    );
+    await expect(page.getByPlaceholder("请输入卡组名字")).toHaveValue(
+      deck.deckName,
+    );
+    expect(
+      await page.evaluate(
+        (name) => window.neosAgent.selectDeck(name),
+        savedDeck.deckName,
+      ),
+    ).toEqual(savedDeck);
+    await expect(page.getByPlaceholder("请输入卡组名字")).toHaveValue(
+      savedDeck.deckName,
+    );
+  });
+
+  test("refuses to discard a draft or launch an unrelated room", async ({
+    page,
+  }) => {
+    const sessions = await mockServer(page);
+    await setupEditor(page);
+    expect(
+      await page.evaluate(async (deck) => {
+        const api = window.neosAgent;
+        return [
+          await api.buildDeck({ ...deck, deckName: "new" }),
+          await api.selectDeck(deck.deckName),
+          await api.joinRoom({ mode: "practice", deckName: deck.deckName }),
+        ];
+      }, savedDeck),
+    ).toEqual([null, null, null]);
+    await expect(page.getByPlaceholder("请输入卡组名字")).toHaveValue(
+      currentDeck.deckName,
+    );
+    expect(sessions).toHaveLength(0);
+  });
+
+  test("the host starts only once when both seats are ready, then chooses hand and turn", async ({
+    page,
+  }) => {
+    const sessions = await mockServer(page);
+    await openEditor(page, savedDeck);
+    const id = await page.evaluate(async (deck) => {
+      const api = window.neosAgent;
+      if (
+        (await api.joinRoom({ mode: "ranked", deckName: deck.deckName })) !==
+        null
+      )
+        throw Error("Unexpected room");
+      if (
+        (await api.joinRoom({ mode: "practice", deckName: "different" })) !==
+        null
+      )
+        throw Error("Unexpected deck");
+      return api.joinRoom({ mode: "practice", deckName: deck.deckName });
+    }, savedDeck);
+    expect(id).toBeTruthy();
+    const wait = () =>
+      page.evaluate((id) => window.neosAgent.waitForAction(id), id);
+    const ready = await wait();
+    expect(ready.action).toBe("ready");
+    expect(sent(sessions[0], CTOS_UPDATE_DECK)).toHaveLength(0);
+    expect(
+      await page.evaluate(
+        (id) => [
+          window.neosAgent.start(id),
+          window.neosAgent.ready(id),
+          window.neosAgent.ready(id),
+        ],
+        ready.requestId,
+      ),
+    ).toEqual(["rejected", "submitted", "rejected"]);
+    const [{ socket, packets }] = sessions;
+    socket.send(
+      Buffer.concat([
+        packet(STOC_TYPE_CHANGE, [0x10]),
+        packet(STOC_HS_PLAYER_CHANGE, [9]),
+        packet(STOC_HS_PLAYER_CHANGE, [0x19]),
+      ]),
+    );
+    const start = await wait();
+    expect(start.action).toBe("start");
+    expect(
+      await page.evaluate(
+        (id) => [window.neosAgent.start(id), window.neosAgent.start(id)],
+        start.requestId,
+      ),
+    ).toEqual(["submitted", "rejected"]);
+    socket.send(packet(STOC_SELECT_HAND));
+    const hand = await wait();
+    expect(hand.action).toBe("chooseHand");
+    expect(
+      await page.evaluate(
+        (id) => [
+          window.neosAgent.chooseHand(id, "bad"),
+          window.neosAgent.chooseHand(id, "rock"),
+        ],
+        hand.requestId,
+      ),
+    ).toEqual(["rejected", "submitted"]);
+    const tp = await wait();
+    expect(tp.action).toBe("chooseTurn");
+    expect(
+      await page.evaluate(
+        (id) => window.neosAgent.chooseTurn(id, "second"),
+        tp.requestId,
+      ),
+    ).toBe("submitted");
+    await expect(page).toHaveURL(/\/duel$/);
+    for (const type of [
+      CTOS_JOIN_GAME,
+      CTOS_UPDATE_DECK,
+      CTOS_HS_READY,
+      CTOS_HS_START,
+      CTOS_HAND_RESULT,
+      CTOS_TP_RESULT,
+    ])
+      expect(sent(sessions[0], type)).toHaveLength(1);
+    expect(packets.find((p) => p[2] === CTOS_TP_RESULT)?.[3]).toBe(0);
+    expect(sessions).toHaveLength(1);
+  });
+  for (const cause of ["takeover", "stop", "disconnect"]) {
+    test(cause + " cancels a waiting room request", async ({ page }) => {
+      const sessions = await mockServer(page);
+      await openEditor(page, savedDeck);
+      const id = await page.evaluate(
+        (deckName) => window.neosAgent.joinRoom({ deckName, mode: "ai" }),
+        savedDeck.deckName,
+      );
+      const step = await page.evaluate(
+        (id) => window.neosAgent.waitForAction(id),
+        id,
+      );
+      expect(step.action).toBe("ready");
+      if (cause === "stop") await page.evaluate(() => window.neosAgent.stop());
+      if (cause === "takeover") await page.keyboard.press("Escape");
+      if (cause === "disconnect") {
+        await sessions[0].socket.close();
+        await expect
+          .poll(() => page.evaluate(() => window.neosAgent.status().connection))
+          .not.toBe("connected");
+      }
+      expect(
+        await page.evaluate(
+          async ({ id, step }) => [
+            await window.neosAgent.waitForAction(id),
+            window.neosAgent.ready(step.requestId),
+          ],
+          { id, step },
+        ),
+      ).toEqual([null, "rejected"]);
+      expect(
+        sent(sessions[0], CTOS_HS_READY),
+      ).toHaveLength(0);
+    });
+  }
 });

@@ -26,6 +26,15 @@ declare global {
   }
 }
 
+export const duelPrompts = new EventTarget();
+
+export function supportsAgent() {
+  return (
+    /Chrome\//.test(navigator.userAgent) &&
+    !/Mobile|Android/.test(navigator.userAgent)
+  );
+}
+
 export const agentStatus = proxy({
   permission: null as Permission | null,
 });
@@ -51,8 +60,7 @@ function eligible(container: Container) {
   const seat = room.localSeat;
   return (
     room.requestedAI &&
-    /Chrome\//.test(navigator.userAgent) &&
-    !/Mobile|Android/.test(navigator.userAgent) &&
+    supportsAgent() &&
     location.pathname === "/duel" &&
     !location.search &&
     !location.hash &&
@@ -217,6 +225,7 @@ function exposeBridge() {
     },
   };
   window.neosDuelAgent = Object.freeze(bridge);
+  duelPrompts.dispatchEvent(new Event("prompt"));
 }
 
 function startSession(permission: Permission): DuelAgent | null {
@@ -290,6 +299,12 @@ function startSession(permission: Permission): DuelAgent | null {
         true,
       ),
     );
+  onPlayerInput(cleanup.signal, cancel);
+  grant.publish();
+  return session === grant ? grant.api : null;
+}
+
+export function onPlayerInput(signal: AbortSignal, cancel: () => void) {
   // Switching to the terminal is part of attaching. Actual keyboard input
   // in the duel still takes control back before the page handles it.
   window.addEventListener(
@@ -301,7 +316,7 @@ function startSession(permission: Permission): DuelAgent | null {
       if (event.metaKey && event.code === "Backquote") return;
       cancel();
     },
-    { capture: true, signal: cleanup.signal },
+    { capture: true, signal },
   );
   for (const event of [
     "pointerdown",
@@ -314,9 +329,7 @@ function startSession(permission: Permission): DuelAgent | null {
   ]) {
     window.addEventListener(event, cancel, {
       capture: true,
-      signal: cleanup.signal,
+      signal,
     });
   }
-  grant.publish();
-  return session === grant ? grant.api : null;
 }
