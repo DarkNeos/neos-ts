@@ -108,6 +108,7 @@
     width: 100%;
     max-width: none;
     // Keep progress and actions anchored while instructions scroll.
+    flex-wrap: nowrap;
     height: clamp(
       44px,
       calc(var(--duel-lower-space) - var(--duel-tools-height) - 4px),
@@ -122,16 +123,25 @@
     margin-bottom: 4px;
     font-size: 12px;
     font-variant-numeric: tabular-nums;
-    > span:first-child {
-      flex: 1 1 64px;
+    > button {
+      flex: none;
+    }
+    > span:first-child,
+    .effect,
+    .choices {
+      flex: 1 1 0;
       min-width: 0;
       max-width: none;
       max-height: 100%;
       overflow-y: auto;
       overscroll-behavior: contain;
     }
-    .choices {
-      max-width: 100%;
+    > span:empty {
+      display: none;
+    }
+    .choices > button {
+      max-width: none;
+      white-space: nowrap;
     }
   }
 }

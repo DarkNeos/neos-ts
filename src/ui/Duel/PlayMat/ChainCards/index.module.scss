@@ -263,21 +263,21 @@
   }
 }
 
-@media (max-height: 768px) {
+@media (max-height: 920px) {
   :global(html[data-duel-portrait]) {
     .panel {
       margin: 0;
-      height: 48px;
+      height: 40px;
     }
     .cards {
       padding: 0 2px;
     }
     .card {
-      min-height: 44px;
+      min-height: 36px;
       padding: 1px 3px;
     }
     .thumbnail {
-      width: 26px;
+      width: 23px;
     }
     .heading {
       display: none;

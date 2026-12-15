@@ -2603,16 +2603,69 @@ test.describe("small touch duels", () => {
     expect((await sent(page))[0].slice(3)).toEqual([1, 1]);
   });
 
+  test("portrait mixed choices keep submit in place as a check mark appears", async ({
+    page,
+  }) => {
+    await setup(page);
+    const submit = page.getByTestId("field-selection-submit");
+    const toolbar = page.getByTestId("duel-toolbar");
+    const link = page.getByTestId("duel-chain-cards");
+    await page.evaluate(async () => {
+      const { cardStore } = await import("/src/stores/index.ts");
+      const { ygopro } = await import("/src/api/index.ts");
+      cardStore.inner.push(window.__make("grave", 0, 0, ygopro.CardZone.GRAVE));
+    });
+    for (const [width, height] of [
+      [360, 560],
+      [320, 480],
+      [460, 780],
+    ]) {
+      await page.setViewportSize({ width, height });
+      await expect(page.locator("html")).toHaveAttribute(
+        "data-duel-portrait",
+        "",
+      );
+      await expect
+        .poll(async () => (await toolbar.boundingBox())!.y)
+        .toBe(height - 48);
+      const originalY = (await toolbar.boundingBox())!.y;
+      await choose(page, "card", { ids: ["a", "grave", "op"] });
+      // choose() resets the previous chain. Exercise both rail layouts.
+      if (width !== 360) {
+        await page.evaluate(async () => {
+          const { matStore } = await import("/src/stores/index.ts");
+          matStore.chainCards = [
+            { code: 1000001, controller: 1, solved: false },
+          ];
+        });
+        await expect(link).toBeInViewport({ ratio: 1 });
+      }
+      await expect(submit).toBeInViewport({ ratio: 1 });
+      const button = (await submit.boundingBox())!;
+      const option = page.getByTestId("duel-select-card-option");
+      await option.tap();
+      await expect(option).toHaveAttribute("aria-pressed", "true");
+      await expect(submit).toBeInViewport({ ratio: 1 });
+      expect(await submit.boundingBox()).toEqual(button);
+      expect((await toolbar.boundingBox())!.y).toBe(originalY);
+      await page.touchscreen.tap(
+        button.x + button.width / 2,
+        button.y + button.height / 2,
+      );
+      await expect(submit).toBeHidden();
+      expect((await sent(page))[0].slice(3)).toEqual([1, 1]);
+    }
+  });
+
   test("mixed field choices keep a target tappable on a short portrait screen", async ({
     page,
   }) => {
     await page.setViewportSize({ width: 320, height: 480 });
     await setup(page);
     await page.evaluate(async () => {
-      const { cardStore, matStore } = await import("/src/stores/index.ts");
+      const { cardStore } = await import("/src/stores/index.ts");
       const { ygopro } = await import("/src/api/index.ts");
       cardStore.inner.push(window.__make("grave", 0, 0, ygopro.CardZone.GRAVE));
-      matStore.chainCards = [{ code: 1000001, controller: 1, solved: false }];
     });
     await choose(page, "card", { ids: ["a", "grave", "op"] });
     const candidate = card(page, "a");

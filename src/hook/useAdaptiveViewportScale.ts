@@ -60,6 +60,11 @@ const setViewportScale = ({
     designHeight,
     minScale,
     layout,
+    layout === "portraitDuel"
+      ? parseFloat(
+          getComputedStyle(root).getPropertyValue("--duel-bottom-inset"),
+        ) || 0
+      : 0,
   );
   if (layout === "portraitDuel") {
     root.style.setProperty("--duel-board-offset-y", `${offsetY}px`);

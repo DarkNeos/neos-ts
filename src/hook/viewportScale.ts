@@ -11,6 +11,7 @@ export function fitViewport(
   designHeight: number,
   minScale: number,
   layout: ViewportLayout,
+  bottomInset = 0,
 ) {
   // Reserve a readable column on narrow phones, without squeezing a square board.
   const rail =
@@ -23,7 +24,11 @@ export function fitViewport(
   const portrait = layout === "portraitDuel";
   const fieldWidth = portrait ? 960 : designWidth;
   const top = portrait ? Math.min(200, height * 0.32, 104 + height * 0.1) : 0;
-  const bottom = portrait ? Math.min(176, Math.max(100, height * 0.18)) : 0;
+  // 4px hand gap + 44px action + 4px gap + 40px tools + 8px inset.
+  // Above 920px the 18% budget also fits a separate 64px chain row.
+  const bottom = portrait
+    ? Math.min(176, Math.max(100, height * 0.18)) + Math.max(0, bottomInset - 8)
+    : 0;
   const availableHeight = Math.max(1, height - top - bottom);
   const scale = Math.min(
     1,

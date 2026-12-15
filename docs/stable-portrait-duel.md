@@ -42,8 +42,11 @@ The life row uses smaller labels and less padding. Questions and card effects
 use 13px text, and the lower controls use 12px with 36px tap targets. Short
 screens place the selection count beside the candidates so the check mark
 below the selected card remains visible. The chain shares the toolbar row up
-to 768px high. A notice during field selection uses the opposite edge of the
-field so the player can still confirm without moving their finger.
+to 920px high. Taller screens have space for a separate chain row. Reserve
+any extra bottom safe inset in both layouts. Off-field candidates scroll
+horizontally so a check mark cannot push the submit button onto another row.
+A notice during field selection uses the opposite edge of the field so the
+player can still confirm without moving their finger.
 
 A full-width inspector uses the left column for the effect and the right
 column for the illustration and stats. Each column scrolls independently.

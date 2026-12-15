@@ -68,3 +68,27 @@ test("portrait fits a larger field while leaving space for both tilted stacks", 
   assert.equal(tall.scale, 0.4063);
   assert.equal(short.scale, 0.2375);
 });
+
+test("portrait reserves the safe inset with both a chain and field actions", () => {
+  for (const [width, height] of [
+    [320, 480],
+    [460, 780],
+    [600, 920],
+    [600, 921],
+  ]) {
+    const inset = 34;
+    const { scale, offsetY } = fitViewport(
+      width,
+      height,
+      1000,
+      920,
+      0.3,
+      "portraitDuel",
+      inset,
+    );
+    const handBottom =
+      height / 2 + offsetY + (TOUCH_DUEL_DESIGN_HEIGHT * scale) / 2;
+    const chainRow = height > 920 ? 64 : 0;
+    assert.ok(height - handBottom - inset >= 4 + 44 + 4 + 40 + chainRow - 0.05);
+  }
+});

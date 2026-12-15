@@ -153,7 +153,7 @@ html[data-neos-animation="disabled"] {
 
   .duel-right-rail {
     position: fixed;
-    inset: auto 8px max(8px, env(safe-area-inset-bottom));
+    inset: auto 8px max(8px, var(--duel-bottom-inset));
     display: flex;
     align-items: center;
     flex-direction: column;
@@ -230,6 +230,7 @@ html[data-neos-animation="disabled"] {
 
 // The unscaled body also contains fixed-position portals.
 html[data-duel-portrait] {
+  --duel-bottom-inset: env(safe-area-inset-bottom, 0px);
   --duel-dock-inset: 8px;
   --duel-dock-width: calc(100% - 16px);
   --duel-dock-top: var(--duel-player-edge, 44px);
@@ -244,7 +245,7 @@ html[data-duel-portrait] {
   --duel-lower-space: calc(
     var(--duel-hand-gap) - var(--duel-board-offset-y) - max(
         8px,
-        env(safe-area-inset-bottom)
+        var(--duel-bottom-inset)
       )
   );
 
@@ -274,10 +275,10 @@ html[data-duel-portrait] {
     }
   }
 
-  @media (max-height: 768px) {
-    // Fit the active chain and a scrolling toolbar on the same line.
+  @media (max-height: 920px) {
+    // Below 164px of bottom space share a 40px row with the toolbar.
     .duel-right-rail:has(.duel-chain-panel) {
-      --duel-tools-height: 48px;
+      --duel-tools-height: 40px;
       display: grid;
       grid-template-columns: minmax(0, 1fr) min(45%, 128px);
       align-content: end;
