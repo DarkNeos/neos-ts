@@ -179,11 +179,7 @@ export const Menu = () => {
       className={styles["menu-container"]}
     >
       <ReplayControl />
-      {!isReplay &&
-        !watching &&
-        room.requestedAI &&
-        /Chrome\//.test(navigator.userAgent) &&
-        !/Mobile|Android/.test(navigator.userAgent) && <AgentControl />}
+      {!isReplay && !watching && room.requestedAI && <AgentControl />}
       <LiveCaseButton className={styles.caseButton} />
       {isReplay && <ReplayDecks rightClickCancelable />}
       {training && (

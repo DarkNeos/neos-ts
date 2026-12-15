@@ -7,7 +7,7 @@ attach client therefore borrows a document and asks the game for a decision.
 
 ## Direct harness access
 
-The player starts an isolated Chrome profile with a loopback debugging port
+The player starts an isolated desktop Chrome profile with a loopback debugging port
 and asks their CDP-capable harness to use one exact Neos duel tab. That choice
 is the authorization. There is no Neos approval step, CLI requirement,
 provider setup, or built-in policy for a harness making its own choices.
@@ -27,9 +27,11 @@ own a prompt. Neither path requires interaction with a Neos menu.
 A session belongs to one document, UI container, connection generation,
 room seat and engine perspective. A new session rotates request IDs. A
 retired entry cannot reopen itself or follow the next prompt after takeover.
-Continuation waits cannot start sessions. The player may stop or take manual
-control at any time. The room restriction uses the requested AI rule, which
-cannot authenticate a remote server or prove its opponent is a bot.
+Continuation waits only accept the current or last submitted request of
+their own session. They cannot start or follow a replacement session. The player
+may stop or take manual control at any time. The room restriction uses the
+requested AI rule, which cannot authenticate a remote server or prove its
+opponent is a bot.
 
 The CLI lists page targets on the local CDP port. It matches an exact
 origin and /duel path and connects directly to that page's debugger.

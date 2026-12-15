@@ -2848,6 +2848,37 @@ test.describe("direct main phase bridge", () => {
     await expect(page.getByTestId("agent-stop")).toHaveCount(0);
   });
 
+  test("a delayed continuation cannot follow another harness after takeover", async ({
+    page,
+  }) => {
+    const submit = (d: {
+      requestId: number;
+      revision: number;
+      actions: { id: string }[];
+    }) =>
+      window.neosDuelAgent.act({
+        requestId: d.requestId,
+        revision: d.revision,
+        actionId: d.actions[0].id,
+      });
+    const first = await page.evaluate(() => window.neosDuelAgent.observe());
+    expect(await page.evaluate(submit, first)).toBe("submitted");
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("agent-stop")).toHaveCount(0);
+    await page.evaluate(() => window.__idle());
+    const second = await page.evaluate(() => window.neosDuelAgent.observe());
+    expect(second.requestId).not.toBe(first.requestId);
+    const after = (id: number) => window.neosDuelAgent.waitForDecision(id);
+    expect(await page.evaluate(after, first.requestId)).toBeNull();
+    expect(await page.evaluate(() => window.__sent.length)).toBe(1);
+    await expect(page.getByTestId("agent-stop")).toBeVisible();
+    expect(await page.evaluate(submit, second)).toBe("submitted");
+    await page.evaluate(() => window.__idle());
+    const next = await page.evaluate(after, second.requestId);
+    expect(next.requestId).not.toBe(second.requestId);
+    await page.evaluate(() => window.neosDuelAgent.stop());
+  });
+
   test("direct access cannot take a private handle or reuse a replaced prompt", async ({
     page,
   }) => {
@@ -2877,6 +2908,23 @@ test.describe("direct main phase bridge", () => {
       ]),
     ).toEqual([null, null, 0]);
     await page.getByTestId("agent-stop").click();
+  });
+
+  test("a mobile or non-Chrome page cannot start invisible control", async ({
+    page,
+  }) => {
+    for (const userAgent of ["Chrome/150 Mobile", "Mozilla/5.0 Safari/605"]) {
+      expect(
+        await page.evaluate(async (value) => {
+          Object.defineProperty(navigator, "userAgent", {
+            configurable: true,
+            value,
+          });
+          await window.__idle();
+          return !!window.neosDuelAgent;
+        }, userAgent),
+      ).toBe(false);
+    }
   });
 
   test("denies replay, spectator, ambiguous player, non-AI room and double attachment", async ({

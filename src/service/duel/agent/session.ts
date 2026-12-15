@@ -151,9 +151,18 @@ export function createSession(
       return current;
     },
     stopped,
-    waitForDecision(after = 0) {
+    waitForDecision(after) {
       const current = snapshot();
       if (!current || waiting) return Promise.resolve(null);
+      // A delayed page evaluation can resolve the global bridge again after
+      // manual takeover. Never let it follow a different session's decisions.
+      if (
+        after !== undefined &&
+        (!Number.isSafeInteger(after) ||
+          after <= 0 ||
+          (after !== submitted && after !== current.requestId))
+      )
+        return Promise.resolve(null);
       if (current.actions.length && current.requestId !== after) {
         if (permission === "observe") stop("stopped");
         return Promise.resolve(current);

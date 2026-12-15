@@ -51,6 +51,8 @@ function eligible(container: Container) {
   const seat = room.localSeat;
   return (
     room.requestedAI &&
+    /Chrome\//.test(navigator.userAgent) &&
+    !/Mobile|Android/.test(navigator.userAgent) &&
     location.pathname === "/duel" &&
     !location.search &&
     !location.hash &&
