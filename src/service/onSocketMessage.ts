@@ -16,6 +16,7 @@ import { replayPlayback, replayStore } from "@/stores/replayStore";
 import { finishNegatedLinks } from "./duel/chainSolved";
 import handleGameMsg from "./duel/gameMsg";
 import handleTimeLimit from "./duel/timeLimit";
+import { ResumeFrame } from "./duelResume";
 import handleDeckCount from "./mora/deckCount";
 import handleSelectHand from "./mora/selectHand";
 import handleSelectTp from "./mora/selectTp";
@@ -60,7 +61,8 @@ async function _handle(container: Container, e: MessageEvent) {
     await dispatchReplayGame(container, e.data, e.chainSources);
     return;
   }
-  const packets = YgoProPacket.deserialize(e.data);
+  const packets =
+    e instanceof ResumeFrame ? e.data : YgoProPacket.deserialize(e.data);
 
   for (const packet of packets) {
     if (container.conn.cancelled) return;
@@ -74,6 +76,13 @@ async function _handle(container: Container, e: MessageEvent) {
       );
       if (!(await dispatchReplayGame(container, game))) return;
     } else await handlePacket(container, packet, message);
+    if (
+      e instanceof ResumeFrame &&
+      !container.conn.cancelled &&
+      message.msg === "stoc_game_msg" &&
+      message.stoc_game_msg.gameMsg === "reload_field"
+    )
+      e.onRestored();
   }
 }
 

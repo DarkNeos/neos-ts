@@ -13,6 +13,7 @@ import {
   sideStore,
   trainingStore,
 } from "@/stores";
+import { connectionStore } from "@/stores/connectionStore";
 import { disconnectSession } from "@/ui/Match/util";
 
 import {
@@ -45,6 +46,7 @@ export const loader: LoaderFunction = async () => {
 };
 
 export const Component: React.FC = () => {
+  const { generation } = useSnapshot(connectionStore);
   const { stage } = useSnapshot(sideStore);
   const { duelEnd } = useSnapshot(matStore);
   const { savingReplay } = useSnapshot(trainingStore);
@@ -89,7 +91,7 @@ export const Component: React.FC = () => {
   }, [duelEnd, savingReplay]);
 
   return (
-    <>
+    <React.Fragment key={generation}>
       <Underlying />
       <SelectActionsModal />
       <Alert />
@@ -119,7 +121,7 @@ export const Component: React.FC = () => {
       <EndModal />
       <ChatBox />
       <ActionHistory />
-    </>
+    </React.Fragment>
   );
 };
 Component.displayName = "NeosDuel";

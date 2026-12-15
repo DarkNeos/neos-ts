@@ -4,32 +4,65 @@
  * 所有长连接/Websocket相关的逻辑都应该收敛在这里。
  *
  * */
+import { adaptStoc } from "@/api/ocgcore/ocgAdapter/adapter";
 import { YgoProPacket } from "@/api/ocgcore/ocgAdapter/packet";
-import { CTOS_RESPONSE } from "@/api/ocgcore/ocgAdapter/protoDecl";
+import {
+  CTOS_RESPONSE,
+  CTOS_SURRENDER,
+  CTOS_UPDATE_DECK,
+  MSG_START,
+  MSG_WIN,
+  STOC_DUEL_END,
+  STOC_GAME_MSG,
+} from "@/api/ocgcore/ocgAdapter/protoDecl";
 import type { ReplayPlaybackInput } from "@/api/ocgcore/replay";
 import { LocalReplayStream, WebSocketStream } from "@/infra";
 import { failLive } from "@/infra/diagnostics";
 import type { SocketState } from "@/infra/stream";
-import { matStore, replayStore, resetDuel } from "@/stores";
+import { type DuelResume, ResumeFrame } from "@/service/duelResume";
+import {
+  matStore,
+  replayStore,
+  resetDuel,
+  RoomStage,
+  roomStore,
+} from "@/stores";
 import { connectionStore } from "@/stores/connectionStore";
 import { resetDuelDialogs } from "@/stores/duelDialogs";
 
 import handleSocketOpen from "../service/onSocketOpen";
 
-// FIXME: 应该有个返回值，告诉业务方本次请求的结果。比如建立长连接失败。
+export interface LiveDuel {
+  deck?: Uint8Array<ArrayBuffer>;
+  playing: boolean;
+}
+
+// A side-deck upload or a later library change must not replace the opening deck.
+const duels = new WeakMap<
+  WebSocketStream,
+  {
+    duel: LiveDuel;
+    onState: (state: SocketState, message?: string) => void;
+  }
+>();
+
 export function initSocket(initInfo: {
+  duel: LiveDuel;
+  resume?: DuelResume;
+  onRestored?: () => void;
   ip: string;
   player: string;
   passWd: string;
   customOnConnected?: (conn: WebSocketStream) => void;
-  onState?: (
+  onState: (
     state: SocketState,
     message?: string,
     kind?: "ws_timeout" | "dispatch_error",
   ) => void;
 }): WebSocketStream {
   const { ip, player, passWd, customOnConnected } = initInfo;
-  return new WebSocketStream(
+  const { duel, resume } = initInfo;
+  const conn = new WebSocketStream(
     ip,
     (conn, _event) => {
       handleSocketOpen(conn, ip, player, passWd);
@@ -37,12 +70,30 @@ export function initSocket(initInfo: {
     },
     initInfo.onState,
     (event) => {
-      if (!replayStore.isReplay)
-        YgoProPacket.deserialize(event.data).forEach((packet) =>
-          replayStore.record(packet),
-        );
+      const restoring = resume && !resume.restored;
+      const raw = YgoProPacket.deserialize(event.data);
+      const packets = restoring
+        ? raw.flatMap((packet) =>
+            resume.restored
+              ? [packet]
+              : resume.accept(packet, adaptStoc(packet)),
+          )
+        : raw;
+      if (!packets.length) return;
+      for (const packet of packets) {
+        if (packet.proto === STOC_GAME_MSG) {
+          if (packet.exData[0] === MSG_START) duel.playing = true;
+          if (packet.exData[0] === MSG_WIN) duel.playing = false;
+        } else if (packet.proto === STOC_DUEL_END) duel.playing = false;
+        if (!replayStore.isReplay) replayStore.record(packet);
+      }
+      return restoring && initInfo.onRestored
+        ? new ResumeFrame(packets, initInfo.onRestored)
+        : event;
     },
   );
+  duels.set(conn, { duel, onState: initInfo.onState });
+  return conn;
 }
 
 export function initReplaySocket(input: ReplayPlaybackInput): WebSocketStream {
@@ -62,30 +113,42 @@ export function sendSocketData(
     connectionStore.offline = true;
     return false;
   }
-  if (conn.ws.readyState !== WebSocket.OPEN) {
-    failLive("ws_closed", conn);
+  const live = duels.get(conn);
+  const fail = (state: "closed" | "error", message: string) => {
     conn.close();
-    replayStore.archive();
-    resetDuelDialogs(true);
-    matStore.stopClock();
-    connectionStore.set("disconnected", "连接已断开，操作尚未发送");
+    if (live) live.onState(state, message);
+    else {
+      failLive(state === "closed" ? "ws_closed" : "ws_error", conn);
+      replayStore.archive();
+      resetDuelDialogs(true);
+      matStore.stopClock();
+      connectionStore.set(
+        state === "closed" ? "disconnected" : "error",
+        message,
+      );
+    }
     return false;
-  }
+  };
+  if (conn.ws.readyState !== WebSocket.OPEN)
+    return fail("closed", "连接已断开，操作尚未发送");
   try {
     conn.ws.send(payload);
+    if (live) {
+      const { duel } = live;
+      if (
+        payload[2] === CTOS_UPDATE_DECK &&
+        roomStore.stage === RoomStage.WAITING
+      )
+        duel.deck = payload.slice();
+      if (payload[2] === CTOS_SURRENDER) duel.playing = false;
+    }
     if (payload[2] === CTOS_RESPONSE) {
       matStore.stopClock();
       matStore.clearPhaseCommands();
     }
     return true;
   } catch {
-    failLive("ws_error", conn);
-    conn.close();
-    replayStore.archive();
-    resetDuelDialogs(true);
-    matStore.stopClock();
-    connectionStore.set("error", "发送失败，请检查连接状态");
-    return false;
+    return fail("error", "发送失败，请检查连接状态");
   }
 }
 

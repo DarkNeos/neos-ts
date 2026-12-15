@@ -2400,3 +2400,92 @@ for (const [width, height, animated] of [
     }
   });
 }
+
+test("standalone suspension waits for the network and cancellation invalidates both transports", async ({
+  page,
+  context,
+}) => {
+  await setup(page);
+  await connectFakeSession(page);
+  const start = new YGOProMsgStart().fromPartial({
+    playerType: 0,
+    startLp0: 8000,
+    startLp1: 8000,
+    player0: { deckCount: 10, extraCount: 0 },
+    player1: { deckCount: 10, extraCount: 0 },
+  });
+  const packet = new YGOProStocGameMsg()
+    .fromPartial({ msg: start })
+    .toFullPayload();
+  await page.evaluate(
+    async (bytes) => {
+      Object.defineProperty(navigator, "standalone", { value: true });
+      const { roomStore } = await import("/src/stores/index.ts");
+      const { sendUpdateDeck } = await import("/src/api/index.ts");
+      const { getUIContainer } = await import("/src/container/compat.ts");
+      roomStore.selfType = 1;
+      roomStore.players = ["Test", "Other"].map((name) => ({ name, state: 0 }));
+      sendUpdateDeck(getUIContainer().conn, {
+        main: [1000001],
+        side: [],
+        extra: [],
+      });
+      window.__sent = [];
+      window.__socket.onmessage(
+        new MessageEvent("message", { data: Uint8Array.from(bytes).buffer }),
+      );
+      window.__hidden = (value: boolean) => {
+        Object.defineProperty(document, "hidden", {
+          configurable: true,
+          value,
+        });
+        document.dispatchEvent(new Event("visibilitychange"));
+      };
+    },
+    [...packet],
+  );
+  await expect(page.getByTestId("duel-player-life").first()).toHaveAttribute(
+    "data-life",
+    "8000",
+  );
+  await page.evaluate(() => {
+    window.__hidden(true);
+    window.__hidden(false);
+  });
+  const banner = page.getByTestId("connection-status");
+  await expect(banner).toHaveAttribute("data-phase", "connected");
+  expect(await page.evaluate(() => window.__sent)).toEqual([]);
+  await page.evaluate(() => window.__hidden(true));
+  await context.setOffline(true);
+  await page.evaluate(() => {
+    window.__old = window.__socket;
+    window.__socket.onerror(new Event("error"));
+    window.__hidden(false);
+  });
+  await expect(page.getByTestId("session-unavailable")).toBeVisible();
+  expect(await page.evaluate(() => window.__sent)).toEqual([]);
+  await context.setOffline(false);
+  await expect(banner).toHaveAttribute("data-phase", "resuming");
+  await page.evaluate(() => {
+    window.__old.onerror(new Event("error"));
+    window.dispatchEvent(new Event("focus"));
+    window.dispatchEvent(
+      new PageTransitionEvent("pageshow", { persisted: true }),
+    );
+  });
+  await expect(banner).toHaveAttribute("data-phase", "resuming");
+  expect(
+    await page.evaluate(() => window.__sent.map((bytes) => bytes[2])),
+  ).toEqual([16, 18]);
+  await banner.getByRole("button").click();
+  await expect(page).toHaveURL(/\/match/);
+  await page.evaluate(() => {
+    window.__socket.onmessage(
+      new MessageEvent("message", { data: new Uint8Array([1, 0, 21]).buffer }),
+    );
+    window.__socket.onerror(new Event("error"));
+    window.dispatchEvent(new Event("online"));
+  });
+  await expect(banner).toBeHidden();
+  expect(await page.evaluate(() => window.__socket.readyState)).toBe(3);
+});
