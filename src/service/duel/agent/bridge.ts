@@ -255,9 +255,21 @@ export function authorizeAgent(permission: Permission) {
         true,
       ),
     );
+  // Switching to the terminal is part of attaching. Actual keyboard input
+  // in the duel still takes control back before the page handles it.
+  window.addEventListener(
+    "keydown",
+    (event) => {
+      if (["Meta", "Shift", "Alt", "Control", "AltGraph"].includes(event.key))
+        return;
+      if ((event.metaKey || event.altKey) && event.key === "Tab") return;
+      if (event.metaKey && event.code === "Backquote") return;
+      cancel();
+    },
+    { capture: true, signal: cleanup.signal },
+  );
   for (const event of [
     "pointerdown",
-    "keydown",
     "click",
     "contextmenu",
     "pagehide",

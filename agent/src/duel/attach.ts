@@ -239,9 +239,14 @@ export async function runAttached(config: AgentConfig, connect = openDuelPage) {
           console.log(JSON.stringify(state));
         } else await play(handle, config, page.checkTarget, control);
       } finally {
-        await bounded(1000, () => handle.evaluate((api) => api.stop())).catch(
-          () => {},
-        );
+        try {
+          await bounded(1000, () => handle.evaluate((api) => api.stop()));
+        } catch {
+          console.error(
+            "Could not confirm permission release. Check the duel tab and press Stop if still active.",
+          );
+          throw new Error("Unconfirmed release");
+        }
       }
     } finally {
       page.close();

@@ -284,3 +284,54 @@ for (const phase of [
     ]);
   });
 }
+
+test("a lost stop receipt at the step limit requires manual verification", async (t) => {
+  const config = await loadAgentConfig([
+    "attach-play",
+    "--cdp-port",
+    "9222",
+    "--base-url",
+    "http://localhost:5173",
+    "--llm-provider",
+    "stub",
+    "--max-steps",
+    "1",
+  ]);
+  const events: string[] = [];
+  const api: DuelAgent = {
+    stopped: new Promise(() => {}),
+    observe: () => snapshot,
+    waitForDecision: async (after = 0) => ({
+      ...snapshot,
+      requestId: after + 1,
+    }),
+    act() {
+      events.push("submitted");
+      return "submitted";
+    },
+    stop() {
+      throw new Error("private transport failure");
+    },
+  };
+  const handle: GrantHandle = {
+    async evaluate(fn, arg) {
+      return await fn(api, arg!);
+    },
+  };
+  t.mock.method(console, "error", (message: string) => events.push(message));
+  await assert.rejects(
+    runAttached(config, async () => ({
+      attach: async () => handle,
+      checkTarget: async () => {},
+      close: () => {
+        events.push("close");
+      },
+    })),
+    /Unconfirmed release/,
+  );
+  assert.deepEqual(events, [
+    "submitted",
+    "Could not confirm permission release. Check the duel tab and press Stop if still active.",
+    "close",
+  ]);
+});

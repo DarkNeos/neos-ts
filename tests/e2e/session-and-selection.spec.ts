@@ -2873,6 +2873,24 @@ test.describe("consented main phase bridge", () => {
     await attach(page);
   });
 
+  test("switching to a terminal preserves permission until duel input", async ({
+    page,
+  }) => {
+    await page.getByTestId("agent-grant").click();
+    await page.getByTestId("agent-play").click();
+    await page.keyboard.press("Meta+Tab");
+    await page.keyboard.press("Alt+Tab");
+    await page.keyboard.press("Control");
+    await page.keyboard.press("Shift");
+    await expect(page.getByTestId("agent-stop")).toBeVisible();
+    expect(
+      await page.evaluate(() => !!window.neosDuelAgent?.attach("play")),
+    ).toBe(true);
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("agent-stop")).toHaveCount(0);
+    expect(await page.evaluate(() => window.__sent.length)).toBe(0);
+  });
+
   test("stop, takeover, identical prompt, reconnection and unsupported input discard late replies", async ({
     page,
   }) => {

@@ -49,7 +49,8 @@ profile=$(mktemp -d)
    Ctrl+C. If an attachment or submission is already in flight, the CLI waits
    for its result or deadline so it can release the permission before exiting.
    Check the board if the outcome is uncertain. Keep playing on the same page.
-   Each permission is single-use,
+   If the CLI cannot confirm release, it exits with an error. Check the tab
+   and press Stop if the grant is still active. Each permission is single-use,
    expires after 60 seconds without progress and ends on a new phase, lost
    connection, unsupported interaction or changed player. When your own finite
    server clock is running, play stops with two seconds reserved for you.
