@@ -189,6 +189,28 @@
     .life {
       font-size: 16px;
     }
+    // A second line here would displace the choices below both players.
+    &:has(.hints) {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.8fr) auto auto;
+      .hints {
+        grid-area: 1 / 2;
+        flex-direction: row;
+        white-space: nowrap;
+        overflow-x: auto;
+        overscroll-behavior-x: contain;
+        height: 16px;
+        gap: 8px;
+        > span {
+          flex: none;
+        }
+      }
+      .life {
+        grid-area: 1 / 3;
+      }
+      .clock {
+        grid-area: 1 / 4;
+      }
+    }
   }
   .clock {
     font-size: 11px;

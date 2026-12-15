@@ -2603,6 +2603,61 @@ test.describe("small touch duels", () => {
     expect((await sent(page))[0].slice(3)).toEqual([1, 1]);
   });
 
+  test("portrait player hints leave deck choices and confirmation in place", async ({
+    page,
+  }, info) => {
+    await page.setViewportSize({ width: 320, height: 480 });
+    await setup(page);
+    await page.evaluate(async () => {
+      const { ygopro } = await import("/src/api/index.ts");
+      const { getUIContainer } = await import("/src/container/compat.ts");
+      const { default: selectCard } = await import(
+        "/src/service/duel/selectCard.ts"
+      );
+      void selectCard(getUIContainer(), {
+        cancelable: true,
+        min: 1,
+        max: 1,
+        cards: [0, 1].map((response) => ({
+          code: 1000001 + response,
+          response,
+          location: new ygopro.CardLocation({
+            zone: ygopro.CardZone.DECK,
+            controller: 0,
+            sequence: response,
+          }),
+        })),
+      });
+    });
+    const submit = page.getByTestId("duel-select-card-submit");
+    const first = page.getByTestId("duel-select-card-option").first();
+    await expect(first).toBeVisible();
+    const original = (await submit.boundingBox())!;
+    await page.evaluate(async () => {
+      const { matStore } = await import("/src/stores/index.ts");
+      matStore.playerHints[1] = { 1211: 1, 1295: 1 };
+    });
+    await expect(page.getByTestId("duel-player-hint")).toHaveCount(2);
+    await first.tap();
+    await expect(page.getByTestId("duel-select-card-cancel")).toBeInViewport({
+      ratio: 1,
+    });
+    await expect(page.getByTestId("duel-select-card-progress")).toBeInViewport({
+      ratio: 1,
+    });
+    await expect(page.getByTestId("duel-select-card-mark")).toBeInViewport({
+      ratio: 0.95,
+    });
+    await expect(submit).toBeInViewport({ ratio: 1 });
+    expect(await submit.boundingBox()).toEqual(original);
+    await page.screenshot({ path: info.outputPath("player-hints.png") });
+    await page.touchscreen.tap(
+      original.x + original.width / 2,
+      original.y + original.height / 2,
+    );
+    expect((await sent(page))[0].slice(3)).toEqual([1, 0]);
+  });
+
   test("portrait mixed choices keep submit in place as a check mark appears", async ({
     page,
   }) => {
@@ -2619,6 +2674,7 @@ test.describe("small touch duels", () => {
       [360, 560],
       [320, 480],
       [460, 780],
+      [390, 797],
     ]) {
       await page.setViewportSize({ width, height });
       await expect(page.locator("html")).toHaveAttribute(
@@ -2639,6 +2695,11 @@ test.describe("small touch duels", () => {
           ];
         });
         await expect(link).toBeInViewport({ ratio: 1 });
+        const chain = (await link.boundingBox())!;
+        const tools = (await toolbar.boundingBox())!;
+        if (width === 390)
+          expect(chain.y + chain.height).toBeLessThanOrEqual(tools.y);
+        else expect(chain.x + chain.width).toBeLessThanOrEqual(tools.x);
       }
       await expect(submit).toBeInViewport({ ratio: 1 });
       const button = (await submit.boundingBox())!;

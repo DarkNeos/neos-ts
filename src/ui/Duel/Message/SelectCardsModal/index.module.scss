@@ -226,6 +226,17 @@
 }
 
 @media (max-height: 680px) {
+  // A vertical button stack is taller than the exposed card row.
+  :global(html[data-duel-portrait]) .choice:global(.neos-modal) :global(.neos-modal-footer) {
+    grid-auto-flow: column;
+    grid-auto-columns: max-content;
+    max-width: none;
+    gap: 4px;
+    button {
+      margin: 0;
+    }
+  }
+
   // Put progress beside the art so the check below each candidate stays visible.
   :global(html[data-duel-portrait]) .picker {
     display: grid;

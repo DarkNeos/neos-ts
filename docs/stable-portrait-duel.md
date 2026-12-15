@@ -38,7 +38,10 @@ required the field to move with a fixed-position check.
 
 Use 960 design units across on a portrait phone. Keep the deck counts closer
 to the field so that the wider board still shows both stacks and counts.
-The life row uses smaller labels and less padding. Questions and card effects
+The life row uses smaller labels and less padding. Player hints scroll
+horizontally beside the name to keep the same height as they appear or
+disappear. A short portrait picker puts cancel and submit side by side so
+neither action requires scrolling. Questions and card effects
 use 13px text, and the lower controls use 12px with 36px tap targets. Short
 screens place the selection count beside the candidates so the check mark
 below the selected card remains visible. The chain shares the toolbar row
