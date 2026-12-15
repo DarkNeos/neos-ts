@@ -12,12 +12,14 @@ import {
   YGOProStocDuelStart,
   YGOProStocGameMsg,
   YGOProStocJoinGame,
+  YGOProStocReplay,
   YGOProStocTypeChange,
   YGOProStocWaitingSide,
 } from "ygopro-msg-encode";
 
 import { CTOS_JOIN_GAME } from "../../src/api/ocgcore/ocgAdapter/protoDecl";
 import { localReplayResources } from "../helpers/localReplayResources";
+import { serverReplayPayload } from "./helpers/serverReplay";
 
 async function mockLobbyResources(page: Page) {
   const { databases } = await localReplayResources();
@@ -972,7 +974,25 @@ for (const delayed of [true, false]) {
     );
     server!.send(Buffer.from(win));
     await expect(page.getByTestId("duel-end-modal")).toBeVisible();
-    if (!delayed) {
+    if (delayed) {
+      const save = page.getByRole("dialog").locator("button.neos-btn-primary");
+      await save.click();
+      await expect(save).toHaveClass(/loading/);
+      // A new game must not cancel an explicit save waiting for server decks.
+      const downloaded = page.waitForEvent("download", { timeout: 7000 });
+      server!.send(Buffer.concat([...opening, win]));
+      server!.send(
+        Buffer.from(
+          new YGOProStocReplay()
+            .fromPayload(serverReplayPayload(false))
+            .toFullPayload(),
+        ),
+      );
+      expect((await downloaded).suggestedFilename()).toMatch(/\.yrp3d$/);
+      await expect(status).toHaveText("TURN 1");
+      await expect(page.getByTestId("duel-end-modal")).toBeVisible();
+      await expect(save).not.toHaveClass(/loading/);
+    } else {
       // A later game can still arrive after the display reached the socket tail.
       server!.send(
         Buffer.concat([

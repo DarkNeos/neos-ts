@@ -44,7 +44,7 @@ test("a later burst can put the board a full phase behind again", () => {
   history.received(start);
   history.before(start, unexpectedClose);
   assert.equal(history.after(start), false);
-  const burst = [game(MSG_DRAW), game(MSG_NEW_PHASE), game(MSG_NEW_PHASE)];
+  const burst = [game(MSG_NEW_PHASE), game(MSG_DRAW), game(MSG_NEW_PHASE)];
   for (const packet of burst) history.received(packet);
   for (const packet of burst) {
     assert.equal(history.before(packet, unexpectedClose), true);

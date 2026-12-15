@@ -13,7 +13,7 @@ import { Container } from "@/container";
 import { ReplayGameEvent } from "@/infra/localReplayStream";
 import { connectionStore } from "@/stores/connectionStore";
 import { replayPlayback, replayStore } from "@/stores/replayStore";
-import { closeEndModal } from "@/ui/Duel/Message/EndModal";
+import { advanceSpectatorResult } from "@/ui/Duel/Message/EndModal";
 
 import { finishNegatedLinks } from "./duel/chainSolved";
 import handleGameMsg from "./duel/gameMsg";
@@ -88,7 +88,7 @@ async function _handle(container: Container, e: MessageEvent) {
         container.context.roomStore.selfType ===
         ygopro.StocTypeChange.SelfType.OBSERVER;
       connectionStore.catchingUp =
-        observing && e.history.before(packet, closeEndModal);
+        observing && e.history.before(packet, advanceSpectatorResult);
       await handlePacket(container, packet, message);
       if (!container.conn.cancelled)
         connectionStore.catchingUp = observing && e.history.after(packet);

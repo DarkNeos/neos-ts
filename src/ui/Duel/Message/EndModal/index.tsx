@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { proxy, useSnapshot } from "valtio";
@@ -17,6 +17,7 @@ interface EndProps {
   isOpen: boolean;
   isWin: boolean | null;
   reason?: string;
+  saving?: symbol;
 }
 
 const defaultProps: EndProps = {
@@ -30,9 +31,8 @@ export const EndModal: React.FC = () => {
   const { t } = useTranslation("ReplayModal");
   const container = getUIContainer();
   const { message } = useFeedback();
-  const { isOpen, isWin, reason } = useSnapshot(endModalStore);
+  const { isOpen, isWin, reason, saving } = useSnapshot(endModalStore);
   const { isReplay } = useSnapshot(replayStore);
-  const [saving, setSaving] = useState(false);
   const navigate = useNavigate();
 
   const onReturn = () => {
@@ -71,21 +71,28 @@ export const EndModal: React.FC = () => {
       zIndex={3100}
       okText={isReplay ? t("ContinueWatching") : t("SaveReplay")}
       cancelText={isReplay ? t("Close") : t("SkipSaving")}
-      confirmLoading={saving}
+      confirmLoading={!!saving}
       onOk={async () => {
-        setSaving(true);
+        if (endModalStore.saving) return;
+        const request = Symbol();
+        endModalStore.saving = request;
         try {
           if (!isReplay) {
             const complete = container.conn.isClosed()
               ? replayStore.serverReplays >= replayStore.recordedGames
               : await replayStore.waitForServerReplay();
-            if (!endModalStore.isOpen) return;
+            if (
+              endModalStore.saving !== request ||
+              getUIContainer() !== container
+            )
+              return;
             if (!complete) message.info(t("SavedWithoutDecks"));
             replayStore.download();
           }
           onReturn();
         } finally {
-          setSaving(false);
+          if (endModalStore.saving === request)
+            endModalStore.saving = undefined;
         }
       }}
       onCancel={onReturn}
@@ -111,16 +118,23 @@ const dialog = createDuelDialog(
     endModalStore.isOpen = false;
     endModalStore.isWin = false;
     endModalStore.reason = undefined;
+    endModalStore.saving = undefined;
   },
   undefined,
   true,
 );
-export const closeEndModal = dialog.finish;
+const closeEndModal = dialog.finish;
+
+// 用户已主动保存时由本次保存结束结算，等待期间仍正常接收录像和下一局数据。
+export const advanceSpectatorResult = () => {
+  if (!endModalStore.saving) closeEndModal();
+};
 
 export const displayEndModal = async (
   isWin: boolean | null,
   reason?: string,
 ) => {
+  endModalStore.saving = undefined;
   endModalStore.isWin = isWin;
   endModalStore.reason = reason;
   endModalStore.isOpen = true;

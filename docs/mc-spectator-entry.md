@@ -48,7 +48,10 @@ old flag after an await. Replay state and playback speed stay independent.
 
 A win with another start queued is historical. Otherwise the result
 remains visible and can be saved. If another game arrives while that
-dialog is open, the same socket can release its wait. Normal players,
+dialog is open, the same socket can release its wait. An explicit save
+keeps the dialog until the server replay arrives or the existing wait
+expires. The request is scoped to its result and connection so a stale
+completion cannot download or dismiss a later result. Normal players,
 other rooms and replays keep their result handling.
 
 ## Verification
@@ -56,7 +59,7 @@ other rooms and replays keep their result handling.
 The lobby browser tests hold the lazy duel route past the initial burst,
 send another draw before mount and check the rendered hands and turn.
 A second case sends a completed game followed by another start, then
-checks a live draw, a current result and a later game. Unit tests cover
+checks a live draw, a current result and a later game, including a save in flight. Unit tests cover
 queue boundaries, repeated bursts and session isolation. Also compare
 fresh and reloaded entry into the same ongoing MC matches, then check
 normal live play and replay rendering.

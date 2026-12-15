@@ -30,7 +30,6 @@ export class SpectatorHistory {
   before(packet: YgoProPacket, closeResult: () => void) {
     const id = packet.exData[0];
     if (packet === this.nextStart) this.nextStart = undefined;
-    if (id === MSG_NEW_PHASE) this.phases--;
     if (id === MSG_WIN) {
       // Only a later start proves that this result belongs to a past game.
       this.catchingUp = !!this.nextStart;
@@ -40,6 +39,7 @@ export class SpectatorHistory {
       // Two pending phase boundaries put a complete phase ahead of the board.
       this.catchingUp = true;
     }
+    if (id === MSG_NEW_PHASE) this.phases--;
     return this.catchingUp;
   }
 
