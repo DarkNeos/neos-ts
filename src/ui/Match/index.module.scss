@@ -18,11 +18,17 @@
   margin: 16px 0;
   @include lobby.reveal(1);
   h1 {
+    display: flex;
+    align-items: center;
+    gap: 16px;
     margin: 0;
     font-size: clamp(30px, 3vw, 48px);
     font-weight: 850;
     line-height: 1.15;
     letter-spacing: -0.045em;
+    img {
+      width: 3.8em;
+    }
   }
 }
 .deckTools {
@@ -252,6 +258,12 @@ $hover-ease: cubic-bezier(0.16, 0.84, 0.24, 1);
   }
   .header {
     margin: 12px 0;
+    h1 {
+      width: 100%;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
   }
   .queues {
     grid-template-columns: 1fr;

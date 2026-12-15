@@ -1,5 +1,36 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 68 70" aria-label="NEOS" fill="#171a1b">
-  <path d="M4 38 13 8l6-2-8 31zm10 1 9-35 6-2-9 36zM24 5l35-3 5 5-8 33-34 3-4-5z"/>
-  <path d="m27 27 14-14 14 3-14 14zm8-2 7-7 6 1-8 7z" fill="#fff" fill-rule="evenodd"/>
-  <path d="M1 65l3-17h5l5 8 2-8h5l-4 17h-4l-6-9-1 9zm20 0 4-17h13l-1 4h-8l-1 3h7l-1 4h-7l-1 2h9l-1 4zm15-4 2-10 4-3h9l3 3-2 11-4 3h-9zm5 0h6l2-9h-6zm12 4 1-4h8v-2h-6l-2-3 1-5 4-3h9l-1 4h-8l-1 2h6l3 3-1 5-4 3z"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" id="emblem" width="120" height="120" viewBox="0 0 120 120" role="img" aria-label="NEOS">
+    <defs>
+      <linearGradient id="rim" x1="0" y1="0" x2=".55" y2="1">
+        <stop stop-color="#f2ffff"/>
+        <stop offset=".55" stop-color="#62ecff"/>
+        <stop offset="1" stop-color="#419aff"/>
+      </linearGradient>
+      <linearGradient id="card" x1=".15" y1="0" x2=".8" y2="1">
+        <stop stop-color="#1451b1"/>
+        <stop offset=".72" stop-color="#091936"/>
+      </linearGradient>
+      <linearGradient id="silver" x1="0" y1=".45" x2=".9" y2=".7">
+        <stop stop-color="#fff"/>
+        <stop offset=".5" stop-color="#99bde9"/>
+        <stop offset="1" stop-color="#f5fbff"/>
+      </linearGradient>
+    </defs>
+
+    <!-- The crest and mask break through the card frame. -->
+    <path fill="#86bcff" d="M3 42 19 32 9 88Z"/>
+    <path fill="url(#card)" d="M29 29 49 41 67 38 86 20h16L84 109H15Z"/>
+    <path fill="url(#rim)" d="M75 13h31q5 0 4 5l-5 24-6-8 3-14H86ZM27 27l6 5-15 76h66l2-12 7 4-2 10q-1 5-6 5H14q-5 0-4-5Z"/>
+    <path fill="url(#rim)" d="M29 94h38l-6 6H28Zm45 0h6l-1 6H68Z"/>
+
+    <!-- Swept fin, blue brow and faceted silver face. -->
+    <path fill="#071732" d="M4 4Q90 1 116 61l-8 7Q96 84 91 95L54 72 26 87l18-39 7-11Q42 20 4 4Z"/>
+    <path fill="url(#silver)" d="M4 4Q86 3 111 60L55 39Q53 19 4 4Z"/>
+    <path fill="#fff" d="M4 4Q86 3 111 60L75 35Q60 13 4 4Z"/>
+    <path fill="#2455c6" d="M50 12Q90 22 111 60l-9 6Q91 31 50 12Z"/>
+    <path fill="url(#silver)" d="M35 42Q73 22 105 63Q94 77 89 89L60 68l-4-15Z"/>
+    <path fill="#fff" d="M35 42Q73 22 105 63Q94 77 89 89l-11-12-3-20Q50 36 35 42Z"/>
+    <path fill="#071732" d="M60 38Q90 43 106 65L77 58Z"/>
+    <path fill="#ffd061" d="M70 44Q86 48 98 60L80 55Z"/>
+    <circle fill="url(#silver)" cx="48" cy="54" r="10" stroke="#071732" stroke-width="4"/>
+    <path fill="url(#rim)" d="M40 66 26 87l28-15Z"/>
+  </svg>

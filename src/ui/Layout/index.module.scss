@@ -36,9 +36,6 @@
   flex: none;
   height: clamp(45px, 7vh, 72px);
   img {
-    @media (min-width: 768px) {
-      filter: invert(1);
-    }
     display: block;
     width: clamp(38px, 3.1vw, 56px);
     height: auto;
@@ -396,7 +393,6 @@ $part: cubic-bezier(0.62, 0, 0.2, 1);
     0 0 40px #4cdfff7a;
   img {
     width: 56%;
-    filter: invert(1);
   }
   &::before,
   &::after {
