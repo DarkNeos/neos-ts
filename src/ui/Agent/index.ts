@@ -46,7 +46,7 @@ function lobbyPath() {
   return location.pathname.replace(/\/$/, "") || "/";
 }
 
-function lobby() {
+function inLobby() {
   return (
     supportsAgent() &&
     ["/", "/build", "/match"].includes(lobbyPath()) &&
@@ -57,7 +57,11 @@ function lobby() {
   );
 }
 
-export function createAgent(navigate: () => Promise<void>) {
+export function createAgent(
+  navigate: () => Promise<void>,
+  routeReady: () => boolean,
+) {
+  const lobby = () => routeReady() && inLobby();
   let busy = false;
   let room: ReturnType<typeof openRoomSession> | undefined;
   let pending: AbortController | undefined;
@@ -107,10 +111,10 @@ export function createAgent(navigate: () => Promise<void>) {
     ],
     status: () => ({
       page: location.pathname,
-      loaded: initStore.ready,
+      loaded: routeReady() && initStore.ready,
       deckName: selectedLocal()?.deckName ?? null,
       connection: connectionStore.phase,
-      canEdit: lobby() && canSelect() && !busy,
+      canEdit: initStore.ready && lobby() && canSelect() && !busy,
       duel: !!window.neosDuelAgent,
     }),
     async listDecks() {
