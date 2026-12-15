@@ -42,7 +42,10 @@ whole phase ahead of the display. No time threshold discards messages.
 During catch-up the card layer unmounts as it does during replay seeking.
 The shared presentation checks suppress effects and waits, including
 shuffle animations whose covered-card callbacks must still run. The
-last received game packet restores ordinary presentation. The UI flag
+last received game packet restores ordinary presentation. Ending a burst
+also increments the card layout revision so a batched React render still
+positions the cards again, even if it missed the intermediate state.
+The UI flag
 clears on exit or error, and a cancelled dispatcher cannot restore its
 old flag after an await. Replay state and playback speed stay independent.
 
@@ -70,7 +73,9 @@ send another draw before mount and check the rendered hands and turn.
 Another case sends a completed game followed by another start, then
 checks a live draw, a current result and a later game. Parse the saved
 file and the full match after late or missing deck data. Check both save
-and cancel after disconnect. Unit tests cover queue boundaries, repeated
+and cancel after disconnect. Measure actual hand transforms after two
+phase boundaries and a draw arrive in a single frame on a mounted board.
+Unit tests cover queue boundaries, repeated
 bursts and session isolation. Also compare
 fresh and reloaded entry into the same ongoing MC matches, then check
 normal live play and replay rendering.

@@ -50,7 +50,7 @@ export const Mat: React.FC = () => {
 };
 
 const Cards: React.FC = () => {
-  const { catchingUp } = useSnapshot(connectionStore);
+  const { catchingUp, layoutRevision } = useSnapshot(connectionStore);
   const { inner } = useSnapshot(cardStore);
   const { activeCards } = useFieldRelations();
   const { rebuilding, renderPending, revision } = useSnapshot(replayStore);
@@ -87,7 +87,7 @@ const Cards: React.FC = () => {
               (stackSizes.get(`${controller}-${zone}`) ?? 0) - 3);
         return (
           <Card
-            key={card.uuid}
+            key={`${layoutRevision}-${card.uuid}`}
             card={cardStore.inner[i]}
             relationActive={activeCards.has(card.uuid)}
             visible={visible}

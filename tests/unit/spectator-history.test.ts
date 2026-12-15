@@ -11,6 +11,17 @@ import {
   STOC_GAME_MSG,
 } from "../../src/api/ocgcore/ocgAdapter/protoDecl.ts";
 import { SpectatorHistory } from "../../src/service/spectatorHistory.ts";
+import { connectionStore } from "../../src/stores/connectionStore.ts";
+
+test("a burst ending before the next render still invalidates the previous card layout once", () => {
+  const before = connectionStore.layoutRevision;
+  connectionStore.setCatchingUp(true);
+  connectionStore.setCatchingUp(true);
+  connectionStore.setCatchingUp(false);
+  connectionStore.setCatchingUp(false);
+  assert.equal(connectionStore.catchingUp, false);
+  assert.equal(connectionStore.layoutRevision, before + 1);
+});
 
 const game = (id: number) =>
   new YgoProPacket(2, STOC_GAME_MSG, Uint8Array.of(id));

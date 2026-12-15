@@ -1019,6 +1019,35 @@ for (const scenario of [
     await expect(page.locator('[data-card-zone="HAND"]')).toHaveCount(
       delayed ? 13 : 12,
     );
+    if (!delayed) {
+      // A burst on an already mounted board may be batched into one render.
+      const hand = page.locator(
+        '[data-card-zone="HAND"][data-card-controller="0"]',
+      );
+      await expect(hand).toHaveCount(6);
+      server!.send(Buffer.concat([phase(2), draw(0, 1), phase(4)]));
+      await expect(hand).toHaveCount(7);
+      // The new last card must join the fan and the old middle card must recenter.
+      await expect
+        .poll(() =>
+          hand.evaluateAll((cards) => {
+            const x = cards
+              .sort(
+                (a, b) =>
+                  Number(a.getAttribute("data-card-sequence")) -
+                  Number(b.getAttribute("data-card-sequence")),
+              )
+              .map((card) => new DOMMatrix(getComputedStyle(card).transform).e);
+            return (
+              x.length === 7 &&
+              Math.abs(x[3]) < 1 &&
+              Math.abs(x[0] + x[6]) < 1 &&
+              x.every((v, i) => !i || v > x[i - 1])
+            );
+          }),
+        )
+        .toBe(true);
+    }
     server!.send(Buffer.from(win));
     await expect(page.getByTestId("duel-end-modal")).toBeVisible();
     if (delayed) {

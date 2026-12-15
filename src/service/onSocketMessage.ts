@@ -87,11 +87,12 @@ async function _handle(container: Container, e: MessageEvent) {
       const observing =
         container.context.roomStore.selfType ===
         ygopro.StocTypeChange.SelfType.OBSERVER;
-      connectionStore.catchingUp =
-        observing && e.history.before(packet, advanceSpectatorResult);
+      connectionStore.setCatchingUp(
+        observing && e.history.before(packet, advanceSpectatorResult),
+      );
       await handlePacket(container, packet, message);
       if (!container.conn.cancelled)
-        connectionStore.catchingUp = observing && e.history.after(packet);
+        connectionStore.setCatchingUp(observing && e.history.after(packet));
     } else await handlePacket(container, packet, message);
     if (
       e instanceof LiveFrame &&
