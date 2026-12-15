@@ -4,9 +4,12 @@ import {
   YGOProMsgNewPhase,
   YGOProMsgNewTurn,
   YGOProMsgReloadField,
+  YGOProMsgResetTime,
   YGOProMsgStart,
+  YGOProStocChat,
   YGOProStocGameMsg,
   YGOProStocHsPlayerEnter,
+  YGOProStocTimeLimit,
   YGOProStocTypeChange,
 } from "ygopro-msg-encode";
 
@@ -2694,3 +2697,42 @@ test("standalone suspension in the previous game cannot arm an ordinary disconne
     "error",
   );
 });
+
+for (const kind of ["time limit", "reset time"]) {
+  test(`server close leaves queued ${kind} inactive after a failed foreground send`, async ({
+    page,
+  }) => {
+    await standaloneDuel(page);
+    const clock =
+      kind === "time limit"
+        ? new YGOProStocTimeLimit().fromPartial({ player: 0, left_time: 120 })
+        : new YGOProStocGameMsg().fromPartial({
+            msg: new YGOProMsgResetTime().fromPartial({ player: 1, time: 120 }),
+          });
+    const chat = new YGOProStocChat().fromPartial({
+      player_type: 0,
+      msg: "queued before close",
+    });
+    await page.evaluate(
+      async (bytes) => {
+        const { sendChat } = await import("/src/api/index.ts");
+        const { getUIContainer } = await import("/src/container/compat.ts");
+        window.__socket.onmessage(
+          new MessageEvent("message", { data: Uint8Array.from(bytes).buffer }),
+        );
+        window.__socket.readyState = 3;
+        window.__socket.onclose(new Event("close"));
+        sendChat(getUIContainer().conn, "too late");
+      },
+      [...clock.toFullPayload(), ...chat.toFullPayload()],
+    );
+    // The message after the clock proves the buffered frame reached the UI.
+    await expect(page.getByText("queued before close").first()).toBeVisible();
+    const timers = page.getByTestId("duel-player-timer");
+    await expect(timers).toHaveCount(2);
+    expect(
+      await timers.evaluateAll((nodes) => nodes.map((n) => n.dataset.active)),
+    ).toEqual(["false", "false"]);
+    expect(await page.evaluate(() => window.__sent)).toEqual([]);
+  });
+}
