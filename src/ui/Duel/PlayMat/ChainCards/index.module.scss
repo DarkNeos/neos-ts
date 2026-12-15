@@ -263,27 +263,25 @@
   }
 }
 
-@media (max-height: 920px) {
-  :global(html[data-duel-portrait]) {
-    .panel {
-      margin: 0;
-      height: 40px;
-    }
-    .cards {
-      padding: 0 2px;
-    }
-    .card {
-      min-height: 36px;
-      padding: 1px 3px;
-    }
-    .thumbnail {
-      width: 23px;
-    }
-    .heading {
-      display: none;
-    }
-    .cards > li {
-      flex-basis: 100%;
-    }
+:global(html[data-duel-compact-tools]) {
+  .panel {
+    margin: 0;
+    height: 40px;
+  }
+  .cards {
+    padding: 0 2px;
+  }
+  .card {
+    min-height: 36px;
+    padding: 1px 3px;
+  }
+  .thumbnail {
+    width: 23px;
+  }
+  .heading {
+    display: none;
+  }
+  .cards > li {
+    flex-basis: 100%;
   }
 }

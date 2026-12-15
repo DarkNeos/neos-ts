@@ -41,8 +41,9 @@ to the field so that the wider board still shows both stacks and counts.
 The life row uses smaller labels and less padding. Questions and card effects
 use 13px text, and the lower controls use 12px with 36px tap targets. Short
 screens place the selection count beside the candidates so the check mark
-below the selected card remains visible. The chain shares the toolbar row up
-to 920px high. Taller screens have space for a separate chain row. Reserve
+below the selected card remains visible. The chain shares the toolbar row
+when the gap below the hand envelope, excluding the safe inset, has less
+than 156px for the hand gap, field action, chain and toolbar. Reserve
 any extra bottom safe inset in both layouts. Off-field candidates scroll
 horizontally so a check mark cannot push the submit button onto another row.
 A notice during field selection uses the opposite edge of the field so the

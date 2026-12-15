@@ -53,6 +53,12 @@ const setViewportScale = ({
     landscapeDuel ? document.body.clientHeight : window.innerHeight,
     1,
   );
+  const bottomInset =
+    layout === "portraitDuel"
+      ? parseFloat(
+          getComputedStyle(root).getPropertyValue("--duel-bottom-inset"),
+        ) || 0
+      : 0;
   const { rail, scale, offsetY } = fitViewport(
     viewportWidth,
     viewportHeight,
@@ -60,11 +66,17 @@ const setViewportScale = ({
     designHeight,
     minScale,
     layout,
-    layout === "portraitDuel"
-      ? parseFloat(
-          getComputedStyle(root).getPropertyValue("--duel-bottom-inset"),
-        ) || 0
-      : 0,
+    bottomInset,
+  );
+  // A separate chain row needs 64px beyond the hand gap (4), action
+  // (44 + 4) and toolbar (40). Use viewport geometry only, never text.
+  const lowerSpace =
+    (viewportHeight - TOUCH_DUEL_DESIGN_HEIGHT * scale) / 2 -
+    offsetY -
+    Math.max(8, bottomInset);
+  root.toggleAttribute(
+    "data-duel-compact-tools",
+    layout === "portraitDuel" && lowerSpace < 156,
   );
   if (layout === "portraitDuel") {
     root.style.setProperty("--duel-board-offset-y", `${offsetY}px`);
@@ -141,6 +153,7 @@ export const useAdaptiveViewportScale = (
       document.documentElement.removeAttribute("data-duel-reader");
       document.documentElement.removeAttribute("data-duel-landscape");
       document.documentElement.removeAttribute("data-duel-portrait");
+      document.documentElement.removeAttribute("data-duel-compact-tools");
       window.visualViewport?.removeEventListener("scroll", scheduleUpdate);
       window.removeEventListener("resize", scheduleUpdate);
       window.visualViewport?.removeEventListener("resize", scheduleUpdate);

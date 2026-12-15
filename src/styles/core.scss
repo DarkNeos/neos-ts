@@ -275,8 +275,8 @@ html[data-duel-portrait] {
     }
   }
 
-  @media (max-height: 920px) {
-    // Below 164px of bottom space share a 40px row with the toolbar.
+  &[data-duel-compact-tools] {
+    // Share a 40px row with the toolbar on height-limited boards.
     .duel-right-rail:has(.duel-chain-panel) {
       --duel-tools-height: 40px;
       display: grid;
