@@ -61,7 +61,7 @@ export function disconnectSession() {
 function canResume(session: LiveSession) {
   return (
     session.playing &&
-    session.deck &&
+    !!session.deck &&
     location.pathname === "/duel" &&
     roomStore.stage === RoomStage.DUEL_START &&
     roomStore.localSeat !== undefined &&
@@ -104,15 +104,18 @@ function transportFailure(
   clearTimeout(resumeTimer);
   if (!kind && live && connectionStore.phase === "connected") {
     // WebKit can deliver the error just after visibilitychange or before focus.
+    // WIN or DUEL_END may already be queued. Let a normal close drain those packets.
     live.interrupted =
-      live.background ||
-      (live.returnedAt !== undefined && Date.now() - live.returnedAt < 15_000);
+      canResume(live) &&
+      (live.background ||
+        (live.returnedAt !== undefined &&
+          Date.now() - live.returnedAt < 15_000));
   }
   failLive(kind ?? (state === "closed" ? "ws_closed" : "ws_error"));
   replayStore.archive();
   if (
     state !== "closed" ||
-    connectionStore.phase === "resuming" ||
+    (connectionStore.phase === "resuming" && live?.playing) ||
     live?.interrupted
   )
     activeConnection?.close();

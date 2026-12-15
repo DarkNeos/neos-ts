@@ -2401,10 +2401,7 @@ for (const [width, height, animated] of [
   });
 }
 
-test("standalone suspension waits for the network and cancellation invalidates both transports", async ({
-  page,
-  context,
-}) => {
+async function standaloneDuel(page: Page) {
   await setup(page);
   await connectFakeSession(page);
   const start = new YGOProMsgStart().fromPartial({
@@ -2448,6 +2445,33 @@ test("standalone suspension waits for the network and cancellation invalidates b
     "data-life",
     "8000",
   );
+}
+
+test("standalone suspension drains a buffered WIN without starting another socket", async ({
+  page,
+}) => {
+  await standaloneDuel(page);
+  await page.evaluate(() => {
+    window.__hidden(true);
+    window.__socket.onmessage(
+      new MessageEvent("message", {
+        data: new Uint8Array([5, 0, 24, 0, 0, 120, 0, 4, 0, 1, 5, 0, 0]).buffer,
+      }),
+    );
+    window.__socket.readyState = 3;
+    window.__socket.onclose(new Event("close"));
+    window.__hidden(false);
+  });
+  await expect(page.getByTestId("duel-end-modal")).toBeVisible();
+  await expect(page.getByTestId("session-unavailable")).toHaveCount(0);
+  expect(await page.evaluate(() => window.__sent)).toEqual([]);
+});
+
+test("standalone suspension waits for the network and cancellation invalidates both transports", async ({
+  page,
+  context,
+}) => {
+  await standaloneDuel(page);
   await page.evaluate(() => {
     window.__hidden(true);
     window.__hidden(false);
@@ -2455,7 +2479,19 @@ test("standalone suspension waits for the network and cancellation invalidates b
   const banner = page.getByTestId("connection-status");
   await expect(banner).toHaveAttribute("data-phase", "connected");
   expect(await page.evaluate(() => window.__sent)).toEqual([]);
-  await page.evaluate(() => window.__hidden(true));
+  await page.evaluate(async () => {
+    // A surrender request can be refused. The server is still playing.
+    const { sendSurrender } = await import("/src/api/index.ts");
+    const { getUIContainer } = await import("/src/container/compat.ts");
+    sendSurrender(getUIContainer().conn);
+    window.__socket.onmessage(
+      new MessageEvent("message", {
+        data: new Uint8Array([3, 0, 1, 40, 1]).buffer,
+      }),
+    );
+    window.__sent = [];
+    window.__hidden(true);
+  });
   await context.setOffline(true);
   await page.evaluate(() => {
     window.__old = window.__socket;

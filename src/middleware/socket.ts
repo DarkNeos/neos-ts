@@ -8,7 +8,6 @@ import { adaptStoc } from "@/api/ocgcore/ocgAdapter/adapter";
 import { YgoProPacket } from "@/api/ocgcore/ocgAdapter/packet";
 import {
   CTOS_RESPONSE,
-  CTOS_SURRENDER,
   CTOS_UPDATE_DECK,
   MSG_START,
   MSG_WIN,
@@ -83,6 +82,7 @@ export function initSocket(initInfo: {
       for (const packet of packets) {
         if (packet.proto === STOC_GAME_MSG) {
           if (packet.exData[0] === MSG_START) duel.playing = true;
+          // A surrender request may be declined. Only a server result ends play.
           if (packet.exData[0] === MSG_WIN) duel.playing = false;
         } else if (packet.proto === STOC_DUEL_END) duel.playing = false;
         if (!replayStore.isReplay) replayStore.record(packet);
@@ -133,15 +133,12 @@ export function sendSocketData(
     return fail("closed", "连接已断开，操作尚未发送");
   try {
     conn.ws.send(payload);
-    if (live) {
-      const { duel } = live;
-      if (
-        payload[2] === CTOS_UPDATE_DECK &&
-        roomStore.stage === RoomStage.WAITING
-      )
-        duel.deck = payload.slice();
-      if (payload[2] === CTOS_SURRENDER) duel.playing = false;
-    }
+    if (
+      live &&
+      payload[2] === CTOS_UPDATE_DECK &&
+      roomStore.stage === RoomStage.WAITING
+    )
+      live.duel.deck = payload.slice();
     if (payload[2] === CTOS_RESPONSE) {
       matStore.stopClock();
       matStore.clearPhaseCommands();

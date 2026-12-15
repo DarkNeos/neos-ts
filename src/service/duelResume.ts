@@ -51,6 +51,8 @@ export class DuelResume {
         return [];
       case "stoc_hs_player_enter": {
         const { pos, name } = message.stoc_hs_player_enter;
+        // The server can include spectators in the reconnect roster.
+        if (this.seated && pos === 7) return [];
         if (!this.seated || !name || original.players[pos] !== name) break;
         this.seats.add(pos);
         if (!this.uploaded && this.seats.size === original.players.length) {

@@ -111,3 +111,18 @@ test("the two turn markers of a second-player snapshot do not advance turn 2", (
   const field = game("reload_field");
   assert.deepEqual(field.accepted, [phase.packet, field.packet]);
 });
+
+test("spectators can arrive before or after the original seats", () => {
+  const { send, uploads, game, resume } = handshake();
+  send("stoc_join_game", { mode: 0 });
+  send("stoc_type_change", { self_type: 1 });
+  send("stoc_hs_player_enter", { pos: 7, name: "Watcher" });
+  send("stoc_hs_player_enter", { pos: 0, name: "A" });
+  assert.equal(uploads(), 0);
+  send("stoc_hs_player_enter", { pos: 1, name: "B" });
+  send("stoc_hs_player_enter", { pos: 7, name: "Another watcher" });
+  assert.equal(uploads(), 1);
+  game("start", { playerType: 2 });
+  game("reload_field");
+  assert.equal(resume.restored, true);
+});
