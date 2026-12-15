@@ -3,6 +3,7 @@ import { YGOProMsgNewTurn } from "ygopro-msg-encode";
 import type { ygopro } from "@/api/ocgcore/protocol";
 
 import { YgoProPacket } from "../api/ocgcore/ocgAdapter/packet.ts";
+import type { SpectatorHistory } from "./spectatorHistory.ts";
 
 interface OriginalDuel {
   mode: number;
@@ -189,15 +190,18 @@ export class DuelResume {
 export class LiveFrame extends MessageEvent<YgoProPacket[]> {
   private readonly pendingChats: Set<YgoProPacket>;
   readonly onRestored?: () => void;
+  readonly history?: SpectatorHistory;
 
   constructor(
     packets: YgoProPacket[],
     pendingChats: Set<YgoProPacket>,
     onRestored?: () => void,
+    history?: SpectatorHistory,
   ) {
     super("message", { data: packets });
     this.pendingChats = pendingChats;
     this.onRestored = onRestored;
+    this.history = history;
   }
 
   chatDelivered(packet: YgoProPacket) {

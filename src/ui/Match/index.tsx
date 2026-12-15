@@ -150,7 +150,7 @@ export const Component: React.FC = () => {
   };
 
   const connectMC = async (
-    serverName: string,
+    mode: "watch" | "private",
     encode: (secret: number) => string,
   ) => {
     const user = accountStore.user;
@@ -158,6 +158,7 @@ export const Component: React.FC = () => {
     const request = ++mcRequest.current;
     setMcBusy(true);
     try {
+      const serverName = mode === "watch" ? "mycard-athletic" : "mycard-custom";
       const server = serverList.find((item) => item.name === serverName);
       if (!server) throw new Error(i18n("ServerMissing"));
       const secret = await getUserU16Secret(user.token);
@@ -167,6 +168,7 @@ export const Component: React.FC = () => {
         ip: server.ip + ":" + server.port,
         player: user.username,
         passWd: encode(secret),
+        spectate: mode === "watch",
       });
     } catch (error) {
       if (request === mcRequest.current)
@@ -179,7 +181,7 @@ export const Component: React.FC = () => {
   };
   const createPrivateRoom = (options: Options) => {
     const code = String(getPrivateRoomID(accountStore.user?.external_id ?? 0));
-    return connectMC("mycard-custom", (secret) =>
+    return connectMC("private", (secret) =>
       getCreateRoomPasswd(options, code, secret, true),
     );
   };
@@ -368,7 +370,7 @@ export const Component: React.FC = () => {
           busy={mcBusy}
           onCreateRoom={createPrivateRoom}
           onJoinRoom={(code) =>
-            connectMC("mycard-custom", (secret) =>
+            connectMC("private", (secret) =>
               getJoinRoomPasswd(String(Number(code)), secret, true),
             )
           }
@@ -387,7 +389,7 @@ export const Component: React.FC = () => {
             loading={mcBusy}
             onClick={() => {
               if (watchID)
-                void connectMC("mycard-athletic", (secret) =>
+                void connectMC("watch", (secret) =>
                   getJoinRoomPasswd(watchID, secret),
                 );
             }}

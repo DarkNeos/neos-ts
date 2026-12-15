@@ -21,6 +21,7 @@ import { LocalReplayStream, WebSocketStream } from "@/infra";
 import { failLive } from "@/infra/diagnostics";
 import type { SocketState } from "@/infra/stream";
 import { type DuelResume, LiveFrame } from "@/service/duelResume";
+import { SpectatorHistory } from "@/service/spectatorHistory";
 import {
   matStore,
   replayStore,
@@ -54,6 +55,7 @@ const duels = new WeakMap<
 
 export function initSocket(initInfo: {
   duel: LiveDuel;
+  spectate?: boolean;
   resume?: DuelResume;
   onRestored?: () => void;
   ip: string;
@@ -68,6 +70,7 @@ export function initSocket(initInfo: {
 }): WebSocketStream {
   const { ip, player, passWd, customOnConnected } = initInfo;
   const { duel, resume } = initInfo;
+  const history = initInfo.spectate ? new SpectatorHistory() : undefined;
   const conn = new WebSocketStream(
     ip,
     (conn, _event) => {
@@ -113,11 +116,13 @@ export function initSocket(initInfo: {
           if (packet.exData[0] === MSG_WIN) duel.game = "finished";
         } else if (packet.proto === STOC_DUEL_END) duel.game = "finished";
         if (!replayStore.isReplay) replayStore.record(packet);
+        history?.received(packet);
       }
       return new LiveFrame(
         display,
         duel.pendingChats,
         frame ? initInfo.onRestored : undefined,
+        history,
       );
     },
   );

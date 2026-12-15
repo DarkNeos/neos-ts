@@ -3,6 +3,7 @@ import { useSnapshot } from "valtio";
 
 import { ygopro } from "@/api";
 import { cardStore, replayStore } from "@/stores";
+import { connectionStore } from "@/stores/connectionStore";
 import { fieldInspection } from "@/stores/fieldInspection";
 
 import { AttackDeclaration } from "../AttackDeclaration";
@@ -49,6 +50,7 @@ export const Mat: React.FC = () => {
 };
 
 const Cards: React.FC = () => {
+  const { catchingUp } = useSnapshot(connectionStore);
   const { inner } = useSnapshot(cardStore);
   const { activeCards } = useFieldRelations();
   const { rebuilding, renderPending, revision } = useSnapshot(replayStore);
@@ -61,7 +63,7 @@ const Cards: React.FC = () => {
     });
     return () => cancelAnimationFrame(frame);
   }, [renderPending, revision]);
-  if (rebuilding) return null;
+  if (rebuilding || catchingUp) return null;
   const stackSizes = new Map<string, number>();
   const { DECK, EXTRA, GRAVE, REMOVED, TZONE } = ygopro.CardZone;
   for (const { location } of inner) {

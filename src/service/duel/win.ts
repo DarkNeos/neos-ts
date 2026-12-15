@@ -1,5 +1,6 @@
 import { fetchStrings, Region, ygopro } from "@/api";
 import { liveProgress } from "@/infra/diagnostics";
+import { connectionStore } from "@/stores/connectionStore";
 import { resetDuelDialogs } from "@/stores/duelDialogs";
 import { displayEndModal } from "@/ui/Duel/Message";
 import MsgWin = ygopro.StocGameMessage.MsgWin;
@@ -19,7 +20,7 @@ export default async (container: Container, win: MsgWin) => {
   if (isWin !== null)
     changeScene(isWin ? AudioActionType.BGM_WIN : AudioActionType.BGM_LOSE);
   resetDuelDialogs();
-  if (context.trainingStore.savingReplay) return;
+  if (context.trainingStore.savingReplay || connectionStore.catchingUp) return;
   if (replayStore.isReplay) {
     if (!replayStore.seeking)
       void displayEndModal(

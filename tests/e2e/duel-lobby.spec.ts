@@ -1,8 +1,22 @@
 import { writeFile } from "node:fs/promises";
 import path from "node:path";
 
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Page, test, type WebSocketRoute } from "@playwright/test";
+import {
+  type YGOProMsgBase,
+  YGOProMsgDraw,
+  YGOProMsgNewPhase,
+  YGOProMsgNewTurn,
+  YGOProMsgStart,
+  YGOProMsgWin,
+  YGOProStocDuelStart,
+  YGOProStocGameMsg,
+  YGOProStocJoinGame,
+  YGOProStocTypeChange,
+  YGOProStocWaitingSide,
+} from "ygopro-msg-encode";
 
+import { CTOS_JOIN_GAME } from "../../src/api/ocgcore/ocgAdapter/protoDecl";
 import { localReplayResources } from "../helpers/localReplayResources";
 
 async function mockLobbyResources(page: Page) {
@@ -827,3 +841,148 @@ test("unavailable refresh and save buttons use the shared disabled appearance", 
   await expect(save).toHaveCSS("background-image", /repeating-linear-gradient/);
   await expect(save).not.toHaveCSS("background-image", active);
 });
+
+for (const delayed of [true, false]) {
+  test(`MC spectator reaches the live game with a ${
+    delayed ? "slow" : "ready"
+  } duel route`, async ({ page }) => {
+    await mockLobbyResources(page);
+    await page.route("**/accounts/authUser", (route) =>
+      route.fulfill({ json: { u16Secret: 1 } }),
+    );
+    await page.routeWebSocket(/tiramisu.*:8923/, (socket) => {
+      socket.send(
+        JSON.stringify({
+          event: "init",
+          data: [
+            {
+              id: "42",
+              users: ["Atlas", "Vega"].map((username) => ({
+                username,
+                avatar: "/neos-assets/neos-emblem.svg",
+              })),
+            },
+          ],
+        }),
+      );
+    });
+    const { promise, resolve } = Promise.withResolvers<void>();
+    if (delayed)
+      await page.route("**/Duel/Main.tsx*", async (route) => {
+        await promise;
+        await route.continue();
+      });
+    const start = new YGOProMsgStart().fromPartial({
+      playerType: 0x10,
+      duelRule: 5,
+      startLp0: 8000,
+      startLp1: 8000,
+      player0: { deckCount: 40, extraCount: 0 },
+      player1: { deckCount: 40, extraCount: 0 },
+    });
+    const game = (msg: YGOProMsgBase) =>
+      new YGOProStocGameMsg().fromPartial({ msg }).toFullPayload();
+    const draw = (player: number, count = 5) =>
+      game(
+        new YGOProMsgDraw().fromPartial({
+          player,
+          count,
+          cards: Array(count).fill(0),
+        }),
+      );
+    const turn = (player: number) =>
+      game(new YGOProMsgNewTurn().fromPartial({ player }));
+    const phase = (phase: number) =>
+      game(new YGOProMsgNewPhase().fromPartial({ phase }));
+    const win = game(new YGOProMsgWin().fromPartial({ player: 0, type: 4 }));
+    const opening = [game(start), draw(0), draw(1), turn(0), phase(4)];
+    let server: WebSocketRoute;
+    await page.routeWebSocket(/tiramisu.*:8912/, (socket) => {
+      server = socket;
+      socket.onMessage((bytes) => {
+        if (Buffer.from(bytes)[2] !== CTOS_JOIN_GAME) return;
+        socket.send(
+          Buffer.concat([
+            new YGOProStocJoinGame()
+              .fromPartial({ info: { mode: 1 } })
+              .toFullPayload(),
+            new YGOProStocTypeChange().fromPartial({ type: 7 }).toFullPayload(),
+            new YGOProStocDuelStart().toFullPayload(),
+            ...opening,
+          ]),
+        );
+        if (!delayed)
+          socket.send(
+            Buffer.concat([
+              win,
+              new YGOProStocWaitingSide().toFullPayload(),
+              ...opening,
+            ]),
+          );
+        socket.send(Buffer.concat([turn(1), phase(4), draw(1, 1)]));
+      });
+    });
+    const login = Buffer.from(
+      "id=12345&external_id=12345&username=observer&token=test",
+    ).toString("base64");
+    await page.goto("/match/?sso=" + encodeURIComponent(login));
+    await page.getByRole("button", { name: /MC观战列表/ }).click();
+    await page.getByRole("button", { name: /Atlas.*Vega/ }).click();
+    await page.getByRole("button", { name: "进入观战" }).click();
+    try {
+      if (delayed) {
+        await expect(page).toHaveURL(/\/waitroom/);
+        // Wait until the opening delay has elapsed and the queued turns have been applied.
+        // A further live draw arrives before the board can register listeners.
+        await page.waitForFunction(async () => {
+          const { matStore } = await import("/src/stores/index.ts");
+          return matStore.turnCount === 2;
+        });
+        server!.send(Buffer.concat([draw(0, 1), phase(8)]));
+        await page.waitForFunction(
+          async () => {
+            const { matStore } = await import("/src/stores/index.ts");
+            const { ygopro } = await import("/src/api/index.ts");
+            return (
+              matStore.phase.currentPhase ===
+              ygopro.StocGameMessage.MsgNewPhase.PhaseType.BATTLE_START
+            );
+          },
+          undefined,
+          { timeout: 5000 },
+        );
+      }
+    } finally {
+      resolve();
+    }
+    const status = page.getByTestId("duel-phase-turn");
+    await expect(status).toHaveText("TURN 2", { timeout: 9000 });
+    await expect(page.locator('[data-card-zone="HAND"]')).toHaveCount(
+      delayed ? 12 : 11,
+    );
+    await expect(page.getByTestId("duel-end-modal")).toBeHidden();
+    server!.send(Buffer.concat([turn(0), phase(1), draw(0, 1)]));
+    await expect(status).toHaveText("TURN 3");
+    await expect(page.getByTestId("duel-phase-select")).toHaveAttribute(
+      "data-current-phase",
+      "draw",
+    );
+    await expect(page.locator('[data-card-zone="HAND"]')).toHaveCount(
+      delayed ? 13 : 12,
+    );
+    server!.send(Buffer.from(win));
+    await expect(page.getByTestId("duel-end-modal")).toBeVisible();
+    if (!delayed) {
+      // A later game can still arrive after the display reached the socket tail.
+      server!.send(
+        Buffer.concat([
+          new YGOProStocWaitingSide().toFullPayload(),
+          ...opening,
+        ]),
+      );
+      await expect(page.getByTestId("duel-end-modal")).toBeHidden();
+      await expect(status).toHaveText("TURN 1");
+      await expect(page.locator('[data-card-zone="HAND"]')).toHaveCount(10);
+    }
+  });
+}

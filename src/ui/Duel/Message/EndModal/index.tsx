@@ -37,7 +37,7 @@ export const EndModal: React.FC = () => {
 
   const onReturn = () => {
     if (isReplay) {
-      rs();
+      closeEndModal();
       return;
     }
     // 训练结果页退出时清理连接并回编辑器，未保存卡组由编辑器状态保留。
@@ -55,7 +55,7 @@ export const EndModal: React.FC = () => {
       return;
     }
     // 多局保留结算场地，直到换副卡组、整场结束或下一局开局。
-    rs();
+    closeEndModal();
 
     if (container.conn.isClosed()) {
       message.info(t("ServerClosed"));
@@ -115,7 +115,7 @@ const dialog = createDuelDialog(
   undefined,
   true,
 );
-const rs = dialog.finish;
+export const closeEndModal = dialog.finish;
 
 export const displayEndModal = async (
   isWin: boolean | null,

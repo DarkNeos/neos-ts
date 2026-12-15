@@ -14,10 +14,13 @@ export type ConnectionPhase =
 export const connectionStore = proxy({
   phase: "idle" as ConnectionPhase,
   generation: 0,
+  catchingUp: false,
   message: "",
   offline: typeof navigator !== "undefined" && navigator.onLine === false,
   returnedFromBackground: false,
   set(phase: ConnectionPhase, message = "") {
+    if (phase === "idle" || phase === "error")
+      connectionStore.catchingUp = false;
     connectionStore.phase = phase;
     connectionStore.message = message;
     connectionStore.returnedFromBackground = false;

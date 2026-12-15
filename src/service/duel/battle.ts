@@ -3,7 +3,7 @@ import type { DuelEvent } from "@/api/ocgcore/protocol";
 import type { Container } from "@/container";
 import { AudioActionType, playEffect } from "@/infra/audio";
 import { liveProgress } from "@/infra/diagnostics";
-import { replayPresentation } from "@/infra/replayPresentation";
+import { isRebuilding } from "@/infra/replayPresentation";
 import { callCardAttack, callCardHit } from "@/ui/Duel/PlayMat/Card";
 
 export default async function battle(
@@ -28,7 +28,7 @@ export default async function battle(
     card.meta.data.atk = stats.attack;
     card.meta.data.def = stats.defense;
   }
-  if (replayPresentation.seeking) return;
+  if (isRebuilding()) return;
 
   const declaration = {
     attackerUuid: attacker.uuid,

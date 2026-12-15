@@ -282,6 +282,7 @@ export const connectSrvpro = async (params: {
   ip: string;
   player: string;
   passWd: string;
+  spectate?: boolean;
   replay?: boolean;
   replayData?: ReplayPlaybackInput;
   customOnConnected?: (conn: WebSocketStream) => void;

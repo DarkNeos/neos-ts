@@ -4,7 +4,7 @@ import { proxy, subscribe, useSnapshot } from "valtio";
 
 import { ygopro } from "@/api";
 import { duelAnimation, presentationDuration } from "@/infra/duelAnimation";
-import { replayPresentation } from "@/infra/replayPresentation";
+import { isRebuilding } from "@/infra/replayPresentation";
 import { createDuelDialog } from "@/stores/duelDialogs";
 import { settingStore } from "@/stores/settingStore";
 
@@ -41,7 +41,7 @@ export function displayPhaseBanner(phase: PhaseType): Promise<void> {
   dialog.finish();
   // 战斗步骤、伤害步骤等细分阶段不重复播放横幅。
   if (
-    replayPresentation.seeking ||
+    isRebuilding() ||
     !phases[phase] ||
     !settingStore.animation.enabled ||
     document.hidden

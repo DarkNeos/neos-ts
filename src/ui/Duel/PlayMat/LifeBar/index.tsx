@@ -5,7 +5,7 @@ import { useSnapshot } from "valtio";
 
 import { descriptionHintText } from "@/api/duelHints";
 import { duelAnimation, presentationDuration } from "@/infra/duelAnimation";
-import { replayPresentation } from "@/infra/replayPresentation";
+import { isRebuilding } from "@/infra/replayPresentation";
 import { isMe, matStore, replayStore, roomStore } from "@/stores";
 import { remainingTime } from "@/stores/matStore/clock";
 import { settingStore } from "@/stores/settingStore";
@@ -198,7 +198,7 @@ const useAnimatedLifeNumber = (life: number) => {
     const to = life;
 
     if (from === to) return;
-    if (document.hidden || !enabled || replayPresentation.seeking) {
+    if (document.hidden || !enabled || isRebuilding()) {
       displayLifeRef.current = to;
       setDisplayLife(to);
       return;

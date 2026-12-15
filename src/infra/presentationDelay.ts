@@ -4,7 +4,7 @@ import { registerDuelDialogReset } from "@/stores/duelDialogs";
 import { settingStore } from "@/stores/settingStore";
 
 import { presentationDuration } from "./duelAnimation";
-import { replayDuration, replayPresentation } from "./replayPresentation";
+import { isRebuilding, replayDuration } from "./replayPresentation";
 
 /** 演出停留时间；取消、后台和关闭动画均立即释放等待。 */
 export function presentationDelay(
@@ -15,7 +15,7 @@ export function presentationDelay(
   if (
     signal?.aborted ||
     document.hidden ||
-    replayPresentation.seeking ||
+    isRebuilding() ||
     !settingStore.animation.enabled
   )
     return Promise.resolve();

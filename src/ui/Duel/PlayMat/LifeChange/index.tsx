@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { proxy, subscribe, useSnapshot } from "valtio";
 
 import { duelAnimation, presentationDuration } from "@/infra/duelAnimation";
-import { replayPresentation } from "@/infra/replayPresentation";
+import { isRebuilding } from "@/infra/replayPresentation";
 import { createDuelDialog } from "@/stores/duelDialogs";
 import { settingStore } from "@/stores/settingStore";
 
@@ -32,7 +32,7 @@ export function displayLifeChange(
 ): Promise<void> {
   dialog.finish();
   if (
-    replayPresentation.seeking ||
+    isRebuilding() ||
     !mounted ||
     !amount ||
     !settingStore.animation.enabled ||

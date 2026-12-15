@@ -14,7 +14,7 @@ import { isExtraDeckCard } from "@/common";
 import { getUIContainer } from "@/container/compat";
 import { eventbus, Task } from "@/infra";
 import { duelAnimation, presentationDuration } from "@/infra/duelAnimation";
-import { replayPresentation } from "@/infra/replayPresentation";
+import { isRebuilding } from "@/infra/replayPresentation";
 import {
   cardStore,
   CardType,
@@ -179,7 +179,7 @@ export const Card: React.FC<CardProps> = React.memo((props) => {
     });
   };
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     mountedCards.add(card.uuid);
     const activeAnimations = new Set<AbortController>();
     const unregister = [
@@ -681,14 +681,17 @@ type DropdownItem = NonNullable<MenuProps["items"]>[number] & {
 const call =
   <Options,>(task: Task) =>
   (uuid: string, options?: Options extends undefined ? never : Options) =>
-    eventbus.call(task, uuid, options);
+    // 未挂载时没有监听者能发出结束事件。挂载时会按最新位置摆牌。
+    mountedCards.has(uuid)
+      ? eventbus.call(task, uuid, options)
+      : Promise.resolve();
 
 export const callCardMove = call<MoveOptions>(Task.Move);
 export const callCardFocus = call<FocusOptions>(Task.Focus);
 export const callCardConfirm = call<ConfirmOptions>(Task.Confirm);
 export const callCardShuffle = (uuid: string, options: ShuffleOptions = {}) => {
   if (options.signal?.aborted) return Promise.resolve();
-  if (replayPresentation.seeking || !mountedCards.has(uuid)) {
+  if (isRebuilding() || !mountedCards.has(uuid)) {
     options.onCovered?.();
     return Promise.resolve();
   }
