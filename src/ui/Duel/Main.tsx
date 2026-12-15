@@ -92,6 +92,16 @@ export const Component: React.FC = () => {
 
   return (
     <>
+      {createPortal(
+        <div className="duel-right-rail">
+          <FieldSelection />
+          <CheckCounterModal />
+          <HintNotification />
+          <ChainCards />
+          <Menu key={generation} />
+        </div>,
+        document.body,
+      )}
       <DuelBoard key={generation} />
       <ChatBox />
       <ActionHistory />
@@ -107,16 +117,6 @@ const DuelBoard: React.FC = () => {
       <Underlying />
       <SelectActionsModal />
       <Alert />
-      {createPortal(
-        <div className="duel-right-rail">
-          <FieldSelection />
-          <CheckCounterModal />
-          <HintNotification />
-          <ChainCards />
-          <Menu />
-        </div>,
-        document.body,
-      )}
       <LifeBar />
       <Mat />
       <LifeChange />

@@ -5,11 +5,11 @@ import { YgoProPacket } from "../../src/api/ocgcore/ocgAdapter/packet.ts";
 import type { ygopro } from "../../src/api/ocgcore/protocol.ts";
 import { DuelResume } from "../../src/service/duelResume.ts";
 
-function handshake(currentPlayer = 0) {
+function handshake(currentPlayer = 0, mode = 0, turnCount = 1) {
   const original = {
-    mode: 0,
+    mode,
     selfType: 1,
-    players: ["A", "B"],
+    players: mode === 2 ? ["A", "B", "C", "D"] : ["A", "B"],
     perspective: 2,
   };
   let uploads = 0;
@@ -18,16 +18,14 @@ function handshake(currentPlayer = 0) {
   const send = (msg: string, fields: object = {}) => {
     const packet = new YgoProPacket(2, 1, Uint8Array.of(++sequence));
     const message = { msg, [msg]: fields } as ygopro.YgoStocMsg;
-    const accepted = resume.withoutRepeatedTurn(
-      resume.accept(packet, message),
-      currentPlayer,
-    );
-    return { packet, accepted };
+    const snapshot = resume.accept(packet, message);
+    const accepted = resume.reconcileTurns(snapshot, currentPlayer, turnCount);
+    return { packet, accepted, snapshot };
   };
   const game = (gameMsg: string, fields: object = {}) =>
     send("stoc_game_msg", { gameMsg, [gameMsg]: fields });
   const seat = () => {
-    send("stoc_join_game", { mode: 0 });
+    send("stoc_join_game", { mode });
     send("stoc_type_change", { self_type: 1 });
     send("stoc_hs_player_enter", { pos: 0, name: "A" });
     assert.equal(uploads, 0);
@@ -36,6 +34,10 @@ function handshake(currentPlayer = 0) {
     seat();
     send("stoc_hs_player_enter", { pos: 1, name: "B" });
     send("stoc_hs_player_enter", { pos: 1, name: "B" });
+    if (mode === 2) {
+      send("stoc_hs_player_enter", { pos: 2, name: "C" });
+      send("stoc_hs_player_enter", { pos: 3, name: "D" });
+    }
     assert.equal(uploads, 1);
     send("stoc_duel_start");
   };
@@ -163,4 +165,41 @@ test("the adapter's UNKNOWN phase cannot unlock the board", () => {
   game("new_turn", { player: 1 });
   assert.throws(() => game("new_phase", { phase_type: 0 }), /wrong duel/);
   assert.equal(resume.restored, false);
+});
+
+test("tag snapshots restore both partners and advance each consumer independently", () => {
+  const active = [
+    [false, true],
+    [false, false],
+    [true, false],
+    [true, true],
+  ];
+  for (const [i, partners] of active.entries()) {
+    const { game, verify, resume } = handshake(0, 2, 1);
+    verify();
+    game("start", { playerType: 2 });
+    for (let n = 0; n <= i; ++n) game("new_turn", { player: n % 2 });
+    const phase = game("new_phase", { phase_type: 3 });
+    const field = game("reload_field");
+    assert.deepEqual(resume.tagPartners, partners);
+    assert.equal(field.accepted.length, i + 2);
+    assert.deepEqual(field.accepted.slice(-2), [phase.packet, field.packet]);
+    assert.equal(resume.reconcileTurns(field.snapshot, i % 2, i + 1).length, 2);
+  }
+});
+
+test("a tag snapshot wraps from turn three to turn five without dropping turn four", () => {
+  const { game, verify, resume } = handshake(0, 2, 3);
+  verify();
+  game("start", { playerType: 2 });
+  const turn = game("new_turn", { player: 0 });
+  const phase = game("new_phase", { phase_type: 3 });
+  const field = game("reload_field");
+  assert.deepEqual(resume.tagPartners, [false, true]);
+  assert.deepEqual([...field.accepted[0].exData], [40, 1]);
+  assert.deepEqual(field.accepted.slice(1), [
+    turn.packet,
+    phase.packet,
+    field.packet,
+  ]);
 });

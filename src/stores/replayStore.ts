@@ -56,6 +56,7 @@ class ReplayStore implements NeosStore {
   recordedCount = 0;
   recordedGames = 0;
   recordedTurnPlayer?: number;
+  recordedTurnCount = 0;
   serverReplays = 0;
   lastReplay: { buffers: ArrayBuffer[]; filename: string } | null = null;
   /** 保留当前录像的快照，离开对局清空记录后仍可下载最后一份。 */
@@ -209,8 +210,11 @@ class ReplayStore implements NeosStore {
       if (ygoPacket.exData[0] === MSG_START) {
         this.recordedGames += 1;
         this.recordedTurnPlayer = undefined;
-      } else if (ygoPacket.exData[0] === MSG_NEW_TURN)
+        this.recordedTurnCount = 0;
+      } else if (ygoPacket.exData[0] === MSG_NEW_TURN) {
         this.recordedTurnPlayer = ygoPacket.exData[1];
+        this.recordedTurnCount++;
+      }
     }
     if (ygoPacket.proto === STOC_REPLAY) this.serverReplays += 1;
     this.recordedCount += 1;
@@ -244,6 +248,16 @@ class ReplayStore implements NeosStore {
     );
     if (!teams[0][0] || !teams[1][0]) return;
     this.recordingTeams = teams;
+    this.appendPlayerNames();
+  }
+
+  restoreTagPartners(partners: [boolean, boolean]) {
+    if (
+      !this.recordingTag ||
+      partners.every((seat, i) => seat === this.recordingActive[i])
+    )
+      return;
+    this.recordingActive = [...partners];
     this.appendPlayerNames();
   }
 
@@ -293,6 +307,7 @@ class ReplayStore implements NeosStore {
     this.recordedCount = 0;
     this.recordedGames = 0;
     this.recordedTurnPlayer = undefined;
+    this.recordedTurnCount = 0;
     this.serverReplays = 0;
     this.decks = [];
     this.deckError = "";

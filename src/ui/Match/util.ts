@@ -199,6 +199,9 @@ function resumeIfNeeded() {
       onRestored: () => {
         if (token !== attempt || connectionStore.phase !== "resuming") return;
         clearTimeout(resumeTimer);
+        const partners = resume.tagPartners;
+        if (partners)
+          roomStore.startTagDuel(matStore.isMe(0) ? 0 : 1, partners);
         connectionStore.set("connected");
       },
     });

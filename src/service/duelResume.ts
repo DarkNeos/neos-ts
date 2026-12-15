@@ -1,5 +1,8 @@
-import type { YgoProPacket } from "@/api/ocgcore/ocgAdapter/packet";
+import { YGOProMsgNewTurn } from "ygopro-msg-encode";
+
 import type { ygopro } from "@/api/ocgcore/protocol";
+
+import { YgoProPacket } from "../api/ocgcore/ocgAdapter/packet.ts";
 
 interface OriginalDuel {
   mode: number;
@@ -17,6 +20,7 @@ export class DuelResume {
   private started = false;
   private turn?: { player: number; packet: YgoProPacket };
   private phase?: YgoProPacket;
+  private tagTurn = 0;
   restored = false;
 
   private readonly original: OriginalDuel;
@@ -78,6 +82,11 @@ export class DuelResume {
           // marker identifies the current player, even halfway through a turn.
           const { player } = game.new_turn;
           if (player !== 0 && player !== 1) break;
+          if (original.mode === 2) {
+            // TagDuel.RequestField starts at side 0 and reports turn_count mod 4.
+            if (this.tagTurn >= 4 || player !== this.tagTurn % 2) break;
+            this.tagTurn++;
+          }
           this.turn = { player, packet };
           this.phase = undefined;
           return [];
@@ -101,13 +110,37 @@ export class DuelResume {
     throw new Error(this.failure);
   }
 
-  // Recording can be ahead of the animation queue. Suppress only the synthetic
-  // marker already seen by this consumer, never a later turn in the same frame.
-  withoutRepeatedTurn(packets: YgoProPacket[], currentPlayer?: number) {
+  // Active partner for each engine side. The second team starts on its
+  // second seat. RequestField omits TAG_SWAP during a reconnect.
+  get tagPartners(): [boolean, boolean] | undefined {
+    if (!this.restored || !this.tagTurn) return;
+    return [this.tagTurn >= 3, this.tagTurn === 1 || this.tagTurn === 4];
+  }
+
+  // Recording can be ahead of the animation queue. Reconcile only the
+  // synthetic boundary, never a later turn that arrived in the same frame.
+  reconcileTurns(
+    packets: YgoProPacket[],
+    currentPlayer: number | undefined,
+    turnCount: number,
+  ) {
     const turn = this.turn;
-    return turn && turn.player === currentPlayer
-      ? packets.filter((packet) => packet !== turn.packet)
-      : packets;
+    if (!this.restored || !turn || packets[0] !== turn.packet) return packets;
+    if (!this.tagTurn)
+      return turn.player === currentPlayer ? packets.slice(1) : packets;
+
+    // A partner can play while this seat is away. Use the shortest forward
+    // distance in the four-turn cycle, including when the cycle wraps.
+    const advance =
+      turnCount === 0 ? this.tagTurn : (this.tagTurn - (turnCount % 4) + 4) % 4;
+    if (!advance) return packets.slice(1);
+    const missed = Array.from({ length: advance - 1 }, (_, offset) => {
+      const data = new YGOProMsgNewTurn()
+        .fromPartial({ player: (turnCount + offset) % 2 })
+        .toPayload();
+      return new YgoProPacket(data.length + 1, turn.packet.proto, data);
+    });
+    return [...missed, ...packets];
   }
 }
 

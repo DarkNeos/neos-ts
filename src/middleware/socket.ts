@@ -79,8 +79,15 @@ export function initSocket(initInfo: {
           )
         : raw;
       if (!packets.length) return;
+      const partners = restoring ? resume.tagPartners : undefined;
+      if (partners && !replayStore.isReplay)
+        replayStore.restoreTagPartners(partners);
       const recording = restoring
-        ? resume.withoutRepeatedTurn(packets, replayStore.recordedTurnPlayer)
+        ? resume.reconcileTurns(
+            packets,
+            replayStore.recordedTurnPlayer,
+            replayStore.recordedTurnCount,
+          )
         : packets;
       for (const packet of recording) {
         if (packet.proto === STOC_GAME_MSG) {
@@ -92,7 +99,11 @@ export function initSocket(initInfo: {
       }
       return restoring && initInfo.onRestored
         ? new ResumeFrame(
-            resume.withoutRepeatedTurn(packets, matStore.currentPlayer),
+            resume.reconcileTurns(
+              packets,
+              matStore.currentPlayer,
+              matStore.turnCount,
+            ),
             initInfo.onRestored,
           )
         : event;

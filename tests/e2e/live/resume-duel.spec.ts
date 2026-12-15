@@ -140,11 +140,14 @@ test("resume the same live seat after suspension and send a legal action", async
       window.suspendSocket();
     });
     await expect(page.getByTestId("session-unavailable")).toBeVisible();
+    await expect(page.getByTestId("duel-phase-select")).toBeDisabled();
+    await page.screenshot({ path: info.outputPath("phase-disabled.png") });
     await page.evaluate(() => {
       delete document.hidden;
       document.dispatchEvent(new Event("visibilitychange"));
     });
     await expectMyTurn(page, 30_000);
+    await expect(page.getByTestId("session-unavailable")).toHaveCount(0);
     expect(connections).toHaveLength(3);
     await expect(page.getByTestId("duel-phase-turn")).toHaveText("TURN 2");
     await page.screenshot({ path: info.outputPath("command.png") });

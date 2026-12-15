@@ -2647,6 +2647,11 @@ test("standalone suspension dispatches a queued turn once without recording it t
   ).toEqual([4, 40, 41, 162]);
   await expect(chat).toHaveValue("draft");
   await expect(previous).toBeVisible();
+  await expect(
+    page
+      .locator(".neos-notification-notice")
+      .filter({ hasText: "before disconnect" }),
+  ).toHaveCount(0);
   await chat.press("Enter");
   expect(await page.evaluate(() => window.__sent.at(-1)[2])).toBe(22);
 });
