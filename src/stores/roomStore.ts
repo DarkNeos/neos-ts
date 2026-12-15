@@ -55,6 +55,12 @@ export class RoomStore implements NeosStore {
   stage: RoomStage = RoomStage.WAITING;
   errorMsg?: string = undefined; // 错误信息
 
+  // Synchronous subscribers must never see a new id on the previous action.
+  requestChoice(stage: RoomStage.HAND_SELECTING | RoomStage.TP_SELECTING) {
+    if (this.stage === stage) this.choiceGeneration++;
+    else this.stage = stage;
+  }
+
   get localSeat(): number | undefined {
     return this.selfType >= SelfType.PLAYER1 &&
       this.selfType <= SelfType.PLAYER6

@@ -30,6 +30,7 @@ export default function handleTypeChange(
   const training = context.trainingStore;
   if (
     training.session &&
+    !training.manualSetup &&
     !training.readySent &&
     context.roomStore.joined &&
     (selfType === SelfType.PLAYER1 || selfType === SelfType.PLAYER2)
@@ -37,6 +38,7 @@ export default function handleTypeChange(
     training.readySent = true;
     const deck = training.session.deck;
     context.sideStore.setSideDeck(deck);
-    if (sendUpdateDeck(container.conn, deck)) sendHsReady(container.conn);
+    if (!sendUpdateDeck(container.conn, deck) || !sendHsReady(container.conn))
+      training.manualSetup = true;
   }
 }

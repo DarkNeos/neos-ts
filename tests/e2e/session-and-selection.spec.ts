@@ -2848,6 +2848,47 @@ test.describe("direct main phase bridge", () => {
     await expect(page.getByTestId("agent-stop")).toHaveCount(0);
   });
 
+  test("a shuffle renews hand identities including cards with the same code", async ({
+    page,
+  }) => {
+    const { before, after, moved } = await page.evaluate(async () => {
+      const { cardStore } = await import("/src/stores/index.ts");
+      const { settingStore } = await import("/src/stores/settingStore/index.ts");
+      const { ygopro } = await import("/src/api/index.ts");
+      const { HAND, MZONE } = ygopro.CardZone;
+      settingStore.animation.enabled = false;
+      cardStore.inner = [1000001, 1000002, 1000001].map((code, sequence) => ({
+        code,
+        uuid: "hand-" + sequence,
+        meta: { id: code, data: {}, text: {} },
+        location: new ygopro.CardLocation({ zone: HAND, controller: 0, sequence }),
+        counters: {},
+        idleInteractivities: [],
+        selectInfo: { selectable: false, selected: false },
+        status: 0,
+        isToken: false,
+        targeted: false,
+      }));
+      const read = () => window.neosDuelAgent.observe().cards;
+      const before = read();
+      await window.__game({
+        gameMsg: "shuffle_hand_extra",
+        shuffle_hand_extra: {
+          player: 0, zone: HAND, cards: [1000002, 1000001, 1000001],
+        },
+      });
+      const after = read();
+      Object.assign(cardStore.inner[2].location, {
+        zone: MZONE, position: ygopro.CardPosition.FACEUP_ATTACK,
+      });
+      return { before, after, moved: read() };
+    });
+    expect(after.map((card) => card.code)).toEqual([1000002, 1000001, 1000001]);
+    const ids = before.map((card) => card.id);
+    for (const card of after) expect(ids).not.toContain(card.id);
+    expect(moved.find((card) => card.zone === "MZONE").id).toBe(after[2].id);
+  });
+
   test("a delayed continuation cannot follow another harness after takeover", async ({
     page,
   }) => {

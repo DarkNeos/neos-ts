@@ -53,6 +53,9 @@ order and incomplete decks. Use `"ai"` for single player, optionally passing
 a bot identifier from `listBots()[i].deck` as `bot`. Use `"training"` for
 automatic setup on the training server with five opening cards and optional
 `first: false`. The player can take over with Escape or manual input.
+Stopping during training setup keeps the room and returns any remaining
+opening choices to the player. A blocking prompt such as a chain confirmation
+ends the room wait immediately, even before the first Main Phase.
 
 After joining, call waitForAction with the roomId. Invoke only the returned
 action with that requestId and any required choice. After each submitted

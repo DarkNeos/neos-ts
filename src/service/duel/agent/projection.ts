@@ -111,7 +111,10 @@ export function createProjection(container: Container) {
   const { cardStore, matStore: mat, historyStore } = container.context;
   const sideOf = (player: number): Side =>
     mat.isMe(player) ? "self" : "opponent";
-  const ids = new Map<string, string>();
+  const ids = new Map<
+    string,
+    { id: string; code: number; generation?: number }
+  >();
   let serial = 0;
   return (requestId: number, prompt: Decision["prompt"]): Projection => {
     const now = Date.now();
@@ -168,8 +171,12 @@ export function createProjection(container: Container) {
       if (zone === EXTRA) counts.extra++;
       const view = cardView(card, side, () => {
         visible.add(card.uuid);
-        const id = ids.get(card.uuid) ?? `c${++serial}`;
-        ids.set(card.uuid, id);
+        const last = ids.get(card.uuid);
+        const generation = card.shuffleGeneration;
+        if (last && last.code === card.code && last.generation === generation)
+          return last.id;
+        const id = `c${++serial}`;
+        ids.set(card.uuid, { id, code: card.code, generation });
         return id;
       });
       if (!view) continue;
@@ -180,7 +187,7 @@ export function createProjection(container: Container) {
     board.chains = mat.chainCards.map(({ controller, solved, cardUuid }) => ({
       side: sideOf(controller),
       solved,
-      cardId: cardUuid ? ids.get(cardUuid) : undefined,
+      cardId: cardUuid ? ids.get(cardUuid)?.id : undefined,
     }));
     if (prompt === "idle") {
       const command = mat.phase.command;

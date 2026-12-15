@@ -64,12 +64,14 @@ export function openRoomSession(
     roomStore,
     connectionStore,
     deckLibraryStore,
+    trainingStore,
     replayStore,
   ].map((store) => subscribe(store, inspect, true));
   let deadline = Date.now() + 60000;
   let timer = setTimeout(stop, 60000);
   changed.addEventListener("change", inspect);
   duelPrompts.addEventListener("prompt", inspect);
+  duelPrompts.addEventListener("yield", stop);
   signal.addEventListener("abort", stop, { once: true });
   function stop() {
     if (!active) return;
@@ -78,7 +80,14 @@ export function openRoomSession(
     subscriptions.forEach((fn) => fn());
     changed.removeEventListener("change", inspect);
     duelPrompts.removeEventListener("prompt", inspect);
+    duelPrompts.removeEventListener("yield", stop);
     signal.removeEventListener("abort", stop);
+    if (
+      training &&
+      trainingStore.session === training &&
+      roomStore.stage !== RoomStage.DUEL_START
+    )
+      trainingStore.manualSetup = true;
     resolve?.(null);
     resolve = undefined;
     release();
@@ -102,6 +111,7 @@ export function openRoomSession(
       roomStore.errorMsg ||
       replayStore.isReplay ||
       trainingStore.session !== training ||
+      trainingStore.manualSetup ||
       deckLibraryStore.selectingId ||
       selectedLocal() !== deck ||
       JSON.stringify(deck) !== deckVersion ||

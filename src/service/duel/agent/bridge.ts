@@ -87,6 +87,8 @@ function eligible(container: Container) {
 
 export function stopAgent(reason: StopReason = "stopped") {
   session?.stop(reason);
+  if (reason === "unsupported" || reason === "retry")
+    duelPrompts.dispatchEvent(new Event("yield"));
 }
 
 let offered: AbortController | undefined;
@@ -123,6 +125,7 @@ export function beforeAgentMessage(
 ) {
   if (!hasUIConnection() || getUIContainer() !== container) return;
   if (kind === "retry") stopAgent("retry");
+  if (kind === "win") duelPrompts.dispatchEvent(new Event("yield"));
   if (kind === "new_phase") stopAgent("phase-changed");
   if (
     pending ||

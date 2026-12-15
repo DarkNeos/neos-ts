@@ -101,9 +101,9 @@ const ActiveRoom: React.FC = () => {
   const { user } = useSnapshot(accountStore);
   const [collapsed, setCollapsed] = useState(false);
   const { selectedDeck, selectingId } = useSnapshot(deckLibraryStore);
-  const deck = selectedDeck as IDeck | undefined;
   const room = useSnapshot(roomStore);
-  const { session: training } = useSnapshot(trainingStore);
+  const { session: training, manualSetup } = useSnapshot(trainingStore);
+  const deck = (training?.deck ?? selectedDeck) as IDeck | undefined;
   const { errorMsg } = room;
   const players = room.players;
   const seat = room.localSeat;
@@ -307,7 +307,7 @@ const ActiveRoom: React.FC = () => {
                   {own &&
                     player &&
                     room.stage === RoomStage.WAITING &&
-                    (training ? (
+                    (training && !manualSetup ? (
                       <LoadingOutlined />
                     ) : (
                       <Button
@@ -347,7 +347,7 @@ const ActiveRoom: React.FC = () => {
               </div>
             ) : (
               <>
-                {/* 训练自动准备和选择先后攻，这里只显示规则摘要与返回编辑器入口。 */}
+                {/* 保留训练摘要与返回编辑器入口，接管后显示手动准备和选择按钮。 */}
                 {training ? (
                   <Space
                     direction="vertical"
@@ -375,9 +375,11 @@ const ActiveRoom: React.FC = () => {
                     align="center"
                     className={styles.actions}
                   >
-                    <span data-testid="training-auto-start">
-                      <LoadingOutlined /> {trainingText("TrainingAutoStart")}
-                    </span>
+                    {!manualSetup && (
+                      <span data-testid="training-auto-start">
+                        <LoadingOutlined /> {trainingText("TrainingAutoStart")}
+                      </span>
+                    )}
                     <Button
                       data-testid="training-return-editor"
                       onClick={() => {
@@ -389,7 +391,8 @@ const ActiveRoom: React.FC = () => {
                       {trainingText("TrainingReturnToEditor")}
                     </Button>
                   </Space>
-                ) : (
+                ) : null}
+                {(!training || manualSetup) && (
                   <ActionButton
                     ready={confirmedReady}
                     onStart={start}

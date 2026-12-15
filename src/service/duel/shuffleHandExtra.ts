@@ -57,6 +57,7 @@ export default async (
         const update = () => {
           if (abort.signal.aborted || container.conn.cancelled) return;
           context.cardStore.resetFieldState(card);
+          card.shuffleGeneration = (card.shuffleGeneration ?? 0) + 1;
           setCardCode(card, code);
           card.descriptionHints = {};
         };
