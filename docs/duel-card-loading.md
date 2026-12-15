@@ -81,9 +81,9 @@ start at the next draw packet. Bytes cover the first player's card images.
   both slow controls. The favorable saved order is a best case.
 - **Playing and revealing.** In stock-cold the repeated Elf decoded 227 ms
   after the second draw with no new request. The new face first requested
-  at 225 ms took until 668 ms to finish and 672 ms to decode. Moving the
+  at 226 ms took until 669 ms to finish and 672 ms to decode. Moving the
   Elf to the field reused the face and settled at 394 ms. The opponent's
-  set card stayed at code zero. Its URL first appeared 3 ms after public
+  set card stayed at code zero. Its URL first appeared 4 ms after public
   disclosure, decoded at 295 ms and was readable by the 398 ms sample.
   The unobstructed field match came much later (1,248 ms). No run
   requested that face on the measured client before disclosure.
@@ -156,8 +156,10 @@ MSG_MOVE or public MSG_POS_CHANGE as zero. Split length-prefixed packets.
 Record the first matching card image in the DOM via MutationObserver, then
 its `decode()` resolution. This probes decode readiness and can encourage
 decoding. It does not measure CPU time or the exact store mutation.
-Use CDP Network request wall time minus `performance.timeOrigin`, monotonic
-duration to loadingFinished, `fromDiskCache` and `encodedDataLength`.
+Use Resource Timing `startTime` and `responseEnd` on the same monotonic
+clock as the page events. Match each URL in start order to CDP Network
+events for `fromDiskCache` and loadingFinished `encodedDataLength`.
+Check a one-to-one match and compare the durations before rounding.
 Count every numbered release image from Match through the public reveal,
 including previews, duplicate requests and speculation. Exclude the second
 browser, backs and unrelated assets. A reused image can have no new CDP
@@ -173,6 +175,11 @@ A moving face can be recognized earlier. For the public flip the chain
 marker covers the final position, so inspect an earlier sample separately
 at or after both 215 ms and decode plus 55 ms. Keep the first clear stable
 frame as a separate metric.
+
+Frame and Action timestamps use wall time minus `performance.timeOrigin`.
+The largest observed offset between wall and page request clocks was
+about 22 ms. Treat those two measures as estimates subject to clock skew
+as well as sampling or polling. Small differences are inconclusive.
 
 The AI pilot, failed joins and recordings clipped by the browser window were
 excluded. Sampling frames and observing decoding can affect timing. This
