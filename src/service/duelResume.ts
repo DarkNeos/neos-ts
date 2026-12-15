@@ -18,6 +18,7 @@ export class DuelResume {
   private seats = new Set<number>();
   private uploaded = false;
   private started = false;
+  private openingTurn?: YgoProPacket;
   private turn?: { player: number; packet: YgoProPacket };
   private phase?: YgoProPacket;
   private tagTurn = 0;
@@ -86,6 +87,9 @@ export class DuelResume {
             // TagDuel.RequestField starts at side 0 and reports turn_count mod 4.
             if (this.tagTurn >= 4 || player !== this.tagTurn % 2) break;
             this.tagTurn++;
+          } else if (this.turn) {
+            if (this.turn.player !== 0 || player !== 1) break;
+            this.openingTurn = this.turn.packet;
           }
           this.turn = { player, packet };
           this.phase = undefined;
@@ -135,10 +139,15 @@ export class DuelResume {
   ) {
     const turn = this.turn;
     if (!this.restored || !turn || packets[0] !== turn.packet) return packets;
-    if (!this.tagTurn)
+    if (!this.tagTurn) {
+      // A disconnect can precede the opening NEW_TURN. Both markers then
+      // represent turns missing from the live session and its recording.
+      if (!received.length && this.openingTurn)
+        return [this.openingTurn, ...packets];
       return turn.player === received.at(-1)?.exData[1]
         ? packets.slice(1)
         : packets;
+    }
 
     // A partner can play while this seat is away. Use the shortest forward
     // distance in the four-turn cycle, including when the cycle wraps.

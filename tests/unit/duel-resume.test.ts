@@ -255,3 +255,19 @@ test("queued extra turns keep their actual owner without re-recording them", () 
   assert.deepEqual(frame.recording, [phase.packet, field.packet]);
   assert.deepEqual(frame.display, [received[1], phase.packet, field.packet]);
 });
+
+for (const mode of [0, 1]) {
+  test(`a snapshot establishes both opening turns when suspended before turn one in mode ${mode}`, () => {
+    const { game, verify, resume } = handshake([], mode);
+    verify();
+    game("start", { playerType: 2 });
+    const first = game("new_turn", { player: 0 });
+    const second = game("new_turn", { player: 1 });
+    const phase = game("new_phase", { phase_type: 3 });
+    const field = game("reload_field");
+    const frame = resume.reconcileTurns(field.snapshot, [], 0);
+    const expected = [first.packet, second.packet, phase.packet, field.packet];
+    assert.deepEqual(frame.recording, expected);
+    assert.deepEqual(frame.display, expected);
+  });
+}

@@ -36,6 +36,9 @@ export interface LiveDuel {
   deck?: Uint8Array<ArrayBuffer>;
   playing: boolean;
   turns: YgoProPacket[];
+  background: boolean;
+  returnedAt?: number;
+  interrupted: boolean;
 }
 
 // A side-deck upload or a later library change must not replace the opening deck.
@@ -91,7 +94,11 @@ export function initSocket(initInfo: {
         if (packet.proto === STOC_GAME_MSG) {
           if (packet.exData[0] === MSG_START) {
             duel.playing = true;
+            // A match reuses its socket and opening deck across games.
             duel.turns = [];
+            duel.background = false;
+            duel.returnedAt = undefined;
+            duel.interrupted = false;
           }
           if (packet.exData[0] === MSG_NEW_TURN) duel.turns.push(packet);
           // A surrender request may be declined. Only a server result ends play.

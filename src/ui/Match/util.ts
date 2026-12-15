@@ -35,9 +35,6 @@ interface LiveSession extends LiveDuel {
   ip: string;
   player: string;
   passWd: string;
-  background: boolean;
-  returnedAt?: number;
-  interrupted: boolean;
 }
 
 let live: LiveSession | undefined;

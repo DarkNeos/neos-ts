@@ -2671,3 +2671,26 @@ for (const restoredTurn of [2, 3]) {
     expect(await page.evaluate(() => window.__sent.at(-1)[2])).toBe(22);
   });
 }
+
+test("standalone suspension in the previous game cannot arm an ordinary disconnect after the next start", async ({
+  page,
+}) => {
+  const start = await standaloneDuel(page);
+  await page.evaluate(
+    (bytes) => {
+      window.__hidden(true);
+      window.__hidden(false);
+      // In match mode a real MSG_START arrives on the same socket after siding.
+      window.__socket.onmessage(
+        new MessageEvent("message", { data: Uint8Array.from(bytes).buffer }),
+      );
+      window.__socket.onerror(new Event("error"));
+    },
+    [...start],
+  );
+  expect(await page.evaluate(() => window.__sent)).toEqual([]);
+  await expect(page.getByTestId("connection-status")).toHaveAttribute(
+    "data-phase",
+    "error",
+  );
+});
