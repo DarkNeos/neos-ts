@@ -131,8 +131,11 @@ export class WebSocketStream {
           clearTimeout(timeout);
           const message = i18next.t("Match:CannotReachServer");
           failOpen(message);
+          // The session may have received a result that still needs dispatch.
+          // Close the transport and let its owner decide whether to cancel the queue.
           if (!this.deliberateClose) onState?.("error", message);
-          this.close();
+          if (!onState) this.close();
+          else if (!this.deliberateClose) ws.close();
         };
         ws.onclose = () => {
           clearTimeout(timeout);

@@ -271,3 +271,19 @@ for (const mode of [0, 1]) {
     assert.deepEqual(frame.display, expected);
   });
 }
+
+test("tag replay updates names for every recovered turn before the next real turn", () => {
+  const { game, verify, resume } = handshake(turns(0), 2);
+  verify();
+  game("start", { playerType: 2 });
+  for (const player of [0, 1, 0]) game("new_turn", { player });
+  game("new_phase", { phase_type: 3 });
+  const field = game("reload_field");
+  const [later] = turns(1);
+  const frame = resume.reconcileTurns([...field.snapshot, later], turns(0), 1);
+  assert.deepEqual(frame.partners, [
+    [false, false],
+    [true, false],
+  ]);
+  assert.equal(frame.recording.at(-1), later);
+});

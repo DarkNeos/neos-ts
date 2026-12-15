@@ -2459,29 +2459,33 @@ async function standaloneDuel(page: Page) {
   return packet;
 }
 
-test("standalone suspension drains a buffered WIN without starting another socket", async ({
-  page,
-}) => {
-  await standaloneDuel(page);
-  await page.evaluate(async () => {
-    const { sendChat } = await import("/src/api/index.ts");
-    const { getUIContainer } = await import("/src/container/compat.ts");
-    window.__hidden(true);
-    window.__socket.onmessage(
-      new MessageEvent("message", {
-        data: new Uint8Array([5, 0, 24, 0, 0, 120, 0, 4, 0, 1, 5, 0, 0]).buffer,
-      }),
-    );
-    window.__socket.readyState = 3;
-    window.__socket.onclose(new Event("close"));
-    // A failed send on the closed transport must still let WIN reach the UI.
-    sendChat(getUIContainer().conn, "gg");
-    window.__hidden(false);
+for (const event of ["close", "error"]) {
+  test(`standalone suspension drains a buffered WIN after ${event} without starting another socket`, async ({
+    page,
+  }) => {
+    await standaloneDuel(page);
+    await page.evaluate(async (event) => {
+      const { sendChat } = await import("/src/api/index.ts");
+      const { getUIContainer } = await import("/src/container/compat.ts");
+      window.__hidden(true);
+      window.__socket.onmessage(
+        new MessageEvent("message", {
+          data: new Uint8Array([5, 0, 24, 0, 0, 120, 0, 4, 0, 1, 5, 0, 0])
+            .buffer,
+        }),
+      );
+      window.__socket.readyState = 3;
+      if (event === "error") window.__socket.onerror(new Event("error"));
+      window.__socket.onclose(new Event("close"));
+      // A failed send on the closed transport must still let WIN reach the UI.
+      sendChat(getUIContainer().conn, "gg");
+      window.__hidden(false);
+    }, event);
+    await expect(page.getByTestId("duel-end-modal")).toBeVisible();
+    await expect(page.getByTestId("session-unavailable")).toHaveCount(0);
+    expect(await page.evaluate(() => window.__sent)).toEqual([]);
   });
-  await expect(page.getByTestId("duel-end-modal")).toBeVisible();
-  await expect(page.getByTestId("session-unavailable")).toHaveCount(0);
-  expect(await page.evaluate(() => window.__sent)).toEqual([]);
-});
+}
 
 test("standalone suspension waits for the network and cancellation invalidates both transports", async ({
   page,
@@ -2602,7 +2606,15 @@ for (const restoredTurn of [2, 3]) {
         window.__socket.onerror(new Event("error"));
         window.__hidden(false);
       },
-      [...turn(1)],
+      [
+        ...turn(1),
+        ...new YGOProStocChat()
+          .fromPartial({ player_type: 0, msg: "buffered one" })
+          .toFullPayload(),
+        ...new YGOProStocChat()
+          .fromPartial({ player_type: 0, msg: "buffered two" })
+          .toFullPayload(),
+      ],
     );
     await expect(page.getByTestId("connection-status")).toHaveAttribute(
       "data-phase",
@@ -2665,6 +2677,10 @@ for (const restoredTurn of [2, 3]) {
     ).toEqual([4, ...Array(restoredTurn).fill(40), 41, 162]);
     await expect(chat).toHaveValue("draft");
     await expect(previous).toBeVisible();
+    await expect(page.locator(".duel-chat").getByText(/^buffered /)).toHaveText(
+      ["buffered one", "buffered two"],
+      { timeout: 2500 },
+    );
     await expect(
       page
         .locator(".neos-notification-notice")

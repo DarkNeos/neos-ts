@@ -12,6 +12,7 @@ import {
   MSG_NEW_TURN,
   MSG_START,
   MSG_WIN,
+  STOC_CHAT,
   STOC_DUEL_END,
   STOC_GAME_MSG,
 } from "@/api/ocgcore/ocgAdapter/protoDecl";
@@ -19,7 +20,7 @@ import type { ReplayPlaybackInput } from "@/api/ocgcore/replay";
 import { LocalReplayStream, WebSocketStream } from "@/infra";
 import { failLive } from "@/infra/diagnostics";
 import type { SocketState } from "@/infra/stream";
-import { type DuelResume, ResumeFrame } from "@/service/duelResume";
+import { type DuelResume, LiveFrame } from "@/service/duelResume";
 import {
   matStore,
   replayStore,
@@ -34,7 +35,8 @@ import handleSocketOpen from "../service/onSocketOpen";
 
 export interface LiveDuel {
   deck?: Uint8Array<ArrayBuffer>;
-  playing: boolean;
+  game: "waiting" | "playing" | "finished";
+  pendingChats: Set<YgoProPacket>;
   turns: YgoProPacket[];
   background: boolean;
   returnedAt?: number;
@@ -84,16 +86,20 @@ export function initSocket(initInfo: {
           )
         : raw;
       if (!packets.length) return;
-      const partners = restoring ? resume.tagPartners : undefined;
-      if (partners && !replayStore.isReplay)
-        replayStore.restoreTagPartners(partners);
       const frame = restoring
         ? resume.reconcileTurns(packets, duel.turns, matStore.turnCount)
         : undefined;
-      for (const packet of frame?.recording ?? packets) {
+      const display = frame
+        ? [...duel.pendingChats, ...frame.display]
+        : packets;
+      for (const [index, packet] of (frame?.recording ?? packets).entries()) {
+        const partners = frame?.partners[index];
+        if (partners && !replayStore.isReplay)
+          replayStore.restoreTagPartners(partners);
+        if (packet.proto === STOC_CHAT) duel.pendingChats.add(packet);
         if (packet.proto === STOC_GAME_MSG) {
           if (packet.exData[0] === MSG_START) {
-            duel.playing = true;
+            duel.game = "playing";
             // A match reuses its socket and opening deck across games.
             duel.turns = [];
             duel.background = false;
@@ -102,13 +108,15 @@ export function initSocket(initInfo: {
           }
           if (packet.exData[0] === MSG_NEW_TURN) duel.turns.push(packet);
           // A surrender request may be declined. Only a server result ends play.
-          if (packet.exData[0] === MSG_WIN) duel.playing = false;
-        } else if (packet.proto === STOC_DUEL_END) duel.playing = false;
+          if (packet.exData[0] === MSG_WIN) duel.game = "finished";
+        } else if (packet.proto === STOC_DUEL_END) duel.game = "finished";
         if (!replayStore.isReplay) replayStore.record(packet);
       }
-      return frame && initInfo.onRestored
-        ? new ResumeFrame(frame.display, initInfo.onRestored)
-        : event;
+      return new LiveFrame(
+        display,
+        duel.pendingChats,
+        frame ? initInfo.onRestored : undefined,
+      );
     },
   );
   duels.set(conn, { duel, onState: initInfo.onState });

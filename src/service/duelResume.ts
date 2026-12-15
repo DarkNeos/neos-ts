@@ -118,7 +118,12 @@ export class DuelResume {
   // second seat. RequestField omits TAG_SWAP during a reconnect.
   get tagPartners(): [boolean, boolean] | undefined {
     if (!this.restored || !this.tagTurn) return;
-    return [this.tagTurn >= 3, this.tagTurn === 1 || this.tagTurn === 4];
+    return this.partnersAt(this.tagTurn);
+  }
+
+  private partnersAt(turn: number): [boolean, boolean] {
+    const position = ((turn - 1) % 4) + 1;
+    return [position >= 3, position === 1 || position === 4];
   }
 
   // Freeze the received turns before recording this frame. The old queue
@@ -130,7 +135,16 @@ export class DuelResume {
   ) {
     const recording = this.freshPackets(packets, received);
     const display = [...received.slice(displayed), ...recording];
-    return { recording, display };
+    // Only the reconstructed turns precede the snapshot phase. Later turns in
+    // the same frame carry their own TAG_SWAP packets.
+    const partners: [boolean, boolean][] = [];
+    if (this.tagTurn && this.phase) {
+      const count = recording.indexOf(this.phase);
+      for (let i = 1; i <= count; ++i)
+        partners.push(this.partnersAt(received.length + i));
+      if (count === 0) partners.push(this.partnersAt(this.tagTurn));
+    }
+    return { recording, display, partners };
   }
 
   private freshPackets(
@@ -165,12 +179,23 @@ export class DuelResume {
   }
 }
 
-// The resume boundary may fall in the middle of one WebSocket frame.
-export class ResumeFrame extends MessageEvent<YgoProPacket[]> {
-  readonly onRestored: () => void;
+// Keep packet identity until dispatch. Only unconsumed chat needs to cross
+// the reconnect boundary, as zone queries supersede the old card animations.
+export class LiveFrame extends MessageEvent<YgoProPacket[]> {
+  private readonly pendingChats: Set<YgoProPacket>;
+  readonly onRestored?: () => void;
 
-  constructor(packets: YgoProPacket[], onRestored: () => void) {
+  constructor(
+    packets: YgoProPacket[],
+    pendingChats: Set<YgoProPacket>,
+    onRestored?: () => void,
+  ) {
     super("message", { data: packets });
+    this.pendingChats = pendingChats;
     this.onRestored = onRestored;
+  }
+
+  chatDelivered(packet: YgoProPacket) {
+    this.pendingChats.delete(packet);
   }
 }

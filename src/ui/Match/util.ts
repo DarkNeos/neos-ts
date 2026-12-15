@@ -57,7 +57,7 @@ export function disconnectSession() {
 
 function canResume(session: LiveSession) {
   return (
-    session.playing &&
+    session.game === "playing" &&
     !!session.deck &&
     location.pathname === "/duel" &&
     roomStore.stage === RoomStage.DUEL_START &&
@@ -110,10 +110,12 @@ function transportFailure(
   }
   failLive(kind ?? (state === "closed" ? "ws_closed" : "ws_error"));
   replayStore.archive();
+  const pendingResult = live?.game === "finished" && !kind;
   if (
-    state !== "closed" ||
-    (connectionStore.phase === "resuming" && live?.playing) ||
-    live?.interrupted
+    !pendingResult &&
+    (state !== "closed" ||
+      connectionStore.phase === "resuming" ||
+      live?.interrupted)
   )
     activeConnection?.close();
   resetDuelDialogs(true);
@@ -320,7 +322,8 @@ export const connectSrvpro = async (params: {
         ip: params.ip,
         player: params.player,
         passWd: params.passWd,
-        playing: false,
+        game: "waiting",
+        pendingChats: new Set(),
         turns: [],
         background: false,
         interrupted: false,
