@@ -8,6 +8,7 @@ import { sendChat } from "@/api";
 import { getUIContainer } from "@/container/compat";
 // TODO: access store via `Container`
 import { chatStore, isMe, roomStore } from "@/stores";
+import { connectionStore } from "@/stores/connectionStore";
 
 interface ChatItem {
   name: string;
@@ -16,7 +17,6 @@ interface ChatItem {
 }
 
 export const useChat = (isDuel: boolean = false) => {
-  const container = getUIContainer();
   const [chatList, setChatList] = useState<ChatItem[]>([]);
   const [input, setInput] = useState<string | undefined>(undefined);
   const chat = useSnapshot(chatStore);
@@ -33,10 +33,9 @@ export const useChat = (isDuel: boolean = false) => {
 
   /** 发信息 */
   const onSend = () => {
-    if (input !== undefined) {
-      sendChat(container.conn, input);
+    if (isDuel && connectionStore.phase === "resuming") return;
+    if (input !== undefined && sendChat(getUIContainer().conn, input))
       setInput("");
-    }
   };
 
   // 获取消息发送者的名字

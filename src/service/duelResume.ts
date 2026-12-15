@@ -82,6 +82,7 @@ export class DuelResume {
           this.phase = undefined;
           return [];
         }
+        // The adapter maps unsupported phase bits to PhaseType.UNKNOWN (0).
         if (
           game.gameMsg === "new_phase" &&
           this.turn &&

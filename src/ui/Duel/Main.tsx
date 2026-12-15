@@ -91,7 +91,19 @@ export const Component: React.FC = () => {
   }, [duelEnd, savingReplay]);
 
   return (
-    <React.Fragment key={generation}>
+    <>
+      <DuelBoard key={generation} />
+      <ChatBox />
+      <ActionHistory />
+    </>
+  );
+};
+Component.displayName = "NeosDuel";
+
+// Rebind interactive controls without dropping the ongoing conversation.
+const DuelBoard: React.FC = () => {
+  return (
+    <>
       <Underlying />
       <SelectActionsModal />
       <Alert />
@@ -119,9 +131,6 @@ export const Component: React.FC = () => {
       <SimpleSelectCardsModal />
       <AnnounceModal />
       <EndModal />
-      <ChatBox />
-      <ActionHistory />
-    </React.Fragment>
+    </>
   );
 };
-Component.displayName = "NeosDuel";

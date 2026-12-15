@@ -2460,7 +2460,9 @@ test("standalone suspension drains a buffered WIN without starting another socke
   page,
 }) => {
   await standaloneDuel(page);
-  await page.evaluate(() => {
+  await page.evaluate(async () => {
+    const { sendChat } = await import("/src/api/index.ts");
+    const { getUIContainer } = await import("/src/container/compat.ts");
     window.__hidden(true);
     window.__socket.onmessage(
       new MessageEvent("message", {
@@ -2469,6 +2471,8 @@ test("standalone suspension drains a buffered WIN without starting another socke
     );
     window.__socket.readyState = 3;
     window.__socket.onclose(new Event("close"));
+    // A failed send on the closed transport must still let WIN reach the UI.
+    sendChat(getUIContainer().conn, "gg");
     window.__hidden(false);
   });
   await expect(page.getByTestId("duel-end-modal")).toBeVisible();
@@ -2561,26 +2565,44 @@ test("standalone suspension dispatches a queued turn once without recording it t
   page,
 }) => {
   const start = await standaloneDuel(page);
+  await page.getByRole("button", { name: "聊天室", exact: true }).click();
+  const chat = page.locator(".duel-chat textarea");
+  await chat.fill("draft");
+  await page.evaluate(async () => {
+    const { chatStore } = await import("/src/stores/index.ts");
+    chatStore.sender = 0;
+    chatStore.message = "before disconnect";
+  });
+  const previous = page.locator(".duel-chat").getByText("before disconnect");
+  await expect(previous).toBeVisible();
   const turn = (player: number) =>
     new YGOProStocGameMsg()
       .fromPartial({ msg: new YGOProMsgNewTurn().fromPartial({ player }) })
       .toFullPayload();
-  await page.evaluate(async (turn) => {
-    const { matStore } = await import("/src/stores/index.ts");
-    matStore.currentPlayer = 0;
-    matStore.turnCount = 1;
-    // Close in the same task, after recording but before the dispatch queue runs.
-    window.__hidden(true);
-    window.__socket.onmessage(
-      new MessageEvent("message", { data: Uint8Array.from(turn).buffer }),
-    );
-    window.__socket.onerror(new Event("error"));
-    window.__hidden(false);
-  }, [...turn(1)]);
+  await page.evaluate(
+    async (turn) => {
+      const { matStore } = await import("/src/stores/index.ts");
+      matStore.currentPlayer = 0;
+      matStore.turnCount = 1;
+      // Close in the same task, after recording but before the dispatch queue runs.
+      window.__hidden(true);
+      window.__socket.onmessage(
+        new MessageEvent("message", { data: Uint8Array.from(turn).buffer }),
+      );
+      window.__socket.onerror(new Event("error"));
+      window.__hidden(false);
+    },
+    [...turn(1)],
+  );
   await expect(page.getByTestId("connection-status")).toHaveAttribute(
     "data-phase",
     "resuming",
   );
+  await chat.press("Enter");
+  await expect(chat).toHaveValue("draft");
+  expect(
+    await page.evaluate(() => window.__sent.map((bytes) => bytes[2])),
+  ).toEqual([16, 18]);
   const player = {
     lp: 8000,
     mzone: Array(7).fill({ occupied: 0 }),
@@ -2623,4 +2645,8 @@ test("standalone suspension dispatches a queued turn once without recording it t
       return parseYrp3dRecords(replayStore.encode()[0]).map((r) => r.func);
     }),
   ).toEqual([4, 40, 41, 162]);
+  await expect(chat).toHaveValue("draft");
+  await expect(previous).toBeVisible();
+  await chat.press("Enter");
+  expect(await page.evaluate(() => window.__sent.at(-1)[2])).toBe(22);
 });

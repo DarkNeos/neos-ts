@@ -121,9 +121,10 @@ export function sendSocketData(
   }
   const live = duels.get(conn);
   const fail = (state: "closed" | "error", message: string) => {
-    conn.close();
+    // Only the live session knows whether a queued result still needs dispatch.
     if (live) live.onState(state, message);
     else {
+      conn.close();
       failLive(state === "closed" ? "ws_closed" : "ws_error", conn);
       replayStore.archive();
       resetDuelDialogs(true);

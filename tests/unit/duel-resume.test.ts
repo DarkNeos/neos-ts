@@ -155,3 +155,12 @@ test("a phase preceding the final turn marker cannot unlock the board", () => {
   assert.throws(() => game("reload_field"), /wrong duel/);
   assert.equal(resume.restored, false);
 });
+
+test("the adapter's UNKNOWN phase cannot unlock the board", () => {
+  const { game, verify, resume } = handshake();
+  verify();
+  game("start", { playerType: 2 });
+  game("new_turn", { player: 1 });
+  assert.throws(() => game("new_phase", { phase_type: 0 }), /wrong duel/);
+  assert.equal(resume.restored, false);
+});
