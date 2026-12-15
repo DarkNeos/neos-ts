@@ -52,7 +52,10 @@ dialog is open, the same socket can release its wait. An explicit save
 keeps the dialog until the server replay arrives or the existing wait
 expires. The download includes games through the one selected when saving
 and their server replays, even if the socket has since queued another
-game. Closing the old result lets that queue drain even on disconnect.
+game. A server replay carries no game number. Associate it with the
+most recent result and put it before the following start in the file.
+If an earlier game had no decks, leave them absent. Saving or cancelling
+lets pending results drain even after the socket closes.
 The request is scoped to its result and connection so a stale completion
 cannot download or dismiss a later result. Normal players,
 other rooms and replays keep their result handling.
@@ -61,8 +64,10 @@ other rooms and replays keep their result handling.
 
 The lobby browser tests hold the lazy duel route past the initial burst,
 send another draw before mount and check the rendered hands and turn.
-A second case sends a completed game followed by another start, then
-checks a live draw, a current result and a later game, including a save in flight. Unit tests cover
-queue boundaries, repeated bursts and session isolation. Also compare
+Another case sends a completed game followed by another start, then
+checks a live draw, a current result and a later game. Parse the saved
+file and the full match after late or missing deck data. Check both save
+and cancel after disconnect. Unit tests cover queue boundaries, repeated
+bursts and session isolation. Also compare
 fresh and reloaded entry into the same ongoing MC matches, then check
 normal live play and replay rendering.

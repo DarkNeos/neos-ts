@@ -1,7 +1,7 @@
 import React from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
-import { proxy, useSnapshot } from "valtio";
+import { proxy, ref, useSnapshot } from "valtio";
 
 import { fetchStrings, Region } from "@/api";
 import { getUIContainer } from "@/container/compat";
@@ -17,7 +17,7 @@ interface EndProps {
   isOpen: boolean;
   isWin: boolean | null;
   reason?: string;
-  saving?: symbol;
+  saving?: { games: number };
 }
 
 const defaultProps: EndProps = {
@@ -36,7 +36,9 @@ export const EndModal: React.FC = () => {
   const navigate = useNavigate();
 
   const onReturn = () => {
-    if (isReplay) {
+    // 保存和取消都要先让队列展示后续局的结果，即使连接已关闭。
+    const request = endModalStore.saving;
+    if (isReplay || (request && replayStore.recordedGames > request.games)) {
       closeEndModal();
       return;
     }
@@ -74,11 +76,11 @@ export const EndModal: React.FC = () => {
       confirmLoading={!!saving}
       onOk={async () => {
         if (endModalStore.saving) return;
-        const request = Symbol();
+        const request = ref({ games: replayStore.recordedGames });
         endModalStore.saving = request;
         try {
           if (!isReplay) {
-            const games = replayStore.recordedGames;
+            const { games } = request;
             const complete = container.conn.isClosed()
               ? replayStore.serverReplays >= games
               : await replayStore.waitForServerReplay();
@@ -89,8 +91,6 @@ export const EndModal: React.FC = () => {
               return;
             if (!complete) message.info(t("SavedWithoutDecks"));
             replayStore.download(games);
-            // 即使连接已关闭，也要先让队列展示后续局的结果。
-            if (replayStore.recordedGames > games) return closeEndModal();
           }
           onReturn();
         } finally {

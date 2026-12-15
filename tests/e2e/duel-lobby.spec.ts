@@ -1,7 +1,13 @@
 import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 
-import { expect, type Page, test, type WebSocketRoute } from "@playwright/test";
+import {
+  type Download,
+  expect,
+  type Page,
+  test,
+  type WebSocketRoute,
+} from "@playwright/test";
 import {
   type YGOProMsgBase,
   YGOProMsgDraw,
@@ -844,8 +850,29 @@ test("unavailable refresh and save buttons use the shared disabled appearance", 
   await expect(save).not.toHaveCSS("background-image", active);
 });
 
+async function readSpectatorReplay(page: Page, file: Download) {
+  expect(file.suggestedFilename()).toMatch(/\.yrp3d$/);
+  return page.evaluate(
+    async (bytes) => {
+      const { parseYrp3dRecords } = await import("/src/api/ocgcore/replay.ts");
+      const { extractReplayDecks } = await import(
+        "/src/api/ocgcore/replayDecks.ts"
+      );
+      const data = Uint8Array.from(bytes).buffer;
+      return {
+        games: (await extractReplayDecks(data)).map((deck) => deck.game),
+        records: parseYrp3dRecords(data)
+          .map(({ func }) => func)
+          .filter((id) => [4, 5, 231].includes(id)),
+      };
+    },
+    [...(await readFile(await file.path()))],
+  );
+}
+
 for (const scenario of [
   "slow route",
+  "cancel after disconnect",
   "ready route",
   "disconnect during save",
 ]) {
@@ -981,44 +1008,46 @@ for (const scenario of [
       const save = page.getByRole("dialog").locator("button.neos-btn-primary");
       await save.click();
       await expect(save).toHaveClass(/loading/);
-      // A new game must not cancel an explicit save waiting for server decks.
-      const downloaded = page.waitForEvent("download", { timeout: 7000 });
-      server!.send(Buffer.concat([...opening, win]));
-      const disconnected = scenario === "disconnect during save";
-      if (disconnected) await server!.close();
-      else
-        server!.send(
-          Buffer.from(
-            new YGOProStocReplay()
-              .fromPayload(serverReplayPayload(false))
-              .toFullPayload(),
-          ),
-        );
-      const file = await downloaded;
-      expect(file.suggestedFilename()).toMatch(/\.yrp3d$/);
-      const saved = await page.evaluate(
-        async (bytes) => {
-          const { parseYrp3dRecords } = await import(
-            "/src/api/ocgcore/replay.ts"
-          );
-          const { extractReplayDecks } = await import(
-            "/src/api/ocgcore/replayDecks.ts"
-          );
-          const data = Uint8Array.from(bytes).buffer;
-          return {
-            games: (await extractReplayDecks(data)).map((deck) => deck.game),
-            records: parseYrp3dRecords(data)
-              .map(({ func }) => func)
-              .filter((id) => [4, 5, 231].includes(id)),
-          };
-        },
-        [...(await readFile(await file.path()))],
+      const replay = Buffer.from(
+        new YGOProStocReplay()
+          .fromPayload(serverReplayPayload(false))
+          .toFullPayload(),
       );
-      expect(saved.records).toEqual(disconnected ? [4, 5] : [4, 5, 231]);
-      expect(saved.games).toEqual(disconnected ? [] : [1, 1]);
+      const lateDecks = scenario === "slow route";
+      const cancel = scenario === "cancel after disconnect";
+      const downloaded = cancel
+        ? undefined
+        : page.waitForEvent("download", { timeout: 8000 });
+      // The server replay belongs to the last completed game. An earlier
+      // game may have no server replay at all.
+      server!.send(
+        Buffer.concat([
+          ...opening,
+          ...(lateDecks ? [replay, win] : [win, replay]),
+        ]),
+      );
+      await server!.close();
+      if (downloaded) {
+        const saved = await readSpectatorReplay(page, await downloaded);
+        expect(saved.records).toEqual(lateDecks ? [4, 5, 231] : [4, 5]);
+        expect(saved.games).toEqual(lateDecks ? [1, 1] : []);
+      } else {
+        await page.waitForFunction(async () => {
+          const { getUIContainer } = await import("/src/container/compat.ts");
+          return getUIContainer().conn.isClosed();
+        });
+        await page.getByRole("button", { name: "不保存" }).click();
+      }
       await expect(status).toHaveText("TURN 1");
       await expect(page.getByTestId("duel-end-modal")).toBeVisible();
       await expect(save).not.toHaveClass(/loading/);
+      const full = page.waitForEvent("download");
+      await save.click();
+      const match = await readSpectatorReplay(page, await full);
+      expect(match.records).toEqual(
+        lateDecks ? [4, 5, 231, 4, 5] : [4, 5, 4, 5, 231],
+      );
+      expect(match.games).toEqual(lateDecks ? [1, 1] : [2, 2]);
     } else {
       // A later game can still arrive after the display reached the socket tail.
       server!.send(
