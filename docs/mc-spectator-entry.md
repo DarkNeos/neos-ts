@@ -50,9 +50,11 @@ A win with another start queued is historical. Otherwise the result
 remains visible and can be saved. If another game arrives while that
 dialog is open, the same socket can release its wait. An explicit save
 keeps the dialog until the server replay arrives or the existing wait
-expires. The download includes games through the one selected when saving
-and their server replays, even if the socket has since queued another
-game. A server replay carries no game number. Associate it with the
+expires. Only an MC spectator whose next game arrived during the save
+gets the recording through the selected game and its server replay.
+Other live saves retain the entire recording available at download.
+
+A server replay carries no game number. Associate it with the
 most recent result and put it before the following start in the file.
 If an earlier game had no decks, leave them absent. Saving or cancelling
 lets an already received later result drain even after the socket closes.

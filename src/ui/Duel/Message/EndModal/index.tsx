@@ -98,7 +98,7 @@ export const EndModal: React.FC = () => {
             )
               return;
             if (!complete) message.info(t("SavedWithoutDecks"));
-            replayStore.download(games);
+            replayStore.download(request.spectatorAdvanced ? games : undefined);
           }
           onReturn();
         } finally {

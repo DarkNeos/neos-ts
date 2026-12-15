@@ -872,7 +872,8 @@ async function readSpectatorReplay(page: Page, file: Download) {
 
 for (const scenario of [
   "disconnect before next result",
-  "non-MC room",
+  "cancel in non-MC room",
+  "save in non-MC room",
   "slow route",
   "cancel after disconnect",
   "ready route",
@@ -959,7 +960,7 @@ for (const scenario of [
     const login = Buffer.from(
       "id=12345&external_id=12345&username=observer&token=test",
     ).toString("base64");
-    const otherRoom = scenario === "non-MC room";
+    const otherRoom = scenario.endsWith("non-MC room");
     if (otherRoom) {
       await page.goto("/match");
       await expect(page.getByTestId("match-deck-select")).toBeVisible();
@@ -1032,9 +1033,16 @@ for (const scenario of [
         await page.getByRole("button", { name: "不保存" }).click();
       };
       if (otherRoom || scenario === "disconnect before next result") {
+        const fullSave =
+          scenario === "save in non-MC room"
+            ? page.waitForEvent("download", { timeout: 8000 })
+            : undefined;
         server!.send(Buffer.concat(otherRoom ? [...opening, win] : opening));
         await server!.close();
-        await cancelAfterClose();
+        if (fullSave) {
+          const match = await readSpectatorReplay(page, await fullSave);
+          expect(match.records).toEqual([4, 5, 4, 5]);
+        } else await cancelAfterClose();
         await expect(page.getByTestId("match-deck-select")).toBeVisible();
         return;
       }
