@@ -16,18 +16,23 @@ import {
   type StopReason,
 } from "./session";
 
+interface DuelBridge extends Omit<DuelAgent, "stopped"> {
+  attach(mode: Permission): DuelAgent | null;
+}
+
 declare global {
   interface Window {
-    neosDuelAgent?: { attach(permission: Permission): DuelAgent | null };
+    neosDuelAgent?: DuelBridge;
   }
 }
 
 export const agentStatus = proxy({
-  ready: false,
   permission: null as Permission | null,
-  attached: false,
 });
-let serial = 0;
+// Direct harness calls can span page evaluations. Avoid reusing the same
+// request numbers when a controller accidentally changes documents or tabs.
+const seed = crypto.getRandomValues(new Uint32Array(2));
+let serial = (seed[0] % 65536) * 2 ** 32 + seed[1];
 let pending:
   | {
       container: Container;
@@ -77,7 +82,7 @@ export function stopAgent(reason: StopReason = "stopped") {
 function clearPending() {
   pending?.unsubscribe();
   pending = undefined;
-  agentStatus.ready = false;
+  if (!session) delete window.neosDuelAgent;
 }
 
 /** Only a blocking prompt belonging to the live UI can take back control. */
@@ -131,7 +136,7 @@ export function publishAgentPrompt(
   }
   if (!eligible(container) || !mat.isMe(player))
     return stopAgent("unsupported");
-  // Bind identity when the server publishes the prompt. A later grant may
+  // Bind identity when the server publishes the prompt. A later session may
   // only borrow this identity, never reassign the prompt to another player.
   const seat = room.localSeat;
   const perspective = mat.selfType;
@@ -180,21 +185,49 @@ export function publishAgentPrompt(
       for (const remove of subscriptions) remove();
     },
   };
-  agentStatus.ready = true;
-  session?.publish();
+  if (session) session.publish();
+  else exposeBridge();
 }
 
-export function authorizeAgent(permission: Permission) {
-  if (session || !pending || !pending.current()) return;
+// Direct CDP evaluations need no saved object ID. A client wanting an
+// exclusive remote handle (including the CLI) can use attach instead.
+function exposeBridge() {
+  let direct: DuelAgent | null = null;
+  const bridge: DuelBridge = {
+    attach(mode) {
+      if (window.neosDuelAgent !== bridge || session) return null;
+      if (mode !== "observe" && mode !== "play") return null;
+      return startSession(mode);
+    },
+    observe() {
+      direct ??= bridge.attach("play");
+      return direct?.observe() ?? null;
+    },
+    async waitForDecision(after) {
+      if (after === undefined) direct ??= bridge.attach("play");
+      return direct?.waitForDecision(after) ?? null;
+    },
+    act(answer, expiresAt) {
+      return direct?.act(answer, expiresAt) ?? "rejected";
+    },
+    stop() {
+      direct?.stop();
+    },
+  };
+  window.neosDuelAgent = Object.freeze(bridge);
+}
+
+function startSession(permission: Permission): DuelAgent | null {
+  if (session || !pending || !pending.current()) return null;
   const { container, valid } = pending;
   const { matStore: mat, roomStore: room } = container.context;
   const project = createProjection(container);
-  // Re-authorizing an unanswered prompt must not revive a previous answer.
+  // Reattaching to an unanswered prompt must not revive a previous answer.
   pending.id = ++serial;
   const cleanup = new AbortController();
   const subscriptions: (() => void)[] = [];
   // Preserve two seconds for the player only while their finite server clock
-  // is running. Incoming clock corrections must never extend the grant TTL.
+  // is running. Incoming clock corrections must never extend the session lifetime.
   const clockDeadline = () => {
     const clock = mat.timeLimits;
     if (
@@ -230,7 +263,7 @@ export function authorizeAgent(permission: Permission) {
       delete window.neosDuelAgent;
       session = undefined;
       agentStatus.permission = null;
-      agentStatus.attached = false;
+      if (pending?.current()) exposeBridge();
     },
     60_000,
     clockDeadline,
@@ -282,18 +315,6 @@ export function authorizeAgent(permission: Permission) {
       signal: cleanup.signal,
     });
   }
-  window.neosDuelAgent = Object.freeze({
-    attach(mode: Permission) {
-      if (
-        session !== grant ||
-        mode !== permission ||
-        agentStatus.attached ||
-        !valid()
-      )
-        return null;
-      agentStatus.attached = true;
-      return grant.api;
-    },
-  });
   grant.publish();
+  return session === grant ? grant.api : null;
 }

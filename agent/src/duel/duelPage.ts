@@ -21,18 +21,21 @@ export interface GrantHandle {
   ): Promise<R>;
 }
 
-// Runs in the selected document. A delayed evaluation must not consume
-// consent on a changed page or after the CLI has given up.
+// Runs in the selected document. A delayed evaluation must not start a
+// session on a changed page or after the CLI has given up.
 export function takeGrant(
+  this: Window["neosDuelAgent"],
   url: string,
   permission: Permission,
   expiresAt: number,
 ) {
-  if (location.href !== url || Date.now() >= expiresAt)
-    throw new Error("Expired or changed target");
-  const api = window.neosDuelAgent?.attach(permission);
-  if (!api) throw new Error("No matching permission");
-  return api;
+  if (
+    location.href !== url ||
+    Date.now() >= expiresAt ||
+    this !== window.neosDuelAgent
+  )
+    return null;
+  return this?.attach(permission) ?? null;
 }
 
 // Connecting browser-wide attaches to unrelated pages too. Even detaching an
@@ -94,10 +97,24 @@ export async function openDuelPage(
       close();
     };
   });
+  // Bind to this document and prompt before asking it to begin a session.
+  // A later navigation or replacement cannot redirect the queued call.
+  let entry: RemoteObject;
   signal.addEventListener("abort", close, { once: true });
   try {
     await opened;
     signal.throwIfAborted();
+    entry = await send("Runtime.evaluate", {
+      expression:
+        "location.href === " +
+        JSON.stringify(url) +
+        " ? window.neosDuelAgent : null",
+    });
+    signal.throwIfAborted();
+    if (!entry.objectId) throw new Error("No active Main Phase prompt");
+  } catch (error) {
+    close();
+    throw error;
   } finally {
     signal.removeEventListener("abort", close);
   }
@@ -118,12 +135,13 @@ export async function openDuelPage(
     async attach(
       permission: Permission,
       expiresAt: number,
-    ): Promise<GrantHandle> {
-      const args = JSON.stringify([url, permission, expiresAt]);
-      const { objectId } = await send("Runtime.evaluate", {
-        expression: "(" + takeGrant + ")(..." + args + ")",
+    ): Promise<GrantHandle | null> {
+      const { objectId } = await send("Runtime.callFunctionOn", {
+        objectId: entry.objectId,
+        functionDeclaration: takeGrant.toString(),
+        arguments: [url, permission, expiresAt].map((value) => ({ value })),
       });
-      if (!objectId) throw new Error("Missing grant");
+      if (!objectId) return null;
       return {
         // Only CLI-owned callbacks become code. Model output travels by value.
         async evaluate<A, R>(

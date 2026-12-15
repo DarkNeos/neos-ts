@@ -5,28 +5,43 @@ number alone cannot identify the player going second. Equal-looking prompts
 can be different server requests. Card backs sometimes retain metadata. The
 attach client therefore borrows a document and asks the game for a decision.
 
-## Consent and ownership
+## Direct harness access
 
-The player uses an isolated desktop Chrome profile. On an eligible local
-player prompt in training, single player or an explicit srvpro AI room the
-toolbar offers separate, temporary read and play permissions. Consent belongs
-to one document, UI container, connection generation, room seat and engine
-perspective. It is consumed once. No grant is persisted. CDP itself grants
-browser-wide privileges, so use a trusted local process and an isolated profile.
-The room mode is a client-side restriction based on the requested AI rules.
-It cannot authenticate a remote server or prove its opponent is a bot.
+The player starts an isolated Chrome profile with a loopback debugging port
+and asks their CDP-capable harness to use one exact Neos duel tab. That choice
+is the authorization. There is no Neos approval step, CLI requirement,
+provider setup, or built-in policy for a harness making its own choices.
+Chrome owns the debugging endpoint. Neos opens no listener. Any script already
+running in the page can also call the public API. The API cannot authenticate
+the harness or distinguish CDP from other JavaScript in the same document.
+Only use trusted pages and tools. CDP itself can access the entire profile.
+
+A supported local Main Phase prompt in training, single player or a controlled
+srvpro AI room publishes window.neosDuelAgent. Its four methods work across
+independent Runtime.evaluate calls in the same document. The first observe()
+or waitForDecision() starts a session and shows Stop. act() never starts one.
+An explicit attach(mode) instead reserves one private handle for a controller
+such as the optional CLI. A direct session and an explicit handle cannot both
+own a prompt. Neither path requires interaction with a Neos menu.
+
+A session belongs to one document, UI container, connection generation,
+room seat and engine perspective. A new session rotates request IDs. A
+retired entry cannot reopen itself or follow the next prompt after takeover.
+Continuation waits cannot start sessions. The player may stop or take manual
+control at any time. The room restriction uses the requested AI rule, which
+cannot authenticate a remote server or prove its opponent is a bot.
 
 The CLI lists page targets on the local CDP port. It matches an exact
 origin and /duel path and connects directly to that page's debugger.
 A browser-wide connection can change unrelated tabs' focus, media and
 download settings. The client rechecks the unique target before submitting
-and invokes only the original grant's remote object. It never creates
+and invokes only the original session's remote object. It never creates
 a page, changes storage, reads browser credentials, navigates, or opens
 a game socket. It disconnects the page debugger after stopping the grant.
 The separate Playwright launch commands keep their existing behavior. Switching to the terminal with Command+Tab or Alt+Tab
-preserves the grant. Duel input revokes it. A failed or timed out attachment
+preserves the session. Duel input revokes it. A failed or timed out attachment
 or stop call causes a nonzero CLI exit and directs the player to check the
-Stop button. A missing handle cannot be recovered by consuming a new grant.
+Stop button. A missing handle cannot be recovered by starting a new session.
 
 ## Decision boundary
 
@@ -48,14 +63,14 @@ boundary. Diagnostic logs omit provider errors, reasons, URLs and raw stores.
 
 A request has a fresh identity even for identical choices. A connection
 or seat change retires the prompt even before consent. The browser checks
-the attachment deadline before consuming a grant. The local CLI bounds the
+the attachment deadline before starting a session. The local CLI bounds the
 two target checks, provider and CDP submission together. Its absolute deadline is also checked in
 the document in case Chrome resumes after the CLI stopped waiting.
 Interrupt handlers cover both modes from connection through cleanup.
 A queued acquisition waits for its handle or original deadline so the CLI
-can revoke consent before disconnecting. Interrupting a queued submission
+can stop the session before disconnecting. Interrupting a queued submission
 prevents the next step. The CLI reports the
-uncertainty and waits for the current receipt or deadline. Compare the grant,
+uncertainty and waits for the current receipt or deadline. Compare the session,
 request, revision, projected board and currently offered action synchronously
 at submission. Clock ticks do not change the position revision. A running, finite player
 clock reserves two seconds for manual takeover, including while waiting
@@ -66,7 +81,7 @@ selection and send path as a board click. A failed send rolls back the final
 selection. Consume the decision before sending.
 A positive send is local only. A later cleanup failure cannot undo a
 completed socket send. An exception during submission has an unknown
-outcome and revokes the grant without retrying. Wait for the next prompt or phase transition,
+outcome and ends the session without retrying. Wait for the next prompt or phase transition,
 without resending on silence. Combat, chained choices, multi-card effects and
 play across turns are outside this pilot.
 

@@ -192,10 +192,10 @@ async function play(
 }
 
 // A lost acquisition receipt can leave the page attached without giving
-// the CLI a handle. Never reconnect to find it or stop a different grant.
+// the CLI a handle. Never reconnect to find it or stop another session.
 function unconfirmedRelease(): never {
   console.error(
-    "Could not confirm permission release. Check the duel tab and press Stop if your grant is still active.",
+    "Could not confirm disconnection. Check the duel tab and press Stop if your session is still active.",
   );
   throw new Error("Unconfirmed release");
 }
@@ -225,12 +225,13 @@ export async function runAttached(config: AgentConfig, connect = openDuelPage) {
     );
     try {
       interrupted.signal.throwIfAborted();
-      // Once queued, acquisition can consume consent. Wait for the original
+      // Once queued, attachment can start a session. Wait for the original
       // handle or its deadline even on interrupt so we can release it.
       const expiresAt = Date.now() + config.actionTimeoutMs;
       const handle = await bounded(config.actionTimeoutMs, () =>
         page.attach(mode, expiresAt),
       ).catch(unconfirmedRelease);
+      if (!handle) throw new Error("Attachment refused");
       try {
         await bounded(
           remaining(expiresAt),

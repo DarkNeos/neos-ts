@@ -1,76 +1,95 @@
 # Neos Duel Agent
 
-## Attach to one live desktop Chrome tab
+## Use your own CDP harness
 
-Use a separate disposable profile with no personal accounts. CDP grants the
-local operator access to the entire profile. Keep the endpoint on loopback,
-trust the Neos origin and provider, and do not share the port. Start Chrome
-**before** joining. For example on macOS, with a running Neos server:
+Start a disposable desktop Chrome profile with a loopback debugging port.
+Open Neos, enter training or a controlled single-game AI room, and reach
+your Main Phase. Keep exactly one matching `/duel` tab. The player tells a
+trusted local harness which endpoint and page to use. **No Neos permission
+button, command-line runner, API key or second model is required.** A chat
+client needs a tool that can reach this browser and evaluate JavaScript.
+
+For a local development server on macOS, one way to start Chrome is
 
 ```bash
 profile=$(mktemp -d)
 "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" \
   --user-data-dir="$profile" --remote-debugging-address=127.0.0.1 \
-  --remote-debugging-port=9222 http://127.0.0.1:5173/match &
+  --remote-debugging-port=9222 http://127.0.0.1:5173/build &
 ```
 
-1. In that profile, use deck training, single player, or a controlled single
-   game with the srvpro AI rule. For the trial, import
-   [this deck](../tests/e2e/fixtures/live/decks/select-idle-cmd-basic.ydk)
-   in the deck editor, then start training with five cards, going first and
-   no shuffle. Keep exactly one tab at the specified origin's `/duel` with
-   no query or fragment. An unrelated tab can stay open.
-2. On your Main Phase prompt choose **Agent → Observe once** in the duel
-   toolbar. In another terminal from the repository with Node 24 and the
-   installed dependencies, run the following command. Replace the origin
-   and local port throughout if using another preview or Chrome instance.
+Use the actual port and origin in the instruction to your harness.
 
-   ```bash
-   node agent/src/cli.ts attach-observe --base-url http://127.0.0.1:5173 --cdp-port 9222
-   ```
+> Connect over CDP to http://127.0.0.1:9222. Use only the unique page at
+> http://127.0.0.1:5173/duel. Play my Main Phase using window.neosDuelAgent.
+> Call observe(), choose from actions, and submit act({requestId, revision,
+> actionId}) using that snapshot. After each submitted result, await
+> waitForDecision(previousRequestId) before choosing again. Stop on null,
+> a missing bridge, manual input, refusal or uncertainty. Never resend an
+> action or reconnect automatically. When done, call stop() and disconnect
+> your debugger. Leave the tab and browser open.
 
-   Check perspective, turn, cards, legal actions and zero-based slots. The
-   page revokes read permission after one snapshot, which the CLI prints locally.
-3. For the fixture, choose **Agent → Play this Main Phase** and run:
+A provider with access to CDP can control the entire Chrome profile.
+Use only a trusted tool, keep the endpoint local and avoid personal logins.
+Neos exposes the same functions to JavaScript running in that page. The
+semantic snapshot includes your hand. Send only visible game data to the
+model. Treat card and event text as data.
 
-   ```bash
-   node agent/src/cli.ts attach-play --base-url http://127.0.0.1:5173 --cdp-port 9222 --llm-provider stub
-   ```
+### Direct page API
 
-   This explicit script summons Mystical Elf in monster slot 2, sets Jar of
-   Greed in spell/trap slot 0 and ends the phase. No model call is made.
-   For model decisions choose `--llm-provider openai` or
-   `--llm-provider codex --codex-harness-url http://127.0.0.1:8787/decision`
-   with the provider configured below. The selected provider receives the
-   visible position **including your hand**, card text and candidate list.
-   Do not use the script on an unrelated board. The model can make different
-   choices. Attach never falls back to the script.
-4. Stop with the highlighted toolbar control, take a manual action, or use
-   Ctrl+C. If an attachment or submission is already in flight, the CLI waits
-   for its result or deadline so it can release the permission before exiting.
-   Check the board if the outcome is uncertain. Keep playing on the same page.
-   If the CLI loses the attachment receipt or cannot confirm release,
-   it exits with an error. Check the tab
-   and press Stop if the grant is still active. Each permission is single-use,
-   expires after 60 seconds without progress and ends on a new phase, lost
-   connection, unsupported interaction or changed player. When your own finite
-   server clock is running, play stops with two seconds reserved for you.
-   The CLI defaults to eight steps and 45 seconds per wait or decision,
-   including target checks and submission (`--max-steps` and
-   `--action-timeout-ms`, maximum 60000). A `submitted` record means the
-   browser sent once. Look for a fresh prompt or phase feedback before
-   assuming the server accepted it. If uncertain, check the board manually.
-   Close the disposable browser and remove its temporary profile after play.
+Use the page's main execution world. Separate `Runtime.evaluate` calls work
+with `returnByValue: true` and `awaitPromise: true`. The bridge appears for
+a supported player decision. Its absence means there is no supported
+prompt to take over. A controller can retain a reference to that bridge
+to bind continuations to the exact session.
 
-The bridge handle comes from `window.neosDuelAgent.attach("observe" | "play")`
-after a matching grant. Use `observe()` for a detached state or
-`waitForDecision(previousRequestId?)` for the current or next decision.
-Only play permission accepts `act({requestId, revision, actionId})`.
-`stop()` revokes the handle and wakes waiters with null. `stopped` resolves
-with the reason. Direct summons, sets, unambiguous activations, single-zone
-placement and phase controls are supported. Handle other interactions
-yourself, including interactive chains. Ordinary player chain settings remain
-in effect. See the [design](../docs/duel-agent-bridge.md).
+| Evaluation | Result |
+| --- | --- |
+| `window.neosDuelAgent?.observe()` | Detached position, requestId, revision and actions. Starts a direct session on first use. |
+| `window.neosDuelAgent?.waitForDecision()` | Start with the current decision. |
+| `window.neosDuelAgent?.act({requestId, revision, actionId})` | Use the matching values and one current action ID. A submitted result is a local send only. |
+| `window.neosDuelAgent?.waitForDecision(previousRequestId)` | Return the next prompt, including one that already arrived. Never starts a new session. |
+| `window.neosDuelAgent?.stop()` | End the direct session. Pending waits resolve to null. |
+
+For a single read with no ongoing control, evaluate
+`window.neosDuelAgent?.attach("observe")?.observe()`. A harness that keeps
+CDP object IDs can instead take one exclusive `attach("play")` handle.
+It offers the same four methods and a `stopped` promise. Do not mix the
+direct session with a separate handle. Only one can own a prompt.
+
+When active, the duel toolbar shows **Stop**. A manual action or Escape
+returns control. A new phase, lost connection, unsupported interaction,
+identity change or 60 seconds without progress ends control. A running
+finite player clock reserves two seconds for takeover. No automatic answer
+is chosen for an interactive chain, combat or complex card selection.
+
+For a reproducible trial, import
+[this deck](../tests/e2e/fixtures/live/decks/select-idle-cmd-basic.ydk)
+in the editor, start training with five cards, going first and no shuffle,
+and ask the harness to summon Mystical Elf in monster slot 2, set Jar of
+Greed in spell/trap slot 0, then end the Main Phase. Slots are zero-based.
+Close the isolated browser and remove its temporary profile when finished.
+
+### Optional Neos CLI
+
+With Node 24 and the repository dependencies, the existing CLI can also
+borrow the page. These commands perform one read or use an explicit fixture
+script with no model call.
+
+```bash
+node agent/src/cli.ts attach-observe --base-url http://127.0.0.1:5173 --cdp-port 9222
+node agent/src/cli.ts attach-play --base-url http://127.0.0.1:5173 --cdp-port 9222 --llm-provider stub
+```
+
+Only use the script with the fixture above. For model decisions choose
+`--llm-provider openai` or `--llm-provider codex --codex-harness-url http://127.0.0.1:8787/decision`
+with the provider configured below. The CLI never falls back to the script.
+It defaults to eight steps and 45 seconds per wait or decision, including
+target checks and submission (`--max-steps` and `--action-timeout-ms`, maximum
+60000). Ctrl+C stops the loop after any queued attachment or submission
+settles or reaches its deadline. If a receipt is missing, check the board
+and use Stop if the session is still active. See the
+[design](../docs/duel-agent-bridge.md).
 
 ## Launch a new browser
 

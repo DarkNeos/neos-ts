@@ -560,8 +560,6 @@ test("a local confirmation hands control back before the player acknowledges it"
       },
     });
   });
-  await page.getByTestId("agent-grant").click();
-  await page.getByTestId("agent-play").click();
   const submission = await page.evaluate(() => {
     const api = window.neosDuelAgent.attach("play");
     window.__stopped = api.stopped;

@@ -2757,7 +2757,7 @@ for (const kind of ["time limit", "reset time"]) {
   });
 }
 
-test.describe("consented main phase bridge", () => {
+test.describe("direct main phase bridge", () => {
   test.beforeEach(async ({ page }) => {
     await setup(page);
     await page.evaluate(async () => {
@@ -2792,12 +2792,10 @@ test.describe("consented main phase bridge", () => {
         });
       await window.__idle();
     });
-    await expect(page.getByTestId("agent-grant")).toBeVisible();
+    expect(await page.evaluate(() => !!window.neosDuelAgent)).toBe(true);
   });
 
   async function attach(page: Page) {
-    await page.getByTestId("agent-grant").click();
-    await page.getByTestId("agent-play").click();
     await page.evaluate(async () => {
       const api = window.neosDuelAgent.attach("play");
       const { requestId, revision, actions } = await api.waitForDecision();
@@ -2805,6 +2803,81 @@ test.describe("consented main phase bridge", () => {
         api.act({ requestId, revision, actionId: actions[0].id });
     });
   }
+
+  test("a harness can observe, submit, wait and stop across independent evaluations", async ({
+    page,
+  }) => {
+    await expect(page.getByTestId("agent-grant")).toHaveCount(0);
+    await expect(page.getByTestId("agent-stop")).toHaveCount(0);
+    const first = await page.evaluate(() => window.neosDuelAgent.observe());
+    await expect(page.getByTestId("agent-stop")).toBeVisible();
+    expect(
+      await page.evaluate(() => window.neosDuelAgent.attach("play")),
+    ).toBeNull();
+    const answer = {
+      requestId: first.requestId,
+      revision: first.revision,
+      actionId: first.actions[0].id,
+    };
+    expect(
+      await page.evaluate((a) => window.neosDuelAgent.act(a), answer),
+    ).toBe("submitted");
+    await page.evaluate((id) => {
+      window.__decision = window.neosDuelAgent.waitForDecision(id);
+    }, first.requestId);
+    await page.evaluate(() => window.__idle());
+    const next = await page.evaluate(() => window.__decision);
+    expect(next.requestId).not.toBe(first.requestId);
+    await page.evaluate(() => {
+      window.__oldBridge = window.neosDuelAgent;
+      window.neosDuelAgent.stop();
+    });
+    await expect(page.getByTestId("agent-stop")).toHaveCount(0);
+    expect(
+      await page.evaluate(
+        async (a) => [
+          window.__oldBridge.observe(),
+          window.__oldBridge.attach("play"),
+          await window.neosDuelAgent.waitForDecision(a.requestId),
+          window.neosDuelAgent.act(a),
+          window.__sent.length,
+        ],
+        answer,
+      ),
+    ).toEqual([null, null, null, "rejected", 1]);
+    await expect(page.getByTestId("agent-stop")).toHaveCount(0);
+  });
+
+  test("direct access cannot take a private handle or reuse a replaced prompt", async ({
+    page,
+  }) => {
+    const first = await page.evaluate(() =>
+      window.neosDuelAgent.waitForDecision(),
+    );
+    await page.evaluate(() => window.__idle());
+    const current = await page.evaluate(() => window.neosDuelAgent.observe());
+    expect(first.requestId).not.toBe(current.requestId);
+    expect(
+      await page.evaluate(
+        (d) =>
+          window.neosDuelAgent.act({
+            requestId: d.requestId,
+            revision: d.revision,
+            actionId: d.actions[0].id,
+          }),
+        first,
+      ),
+    ).toBe("rejected");
+    await attach(page);
+    expect(
+      await page.evaluate(async () => [
+        window.neosDuelAgent.observe(),
+        await window.neosDuelAgent.waitForDecision(),
+        window.__sent.length,
+      ]),
+    ).toEqual([null, null, 0]);
+    await page.getByTestId("agent-stop").click();
+  });
 
   test("denies replay, spectator, ambiguous player, non-AI room and double attachment", async ({
     page,
@@ -2819,7 +2892,6 @@ test.describe("consented main phase bridge", () => {
         roomStore.requestedAI = reason !== "room";
         await window.__idle();
       }, reason);
-      await expect(page.getByTestId("agent-grant")).toHaveCount(0);
       expect(await page.evaluate(() => !!window.neosDuelAgent)).toBe(false);
     }
     await page.evaluate(async () => {
@@ -2828,7 +2900,6 @@ test.describe("consented main phase bridge", () => {
       roomStore.players.push({ name: "other", isMe: true, state: 1 });
       await window.__idle();
     });
-    await expect(page.getByTestId("agent-grant")).toHaveCount(0);
     expect(await page.evaluate(() => !!window.neosDuelAgent)).toBe(false);
     await page.evaluate(async () => {
       const { roomStore } = await import("/src/stores/index.ts");
@@ -2841,7 +2912,7 @@ test.describe("consented main phase bridge", () => {
     ).toBeNull();
   });
 
-  test("a pending prompt cannot transfer to a new player, seat or perspective before consent", async ({
+  test("a pending prompt cannot transfer to a new player, seat or perspective before attachment", async ({
     page,
   }) => {
     for (const change of ["player", "seat", "perspective"]) {
@@ -2860,32 +2931,26 @@ test.describe("consented main phase bridge", () => {
           matStore.selfType = 2;
           matStore.selfType = 1;
         }
-        const { authorizeAgent } = await import(
-          "/src/service/duel/agent/bridge.ts"
-        );
-        authorizeAgent("play");
+        window.neosDuelAgent?.attach("play");
       }, change);
       expect(await page.evaluate(() => !!window.neosDuelAgent)).toBe(false);
-      await expect(page.getByTestId("agent-grant")).toHaveCount(0);
       await page.evaluate(() => window.__idle());
-      await expect(page.getByTestId("agent-grant")).toBeVisible();
+      expect(await page.evaluate(() => !!window.neosDuelAgent)).toBe(true);
     }
     await attach(page);
   });
 
-  test("switching to a terminal preserves permission until duel input", async ({
+  test("switching to a terminal preserves the session until duel input", async ({
     page,
   }) => {
-    await page.getByTestId("agent-grant").click();
-    await page.getByTestId("agent-play").click();
+    expect(
+      await page.evaluate(() => !!window.neosDuelAgent?.attach("play")),
+    ).toBe(true);
     await page.keyboard.press("Meta+Tab");
     await page.keyboard.press("Alt+Tab");
     await page.keyboard.press("Control");
     await page.keyboard.press("Shift");
     await expect(page.getByTestId("agent-stop")).toBeVisible();
-    expect(
-      await page.evaluate(() => !!window.neosDuelAgent?.attach("play")),
-    ).toBe(true);
     await page.keyboard.press("Escape");
     await expect(page.getByTestId("agent-stop")).toHaveCount(0);
     expect(await page.evaluate(() => window.__sent.length)).toBe(0);
@@ -2920,7 +2985,7 @@ test.describe("consented main phase bridge", () => {
       connectionStore.set("connected");
     });
     await rejected();
-    await expect(page.getByTestId("agent-grant")).toHaveCount(0);
+    expect(await page.evaluate(() => !!window.neosDuelAgent)).toBe(false);
     await page.evaluate(() => window.__idle());
     await attach(page);
     await page.evaluate(() =>
@@ -2932,12 +2997,12 @@ test.describe("consented main phase bridge", () => {
     await rejected();
   });
 
-  test("manual phase and placement submissions retire the menu before server feedback", async ({
+  test("manual phase and placement submissions retire the bridge before server feedback", async ({
     page,
   }) => {
     await page.getByTestId("duel-phase-select").click();
     await page.getByTestId("duel-phase-end").click();
-    await expect(page.getByTestId("agent-grant")).toHaveCount(0);
+    expect(await page.evaluate(() => !!window.neosDuelAgent)).toBe(false);
     expect(await page.evaluate(() => window.__sent.length)).toBe(1);
     await page.evaluate(async () => {
       const { ygopro } = await import("/src/api/index.ts");
@@ -2954,13 +3019,13 @@ test.describe("consented main phase bridge", () => {
         },
       });
     });
-    await expect(page.getByTestId("agent-grant")).toBeVisible();
+    expect(await page.evaluate(() => !!window.neosDuelAgent)).toBe(true);
     await page.locator('[data-place-selectable="true"]').first().click();
-    await expect(page.getByTestId("agent-grant")).toHaveCount(0);
+    expect(await page.evaluate(() => !!window.neosDuelAgent)).toBe(false);
     expect(await page.evaluate(() => window.__sent.length)).toBe(2);
   });
 
-  test("one read consumes permission and reports unlimited and unsynced clocks as on the board", async ({
+  test("one read retires the explicit handle and reports unlimited and unsynced clocks as on the board", async ({
     page,
   }) => {
     for (const limit of [0, 180]) {
@@ -2969,8 +3034,6 @@ test.describe("consented main phase bridge", () => {
         roomStore.timeLimit = limit;
         matStore.timeLimits.set(0, limit);
       }, limit);
-      await page.getByTestId("agent-grant").click();
-      await page.getByTestId("agent-observe").click();
       const result = await page.evaluate(async () => {
         const api = window.neosDuelAgent.attach("observe");
         const decision = await api.waitForDecision();
@@ -2985,7 +3048,7 @@ test.describe("consented main phase bridge", () => {
         { self: limit || null, opponent: limit || null },
         null,
         null,
-        false,
+        true,
       ]);
     }
   });
@@ -3184,8 +3247,6 @@ test.describe("consented main phase bridge", () => {
         },
       });
     });
-    await page.getByTestId("agent-grant").click();
-    await page.getByTestId("agent-play").click();
     const state = await page.evaluate(() => {
       const api = window.neosDuelAgent.attach("play");
       const state = api.observe();

@@ -167,7 +167,7 @@ async function withBrowser(
 main().catch((error) => {
   if (parseCli(process.argv.slice(2)).command.startsWith("attach-")) {
     console.error(
-      "Agent stopped. Check the local port, unique duel tab, permission, provider and timeout.",
+      "Agent stopped. Check the local port, unique duel tab, available Main Phase prompt, provider and timeout.",
     );
   } else console.error(error instanceof Error ? error.message : error);
   process.exitCode = 1;

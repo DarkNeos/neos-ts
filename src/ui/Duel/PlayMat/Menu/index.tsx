@@ -18,11 +18,7 @@ import { useSnapshot } from "valtio";
 
 import { sendSurrender, ygopro } from "@/api";
 import { getUIContainer } from "@/container/compat";
-import {
-  agentStatus,
-  authorizeAgent,
-  stopAgent,
-} from "@/service/duel/agent/bridge";
+import { agentStatus, stopAgent } from "@/service/duel/agent/bridge";
 import {
   ChainSetting,
   DEFAULT_REPLAY_ADVANCE_MASK,
@@ -263,41 +259,15 @@ export const Menu = () => {
 };
 
 const AgentControl = () => {
-  const { ready, permission, attached } = useSnapshot(agentStatus);
+  const { permission } = useSnapshot(agentStatus);
   const { t } = useTranslation("Menu");
   useEffect(() => () => stopAgent(), []);
-  if (permission) {
-    const status = !attached
-      ? t("AgentWaiting")
-      : permission === "play"
-      ? t("AgentPlaying")
-      : t("AgentReading");
-    return (
-      <Button
-        type="primary"
-        data-testid="agent-stop"
-        onClick={() => stopAgent()}
-      >
-        {status} · {t("AgentStop")}
-      </Button>
-    );
-  }
-  if (!ready) return null;
+  if (!permission) return null;
   return (
-    <DropdownWithTitle
-      placement="topRight"
-      title={t("AgentConsent")}
-      menu={{
-        items: (["observe", "play"] as const).map((mode) => ({
-          key: mode,
-          label: t(mode === "play" ? "AgentPlay" : "AgentObserve"),
-          "data-testid": `agent-${mode}`,
-          onClick: () => authorizeAgent(mode),
-        })),
-      }}
-    >
-      <Button data-testid="agent-grant">Agent</Button>
-    </DropdownWithTitle>
+    <Button type="primary" data-testid="agent-stop" onClick={() => stopAgent()}>
+      {t(permission === "play" ? "AgentPlaying" : "AgentReading")} ·{" "}
+      {t("AgentStop")}
+    </Button>
   );
 };
 

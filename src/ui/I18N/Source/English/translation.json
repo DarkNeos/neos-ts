@@ -411,10 +411,6 @@
     "Second": "Second"
   },
   "Menu": {
-    "AgentConsent": "Share visible cards and hand with a local Agent",
-    "AgentObserve": "Observe once",
-    "AgentPlay": "Play this Main Phase and share state with the model",
-    "AgentWaiting": "Waiting",
     "AgentPlaying": "Playing",
     "AgentReading": "Reading",
     "AgentStop": "Stop",

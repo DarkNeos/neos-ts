@@ -5,6 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
 import { chromium, expect, test } from "@playwright/test";
+import { fixtureDecision } from "../../../agent/src/duel/attach.ts";
 import {
   clickCardAction,
   duelCard,
@@ -122,7 +123,7 @@ for (const tp of ["first", "second"] as const) {
       await expect(
         duelCard(page, { controller, zone: "HAND", code: 15025844 }).first(),
       ).toBeVisible();
-      // An unconsented attachment must leave browser-wide defaults alone too.
+      // Connecting to one page must leave other tabs alone.
       await other.emulateMedia({
         colorScheme: "dark",
         reducedMotion: "reduce",
@@ -141,15 +142,9 @@ for (const tp of ["first", "second"] as const) {
         dark: true,
         reduced: true,
       });
-      await expect(run("observe")).rejects.toThrow(/Agent stopped/);
-      expect(await settings()).toEqual(unchanged);
-      async function grant(mode: string) {
-        await page.getByTestId("agent-grant").click();
-        await page.getByTestId("agent-" + mode).click();
-        await expect(page.getByTestId("agent-stop")).toBeVisible();
-      }
-      await grant("observe");
-      if (tp === "first") {
+      await expect(page.getByTestId("agent-grant")).toHaveCount(0);
+      await expect(page.getByTestId("agent-stop")).toHaveCount(0);
+      if (tp === "second") {
         // An unrelated page must stay untouched even if its URL becomes ambiguous.
         await other.route("**/duel", (route) =>
           route.fulfill({ contentType: "text/html", body: "unrelated" }),
@@ -159,7 +154,26 @@ for (const tp of ["first", "second"] as const) {
         await expect(other.locator("body")).toHaveText("unrelated");
         await other.goto("about:blank");
       }
-      const [state] = await run("observe");
+      await screenshot("ready");
+      await page.evaluate(() => {
+        window.__agentClicks = 0;
+        document.addEventListener("click", () => window.__agentClicks++, true);
+      });
+      // A harness can make ordinary, separate Runtime.evaluate calls with
+      // no private handle, UI permission, Neos CLI or provider process.
+      const cdp = tp === "first" ? await context.newCDPSession(page) : null;
+      async function evaluate(expression: string) {
+        const reply = await cdp!.send("Runtime.evaluate", {
+          expression,
+          returnByValue: true,
+          awaitPromise: true,
+        });
+        expect(reply.exceptionDetails).toBeUndefined();
+        return reply.result.value;
+      }
+      const state = cdp
+        ? await evaluate("window.neosDuelAgent.observe()")
+        : (await run("observe"))[0];
       expect(await settings()).toEqual(unchanged);
       expect(state).toMatchObject({
         perspective: tp,
@@ -204,16 +218,47 @@ for (const tp of ["first", "second"] as const) {
           life: state.life,
         }),
       );
-      await grant("play");
-      await screenshot("grant");
-      await page.evaluate(() => {
-        window.__agentClicks = 0;
-        document.addEventListener("click", () => window.__agentClicks++, true);
-      });
       let log;
       let provider: string[] = [];
-      if (tp === "first") {
-        log = await run("play", "--llm-provider", "stub");
+      if (cdp) {
+        await expect(page.getByTestId("agent-stop")).toBeVisible();
+        await screenshot("playing");
+        log = [];
+        let decision = state;
+        for (let i = 0; i < 5; i++) {
+          const { requestId, revision, actions } = decision;
+          const start = performance.now();
+          const { actionId } = fixtureDecision(decision);
+          const ms = Math.round(performance.now() - start);
+          const answer = JSON.stringify({ requestId, revision, actionId });
+          const result = await evaluate(
+            "window.neosDuelAgent.act(" + answer + ")",
+          );
+          expect(result).toBe("submitted");
+          log.push({
+            requestId,
+            revision,
+            provider: "direct-cdp-script",
+            candidates: actions,
+            actionId,
+            ms,
+            result,
+          });
+          decision = await evaluate(
+            "window.neosDuelAgent?.waitForDecision(" + requestId + ")",
+          );
+          if (i === 4) {
+            expect(decision == null).toBe(true);
+          } else {
+            expect(decision.requestId).not.toBe(requestId);
+            log.push({
+              feedback: decision.prompt,
+              requestId: decision.requestId,
+              hand: decision.counts.self.hand,
+            });
+          }
+        }
+        await cdp.detach();
         await expect(
           duelCard(page, {
             controller,
@@ -234,7 +279,7 @@ for (const tp of ["first", "second"] as const) {
           "data-current-phase",
           "main1",
         );
-        expect(log).toContainEqual({ stopped: "phase-changed" });
+        log.push({ stopped: "phase-changed" });
       } else {
         await new Promise<void>((resolve) =>
           harness.listen(0, "127.0.0.1", resolve),
@@ -278,12 +323,10 @@ for (const tp of ["first", "second"] as const) {
       await expect(page.getByTestId("agent-stop")).toHaveCount(0);
       if (tp === "second") {
         scenario = "invalid";
-        await grant("play");
         await expect(run("play", ...provider)).rejects.toThrow(/Agent stopped/);
         await expectMyTurn(page);
         scenario = "delay";
         for (const event of ["timeout", "stop", "manual"]) {
-          await grant("play");
           const pending = new Promise<() => void>((resolve) => {
             received = resolve;
           });
@@ -297,6 +340,7 @@ for (const tp of ["first", "second"] as const) {
           ).rejects.toThrow(/Agent stopped/);
           const release = await pending;
           expect(await settings()).toEqual(unchanged);
+          await expect(page.getByTestId("agent-stop")).toBeVisible();
           await screenshot("playing");
           if (event === "stop") await page.getByTestId("agent-stop").click();
           if (event === "manual")

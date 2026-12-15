@@ -157,7 +157,7 @@ for (const scenario of [
   });
 }
 
-test("expired browser evaluation cannot consume a pending grant", async () => {
+test("an expired evaluation or a replaced bridge cannot start a session", async () => {
   const config = await loadAgentConfig([
     "attach-observe",
     "--base-url",
@@ -182,10 +182,10 @@ test("expired browser evaluation cannot consume a pending grant", async () => {
       },
       location: { configurable: true, value: { href: url } },
     });
-    assert.throws(
-      () => takeGrant(url, "observe", Date.now() - 1),
-      /Expired or changed target/,
-    );
+    const entry = window.neosDuelAgent;
+    assert.equal(takeGrant.call(entry, url, "observe", Date.now() - 1), null);
+    Object.defineProperty(window, "neosDuelAgent", { value: { ...entry } });
+    assert.equal(takeGrant.call(entry, url, "play", Date.now() + 5000), null);
     assert.equal(consumed, false);
   } finally {
     for (const key of ["window", "location"] as const) {
@@ -331,7 +331,7 @@ test("a lost stop receipt at the step limit requires manual verification", async
   );
   assert.deepEqual(events, [
     "submitted",
-    "Could not confirm permission release. Check the duel tab and press Stop if your grant is still active.",
+    "Could not confirm disconnection. Check the duel tab and press Stop if your session is still active.",
     "close",
   ]);
 });
@@ -366,7 +366,27 @@ test("a lost attachment receipt warns the player without attempting a second gra
   );
   assert.deepEqual(events, [
     "consumed",
-    "Could not confirm permission release. Check the duel tab and press Stop if your grant is still active.",
+    "Could not confirm disconnection. Check the duel tab and press Stop if your session is still active.",
     "close",
   ]);
+});
+
+test("an explicit refusal does not tell the user to stop another controller", async (t) => {
+  const config = await loadAgentConfig([
+    "attach-observe",
+    "--cdp-port",
+    "9222",
+    "--base-url",
+    "http://localhost:5173",
+  ]);
+  const error = t.mock.method(console, "error", () => {});
+  await assert.rejects(
+    runAttached(config, async () => ({
+      attach: async () => null,
+      checkTarget: async () => {},
+      close: () => {},
+    })),
+    /Attachment refused/,
+  );
+  assert.equal(error.mock.callCount(), 0);
 });
