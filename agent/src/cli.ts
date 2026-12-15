@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 
+import { runAttached } from "./duel/attach.ts";
 import { createAgentBrowser } from "./browser.ts";
 import { commandUsage, loadAgentConfig } from "./config.ts";
 import { inspectCodexAuth } from "./auth/codexAuth.ts";
@@ -39,6 +40,11 @@ async function main(): Promise<void> {
 
     case "llm-check":
       await printLlmCheck(config);
+      return;
+
+    case "attach-observe":
+    case "attach-play":
+      await runAttached(config);
       return;
 
     case "auth":
@@ -159,6 +165,10 @@ async function withBrowser(
 }
 
 main().catch((error) => {
-  console.error(error instanceof Error ? error.message : error);
+  if (process.argv[2]?.startsWith("attach-")) {
+    console.error(
+      "Agent stopped. Check the local port, unique duel tab, permission, provider and timeout.",
+    );
+  } else console.error(error instanceof Error ? error.message : error);
   process.exitCode = 1;
 });

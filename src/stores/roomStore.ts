@@ -40,6 +40,7 @@ export class RoomStore implements NeosStore {
   mode: number | null = null; // 服务器确认的模式：单局、比赛或组队
   joined: boolean = false; // 是否已经加入房间
   isSinglePlayer: boolean = false; // 从单人模式入口建立的 AI 对局
+  requestedAI = false;
   enteredWithoutCode = false;
   localPlayerName = ""; // Nickname sent in PLAYER_INFO for this connection.
   players: (Player | undefined)[] = Array.from({ length: 4 }).map(
@@ -109,6 +110,7 @@ export class RoomStore implements NeosStore {
     this.isSinglePlayer = false;
     this.players = [];
     this.localPlayerName = "";
+    this.requestedAI = false;
     this.enteredWithoutCode = false;
     this.observerCount = 0;
     this.isHost = false;

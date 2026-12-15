@@ -196,3 +196,16 @@ test("replacing a request cancels its pending single-action confirmation", async
   assert.equal(await choosing, false);
   assert.deepEqual(sent, []);
 });
+
+test("direct choices require a single effect and cannot outlive their request", () => {
+  const { process, open, sent, setConfirmSingleAction } = setup();
+  open();
+  const direct = process.options(["A"])[0].submitDirect!;
+  open([action("A", 1), action("A", 2)]);
+  assert.equal(direct(), false);
+  assert.equal(process.options(["A"])[0].submitDirect, undefined);
+  setConfirmSingleAction(() => true);
+  open();
+  assert.equal(process.options(["A"])[0].submitDirect, undefined);
+  assert.deepEqual(sent, []);
+});

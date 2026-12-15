@@ -2,16 +2,18 @@ import classnames from "classnames";
 import { createContext, useContext, useEffect, useState } from "react";
 import { type INTERNAL_Snapshot as Snapshot, useSnapshot } from "valtio";
 
-import { sendSelectPlaceResponse, ygopro } from "@/api";
-import { Container } from "@/container";
+import { ygopro } from "@/api";
 import { getUIContainer } from "@/container/compat";
+import {
+  cancelPlace,
+  choosePlace as onBlockClick,
+} from "@/service/duel/choosePlace";
 import type { CardType } from "@/stores";
 import {
   type BlockState,
   cardStore,
   isMe,
   matStore,
-  type PlaceInteractivity,
   placeStore,
 } from "@/stores";
 import { fieldInspection } from "@/stores/fieldInspection";
@@ -244,15 +246,7 @@ export const Bg: React.FC = () => {
             <button
               type="button"
               style={{ position: "absolute", zIndex: 5 }}
-              onClick={() => {
-                sendSelectPlaceResponse(getUIContainer().conn, {
-                  controller: cancelPlacePlayer,
-                  zone: ygopro.CardZone.EMPTY,
-                  sequence: 0,
-                });
-                placeStore.clearAllInteractivity();
-                placeStore.startPlaceSelection(1);
-              }}
+              onClick={() => cancelPlace(getUIContainer())}
             >
               取消选区
             </button>
@@ -271,24 +265,6 @@ export const Bg: React.FC = () => {
       </LinkedZones.Provider>
     </HintedZones.Provider>
   );
-};
-
-const onBlockClick = (
-  container: Container,
-  placeInteractivity: PlaceInteractivity,
-) => {
-  if (placeInteractivity) {
-    placeStore.pushPlaceResponse(placeInteractivity.response);
-    if (
-      placeStore.selectPlaceResponses.length >=
-      placeStore.selectPlaceRequiredCount
-    ) {
-      sendSelectPlaceResponse(container.conn, placeStore.selectPlaceResponses);
-      cardStore.inner.forEach((card) => (card.idleInteractivities = []));
-      placeStore.clearAllInteractivity();
-      placeStore.startPlaceSelection(1);
-    }
-  }
 };
 
 const DisabledCross: React.FC<{ disabled: boolean }> = ({ disabled }) => (

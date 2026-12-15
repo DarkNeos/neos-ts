@@ -68,6 +68,12 @@ export class ActiveActionProcess<T> {
         cards,
         responseSource: request.source,
         response: actions.length === 1 ? actions[0].response : undefined,
+        // Direct callers must never open a chooser on the player's behalf.
+        submitDirect:
+          actions.length === 1 &&
+          !request.adapter.confirmSingleAction?.(actions[0])
+            ? () => this.submit(request, actions[0].response)
+            : undefined,
         choose: () => this.choose(request, actions, cards),
       };
     });

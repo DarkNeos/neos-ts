@@ -408,6 +408,13 @@
     "Second": "Segundo"
   },
   "Menu": {
+    "AgentConsent": "Compartilhar campo e mão com o Agent local",
+    "AgentObserve": "Observar uma vez",
+    "AgentPlay": "Jogar esta Fase Principal e compartilhar com o modelo",
+    "AgentWaiting": "Aguardando",
+    "AgentPlaying": "Jogando",
+    "AgentReading": "Lendo",
+    "AgentStop": "Parar",
     "History": "Histórico de ações",
     "LeaveSpectating": "Sair do modo espectador",
     "LeaveReplay": "Sair do replay",

@@ -2,6 +2,7 @@ import { ygopro } from "@/api";
 import { Container } from "@/container";
 import { replayStore } from "@/stores";
 
+import { beforeAgentMessage } from "./agent/bridge";
 import onAnnounce from "./announce";
 import onMsgAttack from "./attack";
 import onMsgAttackDisable from "./attackDisable";
@@ -90,14 +91,29 @@ export default async function handleGameMsg(
   message: Extract<ygopro.YgoStocMsg, { msg: "stoc_game_msg" }>,
 ): Promise<void> {
   const msg = message.stoc_game_msg;
+  const interactive = ActiveList.includes(msg.gameMsg);
+  const replacesPrompt =
+    interactive ||
+    [
+      "start",
+      "new_turn",
+      "new_phase",
+      "move",
+      "chaining",
+      "win",
+      "wait",
+      "tag_swap",
+      "reload_field",
+    ].includes(msg.gameMsg);
+  if (replacesPrompt || msg.gameMsg === "retry")
+    beforeAgentMessage(container, msg.gameMsg, interactive);
   if (msg.gameMsg === "retry") {
     const prompt = previousPrompt.get(container.conn);
     if (prompt && !container.conn.cancelled && !replayStore.isReplay)
       await handleGameMsg(container, prompt);
     return;
   }
-  if (ActiveList.includes(msg.gameMsg))
-    previousPrompt.set(container.conn, message);
+  if (interactive) previousPrompt.set(container.conn, message);
   else previousPrompt.delete(container.conn);
   const mat = container.context.matStore;
   if (
@@ -122,29 +138,12 @@ export default async function handleGameMsg(
     await onDuelEvent(container, msg.duelEvent);
     return;
   }
-  if (
-    ActiveList.includes(msg.gameMsg) ||
-    [
-      "start",
-      "new_turn",
-      "new_phase",
-      "move",
-      "chaining",
-      "win",
-      "wait",
-      "tag_swap",
-      "reload_field",
-    ].includes(msg.gameMsg)
-  )
-    container.context.matStore.clearPhaseCommands();
-  if (
-    !ActiveList.includes(msg.gameMsg) &&
-    !["hint", "retry", "wait"].includes(msg.gameMsg)
-  ) {
+  if (replacesPrompt) mat.clearPhaseCommands();
+  if (!interactive && !["hint", "retry", "wait"].includes(msg.gameMsg)) {
     container.context.matStore.stopClock();
   }
 
-  if (ActiveList.includes(msg.gameMsg)) {
+  if (interactive) {
     mat.waitingForPlayer = false;
 
     if (replayStore.isReplay || container.conn.isClosed()) return;

@@ -411,6 +411,13 @@
     "Second": "后手"
   },
   "Menu": {
+    "AgentConsent": "允许本机 Agent 读取可见局面（含手牌）",
+    "AgentObserve": "仅查看一次",
+    "AgentPlay": "托管本主要阶段，可向模型发送局面",
+    "AgentWaiting": "等待接入",
+    "AgentPlaying": "托管中",
+    "AgentReading": "查看中",
+    "AgentStop": "停止",
     "LeaveSpectating": "退出观战",
     "LeaveReplay": "退出回放",
     "HistoryOwn": "我方",

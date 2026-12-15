@@ -1,0 +1,199 @@
+import { ygopro } from "@/api";
+import type { Container } from "@/container";
+import { type CardType, HistoryOp, InteractType } from "@/stores";
+import { remainingTime } from "@/stores/matStore/clock";
+
+import { cancelPlace, choosePlace } from "../choosePlace";
+import type {
+  Board,
+  CardView,
+  Choice,
+  Decision,
+  Projection,
+  Side,
+} from "./session";
+
+const { HAND, DECK, EXTRA, GRAVE, REMOVED, MZONE, SZONE } = ygopro.CardZone;
+const { FACEUP, FACEUP_ATTACK, FACEUP_DEFENSE } = ygopro.CardPosition;
+const direct = [
+  InteractType.SUMMON,
+  InteractType.MSET,
+  InteractType.SSET,
+  InteractType.ACTIVATE,
+];
+
+function cardView(
+  card: CardType,
+  side: Side,
+  identify: () => string,
+): CardView | undefined {
+  const { zone, sequence, position, is_overlay } = card.location;
+  if (is_overlay || ![HAND, GRAVE, REMOVED, MZONE, SZONE, EXTRA].includes(zone))
+    return;
+  if (zone === HAND && side === "opponent") return;
+  const faceUp = [FACEUP, FACEUP_ATTACK, FACEUP_DEFENSE].includes(position);
+  if (zone === EXTRA && !faceUp) return;
+  const view: CardView = {
+    side,
+    zone: ygopro.CardZone[zone],
+    sequence,
+    position: zone === HAND ? "hand" : ygopro.CardPosition[position],
+  };
+  if ((!faceUp && zone !== HAND) || !card.code) return view;
+  view.id = identify();
+  view.code = card.code;
+  if (card.meta.id === card.code) {
+    view.name = card.meta.text.name?.slice(0, 120);
+    view.effect = card.meta.text.desc?.slice(0, 1600);
+    view.attack = card.meta.data.atk;
+    view.defense = card.meta.data.def;
+  }
+  return view;
+}
+
+function cardChoices(
+  container: Container,
+  card: CardType,
+  view: CardView,
+  choices: Choice[],
+) {
+  const { activeActions } = container.context.matStore;
+  if (view.side !== "self") return;
+  for (const option of activeActions.options([card])) {
+    if (!option.submitDirect || !direct.includes(option.interactType)) continue;
+    const identity = view.id
+      ? `${view.id} ${view.name ?? view.code}`
+      : "set card";
+    choices.push({
+      description: `${InteractType[option.interactType]} ${identity} self ${
+        view.zone
+      }[${view.sequence}]`,
+      submit: option.submitDirect,
+    });
+  }
+}
+
+function placeChoices(container: Container, choices: Choice[]) {
+  const { matStore, placeStore } = container.context;
+  if (
+    placeStore.selectPlaceRequiredCount !== 1 ||
+    placeStore.selectPlaceResponses.length
+  )
+    return;
+  if (placeStore.cancelPlacePlayer !== null) {
+    choices.push({
+      description: "CANCEL placement",
+      submit: () => cancelPlace(container),
+    });
+  }
+  for (const zone of [MZONE, SZONE]) {
+    for (const who of ["me", "op"] as const) {
+      for (const { interactivity } of placeStore.inner[zone][who]) {
+        if (
+          !interactivity ||
+          interactivity.interactType !== InteractType.PLACE_SELECTABLE
+        )
+          continue;
+        const { controller, sequence } = interactivity.response;
+        const side = matStore.isMe(controller) ? "self" : "opponent";
+        choices.push({
+          description: `PLACE ${side} ${ygopro.CardZone[zone]}[${sequence}]`,
+          submit: () => choosePlace(container, interactivity),
+        });
+      }
+    }
+  }
+}
+
+/** Project only primitive facts. Never copy raw history, card objects, hints
+ * or effect references into the model-facing state. */
+export function createProjection(container: Container) {
+  const { cardStore, matStore: mat, historyStore } = container.context;
+  const sideOf = (player: number): Side =>
+    mat.isMe(player) ? "self" : "opponent";
+  const ids = new Map<string, string>();
+  let serial = 0;
+  return (requestId: number, prompt: Decision["prompt"]): Projection => {
+    const now = Date.now();
+    const clock = mat.timeLimits;
+    const seconds = (side: "me" | "op") => {
+      if (clock[side] < 0) return null;
+      return clock.activePlayer !== null &&
+        mat.isMe(clock.activePlayer) === (side === "me")
+        ? remainingTime(clock[side], clock.receivedAt, now)
+        : clock[side];
+    };
+    const board: Board = {
+      perspective: mat.isMe(0) ? "first" : "second",
+      turn: mat.turnCount,
+      phase:
+        ygopro.StocGameMessage.MsgNewPhase.PhaseType[mat.phase.currentPhase],
+      actor: sideOf(mat.currentPlayer),
+      life: { self: mat.initInfo.me.life, opponent: mat.initInfo.op.life },
+      seconds: { self: seconds("me"), opponent: seconds("op") },
+      counts: {
+        self: { hand: 0, deck: 0, extra: 0 },
+        opponent: { hand: 0, deck: 0, extra: 0 },
+      },
+      cards: [],
+      chains: [],
+      events: historyStore.historys
+        .slice(-8)
+        .map(
+          (entry) =>
+            `${entry.opponent ? "opponent" : "self"} ${
+              HistoryOp[entry.operation]
+            }`,
+        ),
+    };
+    const choices: Choice[] = [];
+    const visible = new Set<string>();
+    // Allocate ids in visible location order, independent of deck storage order.
+    const cards = cardStore.inner
+      .filter((card) => !card.location.is_overlay)
+      .sort(
+        (a, b) =>
+          a.location.controller - b.location.controller ||
+          a.location.zone - b.location.zone ||
+          a.location.sequence - b.location.sequence,
+      );
+    for (const card of cards) {
+      const { zone, controller } = card.location;
+      const side = sideOf(controller);
+      const counts = board.counts[side];
+      if (zone === HAND) counts.hand++;
+      if (zone === DECK) counts.deck++;
+      if (zone === EXTRA) counts.extra++;
+      const view = cardView(card, side, () => {
+        visible.add(card.uuid);
+        const id = ids.get(card.uuid) ?? `c${++serial}`;
+        ids.set(card.uuid, id);
+        return id;
+      });
+      if (!view) continue;
+      board.cards.push(view);
+      if (prompt === "idle") cardChoices(container, card, view, choices);
+    }
+    for (const uuid of ids.keys()) if (!visible.has(uuid)) ids.delete(uuid);
+    board.chains = mat.chainCards.map(({ controller, solved, cardUuid }) => ({
+      side: sideOf(controller),
+      solved,
+      cardId: cardUuid ? ids.get(cardUuid) : undefined,
+    }));
+    if (prompt === "idle") {
+      const command = mat.phase.command;
+      if (command?.type !== "idle" || !mat.isMe(command.player))
+        choices.length = 0;
+      else
+        for (const phase of mat.activeActions.phases()) {
+          choices.push({
+            description:
+              phase === "shuffle" ? "SHUFFLE hand" : `PHASE ${phase}`,
+            submit: () => mat.activeActions.submitPhase(command.id, phase),
+          });
+        }
+    }
+    if (prompt === "place") placeChoices(container, choices);
+    return { board, requestId, prompt, choices };
+  };
+}

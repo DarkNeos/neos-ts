@@ -270,3 +270,21 @@ function isLoopbackListenDenied(error: unknown): boolean {
     error.message.includes("127.0.0.1")
   );
 }
+
+test("attach refuses launch flags without logging endpoint or credentials", async () => {
+  const result = await runAgent([
+    "attach-play",
+    "--base-url",
+    "http://user:private@example.invalid",
+    "--cdp-port",
+    "65432",
+    "--storage",
+    "do-not-load.json",
+  ]);
+  assert.equal(result.code, 1);
+  assert.match(result.stderr, /Agent stopped/);
+  assert.doesNotMatch(
+    result.stdout + result.stderr,
+    /example.invalid|65432|private|do-not-load/,
+  );
+});

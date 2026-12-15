@@ -1,0 +1,227 @@
+import { proxy, subscribe } from "valtio";
+
+import { ygopro } from "@/api";
+import type { Container } from "@/container";
+import { getUIContainer, hasUIConnection } from "@/container/compat";
+import { replayStore, RoomStage } from "@/stores";
+import { connectionStore } from "@/stores/connectionStore";
+import { registerDuelDialogReset } from "@/stores/duelDialogs";
+import { fieldInteraction } from "@/stores/fieldCards";
+
+import { createProjection } from "./projection";
+import {
+  createSession,
+  type DuelAgent,
+  type Permission,
+  type StopReason,
+} from "./session";
+
+declare global {
+  interface Window {
+    neosDuelAgent?: { attach(permission: Permission): DuelAgent | null };
+  }
+}
+
+export const agentStatus = proxy({
+  ready: false,
+  permission: null as Permission | null,
+  attached: false,
+});
+let serial = 0;
+let pending:
+  | {
+      container: Container;
+      kind: "idle" | "place";
+      id: number;
+      current: () => boolean;
+    }
+  | undefined;
+let session: ReturnType<typeof createSession> | undefined;
+
+function eligible(container: Container) {
+  const { matStore: mat, roomStore: room } = container.context;
+  const { MAIN1, MAIN2 } = ygopro.StocGameMessage.MsgNewPhase.PhaseType;
+  const seat = room.localSeat;
+  return (
+    room.requestedAI &&
+    location.pathname === "/duel" &&
+    !location.search &&
+    !location.hash &&
+    hasUIConnection() &&
+    getUIContainer() === container &&
+    connectionStore.phase === "connected" &&
+    !connectionStore.offline &&
+    !container.conn.cancelled &&
+    container.conn.ws.readyState === WebSocket.OPEN &&
+    !replayStore.isReplay &&
+    room.joined &&
+    room.mode === 0 &&
+    room.stage === RoomStage.DUEL_START &&
+    !mat.duelEnd &&
+    !fieldInteraction.active &&
+    (seat === 0 || seat === 1) &&
+    room.players[seat]?.isMe === true &&
+    room.players.filter((player) => player?.isMe).length === 1 &&
+    [1, 2].includes(mat.selfType) &&
+    mat.isMe(mat.currentPlayer) &&
+    [MAIN1, MAIN2].includes(mat.phase.currentPhase)
+  );
+}
+
+export function stopAgent(reason: StopReason = "stopped") {
+  session?.stop(reason);
+}
+
+function clearPending() {
+  pending = undefined;
+  agentStatus.ready = false;
+}
+
+registerDuelDialogReset(() => {
+  stopAgent("changed");
+  clearPending();
+});
+
+/** Called before any presentation await, including on identical replacements. */
+export function beforeAgentMessage(
+  container: Container,
+  kind: string,
+  interactive: boolean,
+) {
+  if (!hasUIConnection() || getUIContainer() !== container) return;
+  if (kind === "retry") stopAgent("retry");
+  if (kind === "new_phase") stopAgent("phase-changed");
+  if (
+    pending ||
+    ["win", "start", "new_turn", "reload_field", "tag_swap"].includes(kind)
+  )
+    stopAgent("changed");
+  clearPending();
+  if (
+    interactive &&
+    !["select_idle_cmd", "select_place", "select_chain"].includes(kind)
+  )
+    stopAgent("unsupported");
+}
+
+export function publishAgentPrompt(
+  container: Container,
+  kind: "idle" | "place",
+  player: number,
+) {
+  if (!hasUIConnection() || getUIContainer() !== container) return;
+  const { matStore: mat, placeStore: places } = container.context;
+  if (!eligible(container) || !mat.isMe(player))
+    return stopAgent("unsupported");
+  if (pending) stopAgent("changed");
+  const command = mat.phase.command;
+  const responses = places.selectPlaceResponses;
+  if (kind === "place" && places.selectPlaceRequiredCount !== 1)
+    return stopAgent("unsupported");
+  pending = {
+    container,
+    kind,
+    id: ++serial,
+    current:
+      kind === "idle"
+        ? () => command?.type === "idle" && command === mat.phase.command
+        : () => responses === places.selectPlaceResponses && !responses.length,
+  };
+  agentStatus.ready = true;
+  session?.publish();
+}
+
+export function authorizeAgent(permission: Permission) {
+  if (session || !pending || !pending.current() || !eligible(pending.container))
+    return;
+  const { container } = pending;
+  const { matStore: mat, roomStore: room } = container.context;
+  const seat = room.localSeat;
+  const perspective = mat.selfType;
+  const player = room.getMePlayer();
+  const generation = connectionStore.generation;
+  const valid = () =>
+    eligible(container) &&
+    room.localSeat === seat &&
+    room.getMePlayer() === player &&
+    mat.selfType === perspective &&
+    connectionStore.generation === generation;
+  const project = createProjection(container);
+  // Re-authorizing an unanswered prompt must not revive a previous answer.
+  pending.id = ++serial;
+  const cleanup = new AbortController();
+  const subscriptions: (() => void)[] = [];
+  const grant = createSession(
+    permission,
+    () => {
+      if (!valid()) return;
+      if (!pending) return project(0, "waiting");
+      if (pending.container !== container || !pending.current()) return;
+      const view = project(pending.id, pending.kind);
+      for (const choice of view.choices) {
+        const send = choice.submit;
+        choice.submit = () => {
+          clearPending();
+          return send();
+        };
+      }
+      return view;
+    },
+    () => {
+      cleanup.abort();
+      for (const remove of subscriptions) remove();
+      delete window.neosDuelAgent;
+      session = undefined;
+      agentStatus.permission = null;
+      agentStatus.attached = false;
+    },
+  );
+  session = grant;
+  agentStatus.permission = permission;
+  const cancel = () => grant.stop("changed");
+  for (const store of [
+    connectionStore,
+    room,
+    mat,
+    replayStore,
+    fieldInteraction,
+  ])
+    subscriptions.push(
+      subscribe(
+        store,
+        () => {
+          if (!valid()) cancel();
+        },
+        true,
+      ),
+    );
+  for (const event of [
+    "pointerdown",
+    "keydown",
+    "click",
+    "contextmenu",
+    "pagehide",
+    "popstate",
+    "hashchange",
+    "offline",
+  ]) {
+    window.addEventListener(event, cancel, {
+      capture: true,
+      signal: cleanup.signal,
+    });
+  }
+  window.neosDuelAgent = Object.freeze({
+    attach(mode: Permission) {
+      if (
+        session !== grant ||
+        mode !== permission ||
+        agentStatus.attached ||
+        !valid()
+      )
+        return null;
+      agentStatus.attached = true;
+      return grant.api;
+    },
+  });
+  grant.publish();
+}

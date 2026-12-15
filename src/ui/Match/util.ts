@@ -306,6 +306,7 @@ export const connectSrvpro = async (params: {
   roomStore.localPlayerName = params.player;
   roomStore.enteredWithoutCode = !params.replay && !params.passWd;
   roomStore.isSinglePlayer = params.singlePlayer ?? false;
+  roomStore.requestedAI = !params.replay && /^AI(?:,|#|$)/.test(params.passWd);
   connectionStore.set("initializing");
   let initialized = false;
   try {

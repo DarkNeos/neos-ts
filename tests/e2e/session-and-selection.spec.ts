@@ -2755,3 +2755,207 @@ for (const kind of ["time limit", "reset time"]) {
     expect(await page.evaluate(() => window.__sent)).toEqual([]);
   });
 }
+
+test.describe("consented main phase bridge", () => {
+  test.beforeEach(async ({ page }) => {
+    await setup(page);
+    await page.evaluate(async () => {
+      const { getUIContainer } = await import("/src/container/compat.ts");
+      const { ygopro } = await import("/src/api/index.ts");
+      const { connectionStore } = await import(
+        "/src/stores/connectionStore.ts"
+      );
+      const { RoomStage } = await import("/src/stores/index.ts");
+      const { default: dispatch } = await import(
+        "/src/service/duel/gameMsg.ts"
+      );
+      const c = getUIContainer();
+      const { matStore, roomStore } = c.context;
+      connectionStore.set("connected");
+      Object.assign(roomStore, {
+        requestedAI: true,
+        mode: 0,
+        joined: true,
+        stage: RoomStage.DUEL_START,
+        selfType: 1,
+        players: [{ name: "local", isMe: true, state: 1 }],
+      });
+      matStore.phase.currentPhase =
+        ygopro.StocGameMessage.MsgNewPhase.PhaseType.MAIN1;
+      window.__game = (msg) =>
+        dispatch(c, { msg: "stoc_game_msg", stoc_game_msg: msg });
+      window.__idle = () =>
+        window.__game({
+          gameMsg: "select_idle_cmd",
+          select_idle_cmd: { player: 0, idle_cmds: [], enable_ep: true },
+        });
+      await window.__idle();
+    });
+    await expect(page.getByTestId("agent-grant")).toBeVisible();
+  });
+
+  async function attach(page: Page) {
+    await page.getByTestId("agent-grant").click();
+    await page.getByTestId("agent-play").click();
+    await page.evaluate(async () => {
+      const api = window.neosDuelAgent.attach("play");
+      const { requestId, revision, actions } = await api.waitForDecision();
+      window.__late = () =>
+        api.act({ requestId, revision, actionId: actions[0].id });
+    });
+  }
+
+  test("denies replay, spectator, ambiguous player, non-AI room and double attachment", async ({
+    page,
+  }) => {
+    for (const reason of ["replay", "observer", "room"]) {
+      await page.evaluate(async (reason) => {
+        const { replayStore, roomStore, matStore } = await import(
+          "/src/stores/index.ts"
+        );
+        replayStore.isReplay = reason === "replay";
+        matStore.selfType = reason === "observer" ? 3 : 1;
+        roomStore.requestedAI = reason !== "room";
+      }, reason);
+      await expect(page.getByTestId("agent-grant")).toHaveCount(0);
+      expect(await page.evaluate(() => !!window.neosDuelAgent)).toBe(false);
+    }
+    await page.evaluate(async () => {
+      const { roomStore } = await import("/src/stores/index.ts");
+      roomStore.requestedAI = true;
+      roomStore.players.push({ name: "other", isMe: true, state: 1 });
+    });
+    await page.getByTestId("agent-grant").click();
+    await page.getByTestId("agent-play").click();
+    expect(await page.evaluate(() => !!window.neosDuelAgent)).toBe(false);
+    await page.evaluate(async () => {
+      const { roomStore } = await import("/src/stores/index.ts");
+      roomStore.players.pop();
+    });
+    await attach(page);
+    expect(
+      await page.evaluate(() => window.neosDuelAgent.attach("play")),
+    ).toBeNull();
+  });
+
+  test("stop, takeover, identical prompt, reconnection and unsupported input discard late replies", async ({
+    page,
+  }) => {
+    const rejected = async () => {
+      await expect(page.getByTestId("agent-stop")).toHaveCount(0);
+      expect(
+        await page.evaluate(() => [window.__late(), window.__sent.length]),
+      ).toEqual(["rejected", 0]);
+    };
+    await attach(page);
+    await page.getByTestId("agent-stop").click();
+    await rejected();
+    await attach(page);
+    await page.getByTestId("duel-phase-select").click();
+    await rejected();
+    await page.getByTestId("duel-phase-main1").click();
+    await attach(page);
+    await page.evaluate(() => window.__idle());
+    await rejected();
+    await attach(page);
+    await page.evaluate(async () => {
+      const { connectionStore } = await import(
+        "/src/stores/connectionStore.ts"
+      );
+      connectionStore.set("resuming");
+      connectionStore.generation++;
+      connectionStore.set("connected");
+    });
+    await rejected();
+    await page.evaluate(() => window.__idle());
+    await attach(page);
+    await page.evaluate(() =>
+      window.__game({
+        gameMsg: "select_battle_cmd",
+        select_battle_cmd: { player: 0, battle_cmds: [], enable_ep: true },
+      }),
+    );
+    await rejected();
+  });
+
+  test("hidden metadata stays out of observations, candidates, provider input and logs", async ({
+    page,
+  }) => {
+    await page.evaluate(async () => {
+      const { ygopro } = await import("/src/api/index.ts");
+      const { cardStore, historyStore, matStore } = await import(
+        "/src/stores/index.ts"
+      );
+      const { SZONE, HAND, DECK } = ygopro.CardZone;
+      cardStore.inner = [SZONE, SZONE, HAND, DECK].map((zone, index) => ({
+        code: 98765432,
+        uuid: "secret-" + index,
+        meta: {
+          id: 98765432,
+          data: {},
+          text: { name: "secret name", desc: "secret text" },
+        },
+        location: new ygopro.CardLocation({
+          zone,
+          controller: index === 0 ? 0 : 1,
+          position: ygopro.CardPosition.FACEDOWN_DEFENSE,
+        }),
+        counters: {},
+        idleInteractivities: [],
+        selectInfo: { selectable: false, selected: false },
+        status: 0,
+        isToken: false,
+        targeted: false,
+      }));
+      matStore.chainCards = [
+        { code: 98765432, controller: 1, cardUuid: "secret-1", solved: false },
+      ];
+      historyStore.historys = [
+        {
+          card: 98765432,
+          opponent: true,
+          operation: 9,
+          text: "secret history",
+        },
+      ];
+      await window.__game({
+        gameMsg: "select_idle_cmd",
+        select_idle_cmd: {
+          player: 0,
+          idle_cmds: [
+            {
+              idle_type: 6,
+              idle_datas: [
+                {
+                  card_info: { controller: 0, location: SZONE, sequence: 0 },
+                  effect_description: 98765432,
+                  response: 123456789,
+                },
+              ],
+            },
+          ],
+          enable_ep: true,
+        },
+      });
+    });
+    await page.getByTestId("agent-grant").click();
+    await page.getByTestId("agent-play").click();
+    const state = await page.evaluate(() => {
+      const api = window.neosDuelAgent.attach("play");
+      const state = api.observe();
+      api.stop();
+      return state;
+    });
+    const { buildAttachedRequest } = await import(
+      "../../agent/src/duel/attach"
+    );
+    expect(state.counts.opponent).toMatchObject({ hand: 1, deck: 1 });
+    expect(state.cards).toHaveLength(2);
+    expect(state.actions[0].description).toBe(
+      "ACTIVATE set card self SZONE[0]",
+    );
+    expect(
+      JSON.stringify([state, buildAttachedRequest(state), state.actions]),
+    ).not.toMatch(/secret|98765432|123456789|response|uuid|local|http/i);
+  });
+});

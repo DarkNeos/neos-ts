@@ -1,6 +1,71 @@
 # Neos Duel Agent
 
-This is the initial runtime skeleton for an external LLM duel agent.
+## Attach to one live desktop Chrome tab
+
+Use a separate disposable profile with no personal accounts. CDP grants the
+local operator access to the entire profile. Keep the endpoint on loopback,
+trust the Neos origin and provider, and do not share the port. Start Chrome
+**before** joining. For example on macOS, with a running Neos server:
+
+```bash
+profile=$(mktemp -d)
+"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" \
+  --user-data-dir="$profile" --remote-debugging-address=127.0.0.1 \
+  --remote-debugging-port=9222 http://127.0.0.1:5173/match &
+```
+
+1. In that profile, use deck training, single player, or a controlled single
+   game with the srvpro AI rule. For the trial, import
+   [this deck](../tests/e2e/fixtures/live/decks/select-idle-cmd-basic.ydk)
+   in the deck editor, then start training with five cards, going first and
+   no shuffle. Keep exactly one tab at the specified origin's `/duel` with
+   no query or fragment. An unrelated tab can stay open.
+2. On your Main Phase prompt choose **Agent → Observe once** in the duel
+   toolbar. In another terminal from the repository with Node 24 and the
+   installed dependencies, run the following command. Replace the origin
+   and local port throughout if using another preview or Chrome instance.
+
+   ```bash
+   node agent/src/cli.ts attach-observe --base-url http://127.0.0.1:5173 --cdp-port 9222
+   ```
+
+   Check perspective, turn, cards, legal actions and zero-based slots. The
+   CLI prints the visible state locally and releases this read permission.
+3. For the fixture, choose **Agent → Play this Main Phase** and run:
+
+   ```bash
+   node agent/src/cli.ts attach-play --base-url http://127.0.0.1:5173 --cdp-port 9222 --llm-provider stub
+   ```
+
+   This explicit script summons Mystical Elf in monster slot 2, sets Jar of
+   Greed in spell/trap slot 0 and ends the phase. No model call is made.
+   For model decisions choose `--llm-provider openai` or
+   `--llm-provider codex --codex-harness-url http://127.0.0.1:8787/decision`
+   with the provider configured below. The selected provider receives the
+   visible position **including your hand**, card text and candidate list.
+   Do not use the script on an unrelated board. The model can make different
+   choices. Attach never falls back to the script.
+4. Stop with the highlighted toolbar control, take a manual action, or use
+   Ctrl+C. Keep playing on the same page. Each permission is single-use,
+   expires after 60 seconds without progress and ends on a new phase, lost
+   connection, unsupported interaction or changed player. The CLI defaults
+   to eight steps and 45 seconds per wait (`--max-steps` and
+   `--action-timeout-ms`, maximum 60000). A `submitted` record means the
+   browser sent once. Look for a fresh prompt or phase feedback before
+   assuming the server accepted it. If uncertain, check the board manually.
+   Close the disposable browser and remove its temporary profile after play.
+
+The bridge handle comes from `window.neosDuelAgent.attach("observe" | "play")`
+after a matching grant. Use `observe()` for a detached state or
+`waitForDecision(previousRequestId?)` for the current or next decision.
+Only play permission accepts `act({requestId, revision, actionId})`.
+`stop()` revokes the handle and wakes waiters with null. `stopped` resolves
+with the reason. Direct summons, sets, unambiguous activations, single-zone
+placement and phase controls are supported. Handle other interactions
+yourself, including interactive chains. Ordinary player chain settings remain
+in effect. See the [design](../docs/duel-agent-bridge.md).
+
+## Launch a new browser
 
 The intended control path is:
 
@@ -15,7 +80,7 @@ The Agent owns browser automation, MyCard session reuse, prompt construction,
 LLM authentication, decision validation, and translation from `actionId` to
 Playwright actions. Neos still owns the real duel UI and the ygopro protocol.
 
-## Commands
+### Launch commands
 
 Start Neos separately:
 

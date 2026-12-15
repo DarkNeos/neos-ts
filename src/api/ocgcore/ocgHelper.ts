@@ -211,7 +211,7 @@ export function sendSelectPlaceResponse(
   };
   const payload = encodeCtos(response);
 
-  sendSocketData(conn, payload);
+  return sendSocketData(conn, payload);
 }
 
 export function sendSelectMultiResponse(
