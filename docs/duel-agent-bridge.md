@@ -40,11 +40,16 @@ History contributes operation and side only. Candidate text uses the same
 projected card. Only semantic facts and opaque choices cross the model
 boundary. Diagnostic logs omit provider errors, reasons, URLs and raw stores.
 
-A request has a fresh identity even for identical choices. Compare the grant,
+A request has a fresh identity even for identical choices. A connection
+change retires the prompt even before consent. The local CLI bounds the
+provider and CDP submission together. Its absolute deadline is also checked in
+the document in case Chrome resumes after the CLI stopped waiting. Compare the grant,
 request, revision, projected board and currently offered action synchronously
-at submission. Clock countdown does not invalidate a position. Direct card
+at submission. Clock ticks do not change the position revision. A running, finite player
+clock shortens the deadline to reserve two seconds for manual takeover. Direct card
 commands and phase changes use ActiveActionProcess. Placement uses the same
-selection and send path as a board click. Consume the decision before sending.
+selection and send path as a board click. A failed send rolls back the final
+selection. Consume the decision before sending.
 A positive send is local only. Wait for the next prompt or phase transition,
 without resending on silence. Combat, chained choices, multi-card effects and
 play across turns are outside this pilot.

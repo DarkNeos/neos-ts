@@ -49,7 +49,7 @@ export type StopReason =
 export interface DuelAgent {
   observe(): Decision | null;
   waitForDecision(after?: number): Promise<Decision | null>;
-  act(answer: Answer): "submitted" | "rejected";
+  act(answer: Answer, expiresAt?: number): "submitted" | "rejected";
   stop(): void;
   stopped: Promise<StopReason>;
 }
@@ -72,6 +72,7 @@ export function createSession(
   project: () => Projection | undefined,
   release: () => void,
   timeoutMs = 60_000,
+  clockDeadline?: () => number,
 ) {
   let active = true;
   let revision = 0;
@@ -84,10 +85,18 @@ export function createSession(
   });
   let timer: ReturnType<typeof setTimeout>;
   let deadline: number;
-  function arm() {
+  const expires = () => Math.min(deadline, clockDeadline?.() ?? Infinity);
+  function reschedule() {
+    if (!active) return;
     clearTimeout(timer);
+    timer = setTimeout(
+      () => stop("timeout"),
+      Math.max(0, expires() - Date.now()),
+    );
+  }
+  function arm() {
     deadline = Date.now() + timeoutMs;
-    timer = setTimeout(() => stop("timeout"), timeoutMs);
+    reschedule();
   }
   function stop(reason: StopReason) {
     if (!active) return;
@@ -100,7 +109,7 @@ export function createSession(
   }
   function read() {
     if (!active) return;
-    if (Date.now() >= deadline) return stop("timeout");
+    if (Date.now() >= expires()) return stop("timeout");
     const view = project();
     if (!view) return stop("changed");
     const { board, requestId, choices, prompt } = view;
@@ -130,23 +139,29 @@ export function createSession(
     };
     return { snapshot, choices };
   }
-  function observe() {
+  function snapshot() {
     const view = read();
     return view ? structuredClone(view.snapshot) : null;
   }
   const api: DuelAgent = {
-    observe,
+    observe() {
+      const current = snapshot();
+      if (current && permission === "observe") stop("stopped");
+      return current;
+    },
     stopped,
     waitForDecision(after = 0) {
-      const current = observe();
+      const current = snapshot();
       if (!current || waiting) return Promise.resolve(null);
-      if (current.actions.length && current.requestId !== after)
+      if (current.actions.length && current.requestId !== after) {
+        if (permission === "observe") stop("stopped");
         return Promise.resolve(current);
+      }
       return new Promise((resolve) => {
         waiting = resolve;
       });
     },
-    act(answer) {
+    act(answer, expiresAt) {
       if (permission !== "play") return "rejected";
       const view = read();
       if (!view || !answer) return "rejected";
@@ -163,10 +178,19 @@ export function createSession(
         stop("changed");
         return "rejected";
       }
+      // A queued CDP call may outlive the client's timeout while the tab is
+      // suspended. Check the trusted local deadline just before dispatch.
+      const now = Date.now();
+      if (now >= expires() || (expiresAt !== undefined && !(now < expiresAt))) {
+        stop("timeout");
+        return "rejected";
+      }
       submitted = snapshot.requestId;
-      arm();
       try {
-        if (choices[index].submit()) return "submitted";
+        if (choices[index].submit()) {
+          arm();
+          return "submitted";
+        }
       } catch {
         // The send outcome is uncertain. Never replay a response.
       }
@@ -179,13 +203,15 @@ export function createSession(
   return {
     api: Object.freeze(api),
     stop,
+    reschedule,
     publish() {
-      const decision = observe();
+      const decision = snapshot();
       if (!decision?.actions.length) return stop("unsupported");
       arm();
       const resolve = waiting;
       waiting = undefined;
       resolve?.(decision);
+      if (resolve && permission === "observe") stop("stopped");
     },
   };
 }

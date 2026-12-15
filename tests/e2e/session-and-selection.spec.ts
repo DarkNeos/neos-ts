@@ -13,6 +13,7 @@ import {
   YGOProStocTypeChange,
 } from "ygopro-msg-encode";
 
+import { buildAttachedRequest } from "../../agent/src/duel/attachedRequest";
 import { expectCardFace } from "./helpers/card-geometry";
 import { serverReplayPayload } from "./helpers/serverReplay";
 
@@ -2867,6 +2868,7 @@ test.describe("consented main phase bridge", () => {
       connectionStore.set("connected");
     });
     await rejected();
+    await expect(page.getByTestId("agent-grant")).toHaveCount(0);
     await page.evaluate(() => window.__idle());
     await attach(page);
     await page.evaluate(() =>
@@ -2876,6 +2878,90 @@ test.describe("consented main phase bridge", () => {
       }),
     );
     await rejected();
+  });
+
+  test("only the running player clock shortens control, including a late time correction", async ({
+    page,
+  }) => {
+    await attach(page);
+    await page.evaluate(async () => {
+      const { matStore, roomStore } = await import("/src/stores/index.ts");
+      roomStore.timeLimit = 0;
+      matStore.timeLimits.set(0, 0);
+    });
+    await expect(page.getByTestId("agent-stop")).toBeVisible();
+    await page.evaluate(async () => {
+      const { matStore, roomStore } = await import("/src/stores/index.ts");
+      roomStore.timeLimit = 120;
+      matStore.timeLimits.set(1, 1);
+    });
+    await expect(page.getByTestId("agent-stop")).toBeVisible();
+    await page.evaluate(async () => {
+      const { matStore } = await import("/src/stores/index.ts");
+      matStore.timeLimits.set(0, 3);
+    });
+    await expect(page.getByTestId("agent-stop")).toHaveCount(0);
+    expect(
+      await page.evaluate(() => [window.__late(), window.__sent.length]),
+    ).toEqual(["rejected", 0]);
+    await page.evaluate(async () => {
+      const { matStore } = await import("/src/stores/index.ts");
+      matStore.timeLimits.set(0, 30);
+      await window.__idle();
+    });
+    await attach(page);
+    const late = await page.evaluate(async () => {
+      const { matStore } = await import("/src/stores/index.ts");
+      matStore.timeLimits.set(0, 0);
+      return [window.__late(), window.__sent.length];
+    });
+    expect(late).toEqual(["rejected", 0]);
+  });
+
+  test("a failed placement rolls back only the last selection for manual continuation", async ({
+    page,
+  }) => {
+    const result = await page.evaluate(async () => {
+      const { choosePlace } = await import("/src/service/duel/choosePlace.ts");
+      const { getUIContainer } = await import("/src/container/compat.ts");
+      const { ygopro } = await import("/src/api/index.ts");
+      const container = getUIContainer();
+      const { placeStore } = container.context;
+      const places = [0, 1, 2].map((sequence) => ({
+        controller: 0,
+        zone: ygopro.CardZone.MZONE,
+        sequence,
+      }));
+      await window.__game({
+        gameMsg: "select_place",
+        select_place: { player: 0, places, count: 2 },
+      });
+      const choose = (i: number) =>
+        choosePlace(
+          container,
+          placeStore.of(container.context, places[i])?.interactivity,
+        );
+      const first = choose(0);
+      Object.defineProperty(navigator, "onLine", {
+        configurable: true,
+        value: false,
+      });
+      const failed = choose(1);
+      Reflect.deleteProperty(navigator, "onLine");
+      const retained = placeStore.selectPlaceResponses.map((p) => p.sequence);
+      const sentBeforeRetry = window.__sent.length;
+      const last = choose(2);
+      return [
+        first,
+        failed,
+        retained,
+        sentBeforeRetry,
+        last,
+        window.__sent.length,
+        placeStore.selectPlaceResponses.length,
+      ];
+    });
+    expect(result).toEqual([true, false, [0], 0, true, 1, 0]);
   });
 
   test("hidden metadata stays out of observations, candidates, provider input and logs", async ({
@@ -2946,9 +3032,6 @@ test.describe("consented main phase bridge", () => {
       api.stop();
       return state;
     });
-    const { buildAttachedRequest } = await import(
-      "../../agent/src/duel/attach"
-    );
     expect(state.counts.opponent).toMatchObject({ hand: 1, deck: 1 });
     expect(state.cards).toHaveLength(2);
     expect(state.actions[0].description).toBe(

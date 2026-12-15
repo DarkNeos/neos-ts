@@ -288,3 +288,16 @@ test("attach refuses launch flags without logging endpoint or credentials", asyn
     /example.invalid|65432|private|do-not-load/,
   );
 });
+
+test("attach errors redact CDP details with options preceding the command", async () => {
+  const result = await runAgent([
+    "--base-url",
+    "http://127.0.0.1:5173",
+    "attach-observe",
+    "--cdp-port",
+    "1",
+  ]);
+  assert.equal(result.code, 1);
+  assert.match(result.stderr, /Agent stopped/);
+  assert.doesNotMatch(result.stdout + result.stderr, /127\.0\.0\.1|http:|5173/);
+});

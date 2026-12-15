@@ -33,6 +33,7 @@ let pending:
       container: Container;
       kind: "idle" | "place";
       id: number;
+      generation: number;
       current: () => boolean;
     }
   | undefined;
@@ -76,6 +77,24 @@ function clearPending() {
   pending = undefined;
   agentStatus.ready = false;
 }
+
+// The prompt belongs to the connection that produced it, even before the
+// player grants access. Reconnection requires a fresh server prompt.
+subscribe(
+  connectionStore,
+  () => {
+    if (
+      pending &&
+      (connectionStore.generation !== pending.generation ||
+        connectionStore.phase !== "connected" ||
+        connectionStore.offline)
+    ) {
+      clearPending();
+      stopAgent("changed");
+    }
+  },
+  true,
+);
 
 registerDuelDialogReset(() => {
   stopAgent("changed");
@@ -122,6 +141,7 @@ export function publishAgentPrompt(
     container,
     kind,
     id: ++serial,
+    generation: connectionStore.generation,
     current:
       kind === "idle"
         ? () => command?.type === "idle" && command === mat.phase.command
@@ -134,12 +154,12 @@ export function publishAgentPrompt(
 export function authorizeAgent(permission: Permission) {
   if (session || !pending || !pending.current() || !eligible(pending.container))
     return;
-  const { container } = pending;
+  const { container, generation } = pending;
   const { matStore: mat, roomStore: room } = container.context;
   const seat = room.localSeat;
   const perspective = mat.selfType;
   const player = room.getMePlayer();
-  const generation = connectionStore.generation;
+
   const valid = () =>
     eligible(container) &&
     room.localSeat === seat &&
@@ -151,6 +171,22 @@ export function authorizeAgent(permission: Permission) {
   pending.id = ++serial;
   const cleanup = new AbortController();
   const subscriptions: (() => void)[] = [];
+  // Preserve two seconds for the player only while their finite server clock
+  // is running. Incoming clock corrections must never extend the grant TTL.
+  const clockDeadline = () => {
+    const clock = mat.timeLimits;
+    if (
+      !pending ||
+      permission !== "play" ||
+      clock.activePlayer === null ||
+      !mat.isMe(clock.activePlayer) ||
+      clock.me < 0 ||
+      !clock.receivedAt ||
+      (clock.limit === 0 && !room.timeLimit)
+    )
+      return Infinity;
+    return clock.receivedAt + clock.me * 1000 - 2000;
+  };
   const grant = createSession(
     permission,
     () => {
@@ -175,10 +211,13 @@ export function authorizeAgent(permission: Permission) {
       agentStatus.permission = null;
       agentStatus.attached = false;
     },
+    60_000,
+    clockDeadline,
   );
   session = grant;
   agentStatus.permission = permission;
   const cancel = () => grant.stop("changed");
+  subscriptions.push(subscribe(mat.timeLimits, grant.reschedule));
   for (const store of [
     connectionStore,
     room,

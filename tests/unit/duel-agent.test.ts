@@ -45,6 +45,7 @@ function setup(timeout = 5000, mode: "observe" | "play" = "play") {
     timeout,
   );
   const { api } = session;
+  session.publish();
   const initial = api.observe()!;
   const answer = {
     requestId: initial.requestId,
@@ -65,12 +66,13 @@ function setup(timeout = 5000, mode: "observe" | "play" = "play") {
 }
 
 test("authorized reads are detached and read permission cannot submit", async () => {
-  const { api, initial, answer, sent } = setup(5000, "observe");
+  const { api, initial, prompt, answer, sent } = setup(5000, "observe");
   initial.life.self = 1;
   initial.actions[0].description = "forged";
-  const state = await api.waitForDecision();
-  assert.equal(state?.life.self, 8000);
-  assert.equal(state?.actions[0].description, "PHASE end");
+  assert.equal(prompt.board.life.self, 8000);
+  assert.equal(prompt.choices[0].description, "PHASE end");
+  assert.equal(await api.waitForDecision(), null);
+  assert.equal(api.observe(), null);
   assert.equal(api.act(answer), "rejected");
   assert.deepEqual(sent, []);
   api.stop();
@@ -83,6 +85,13 @@ test("time can advance while one submission consumes the prompt", () => {
   assert.equal(api.act(answer), "rejected");
   assert.deepEqual(sent, ["end"]);
   api.stop();
+});
+
+test("a queued browser call that outlives the CLI deadline never dispatches", async () => {
+  const { api, answer, sent } = setup();
+  assert.equal(api.act(answer, Date.now() - 1), "rejected");
+  assert.equal(await api.stopped, "timeout");
+  assert.deepEqual(sent, []);
 });
 
 test("event wait wakes for a fresh id even when the options look identical", async () => {

@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { Decision } from "../../../src/service/duel/agent/session.ts";
-import { buildAttachedRequest, fixtureDecision } from "./attach.ts";
+import { buildAttachedRequest } from "./attachedRequest.ts";
+import { fixtureDecision } from "./attach.ts";
 
 const snapshot = {
   requestId: 15,

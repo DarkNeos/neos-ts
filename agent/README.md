@@ -30,7 +30,7 @@ profile=$(mktemp -d)
    ```
 
    Check perspective, turn, cards, legal actions and zero-based slots. The
-   CLI prints the visible state locally and releases this read permission.
+   page revokes read permission after one snapshot, which the CLI prints locally.
 3. For the fixture, choose **Agent → Play this Main Phase** and run:
 
    ```bash
@@ -48,7 +48,9 @@ profile=$(mktemp -d)
 4. Stop with the highlighted toolbar control, take a manual action, or use
    Ctrl+C. Keep playing on the same page. Each permission is single-use,
    expires after 60 seconds without progress and ends on a new phase, lost
-   connection, unsupported interaction or changed player. The CLI defaults
+   connection, unsupported interaction or changed player. When your own finite
+   server clock is running, play stops with two seconds reserved for you.
+   The CLI defaults
    to eight steps and 45 seconds per wait (`--max-steps` and
    `--action-timeout-ms`, maximum 60000). A `submitted` record means the
    browser sent once. Look for a fresh prompt or phase feedback before

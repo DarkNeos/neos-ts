@@ -10,13 +10,21 @@ export function choosePlace(container: Container, choice: PlaceInteractivity) {
   const { placeStore, cardStore } = context;
   const current = placeStore.of(context, choice.response)?.interactivity;
   if (!current) return false;
+  const responses = placeStore.selectPlaceResponses;
+  const previous = responses.length;
   placeStore.pushPlaceResponse(current.response);
+  if (responses.length === previous) return false;
   if (
     placeStore.selectPlaceResponses.length < placeStore.selectPlaceRequiredCount
   )
     return true;
-  if (!sendSelectPlaceResponse(container.conn, placeStore.selectPlaceResponses))
-    return false;
+  let sent = false;
+  try {
+    sent = sendSelectPlaceResponse(container.conn, responses);
+    if (!sent) return false;
+  } finally {
+    if (!sent) responses.pop();
+  }
   cardStore.inner.forEach((card) => (card.idleInteractivities = []));
   placeStore.clearAllInteractivity();
   placeStore.startPlaceSelection(1);
