@@ -2651,6 +2651,9 @@ for (const restoredTurn of [2, 3]) {
       [
         ...new YGOProStocTypeChange().fromPartial({ type: 0 }).toFullPayload(),
         ...seats,
+        ...new YGOProStocChat()
+          .fromPartial({ player_type: 1, msg: "buffered during handshake" })
+          .toFullPayload(),
         ...start,
         ...turn(0),
         ...(restoredTurn === 2 ? turn(1) : []),
@@ -2678,7 +2681,7 @@ for (const restoredTurn of [2, 3]) {
     await expect(chat).toHaveValue("draft");
     await expect(previous).toBeVisible();
     await expect(page.locator(".duel-chat").getByText(/^buffered /)).toHaveText(
-      ["buffered one", "buffered two"],
+      ["buffered one", "buffered two", "buffered during handshake"],
       { timeout: 2500 },
     );
     await expect(

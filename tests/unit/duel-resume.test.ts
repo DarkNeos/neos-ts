@@ -25,12 +25,12 @@ function handshake(received = turns(0), mode = 0) {
     const packet = new YgoProPacket(2, 1, Uint8Array.of(++sequence));
     const message = { msg, [msg]: fields } as ygopro.YgoStocMsg;
     const snapshot = resume.accept(packet, message);
-    const { recording: accepted } = resume.reconcileTurns(
+    const { recording: accepted, display } = resume.reconcileTurns(
       snapshot,
       received,
       received.length,
     );
-    return { packet, accepted, snapshot };
+    return { packet, accepted, snapshot, display };
   };
   const game = (gameMsg: string, fields: object = {}) =>
     send("stoc_game_msg", { gameMsg, [gameMsg]: fields });
@@ -286,4 +286,28 @@ test("tag replay updates names for every recovered turn before the next real tur
     [true, false],
   ]);
   assert.equal(frame.recording.at(-1), later);
+});
+
+test("recovery holds chat until the field is verified and only releases it to the display", () => {
+  const { resume, verify, game, send } = handshake();
+  send("stoc_chat", { player: 8, msg: "preparing to join" });
+  verify();
+  const first = send("stoc_chat", { player: 1, msg: "hello" });
+  assert.deepEqual(first.snapshot, []);
+  game("start", { playerType: 2 });
+  game("new_turn", { player: 0 });
+  game("new_phase", { phase_type: 3 });
+  const second = send("stoc_chat", { player: 0, msg: "thanks" });
+  assert.deepEqual(second.snapshot, []);
+  const field = game("reload_field");
+  assert.equal(field.accepted.length, 2);
+  assert.deepEqual(field.display, [
+    first.packet,
+    second.packet,
+    ...field.accepted,
+  ]);
+  assert.deepEqual(
+    resume.reconcileTurns(field.snapshot, turns(0), 1).display,
+    field.accepted,
+  );
 });

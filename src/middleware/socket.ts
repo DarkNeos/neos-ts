@@ -92,11 +92,13 @@ export function initSocket(initInfo: {
       const display = frame
         ? [...duel.pendingChats, ...frame.display]
         : packets;
+      for (const packet of display) {
+        if (packet.proto === STOC_CHAT) duel.pendingChats.add(packet);
+      }
       for (const [index, packet] of (frame?.recording ?? packets).entries()) {
         const partners = frame?.partners[index];
         if (partners && !replayStore.isReplay)
           replayStore.restoreTagPartners(partners);
-        if (packet.proto === STOC_CHAT) duel.pendingChats.add(packet);
         if (packet.proto === STOC_GAME_MSG) {
           if (packet.exData[0] === MSG_START) {
             duel.game = "playing";

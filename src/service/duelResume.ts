@@ -18,6 +18,7 @@ export class DuelResume {
   private seats = new Set<number>();
   private uploaded = false;
   private started = false;
+  private readonly chats: YgoProPacket[] = [];
   private openingTurn?: YgoProPacket;
   private turn?: { player: number; packet: YgoProPacket };
   private phase?: YgoProPacket;
@@ -40,6 +41,9 @@ export class DuelResume {
     const original = this.original;
     switch (message.msg) {
       case "stoc_chat":
+        // Skip the pre-join greeting. The server can forward chat (including
+        // color-coded player messages) while we wait for REQUEST_FIELD.
+        if (this.joined) this.chats.push(packet);
         return [];
       case "stoc_join_game":
         if (this.joined || message.stoc_join_game.mode !== original.mode) break;
@@ -134,7 +138,8 @@ export class DuelResume {
     displayed: number,
   ) {
     const recording = this.freshPackets(packets, received);
-    const display = [...received.slice(displayed), ...recording];
+    const chat = this.restored ? this.chats.splice(0) : [];
+    const display = [...chat, ...received.slice(displayed), ...recording];
     // Only the reconstructed turns precede the snapshot phase. Later turns in
     // the same frame carry their own TAG_SWAP packets.
     const partners: [boolean, boolean][] = [];
