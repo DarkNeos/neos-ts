@@ -297,7 +297,7 @@ export function Popover({
   return (
     <RcTooltip
       prefixCls="neos-popover"
-      placement="bottom"
+      placement="bottomRight"
       visible={open}
       trigger={[]}
       overlay={content}

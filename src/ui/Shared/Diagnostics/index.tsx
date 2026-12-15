@@ -37,14 +37,14 @@ export function CopyCase({ id }: { id: string }) {
   );
 }
 
-export function LiveCaseButton() {
+export function LiveCaseButton({ className }: { className?: string }) {
   const { t } = useTranslation("Diagnostics");
   const id = activeId();
   const [open, setOpen] = useState(false);
   if (!id) return null;
   return (
     <>
-      <Button type="text" onClick={() => setOpen(true)}>
+      <Button className={className} type="text" onClick={() => setOpen(true)}>
         {t("Case")}
       </Button>
       <Modal

@@ -22,7 +22,7 @@ import {
 import PlayerState = ygopro.StocHsPlayerChange.State;
 import SelfType = ygopro.StocTypeChange.SelfType;
 import classNames from "classnames";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { LoaderFunction, useNavigate } from "react-router-dom";
 import { useSnapshot } from "valtio";
@@ -543,11 +543,21 @@ const ActionButton: React.FC<{
   const room = useSnapshot(roomStore);
   const { stage, isHost } = room;
   const { t: i18n } = useTranslation("WaitRoom");
+  const anchor = useRef<HTMLSpanElement>(null);
+  useLayoutEffect(() => {
+    // Ready controls become taller hand icons. A guest may also be reading chat.
+    if (
+      stage === RoomStage.HAND_SELECTING ||
+      stage === RoomStage.TP_SELECTING
+    ) {
+      anchor.current?.scrollIntoView({ block: "nearest" });
+    }
+  }, [stage]);
   const startDisabled = stage !== RoomStage.WAITING || !isHost || !ready;
   return (
     <MoraPopover onSelect={onMoraSelect}>
       <TpPopover onSelect={onTpSelect}>
-        <span className={styles.startAnchor}>
+        <span ref={anchor} className={styles.startAnchor}>
           <Button
             type="primary"
             data-testid="waitroom-start"
