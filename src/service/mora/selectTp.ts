@@ -7,6 +7,7 @@ export default function handleSelectTp(
   _: ygopro.YgoStocMsg,
 ) {
   const context = container.context;
+  context.trainingStore.autoTurnSent = false;
   // 训练沿用开始前选择的先后攻，普通对局继续显示手动选择界面。
   const training = context.trainingStore.session;
   if (training && !context.trainingStore.manualSetup) {
@@ -14,6 +15,7 @@ export default function handleSelectTp(
       context.roomStore.confirmedSingleSeat !== undefined &&
       sendTpResult(container.conn, training.first)
     ) {
+      context.trainingStore.autoTurnSent = true;
       context.roomStore.stage = RoomStage.TP_SELECTED;
       return;
     }

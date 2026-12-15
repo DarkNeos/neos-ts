@@ -208,6 +208,12 @@ export function publishAgentPrompt(
 // Direct CDP evaluations need no saved object ID. A client wanting an
 // exclusive remote handle (including the CLI) can use attach instead.
 function exposeBridge() {
+  // Only a projected choice is a valid room handoff. This guard also runs
+  // on release, so a now unsupported prompt cannot re-advertise itself.
+  if (!pending?.current()) return;
+  const { container, id, kind } = pending;
+  if (!createProjection(container)(id, kind).choices.length)
+    return yieldToPlayer(container);
   let direct: DuelAgent | null = null;
   const bridge: DuelBridge = {
     attach(mode) {

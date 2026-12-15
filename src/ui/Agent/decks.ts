@@ -1,6 +1,7 @@
 import { fetchCard, searchCards } from "@/api";
 import { isExtraDeckCard, isToken } from "@/common";
 import { emptySearchConditions } from "@/middleware/sqlite/fts";
+import { monsterStats } from "@/service/duel/agent/card";
 import { deckStore, type IDeck } from "@/stores";
 import { deckDraftStore } from "@/stores/deckDraftStore";
 import { deckLibraryStore, localDeckId } from "@/stores/deckLibraryStore";
@@ -25,8 +26,7 @@ export function findCards(query: string) {
       name: text.name,
       effect: text.desc,
       zone: isExtraDeckCard(data.type ?? 0) ? "extra" : "main",
-      attack: data.atk,
-      defense: data.def,
+      ...monsterStats(data),
     }));
 }
 

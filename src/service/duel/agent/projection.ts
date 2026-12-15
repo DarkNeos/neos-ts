@@ -1,9 +1,10 @@
-import { ygopro } from "@/api";
+import { getCardDisplayName, ygopro } from "@/api";
 import type { Container } from "@/container";
 import { type CardType, HistoryOp, InteractType } from "@/stores";
 import { remainingTime } from "@/stores/matStore/clock";
 
 import { cancelPlace, choosePlace } from "../choosePlace";
+import { monsterStats } from "./card";
 import type {
   Board,
   CardView,
@@ -43,10 +44,12 @@ function cardView(
   view.id = identify();
   view.code = card.code;
   if (card.meta.id === card.code) {
-    view.name = card.meta.text.name?.slice(0, 120);
+    view.name = getCardDisplayName(card.meta, card.originalData).name?.slice(
+      0,
+      120,
+    );
     view.effect = card.meta.text.desc?.slice(0, 1600);
-    view.attack = card.meta.data.atk;
-    view.defense = card.meta.data.def;
+    Object.assign(view, monsterStats(card.meta.data));
   }
   return view;
 }

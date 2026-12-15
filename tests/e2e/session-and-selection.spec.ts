@@ -2848,6 +2848,64 @@ test.describe("direct main phase bridge", () => {
     await expect(page.getByTestId("agent-stop")).toHaveCount(0);
   });
 
+  test("visible monster names, live stats and Link defense match the board", async ({
+    page,
+  }) => {
+    const { original, changed, renamed, unavailable } = await page.evaluate(async () => {
+      const { cardStore } = await import("/src/stores/index.ts");
+      const { ygopro } = await import("/src/api/index.ts");
+      const { TYPE_MONSTER, TYPE_LINK } = await import("/src/common.ts");
+      const { getUIContainer } = await import("/src/container/compat.ts");
+      const { default: update } = await import("/src/service/duel/updateData.ts");
+      const { MZONE } = ygopro.CardZone;
+      const { IdleType } = ygopro.StocGameMessage.MsgSelectIdleCmd.IdleCmd;
+      cardStore.inner = [TYPE_MONSTER, TYPE_MONSTER | TYPE_LINK].map((type, sequence) => ({
+        code: 1000002,
+        uuid: "visible-" + sequence,
+        meta: { id: 1000002, data: { type, atk: 1000, def: 2, alias: 0 }, text: {name: "original"} },
+        location: new ygopro.CardLocation({
+          zone: MZONE, controller: 0, sequence, position: ygopro.CardPosition.FACEUP_ATTACK,
+        }),
+        counters: {},
+        idleInteractivities: [],
+        selectInfo: { selectable: false, selected: false },
+        status: 0,
+        isToken: false,
+        targeted: false,
+      }));
+      const prompt = (idle_type) => window.__game({
+        gameMsg: "select_idle_cmd",
+        select_idle_cmd: {
+          player: 0,
+          idle_cmds: [{
+            idle_type,
+            idle_datas: [{card_info: {controller: 0, location: MZONE, sequence: 0}, response: 1}],
+          }],
+        },
+      });
+      await prompt(IdleType.ACTIVATE);
+      const api = window.neosDuelAgent;
+      const original = api.observe();
+      const apply = (values) => update(getUIContainer(), {
+        player: 0, zone: MZONE, actions: [{location: {sequence: 0}, ...values}],
+      });
+      await apply({attack: 2400, defense: 1900});
+      const changed = api.observe();
+      await apply({alias: 1000001});
+      const renamed = api.observe();
+      await prompt(IdleType.SPSUMMON);
+      return {original, changed, renamed, unavailable: !window.neosDuelAgent};
+    });
+    expect(original.cards[1].attack).toBe(1000);
+    expect(original.cards[1]).not.toHaveProperty("defense");
+    expect(changed.cards[0]).toMatchObject({ attack: 2400, defense: 1900 });
+    expect(changed.revision).toBeGreaterThan(original.revision);
+    expect(renamed.cards[0].name).toBe("圣月之魔导士 恩底弥翁");
+    expect(renamed.actions[0].description).toContain(renamed.cards[0].name);
+    expect(renamed.revision).toBeGreaterThan(changed.revision);
+    expect(unavailable).toBe(true);
+  });
+
   test("a shuffle renews hand identities including cards with the same code", async ({
     page,
   }) => {

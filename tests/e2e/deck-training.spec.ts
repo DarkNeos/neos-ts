@@ -55,7 +55,7 @@ test.beforeAll(async () => {
   const SQL = await initSqlJs();
   const db = new SQL.Database();
   db.run(
-    "CREATE TABLE datas (id INTEGER, type INTEGER, alias INTEGER DEFAULT 0, setcode INTEGER DEFAULT 0); CREATE TABLE texts (id INTEGER, name TEXT, desc TEXT);",
+    "CREATE TABLE datas (id INTEGER, type INTEGER, atk INTEGER DEFAULT 0, def INTEGER DEFAULT 0, alias INTEGER DEFAULT 0, setcode INTEGER DEFAULT 0); CREATE TABLE texts (id INTEGER, name TEXT, desc TEXT);",
   );
   for (const [i, type] of [1, 0x41, 1, 2, 0x41].entries()) {
     db.run("INSERT INTO datas (id, type) VALUES (?, ?)", [1000001 + i, type]);
@@ -65,6 +65,8 @@ test.beforeAll(async () => {
       `训练效果 ${i}。`,
     ]);
   }
+  db.run("INSERT INTO datas (id, type, atk, def) VALUES (98978921, 67108865, 1000, 2)");
+  db.run("INSERT INTO texts VALUES (98978921, 'Link Spider', '')");
   database = Buffer.from(db.export());
   db.close();
 });
@@ -157,6 +159,8 @@ interface ServerRules {
   startPlayer?: number;
   confirmRoom?: boolean;
   delaySeat?: boolean;
+  seatFirst?: boolean;
+  holdResult?: "hand" | "turn";
   opponentHand?: number;
   deckError?: boolean;
 }
@@ -199,9 +203,10 @@ async function mockServer(page: Page, rules: ServerRules = {}) {
         socket.send(
           Buffer.concat([
             packet(STOC_JOIN_GAME, info),
+            ...(rules.seatFirst ? [packet(STOC_TYPE_CHANGE, [0])] : []),
             playerEnter("Test", 0),
             playerEnter("Rainbow", 1),
-            ...(rules.delaySeat
+            ...(rules.delaySeat || rules.seatFirst
               ? []
               : [packet(STOC_TYPE_CHANGE, [0]), packet(STOC_TYPE_CHANGE, [0])]),
           ]),
@@ -213,14 +218,14 @@ async function mockServer(page: Page, rules: ServerRules = {}) {
         error.writeUInt32LE(0x40000000 | 1000003, 4);
         socket.send(packet(STOC_ERROR_MSG, error));
       }
-      if (data[2] === CTOS_HAND_RESULT)
+      if (data[2] === CTOS_HAND_RESULT && rules.holdResult !== "hand")
         socket.send(
           Buffer.concat([
             packet(STOC_HAND_RESULT, [2, rules.opponentHand ?? 1]),
             packet(STOC_SELECT_TP),
           ]),
         );
-      if (data[2] === CTOS_TP_RESULT) {
+      if (data[2] === CTOS_TP_RESULT && rules.holdResult !== "turn") {
         const start = Buffer.alloc(18);
         start[0] = MSG_START;
         start[1] = rules.startPlayer ?? (data[3] === 1 ? 0 : 1);
@@ -1361,6 +1366,8 @@ test.describe("CDP lobby", () => {
         duplicate: await api.buildDeck({ ...deck, main: [1000001] }),
         names: await api.listDecks(),
         cards: api.searchCards("训练测试卡 0"),
+        link: api.searchCards("Link Spider")[0],
+        spell: api.searchCards("训练测试卡 3")[0],
         selected: api.status().deckName,
       };
     }, deck);
@@ -1371,6 +1378,11 @@ test.describe("CDP lobby", () => {
       bad: [null, null, null, null],
       selected: deck.deckName,
     });
+    expect(result.link).toMatchObject({ code: 98978921, attack: 1000 });
+    expect(result.link).not.toHaveProperty("defense");
+    expect(result.spell).toMatchObject({ code: 1000004 });
+    expect(result.spell).not.toHaveProperty("attack");
+    expect(result.spell).not.toHaveProperty("defense");
     expect(result.names).toContain(savedDeck.deckName);
     expect(result.cards).toContainEqual(
       expect.objectContaining({ code: 1000001, zone: "main" }),
@@ -1458,6 +1470,57 @@ test.describe("CDP lobby", () => {
     });
   }
 
+  test("training prepares once when the seat arrives before player entry", async ({
+    page,
+  }) => {
+    const sessions = await mockServer(page, { seatFirst: true });
+    await openEditor(page, currentDeck);
+    const room = await page.evaluate(
+      (deckName) => window.neosAgent.joinRoom({ mode: "training", deckName }),
+      currentDeck.deckName,
+    );
+    expect(room).toBeTruthy();
+    const [session] = sessions;
+    await expect.poll(() => sent(session, CTOS_HS_READY).length).toBe(1);
+    session.socket.send(packet(STOC_SELECT_HAND));
+    await expect(page).toHaveURL(/\/duel$/);
+    expect(sent(session, CTOS_UPDATE_DECK)).toHaveLength(1);
+    expect(sent(session, CTOS_HS_READY)).toHaveLength(1);
+    await page.evaluate(() => window.neosAgent.stop());
+  });
+
+  for (const holdResult of ["hand", "turn"] as const) {
+    test("stopping training still checks the submitted " + holdResult, async ({
+      page,
+    }) => {
+      const sessions = await mockServer(page, { holdResult });
+      await openEditor(page, currentDeck);
+      const room = await page.evaluate(
+        (deckName) => window.neosAgent.joinRoom({ mode: "training", deckName }),
+        currentDeck.deckName,
+      );
+      expect(room).toBeTruthy();
+      const [session] = sessions;
+      session.socket.send(packet(STOC_SELECT_HAND));
+      const hand = holdResult === "hand";
+      await expect.poll(() => sent(session, hand ? CTOS_HAND_RESULT : CTOS_TP_RESULT).length).toBe(1);
+      await page.evaluate(() => window.neosAgent.stop());
+      if (hand) {
+        session.socket.send(packet(STOC_HAND_RESULT, [2, 2]));
+      } else {
+        const start = Buffer.alloc(18);
+        start[0] = MSG_START;
+        start[1] = 1;
+        session.socket.send(packet(STOC_GAME_MSG, start));
+      }
+      await expect(page.getByTestId("connection-status")).toContainText(
+        hand ? "没有按训练规则固定猜拳" : "没有按训练设置选择先后攻",
+      );
+      await expect.poll(() => session.closed).toBe(true);
+      expect(sent(session, CTOS_TP_RESULT)).toHaveLength(hand ? 0 : 1);
+    });
+  }
+
   test("a delayed player seat can start automatic training before the first prompt", async ({
     page,
   }) => {
@@ -1523,6 +1586,37 @@ test.describe("CDP lobby", () => {
       expect(sent(session, CTOS_TP_RESULT)[0][3]).toBe(0);
     });
   }
+
+  test("an idle prompt without supported choices yields before duel handoff", async ({
+    page,
+  }) => {
+    const sessions = await mockServer(page);
+    await openEditor(page, currentDeck);
+    const room = await page.evaluate(
+      (deckName) => window.neosAgent.joinRoom({ mode: "training", deckName }),
+      currentDeck.deckName,
+    );
+    expect(room).toBeTruthy();
+    const pending = await page.evaluateHandle(
+      (id) => ({ step: window.neosAgent.waitForAction(id) }),
+      room,
+    );
+    const [session] = sessions;
+    session.socket.send(packet(STOC_SELECT_HAND));
+    await expect(page.getByTestId("duel-toolbar")).toBeVisible();
+    await page.evaluate(async () => {
+      const { matStore } = await import("/src/stores/index.ts");
+      const { ygopro } = await import("/src/api/index.ts");
+      const { getUIContainer } = await import("/src/container/compat.ts");
+      const { default: idle } = await import("/src/service/duel/selectIdleCmd.ts");
+      matStore.currentPlayer = 0;
+      matStore.phase.currentPhase = ygopro.StocGameMessage.MsgNewPhase.PhaseType.MAIN1;
+      await idle(getUIContainer(), { player: 0, idle_cmds: [] });
+    });
+    expect(await pending.evaluate(({ step }) => step)).toBeNull();
+    expect(await page.evaluate(() => !!window.neosDuelAgent)).toBe(false);
+    expect(sent(session, CTOS_RESPONSE)).toHaveLength(0);
+  });
 
   test("an interactive chain before the first idle prompt ends the room wait", async ({
     page,
