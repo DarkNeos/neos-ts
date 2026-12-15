@@ -871,6 +871,8 @@ async function readSpectatorReplay(page: Page, file: Download) {
 }
 
 for (const scenario of [
+  "disconnect before next result",
+  "non-MC room",
   "slow route",
   "cancel after disconnect",
   "ready route",
@@ -957,10 +959,24 @@ for (const scenario of [
     const login = Buffer.from(
       "id=12345&external_id=12345&username=observer&token=test",
     ).toString("base64");
-    await page.goto("/match/?sso=" + encodeURIComponent(login));
-    await page.getByRole("button", { name: /MC观战列表/ }).click();
-    await page.getByRole("button", { name: /Atlas.*Vega/ }).click();
-    await page.getByRole("button", { name: "进入观战" }).click();
+    const otherRoom = scenario === "non-MC room";
+    if (otherRoom) {
+      await page.goto("/match");
+      await expect(page.getByTestId("match-deck-select")).toBeVisible();
+      await page.evaluate(async () => {
+        const { connectSrvpro } = await import("/src/ui/Match/util.ts");
+        await connectSrvpro({
+          ip: "tiramisu.invalid:8912",
+          player: "Observer",
+          passWd: "",
+        });
+      });
+    } else {
+      await page.goto("/match/?sso=" + encodeURIComponent(login));
+      await page.getByRole("button", { name: /MC观战列表/ }).click();
+      await page.getByRole("button", { name: /Atlas.*Vega/ }).click();
+      await page.getByRole("button", { name: "进入观战" }).click();
+    }
     try {
       if (delayed) {
         await expect(page).toHaveURL(/\/waitroom/);
@@ -1008,6 +1024,20 @@ for (const scenario of [
       const save = page.getByRole("dialog").locator("button.neos-btn-primary");
       await save.click();
       await expect(save).toHaveClass(/loading/);
+      const cancelAfterClose = async () => {
+        await page.waitForFunction(async () => {
+          const { getUIContainer } = await import("/src/container/compat.ts");
+          return getUIContainer().conn.isClosed();
+        });
+        await page.getByRole("button", { name: "不保存" }).click();
+      };
+      if (otherRoom || scenario === "disconnect before next result") {
+        server!.send(Buffer.concat(otherRoom ? [...opening, win] : opening));
+        await server!.close();
+        await cancelAfterClose();
+        await expect(page.getByTestId("match-deck-select")).toBeVisible();
+        return;
+      }
       const replay = Buffer.from(
         new YGOProStocReplay()
           .fromPayload(serverReplayPayload(false))
@@ -1032,11 +1062,7 @@ for (const scenario of [
         expect(saved.records).toEqual(lateDecks ? [4, 5, 231] : [4, 5]);
         expect(saved.games).toEqual(lateDecks ? [1, 1] : []);
       } else {
-        await page.waitForFunction(async () => {
-          const { getUIContainer } = await import("/src/container/compat.ts");
-          return getUIContainer().conn.isClosed();
-        });
-        await page.getByRole("button", { name: "不保存" }).click();
+        await cancelAfterClose();
       }
       await expect(status).toHaveText("TURN 1");
       await expect(page.getByTestId("duel-end-modal")).toBeVisible();

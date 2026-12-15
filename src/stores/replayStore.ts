@@ -59,6 +59,9 @@ class ReplayStore implements NeosStore {
   get recordedGames() {
     return this.recordingGames.length;
   }
+  get hasCurrentResult() {
+    return this.lastResult > 0 && this.lastResult === this.recordedGames;
+  }
   get serverReplays() {
     return this.recordingGames.filter((game) => game.hasReplay).length;
   }

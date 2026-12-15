@@ -17,7 +17,7 @@ interface EndProps {
   isOpen: boolean;
   isWin: boolean | null;
   reason?: string;
-  saving?: { games: number };
+  saving?: { games: number; spectatorAdvanced: boolean };
 }
 
 const defaultProps: EndProps = {
@@ -36,9 +36,14 @@ export const EndModal: React.FC = () => {
   const navigate = useNavigate();
 
   const onReturn = () => {
-    // 保存和取消都要先让队列展示后续局的结果，即使连接已关闭。
+    // 仅 MC 观战有已排队的后局结算时，断线后仍需先派发该结果。
     const request = endModalStore.saving;
-    if (isReplay || (request && replayStore.recordedGames > request.games)) {
+    if (
+      isReplay ||
+      (request?.spectatorAdvanced &&
+        replayStore.hasCurrentResult &&
+        !container.conn.cancelled)
+    ) {
       closeEndModal();
       return;
     }
@@ -76,7 +81,10 @@ export const EndModal: React.FC = () => {
       confirmLoading={!!saving}
       onOk={async () => {
         if (endModalStore.saving) return;
-        const request = ref({ games: replayStore.recordedGames });
+        const request = ref({
+          games: replayStore.recordedGames,
+          spectatorAdvanced: false,
+        });
         endModalStore.saving = request;
         try {
           if (!isReplay) {
@@ -130,7 +138,9 @@ const closeEndModal = dialog.finish;
 
 // 用户已主动保存时由本次保存结束结算，等待期间仍正常接收录像和下一局数据。
 export const advanceSpectatorResult = () => {
-  if (!endModalStore.saving) closeEndModal();
+  const request = endModalStore.saving;
+  if (request) request.spectatorAdvanced = true;
+  else closeEndModal();
 };
 
 export const displayEndModal = async (

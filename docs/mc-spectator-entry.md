@@ -55,7 +55,8 @@ and their server replays, even if the socket has since queued another
 game. A server replay carries no game number. Associate it with the
 most recent result and put it before the following start in the file.
 If an earlier game had no decks, leave them absent. Saving or cancelling
-lets pending results drain even after the socket closes.
+lets an already received later result drain even after the socket closes.
+An unfinished next game does not override normal disconnect navigation.
 The request is scoped to its result and connection so a stale completion
 cannot download or dismiss a later result. Normal players,
 other rooms and replays keep their result handling.
