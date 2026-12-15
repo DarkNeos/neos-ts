@@ -14,7 +14,8 @@ before presentation awaits. Direct calls and explicit handles are exclusive.
 
 Project player-visible facts. Track identities only through uninterrupted
 visibility. Only server disclosures reveal opposing hand cards. Hide blocked
-graves. Filter nested fields again at the CLI provider boundary.
+graves. Public hosts count all materials. Identified materials share the
+host slot and carry overlaySequence. Filter nested fields again in the CLI.
 
 Before sending, recheck identity, deadline, request, board revision and
 candidate. Exclude clock ticks from revision. Consume before dispatch through

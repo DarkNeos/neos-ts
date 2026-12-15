@@ -2759,6 +2759,8 @@ for (const kind of ["time limit", "reset time"]) {
 
 test.describe("direct main phase bridge", () => {
   const stopButton = (page: Page) => page.getByTestId("agent-stop");
+  const active = (page: Page) => expect(stopButton(page)).toBeVisible();
+  const stopped = (page: Page) => expect(stopButton(page)).toHaveCount(0);
   const exposed = (page: Page) => page.evaluate(() => !!window.neosDuelAgent);
   const observe = (page: Page) => page.evaluate(() => window.neosDuelAgent.observe());
   const idle = (page: Page) => page.evaluate(() => window.__idle());
@@ -2830,13 +2832,11 @@ test.describe("direct main phase bridge", () => {
     });
   }
 
-  test("a harness can observe, submit, wait and stop across independent evaluations", async ({
-    page,
-  }) => {
+  test("direct calls across evaluations", async ({ page }) => {
     await expect(page.getByTestId("agent-grant")).toHaveCount(0);
-    await expect(stopButton(page)).toHaveCount(0);
+    await stopped(page);
     const first = await observe(page);
-    await expect(stopButton(page)).toBeVisible();
+    await active(page);
     expect(
       await page.evaluate(() => window.neosDuelAgent.attach("play")),
     ).toBeNull();
@@ -2858,7 +2858,7 @@ test.describe("direct main phase bridge", () => {
       window.__oldBridge = window.neosDuelAgent;
       window.neosDuelAgent.stop();
     });
-    await expect(stopButton(page)).toHaveCount(0);
+    await stopped(page);
     expect(
       await page.evaluate(
         async (a) => [
@@ -2871,12 +2871,10 @@ test.describe("direct main phase bridge", () => {
         answer,
       ),
     ).toEqual([null, null, null, "rejected", 1]);
-    await expect(stopButton(page)).toHaveCount(0);
+    await stopped(page);
   });
 
-  test("visible monster names, live stats and Link defense match the board", async ({
-    page,
-  }) => {
+  test("live names, stats and Link cards", async ({ page }) => {
     const { original, changed, renamed, unavailable } = await page.evaluate(async () => {
       const { cardStore } = window.__stores;
       const { TYPE_MONSTER, TYPE_LINK } = await import("/src/common.ts");
@@ -2920,9 +2918,7 @@ test.describe("direct main phase bridge", () => {
     expect(unavailable).toBe(true);
   });
 
-  test("a shuffle renews hand identities including cards with the same code", async ({
-    page,
-  }) => {
+  test("shuffle retires identical cards", async ({ page }) => {
     const { before, after, moved } = await page.evaluate(async () => {
       const { cardStore } = window.__stores;
       const { settingStore } = await import("/src/stores/settingStore/index.ts");
@@ -2962,13 +2958,11 @@ test.describe("direct main phase bridge", () => {
       actionId: d.actions[0].id,
     });
 
-  test("a delayed continuation cannot follow another harness after takeover", async ({
-    page,
-  }) => {
+  test("old waits cannot follow a new session", async ({ page }) => {
     const first = await observe(page);
     expect(await page.evaluate(submit, first)).toBe("submitted");
     await page.keyboard.press("Escape");
-    await expect(stopButton(page)).toHaveCount(0);
+    await stopped(page);
     await idle(page);
     const second = await observe(page);
     expect(second.requestId).not.toBe(first.requestId);
@@ -2976,7 +2970,7 @@ test.describe("direct main phase bridge", () => {
     expect(await page.evaluate(after, first.requestId)).toBeNull();
     expect(await page.evaluate(submit, first)).toBe("rejected");
     expect(await page.evaluate(() => window.__sent.length)).toBe(1);
-    await expect(stopButton(page)).toBeVisible();
+    await active(page);
     expect(await page.evaluate(submit, second)).toBe("submitted");
     await idle(page);
     const next = await page.evaluate(after, second.requestId);
@@ -2984,9 +2978,7 @@ test.describe("direct main phase bridge", () => {
     await page.evaluate(() => window.neosDuelAgent.stop());
   });
 
-  test("direct access cannot take a private handle or reuse a replaced prompt", async ({
-    page,
-  }) => {
+  test("exclusive access and stale prompts", async ({ page }) => {
     const first = await page.evaluate(() =>
       window.neosDuelAgent.waitForDecision(),
     );
@@ -3007,9 +2999,7 @@ test.describe("direct main phase bridge", () => {
     await stopButton(page).click();
   });
 
-  test("a mobile or non-Chrome page cannot start invisible control", async ({
-    page,
-  }) => {
+  test("exclude mobile and non-Chrome", async ({ page }) => {
     for (const userAgent of ["Chrome/150 Mobile", "Mozilla/5.0 Safari/605"]) {
       expect(
         await page.evaluate(async (value) => {
@@ -3024,9 +3014,7 @@ test.describe("direct main phase bridge", () => {
     }
   });
 
-  test("denies replay, spectator, ambiguous player, non-AI room and double attachment", async ({
-    page,
-  }) => {
+  test("reject ineligible or busy players", async ({ page }) => {
     for (const reason of ["replay", "observer", "room"]) {
       await page.evaluate(async (reason) => {
         const { replayStore, roomStore, matStore } = window.__stores;
@@ -3055,9 +3043,7 @@ test.describe("direct main phase bridge", () => {
     ).toBeNull();
   });
 
-  test("a pending prompt cannot transfer to a new player, seat or perspective before attachment", async ({
-    page,
-  }) => {
+  test("freeze identity before attachment", async ({ page }) => {
     for (const change of ["player", "seat", "perspective"]) {
       await page.evaluate(async (change) => {
         const { roomStore, matStore } = window.__stores;
@@ -3083,10 +3069,13 @@ test.describe("direct main phase bridge", () => {
     await attach(page);
   });
 
-  test("Escape retires a captured bridge before queued attachment", async ({
-    page,
-  }) => {
+  test("Stop and Escape cancel queued access", async ({ page }) => {
     await page.evaluate(() => {
+      for (const name of ["neosAgent", "neosDuelAgent"]) {
+        const captured = window.neosDuelAgent;
+        window[name].stop();
+        if (captured.attach("play")) throw Error("stale bridge");
+      }
       window.__oldBridge = window.neosDuelAgent;
     });
     await page.keyboard.press("Escape");
@@ -3098,14 +3087,12 @@ test.describe("direct main phase bridge", () => {
         window.__sent.length,
       ]),
     ).toEqual([false, null, null, 0]);
-    await expect(stopButton(page)).toHaveCount(0);
+    await stopped(page);
     await attach(page);
-    await expect(stopButton(page)).toBeVisible();
+    await active(page);
   });
 
-  test("switching to a terminal preserves the session until duel input", async ({
-    page,
-  }) => {
+  test("switching to a terminal keeps control", async ({ page }) => {
     expect(
       await page.evaluate(() => !!window.neosDuelAgent?.attach("play")),
     ).toBe(true);
@@ -3113,17 +3100,15 @@ test.describe("direct main phase bridge", () => {
     await page.keyboard.press("Alt+Tab");
     await page.keyboard.press("Control");
     await page.keyboard.press("Shift");
-    await expect(stopButton(page)).toBeVisible();
+    await active(page);
     await page.keyboard.press("Escape");
-    await expect(stopButton(page)).toHaveCount(0);
+    await stopped(page);
     expect(await page.evaluate(() => window.__sent.length)).toBe(0);
   });
 
-  test("stop, takeover, identical prompt, reconnection and unsupported input discard late replies", async ({
-    page,
-  }) => {
+  test("late answers after takeover or reset", async ({ page }) => {
     const rejected = async () => {
-      await expect(stopButton(page)).toHaveCount(0);
+      await stopped(page);
       expect(
         await page.evaluate(() => [window.__late(), window.__sent.length]),
       ).toEqual(["rejected", 0]);
@@ -3160,9 +3145,7 @@ test.describe("direct main phase bridge", () => {
     await rejected();
   });
 
-  test("manual phase and placement submissions retire the bridge before server feedback", async ({
-    page,
-  }) => {
+  test("manual input retires pending choices", async ({ page }) => {
     await page.getByTestId("duel-phase-select").click();
     await page.getByTestId("duel-phase-end").click();
     expect(await exposed(page)).toBe(false);
@@ -3187,9 +3170,7 @@ test.describe("direct main phase bridge", () => {
     expect(await page.evaluate(() => window.__sent.length)).toBe(2);
   });
 
-  test("one read retires the explicit handle and reports unlimited and unsynced clocks as on the board", async ({
-    page,
-  }) => {
+  test("read once with no running clock", async ({ page }) => {
     for (const limit of [0, 180]) {
       await page.evaluate(async (limit) => {
         const { roomStore, matStore } = window.__stores;
@@ -3215,24 +3196,22 @@ test.describe("direct main phase bridge", () => {
     }
   });
 
-  test("only the running player clock shortens control, including a late time correction", async ({
-    page,
-  }) => {
+  test("only the active clock limits control", async ({ page }) => {
     await attach(page);
     await page.evaluate(async () => {
       const { matStore, roomStore } = window.__stores;
       roomStore.timeLimit = 0;
       matStore.timeLimits.set(0, 0);
     });
-    await expect(stopButton(page)).toBeVisible();
+    await active(page);
     await page.evaluate(async () => {
       const { matStore, roomStore } = window.__stores;
       roomStore.timeLimit = 120;
       matStore.timeLimits.set(1, 1);
     });
-    await expect(stopButton(page)).toBeVisible();
+    await active(page);
     await page.evaluate(() => window.__stores.matStore.timeLimits.set(0, 3));
-    await expect(stopButton(page)).toHaveCount(0);
+    await stopped(page);
     expect(
       await page.evaluate(() => [window.__late(), window.__sent.length]),
     ).toEqual(["rejected", 0]);
@@ -3250,9 +3229,7 @@ test.describe("direct main phase bridge", () => {
     expect(late).toEqual(["rejected", 0]);
   });
 
-  test("only the owning dialog can revoke play and a new clock update still counts after submission", async ({
-    page,
-  }) => {
+  test("dialog ownership and clock updates", async ({ page }) => {
     await attach(page);
     const receipt = await page.evaluate(async () => {
       const { yieldToPlayer } = await import(
@@ -3267,7 +3244,7 @@ test.describe("direct main phase bridge", () => {
       return [result, clock.activePlayer];
     });
     expect(receipt).toEqual(["submitted", null]);
-    await expect(stopButton(page)).toBeVisible();
+    await active(page);
     // A server correction can restart a stopped clock.
     await page.evaluate(() => window.__stores.matStore.timeLimits.set(0, 4));
     await expect(stopButton(page)).toHaveCount(0, {
@@ -3278,9 +3255,7 @@ test.describe("direct main phase bridge", () => {
     ).toEqual(["rejected", 1]);
   });
 
-  test("a local cleanup error after socket dispatch never invites a second response", async ({
-    page,
-  }) => {
+  test("cleanup errors never invite retries", async ({ page }) => {
     await attach(page);
     const events = await page.evaluate(async () => {
       const { matStore } = window.__stores;
@@ -3292,12 +3267,10 @@ test.describe("direct main phase bridge", () => {
       return [window.__late(), window.__late(), window.__sent.length];
     });
     expect(events).toEqual(["submitted", "rejected", 1]);
-    await expect(stopButton(page)).toHaveCount(0);
+    await stopped(page);
   });
 
-  test("a failed placement rolls back only the last selection for manual continuation", async ({
-    page,
-  }) => {
+  test("roll back only the failed placement", async ({ page }) => {
     const result = await page.evaluate(async () => {
       const { choosePlace } = await import("/src/service/duel/choosePlace.ts");
       const container = window.__duel;
@@ -3349,9 +3322,14 @@ test.describe("direct main phase bridge", () => {
         window.__perspective(player);
         const { HAND, DECK } = window.__protocol.CardZone;
         const controller = 1 - player;
-        cardStore.inner = [0, 98765432].map((code, i) =>
-          window.__card(HAND, i, code, controller),
-        );
+        const { default: draw } = await import("/src/service/duel/draw.ts");
+        const { default: update } = await import("/src/service/duel/updateData.ts");
+        cardStore.inner = [window.__card(HAND, 0, 0, controller), window.__card(DECK, 0, 98765432, controller)];
+        const { replayPresentation } = await import("/src/infra/replayPresentation.ts");
+        matStore.deckReserved = true;
+        replayPresentation.seeking = true;
+        await draw(window.__duel, {player: controller, cards: [0]});
+        replayPresentation.seeking = false;
         await window.__idle(player);
         const api = window.neosDuelAgent;
         const reveal = () => confirm(window.__duel, {
@@ -3360,10 +3338,17 @@ test.describe("direct main phase bridge", () => {
         await reveal();
         const card = cardStore.inner[0];
         matStore.chainCards = [{ controller, cardUuid: card.uuid, solved: false }];
+        const clear = (clear) => update(window.__duel, {
+          player: controller, zone: HAND, actions: [{clear, code: 0, location: {sequence: 0}}],
+        });
+        await clear(true);
         const shown = api.observe();
         card.location.zone = DECK;
         card.location.zone = HAND;
         const returned = api.observe();
+        await clear(false);
+        if (api.observe().cards.length) throw Error("explicit hide ignored");
+        await reveal();
         await window.__game({
           gameMsg: "shuffle_hand_extra",
           shuffle_hand_extra: { player: controller, zone: HAND, cards: [0, 0] },
@@ -3377,6 +3362,39 @@ test.describe("direct main phase bridge", () => {
       expect(returned.cards[0].id).not.toBe(shown.cards[0].id);
       expect(hidden.cards).toEqual([]);
       expect(JSON.stringify(buildAttachedRequest(hidden))).not.toMatch(/98765432|1000001/);
+    });
+
+    test("public Xyz materials for seat " + player, async ({ page }) => {
+      const [visible, hidden, moved] = await page.evaluate(async (player) => {
+        const { cardStore } = window.__stores;
+        const { CardZone, CardPosition } = window.__protocol;
+        window.__perspective(player);
+        cardStore.inner = [33, 55, 0].map((code, i) => {
+          const card = window.__card(CardZone.MZONE, 2, code, player);
+          card.uuid += i;
+          if (i) Object.assign(card.location, { is_overlay: true, overlay_sequence: i - 1 });
+          return card;
+        });
+        await window.__idle(player);
+        const read = () => window.neosDuelAgent.observe();
+        const visible = read();
+        const host = cardStore.inner[0].location;
+        host.position = CardPosition.FACEDOWN_DEFENSE;
+        const hidden = read();
+        host.position = CardPosition.FACEUP_ATTACK;
+        cardStore.inner.pop();
+        for (const card of cardStore.inner) card.location.controller = 1-player;
+        return [visible, hidden, read()];
+      }, player);
+      expect(buildAttachedRequest(visible).gameState.cards).toMatchObject([
+        { side: "self", code: 33, materialCount: 2 },
+        { side: "self", code: 55, sequence: 2, overlaySequence: 0 },
+      ]);
+      expect(hidden.cards).toHaveLength(1);
+      expect(hidden.cards[0].id).toBeUndefined();
+      expect(moved.cards[0].materialCount).toBe(1);
+      expect(moved.cards[1].side).toBe("opponent");
+      expect(moved.cards[1].id).not.toBe(visible.cards[1].id);
     });
 
     test("grave inspection respects player hints for seat " + player, async ({ page }) => {
@@ -3411,9 +3429,7 @@ test.describe("direct main phase bridge", () => {
     });
   }
 
-  test("hidden metadata stays out of observations, candidates, provider input and logs", async ({
-    page,
-  }) => {
+  test("redact all paths to the model", async ({ page }) => {
     await page.evaluate(async () => {
       const { cardStore, historyStore, matStore } = window.__stores;
       const { SZONE, HAND, DECK } = window.__protocol.CardZone;

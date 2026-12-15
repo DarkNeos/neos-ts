@@ -1342,6 +1342,12 @@ test("stops when the server ignores the fixed AI hand instead of repeating tied 
 });
 
 test.describe("CDP lobby", () => {
+  const opening = [
+    CTOS_UPDATE_DECK,
+    CTOS_HS_READY,
+    CTOS_HAND_RESULT,
+    CTOS_TP_RESULT,
+  ];
   const stop = (page: Page) => page.evaluate(() => window.neosAgent.stop());
 
   async function agentRoom(page: Page, mode: "training" | "practice" | "ai", rules?: ServerRules) {
@@ -1369,9 +1375,7 @@ test.describe("CDP lobby", () => {
     return () => handle.evaluate(({ step }) => step);
   }
 
-  test("searches, builds and selects a local copy without overwriting or exposing stores", async ({
-    page,
-  }) => {
+  test("local deck validation and selection", async ({ page }) => {
     await openEditor(page, savedDeck);
     const deck = { ...currentDeck, deckName: "CDP" };
     await expect
@@ -1428,9 +1432,7 @@ test.describe("CDP lobby", () => {
     );
   });
 
-  test("checks main deck card types even when side shares its input array", async ({
-    page,
-  }) => {
+  test("validate aliased deck arrays", async ({ page }) => {
     await openEditor(page, savedDeck);
     const result = await page.evaluate(async () => {
       const shared = [1000002];
@@ -1444,9 +1446,7 @@ test.describe("CDP lobby", () => {
     });
     expect(result).toEqual([null, null]);
   });
-  test("training uses the training server without the regular AI server", async ({
-    page,
-  }) => {
+  test("training without Koishi", async ({ page }) => {
     const sessions = await mockServer(page);
     await openEditor(page, currentDeck);
     const id = await page.evaluate(async (deckName) => {
@@ -1482,7 +1482,7 @@ test.describe("CDP lobby", () => {
       await expect(page.getByTestId(
         prompt === "hand" ? "waitroom-mora-rock" : "waitroom-tp-first",
       )).toBeVisible();
-      for (const type of [CTOS_UPDATE_DECK, CTOS_HS_READY, CTOS_HAND_RESULT, CTOS_TP_RESULT])
+      for (const type of opening)
         expect(sent(session, type)).toHaveLength(0);
     });
   }
@@ -1520,7 +1520,7 @@ test.describe("CDP lobby", () => {
       await expect.poll(() => sent(session, CTOS_HS_READY).length).toBe(1);
       session.socket.send(packet(STOC_SELECT_HAND));
       await expect(page).toHaveURL(/\/duel$/);
-      for (const type of [CTOS_UPDATE_DECK, CTOS_HS_READY, CTOS_HAND_RESULT, CTOS_TP_RESULT])
+      for (const type of opening)
         expect(sent(session, type)).toHaveLength(1);
       await stop(page);
     });
@@ -1562,9 +1562,7 @@ test.describe("CDP lobby", () => {
     });
   }
 
-  test("an idle prompt without supported choices yields before duel handoff", async ({
-    page,
-  }) => {
+  test("yield on empty idle prompt", async ({ page }) => {
     const { session, room } = await agentRoom(page, "training");
     const pending = await startWait(page, room);
     session.socket.send(packet(STOC_SELECT_HAND));
@@ -1583,9 +1581,7 @@ test.describe("CDP lobby", () => {
     expect(sent(session, CTOS_RESPONSE)).toHaveLength(0);
   });
 
-  test("an interactive chain before the first idle prompt ends the room wait", async ({
-    page,
-  }) => {
+  test("yield on initial chain", async ({ page }) => {
     const { session, room } = await agentRoom(page, "training");
     const pending = await startWait(page, room);
     session.socket.send(packet(STOC_SELECT_HAND));
@@ -1636,9 +1632,7 @@ test.describe("CDP lobby", () => {
         expect(selected).toEqual(deck);
         expect(id).toBeTruthy();
         await expect(page).toHaveURL(/\/waitroom$/);
-        expect(
-          await nextStep(page, id),
-        ).toMatchObject({ action: "ready" });
+        expect(await nextStep(page, id)).toMatchObject({ action: "ready" });
         expect(sessions).toHaveLength(1);
         expect(sent(sessions[0], CTOS_UPDATE_DECK)).toHaveLength(0);
         await stop(page);
@@ -1646,9 +1640,7 @@ test.describe("CDP lobby", () => {
     );
   }
 
-  test("refuses to discard a draft or launch an unrelated room", async ({
-    page,
-  }) => {
+  test("protect unsaved drafts", async ({ page }) => {
     const sessions = await mockServer(page);
     await setupEditor(page);
     expect(
@@ -1667,23 +1659,16 @@ test.describe("CDP lobby", () => {
     expect(sessions).toHaveLength(0);
   });
 
-  test("the host starts only once when both seats are ready, then chooses hand and turn", async ({
-    page,
-  }) => {
+  test("host starts once and chooses turns", async ({ page }) => {
     const sessions = await mockServer(page);
     await openEditor(page, savedDeck);
     const id = await page.evaluate(async (deck) => {
       const api = window.neosAgent;
-      if (
-        (await api.joinRoom({ mode: "ranked", deckName: deck.deckName })) !==
-        null
-      )
-        throw Error("Unexpected room");
-      if (
-        (await api.joinRoom({ mode: "practice", deckName: "different" })) !==
-        null
-      )
-        throw Error("Unexpected deck");
+      for (const options of [
+        { mode: "ranked", deckName: deck.deckName },
+        { mode: "practice", deckName: "different" },
+      ])
+        if ((await api.joinRoom(options)) !== null) throw Error("Unexpected room");
       return api.joinRoom({ mode: "practice", deckName: deck.deckName });
     }, savedDeck);
     expect(id).toBeTruthy();
@@ -1739,14 +1724,7 @@ test.describe("CDP lobby", () => {
       ),
     ).toBe("submitted");
     await expect(page).toHaveURL(/\/duel$/);
-    for (const type of [
-      CTOS_JOIN_GAME,
-      CTOS_UPDATE_DECK,
-      CTOS_HS_READY,
-      CTOS_HS_START,
-      CTOS_HAND_RESULT,
-      CTOS_TP_RESULT,
-    ])
+    for (const type of [CTOS_JOIN_GAME, CTOS_HS_START, ...opening])
       expect(sent(sessions[0], type)).toHaveLength(1);
     expect(packets.find((p) => p[2] === CTOS_TP_RESULT)?.[3]).toBe(0);
     expect(sessions).toHaveLength(1);
@@ -1888,9 +1866,7 @@ test.describe("CDP lobby", () => {
         ),
       );
       expect(await pending()).toBeNull();
-      expect(
-        await nextStep(page, room),
-      ).toBeNull();
+      expect(await nextStep(page, room)).toBeNull();
       await expect(page.getByTestId("waitroom-ready-toggle")).toBeVisible();
       expect(sent(session, CTOS_UPDATE_DECK)).toHaveLength(1);
       expect(sent(session, CTOS_HS_READY)).toHaveLength(1);

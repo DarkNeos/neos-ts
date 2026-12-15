@@ -15,7 +15,7 @@ profile=$(mktemp -d)
   --remote-debugging-port=9222 http://127.0.0.1:5173/build &
 ```
 
-Use the actual port and origin in the instruction to your harness.
+Substitute your port and origin below.
 
 ### From the deck editor
 
@@ -29,9 +29,8 @@ Use the actual port and origin in the instruction to your harness.
 > uncertainty. Never retry a submission. Leave the browser open.
 
 Use main-world `Runtime.evaluate` with `awaitPromise` and `returnByValue`.
-No Neos approval or CLI is required. See `window.neosAgent.help()`.
-Wait for `status().canEdit`. Search cards or select a local deck.
-New decks never overwrite names or discard unsaved edits.
+Wait for `status().canEdit` before editing. Existing names and drafts are
+protected. No Neos consent step or CLI is required.
 
 Use `practice` for the [fixture](../tests/e2e/fixtures/live/decks/select-idle-cmd-basic.ydk),
 `ai` with optional `bot` from `listBots()[i].deck`, or `training` for automatic
@@ -50,8 +49,8 @@ below. `stop()` cancels automation. Pending local saves may finish.
 > action or reconnect automatically. When done, call stop() and disconnect
 > your debugger. Leave the tab and browser open.
 
-Only training and controlled AI decisions expose the bridge. A receipt
-confirms local submission. Slots start at zero. For one read call
+Training and controlled AI only. Slots start at zero. The synchronous
+`act` receipt confirms local submission. For one read call
 `window.neosDuelAgent?.attach("observe")?.observe()`. Toolbar **Stop**,
 Escape or manual play takes back control. Phase changes, disconnects,
 unsupported prompts and 60 seconds of inactivity end control. Two seconds
@@ -59,24 +58,18 @@ of a running player clock are reserved for takeover.
 
 ### Optional Neos CLI
 
-With Node 24 and the repository dependencies, the existing CLI can also
-borrow the page. These commands perform one read or use an explicit fixture
-script with no model call.
+Node 24 with project dependencies. Read once or play the fixture by script.
 
 ```bash
 node agent/src/cli.ts attach-observe --base-url http://127.0.0.1:5173 --cdp-port 9222
 node agent/src/cli.ts attach-play --base-url http://127.0.0.1:5173 --cdp-port 9222 --llm-provider stub
 ```
 
-Only use the script with the fixture above. For model decisions choose
-`--llm-provider openai` or `--llm-provider codex --codex-harness-url http://127.0.0.1:8787/decision`
-with the provider configured below. The CLI never falls back to the script.
-It defaults to eight steps and 45 seconds per wait or decision, including
-target checks and submission (`--max-steps` and `--action-timeout-ms`, maximum
-60000). Ctrl+C stops the loop after any queued attachment or submission
-settles or reaches its deadline. If a receipt is missing, check the board
-and use Stop if the session is still active. See the
-[design](../docs/duel-agent-bridge.md).
+Configure OpenAI or Codex below for model play. No stub fallback.
+Defaults are `--max-steps 8 --action-timeout-ms 45000` (maximum 60000 ms
+per wait or decision). Ctrl+C drains queued calls until their deadline.
+Check the board and press Stop on a missing receipt.
+[Design](../docs/duel-agent-bridge.md)
 
 ## Launch a new browser
 

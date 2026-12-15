@@ -52,7 +52,11 @@ export default async (container: Container, updateData: MsgUpdateData) => {
           }
           // ClientCard::ClearData clears query attributes but keeps the card in its slot.
           // Only an explicit QUERY_CODE=0 also hides the identity.
-          if (zone === ygopro.CardZone.HAND && action.code >= 0)
+          if (
+            !action.clear &&
+            zone === ygopro.CardZone.HAND &&
+            action.code >= 0
+          )
             target.handCode = action.code;
           if (action.clear || action.code === 0) {
             if (!action.clear && action.code === 0) {

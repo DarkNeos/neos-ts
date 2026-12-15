@@ -46,6 +46,8 @@ export function buildAttachedRequest(s: Decision): LlmDecisionRequest {
           "zone",
           "sequence",
           "position",
+          "materialCount",
+          "overlaySequence",
           "id",
           "code",
           "name",

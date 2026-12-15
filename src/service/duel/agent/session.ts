@@ -5,6 +5,8 @@ export interface CardView {
   zone: string;
   sequence: number;
   position: string;
+  materialCount?: number;
+  overlaySequence?: number;
   id?: string;
   code?: number;
   name?: string;

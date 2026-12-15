@@ -80,7 +80,8 @@ function eligible(container: Container) {
 }
 
 export function stopAgent(reason: StopReason = "stopped") {
-  session?.stop(reason);
+  if (reason === "stopped" && offered) refreshOffer();
+  else session?.stop(reason);
   if (reason === "unsupported" || reason === "retry")
     duelPrompts.dispatchEvent(new Event("yield"));
 }
@@ -91,6 +92,11 @@ function retireOffer() {
   offered?.abort();
   offered = undefined;
   delete window.neosDuelAgent;
+}
+
+function refreshOffer() {
+  retireOffer();
+  exposeBridge();
 }
 
 function clearPending() {
@@ -228,15 +234,12 @@ function exposeBridge() {
       return direct?.act(answer, expiresAt) ?? "rejected";
     },
     stop() {
-      direct?.stop();
+      if (window.neosDuelAgent === bridge) stopAgent();
     },
   };
   // Invalidate even an unclaimed bridge already captured by the CLI.
   offered = new AbortController();
-  onPlayerInput(offered.signal, () => {
-    retireOffer();
-    if (pending?.current()) exposeBridge();
-  });
+  onPlayerInput(offered.signal, refreshOffer);
   window.neosDuelAgent = Object.freeze(bridge);
   duelPrompts.dispatchEvent(new Event("prompt"));
 }

@@ -103,11 +103,11 @@ export function createAgent(
   return Object.freeze({
     help: () => [
       "Use this same tab across /build, /waitroom and /duel. Await promises. Stop on null, refusal, uncertain sends or player input. Never resend.",
-      "window.neosAgent.status() reports page, loaded, canEdit and selected local deckName. In the lobby await listDecks(), then use searchCards(query) or getDeck(name).",
+      "Wait for window.neosAgent.status().canEdit in the lobby. Await listDecks(), then use searchCards(query) or getDeck(name).",
       "Await buildDeck({deckName, main, extra, side}) with numeric card codes to create and select a new local deck, or await selectDeck(name). No overwrites.",
       "Await joinRoom({deckName, mode}) for the roomId. Use practice for a fixed AI, no shuffle and incomplete decks. ai supports an optional bot from listBots()[i].deck. training auto-prepares with first=true by default.",
       "Await waitForAction(roomId) after joining and after each submitted room action. For its action and requestId, call ready(requestId), start(requestId), chooseHand(requestId, 'rock'|'scissors'|'paper') or chooseTurn(requestId, 'first'|'second').",
-      "When action is duel or already in a supported Main Phase use window.neosDuelAgent.observe(). Choose an id from actions and call act({requestId, revision, actionId}) on that same API. For submitted only, await waitForDecision(previousRequestId). stop() returns control.",
+      "When action is duel or already in a supported Main Phase use window.neosDuelAgent.observe(). Choose an id from actions and call synchronous act({requestId, revision, actionId}) on that same API. For submitted only, await waitForDecision(previousRequestId). stop() returns control.",
     ],
     status: () => ({
       page: location.pathname,

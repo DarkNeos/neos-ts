@@ -27,8 +27,8 @@ const direct = [
 ];
 
 function visibleIdentity(card: CardType, side: Side) {
-  const { zone, position, is_overlay } = card.location;
-  if (!card.code || is_overlay) return false;
+  const { zone, position } = card.location;
+  if (!card.code) return false;
   if (zone === HAND) return side === "self" || card.handCode === card.code;
   return (
     [GRAVE, REMOVED, MZONE, SZONE, EXTRA].includes(zone) &&
@@ -39,10 +39,11 @@ function visibleIdentity(card: CardType, side: Side) {
 function cardView(
   card: CardType,
   side: Side,
+  known: boolean,
   identify: () => string,
 ): CardView | undefined {
   const { zone, sequence, position } = card.location;
-  const known = visibleIdentity(card, side);
+  if (!known && card.location.is_overlay) return;
   if (!known && ![GRAVE, REMOVED, MZONE, SZONE].includes(zone)) return;
   const view: CardView = {
     side,
@@ -51,6 +52,10 @@ function cardView(
     position: zone === HAND ? "hand" : ygopro.CardPosition[position],
   };
   if (!known) return view;
+  if (card.location.is_overlay) {
+    view.position = "material";
+    view.overlaySequence = card.location.overlay_sequence;
+  }
   view.id = identify();
   view.code = card.code;
   if (card.meta.id === card.code) {
@@ -124,6 +129,19 @@ export function createProjection(container: Container, signal?: AbortSignal) {
   const { cardStore, matStore: mat, historyStore } = container.context;
   const sideOf = (player: number): Side =>
     mat.isMe(player) ? "self" : "opponent";
+  // Materials inherit visibility from the host at the same field slot.
+  const known = (card: CardType) => {
+    const { controller, zone, sequence, is_overlay } = card.location;
+    const side = sideOf(controller);
+    if (!is_overlay) return visibleIdentity(card, side);
+    const host = cardStore.at(zone, controller, sequence);
+    return !!(
+      card.code &&
+      [MZONE, SZONE].includes(zone) &&
+      host &&
+      visibleIdentity(host, side)
+    );
+  };
   const ids = new Map<
     string,
     { id: string; code: number; generation?: number }
@@ -131,16 +149,20 @@ export function createProjection(container: Container, signal?: AbortSignal) {
   // Cards can leave and re-enter public view between consecutive prompts.
   if (signal) {
     const retire = () => {
-      for (const card of cardStore.inner) {
+      const gone = new Set(ids.keys());
+      // Synchronous array notifications can contain holes during splice.
+      cardStore.inner.forEach((card) => {
         const old = ids.get(card.uuid);
-        if (!old) continue;
+        if (!old) return;
+        gone.delete(card.uuid);
         if (
-          !visibleIdentity(card, sideOf(card.location.controller)) ||
+          !known(card) ||
           old.code !== card.code ||
           isGraveInspectionBlocked(card.location, mat)
         )
           ids.delete(card.uuid);
-      }
+      });
+      for (const uuid of gone) ids.delete(uuid);
     };
     for (const store of [cardStore, mat.playerHints])
       signal.addEventListener("abort", subscribe(store, retire, true), {
@@ -187,22 +209,25 @@ export function createProjection(container: Container, signal?: AbortSignal) {
     const visible = new Set<string>();
     // Allocate ids in visible location order, independent of deck storage order.
     const cards = cardStore.inner
-      .filter((card) => !card.location.is_overlay)
+      .slice()
       .sort(
         (a, b) =>
           a.location.controller - b.location.controller ||
           a.location.zone - b.location.zone ||
-          a.location.sequence - b.location.sequence,
+          a.location.sequence - b.location.sequence ||
+          Number(a.location.is_overlay) - Number(b.location.is_overlay) ||
+          a.location.overlay_sequence - b.location.overlay_sequence,
       );
     for (const card of cards) {
       if (isGraveInspectionBlocked(card.location, mat)) continue;
       const { zone, controller } = card.location;
       const side = sideOf(controller);
+      if (card.location.is_overlay && ![MZONE, SZONE].includes(zone)) continue;
       const counts = board.counts[side];
       if (zone === HAND) counts.hand++;
       if (zone === DECK) counts.deck++;
       if (zone === EXTRA) counts.extra++;
-      const view = cardView(card, side, () => {
+      const view = cardView(card, side, known(card), () => {
         visible.add(card.uuid);
         const last = ids.get(card.uuid);
         const generation = card.shuffleGeneration;
@@ -214,6 +239,11 @@ export function createProjection(container: Container, signal?: AbortSignal) {
       });
       if (!view) continue;
       board.cards.push(view);
+      if (card.location.is_overlay) continue;
+      if (view.id && [MZONE, SZONE].includes(zone)) {
+        const n = cardStore.findOverlay(zone, controller, view.sequence).length;
+        if (n) view.materialCount = n;
+      }
       if (prompt === "idle") cardChoices(container, card, view, choices);
     }
     for (const uuid of ids.keys()) if (!visible.has(uuid)) ids.delete(uuid);

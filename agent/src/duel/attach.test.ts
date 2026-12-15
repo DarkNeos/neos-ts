@@ -20,6 +20,10 @@ function settings(command: string, ...args: string[]) {
   ]);
 }
 
+function handleFor(api: DuelAgent): GrantHandle {
+  return { evaluate: async (fn, arg) => fn(api, arg!) };
+}
+
 const snapshot = {
   requestId: 15,
   revision: 3,
@@ -102,14 +106,9 @@ for (const scenario of [
       "5000",
     );
     const events: string[] = [];
-    let release!: () => void;
-    const queued = new Promise<void>((resolve) => {
-      release = resolve;
-    });
-    let started!: () => void;
-    const pending = new Promise<void>((resolve) => {
-      started = resolve;
-    });
+    const { promise: queued, resolve: release } = Promise.withResolvers<void>();
+    const { promise: pending, resolve: started } =
+      Promise.withResolvers<void>();
     const api: DuelAgent = {
       observe: () => snapshot,
       stopped: queued.then(() =>
@@ -178,17 +177,11 @@ test("an expired evaluation or a replaced bridge cannot start a session", async 
   const url = config.baseURL + "/duel";
   const previous = Object.getOwnPropertyDescriptors(globalThis);
   try {
+    const attach = () => {
+      consumed = true;
+    };
     Object.defineProperties(globalThis, {
-      window: {
-        configurable: true,
-        value: {
-          neosDuelAgent: {
-            attach: () => {
-              consumed = true;
-            },
-          },
-        },
-      },
+      window: { configurable: true, value: { neosDuelAgent: { attach } } },
       location: { configurable: true, value: { href: url } },
     });
     const entry = window.neosDuelAgent;
@@ -247,11 +240,6 @@ for (const phase of [
         events.push("stop");
       },
     };
-    const handle: GrantHandle = {
-      async evaluate(fn, arg) {
-        return await fn(api, arg!);
-      },
-    };
     const listeners = () =>
       ["SIGINT", "SIGTERM"].map((name) => process.listenerCount(name));
     const before = listeners();
@@ -263,7 +251,7 @@ for (const phase of [
             await new Promise<void>((resolve) => setImmediate(resolve));
           }
           events.push("grant");
-          return handle;
+          return handleFor(api);
         },
         async checkTarget(signal) {
           if (phase === "target") process.emit("SIGTERM", "SIGTERM");
@@ -290,90 +278,61 @@ for (const phase of [
   });
 }
 
-test("a lost stop receipt at the step limit requires manual verification", async (t) => {
-  const config = await settings(
-    "attach-play",
-    "--llm-provider",
-    "stub",
-    "--max-steps",
-    "1",
-  );
-  const events: string[] = [];
-  const api: DuelAgent = {
-    stopped: new Promise(() => {}),
-    observe: () => snapshot,
-    waitForDecision: async (after = 0) => ({
-      ...snapshot,
-      requestId: after + 1,
-    }),
-    act() {
-      events.push("submitted");
-      return "submitted";
-    },
-    stop() {
-      throw new Error("private transport failure");
-    },
-  };
-  const handle: GrantHandle = {
-    async evaluate(fn, arg) {
-      return await fn(api, arg!);
-    },
-  };
-  t.mock.method(console, "error", (message: string) => events.push(message));
-  await assert.rejects(
-    runAttached(config, async () => ({
-      attach: async () => handle,
-      checkTarget: async () => {},
-      close: () => {
-        events.push("close");
+for (const failure of ["stop", "attach", "refusal"]) {
+  test("reports a failed " + failure + " without retry", async (t) => {
+    const play = failure === "stop";
+    const config = play
+      ? await settings(
+          "attach-play",
+          "--llm-provider",
+          "stub",
+          "--max-steps",
+          "1",
+        )
+      : await settings("attach-observe", "--action-timeout-ms", "10");
+    const events: string[] = [];
+    t.mock.method(console, "error", (message: string) => events.push(message));
+    const api: DuelAgent = {
+      stopped: new Promise(() => {}),
+      observe: () => snapshot,
+      waitForDecision: async (after = 0) => ({
+        ...snapshot,
+        requestId: after + 1,
+      }),
+      act() {
+        events.push("submitted");
+        return "submitted";
       },
-    })),
-    /Unconfirmed release/,
-  );
-  assert.deepEqual(events, [
-    "submitted",
-    "Could not confirm disconnection. Check the duel tab and press Stop if your session is still active.",
-    "close",
-  ]);
-});
-
-test("a lost attachment receipt warns the player without attempting a second grant", async (t) => {
-  const config = await settings("attach-observe", "--action-timeout-ms", "10");
-  const events: string[] = [];
-  t.mock.method(console, "error", (message: string) => events.push(message));
-  await assert.rejects(
-    runAttached(config, async () => ({
-      async attach() {
-        events.push("consumed");
-        await new Promise<void>((resolve) => setTimeout(resolve, 30));
-        throw new Error("private transport failure");
+      stop() {
+        throw Error("private transport failure");
       },
-      checkTarget: async () => {
-        events.push("unexpected verification");
-      },
-      close: () => {
-        events.push("close");
-      },
-    })),
-    /Unconfirmed release/,
-  );
-  assert.deepEqual(events, [
-    "consumed",
-    "Could not confirm disconnection. Check the duel tab and press Stop if your session is still active.",
-    "close",
-  ]);
-});
-
-test("an explicit refusal does not tell the user to stop another controller", async (t) => {
-  const config = await settings("attach-observe");
-  const error = t.mock.method(console, "error", () => {});
-  await assert.rejects(
-    runAttached(config, async () => ({
-      attach: async () => null,
-      checkTarget: async () => {},
-      close: () => {},
-    })),
-    /Attachment refused/,
-  );
-  assert.equal(error.mock.callCount(), 0);
-});
+    };
+    const refused = failure === "refusal";
+    await assert.rejects(
+      runAttached(config, async () => ({
+        async attach() {
+          events.push("attach");
+          if (refused) return null;
+          if (play) return handleFor(api);
+          await new Promise((resolve) => setTimeout(resolve, 30));
+          throw Error("private transport failure");
+        },
+        async checkTarget() {
+          if (!play) events.push("unexpected verification");
+        },
+        close() {
+          events.push("close");
+        },
+      })),
+      refused ? /Attachment refused/ : /Unconfirmed release/,
+    );
+    const warning =
+      "Could not confirm disconnection. Check the duel tab and press Stop if your session is still active.";
+    assert.deepEqual(events, [
+      "attach",
+      ...(play ? ["submitted"] : []),
+      ...(refused ? [] : [warning]),
+      "close",
+    ]);
+  });
+}
