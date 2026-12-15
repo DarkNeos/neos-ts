@@ -166,7 +166,7 @@ export function sendChat(conn: WebSocketStream, message: string) {
   const chat: ygopro.YgoCtosMsg = { msg: "ctos_chat", ctos_chat: { message } };
   const payload = encodeCtos(chat);
 
-  sendSocketData(conn, payload);
+  return sendSocketData(conn, payload);
 }
 
 export function sendSelectIdleCmdResponse(

@@ -16,6 +16,7 @@ import { replayPlayback, replayStore } from "@/stores/replayStore";
 import { finishNegatedLinks } from "./duel/chainSolved";
 import handleGameMsg from "./duel/gameMsg";
 import handleTimeLimit from "./duel/timeLimit";
+import { LiveFrame } from "./duelResume";
 import handleDeckCount from "./mora/deckCount";
 import handleSelectHand from "./mora/selectHand";
 import handleSelectTp from "./mora/selectTp";
@@ -60,13 +61,16 @@ async function _handle(container: Container, e: MessageEvent) {
     await dispatchReplayGame(container, e.data, e.chainSources);
     return;
   }
-  const packets = YgoProPacket.deserialize(e.data);
+  const packets =
+    e instanceof LiveFrame ? e.data : YgoProPacket.deserialize(e.data);
 
   for (const packet of packets) {
     if (container.conn.cancelled) return;
     // 原始录像已在接收时保存，不经过演出队列。
     if (packet.proto === STOC_REPLAY) continue;
     const message = adaptStoc(packet);
+    if (e instanceof LiveFrame && message.msg === "stoc_chat")
+      e.chatDelivered(packet);
     if (replayStore.isReplay && message.msg === "stoc_game_msg") {
       const game = resolveGameMessageCardCodes(
         message.stoc_game_msg,
@@ -74,6 +78,13 @@ async function _handle(container: Container, e: MessageEvent) {
       );
       if (!(await dispatchReplayGame(container, game))) return;
     } else await handlePacket(container, packet, message);
+    if (
+      e instanceof LiveFrame &&
+      !container.conn.cancelled &&
+      message.msg === "stoc_game_msg" &&
+      message.stoc_game_msg.gameMsg === "reload_field"
+    )
+      e.onRestored?.();
   }
 }
 

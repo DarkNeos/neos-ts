@@ -1,6 +1,17 @@
 import { expect, type Page, test } from "@playwright/test";
 import initSqlJs from "sql.js";
-import { YGOProMsgStart, YGOProStocGameMsg } from "ygopro-msg-encode";
+import {
+  YGOProMsgNewPhase,
+  YGOProMsgNewTurn,
+  YGOProMsgReloadField,
+  YGOProMsgResetTime,
+  YGOProMsgStart,
+  YGOProStocChat,
+  YGOProStocGameMsg,
+  YGOProStocHsPlayerEnter,
+  YGOProStocTimeLimit,
+  YGOProStocTypeChange,
+} from "ygopro-msg-encode";
 
 import { expectCardFace } from "./helpers/card-geometry";
 import { serverReplayPayload } from "./helpers/serverReplay";
@@ -2398,5 +2409,349 @@ for (const [width, height, animated] of [
       await expect(page.getByTestId("duel-yesno-yes")).toBeHidden();
       expect(await page.evaluate(() => window.__sent.length)).toBe(opening);
     }
+  });
+}
+
+async function standaloneDuel(page: Page) {
+  await setup(page);
+  await connectFakeSession(page);
+  const start = new YGOProMsgStart().fromPartial({
+    playerType: 0,
+    startLp0: 8000,
+    startLp1: 8000,
+    player0: { deckCount: 10, extraCount: 0 },
+    player1: { deckCount: 10, extraCount: 0 },
+  });
+  const packet = new YGOProStocGameMsg()
+    .fromPartial({ msg: start })
+    .toFullPayload();
+  await page.evaluate(
+    async (bytes) => {
+      Object.defineProperty(navigator, "standalone", { value: true });
+      const { roomStore } = await import("/src/stores/index.ts");
+      const { sendUpdateDeck } = await import("/src/api/index.ts");
+      const { getUIContainer } = await import("/src/container/compat.ts");
+      roomStore.selfType = 1;
+      roomStore.players = ["Test", "Other"].map((name) => ({ name, state: 0 }));
+      sendUpdateDeck(getUIContainer().conn, {
+        main: [1000001],
+        side: [],
+        extra: [],
+      });
+      window.__sent = [];
+      window.__socket.onmessage(
+        new MessageEvent("message", { data: Uint8Array.from(bytes).buffer }),
+      );
+      window.__hidden = (value: boolean) => {
+        Object.defineProperty(document, "hidden", {
+          configurable: true,
+          value,
+        });
+        document.dispatchEvent(new Event("visibilitychange"));
+      };
+    },
+    [...packet],
+  );
+  await expect(page.getByTestId("duel-player-life").first()).toHaveAttribute(
+    "data-life",
+    "8000",
+  );
+  return packet;
+}
+
+for (const event of ["close", "error"]) {
+  test(`standalone suspension drains a buffered WIN after ${event} without starting another socket`, async ({
+    page,
+  }) => {
+    await standaloneDuel(page);
+    await page.evaluate(async (event) => {
+      const { sendChat } = await import("/src/api/index.ts");
+      const { getUIContainer } = await import("/src/container/compat.ts");
+      window.__hidden(true);
+      window.__socket.onmessage(
+        new MessageEvent("message", {
+          data: new Uint8Array([5, 0, 24, 0, 0, 120, 0, 4, 0, 1, 5, 0, 0])
+            .buffer,
+        }),
+      );
+      window.__socket.readyState = 3;
+      if (event === "error") window.__socket.onerror(new Event("error"));
+      window.__socket.onclose(new Event("close"));
+      // A failed send on the closed transport must still let WIN reach the UI.
+      sendChat(getUIContainer().conn, "gg");
+      window.__hidden(false);
+    }, event);
+    await expect(page.getByTestId("duel-end-modal")).toBeVisible();
+    await expect(page.getByTestId("session-unavailable")).toHaveCount(0);
+    expect(await page.evaluate(() => window.__sent)).toEqual([]);
+  });
+}
+
+test("standalone suspension waits for the network and cancellation invalidates both transports", async ({
+  page,
+  context,
+}) => {
+  await standaloneDuel(page);
+  await page.evaluate(() => {
+    window.__hidden(true);
+    window.__hidden(false);
+  });
+  const banner = page.getByTestId("connection-status");
+  await expect(banner).toHaveAttribute("data-phase", "connected");
+  expect(await page.evaluate(() => window.__sent)).toEqual([]);
+  await page.evaluate(async () => {
+    // A surrender request can be refused. The server is still playing.
+    const { sendSurrender } = await import("/src/api/index.ts");
+    const { getUIContainer } = await import("/src/container/compat.ts");
+    sendSurrender(getUIContainer().conn);
+    window.__socket.onmessage(
+      new MessageEvent("message", {
+        data: new Uint8Array([3, 0, 1, 40, 1]).buffer,
+      }),
+    );
+    window.__sent = [];
+    window.__hidden(true);
+  });
+  await context.setOffline(true);
+  await page.evaluate(() => {
+    window.__old = window.__socket;
+    window.__socket.onerror(new Event("error"));
+    window.__hidden(false);
+  });
+  await expect(page.getByTestId("session-unavailable")).toBeVisible();
+  expect(await page.evaluate(() => window.__sent)).toEqual([]);
+  await context.setOffline(false);
+  await expect(banner).toHaveAttribute("data-phase", "resuming");
+  await page.evaluate(() => {
+    window.__old.onerror(new Event("error"));
+    window.dispatchEvent(new Event("focus"));
+    window.dispatchEvent(
+      new PageTransitionEvent("pageshow", { persisted: true }),
+    );
+  });
+  await expect(banner).toHaveAttribute("data-phase", "resuming");
+  expect(
+    await page.evaluate(() => window.__sent.map((bytes) => bytes[2])),
+  ).toEqual([16, 18]);
+  await banner.getByRole("button").click();
+  await expect(page).toHaveURL(/\/match/);
+  await page.evaluate(() => {
+    window.__socket.onmessage(
+      new MessageEvent("message", { data: new Uint8Array([1, 0, 21]).buffer }),
+    );
+    window.__socket.onerror(new Event("error"));
+    window.dispatchEvent(new Event("online"));
+  });
+  await expect(banner).toBeHidden();
+  expect(await page.evaluate(() => window.__socket.readyState)).toBe(3);
+});
+
+test("standalone suspension keeps recovery armed when the socket stays open during a long offline return", async ({
+  page,
+  context,
+}) => {
+  await standaloneDuel(page);
+  await page.clock.install();
+  await page.evaluate(() => window.__hidden(true));
+  await context.setOffline(true);
+  await page.evaluate(() => window.__hidden(false));
+  await page.clock.fastForward(30_000);
+  expect(await page.evaluate(() => window.__sent)).toEqual([]);
+  await context.setOffline(false);
+  await page.evaluate(() => window.__socket.onerror(new Event("error")));
+  await expect(page.getByTestId("connection-status")).toHaveAttribute(
+    "data-phase",
+    "resuming",
+  );
+  expect(
+    await page.evaluate(() => window.__sent.map((bytes) => bytes[2])),
+  ).toEqual([16, 18]);
+});
+
+for (const restoredTurn of [2, 3]) {
+  test(`standalone suspension dispatches a queued turn once when resuming on turn ${restoredTurn}`, async ({
+    page,
+  }) => {
+    const start = await standaloneDuel(page);
+    await page.getByRole("button", { name: "聊天室", exact: true }).click();
+    const chat = page.locator(".duel-chat textarea");
+    await chat.fill("draft");
+    await page.evaluate(async () => {
+      const { chatStore } = await import("/src/stores/index.ts");
+      chatStore.sender = 0;
+      chatStore.message = "before disconnect";
+    });
+    const previous = page.locator(".duel-chat").getByText("before disconnect");
+    await expect(previous).toBeVisible();
+    const turn = (player: number) =>
+      new YGOProStocGameMsg()
+        .fromPartial({ msg: new YGOProMsgNewTurn().fromPartial({ player }) })
+        .toFullPayload();
+    await page.evaluate(
+      (turn) => {
+        window.__socket.onmessage(
+          new MessageEvent("message", { data: Uint8Array.from(turn).buffer }),
+        );
+      },
+      [...turn(0)],
+    );
+    await expect(page.getByTestId("duel-phase-turn")).toHaveText("TURN 1");
+    await page.evaluate(
+      (turn) => {
+        // Close in the same task, after recording but before the dispatch queue runs.
+        window.__hidden(true);
+        window.__socket.onmessage(
+          new MessageEvent("message", { data: Uint8Array.from(turn).buffer }),
+        );
+        window.__socket.onerror(new Event("error"));
+        window.__hidden(false);
+      },
+      [
+        ...turn(1),
+        ...new YGOProStocChat()
+          .fromPartial({ player_type: 0, msg: "buffered one" })
+          .toFullPayload(),
+        ...new YGOProStocChat()
+          .fromPartial({ player_type: 0, msg: "buffered two" })
+          .toFullPayload(),
+      ],
+    );
+    await expect(page.getByTestId("connection-status")).toHaveAttribute(
+      "data-phase",
+      "resuming",
+    );
+    await chat.press("Enter");
+    await expect(chat).toHaveValue("draft");
+    expect(
+      await page.evaluate(() => window.__sent.map((bytes) => bytes[2])),
+    ).toEqual([16, 18]);
+    const player = {
+      lp: 8000,
+      mzone: Array(7).fill({ occupied: 0 }),
+      szone: Array(8).fill({ occupied: 0 }),
+      deckCount: 5,
+      handCount: 5,
+    };
+    const field = new YGOProMsgReloadField().fromPartial({
+      duelRule: 5,
+      players: [player, player],
+      chains: [],
+    });
+    const seats = ["Test", "Other"].flatMap((name, pos) => [
+      ...new YGOProStocHsPlayerEnter()
+        .fromPartial({ name, pos })
+        .toFullPayload(),
+    ]);
+    await page.evaluate(
+      (bytes) => {
+        window.__socket.onmessage(
+          new MessageEvent("message", { data: Uint8Array.from(bytes).buffer }),
+        );
+      },
+      [
+        ...new YGOProStocTypeChange().fromPartial({ type: 0 }).toFullPayload(),
+        ...seats,
+        ...new YGOProStocChat()
+          .fromPartial({ player_type: 1, msg: "buffered during handshake" })
+          .toFullPayload(),
+        ...start,
+        ...turn(0),
+        ...(restoredTurn === 2 ? turn(1) : []),
+        ...new YGOProStocGameMsg()
+          .fromPartial({
+            msg: new YGOProMsgNewPhase().fromPartial({ phase: 4 }),
+          })
+          .toFullPayload(),
+        ...new YGOProStocGameMsg().fromPartial({ msg: field }).toFullPayload(),
+      ],
+    );
+    await expect(page.getByTestId("connection-status")).toBeHidden();
+    await expect(page.getByTestId("duel-phase-turn")).toHaveText(
+      `TURN ${restoredTurn}`,
+    );
+    expect(
+      await page.evaluate(async () => {
+        const { replayStore } = await import("/src/stores/index.ts");
+        const { parseYrp3dRecords } = await import(
+          "/src/api/ocgcore/replay.ts"
+        );
+        return parseYrp3dRecords(replayStore.encode()[0]).map((r) => r.func);
+      }),
+    ).toEqual([4, ...Array(restoredTurn).fill(40), 41, 162]);
+    await expect(chat).toHaveValue("draft");
+    await expect(previous).toBeVisible();
+    await expect(page.locator(".duel-chat").getByText(/^buffered /)).toHaveText(
+      ["buffered one", "buffered two", "buffered during handshake"],
+      { timeout: 2500 },
+    );
+    await expect(
+      page
+        .locator(".neos-notification-notice")
+        .filter({ hasText: "before disconnect" }),
+    ).toHaveCount(0);
+    await chat.press("Enter");
+    expect(await page.evaluate(() => window.__sent.at(-1)[2])).toBe(22);
+  });
+}
+
+test("standalone suspension in the previous game cannot arm an ordinary disconnect after the next start", async ({
+  page,
+}) => {
+  const start = await standaloneDuel(page);
+  await page.evaluate(
+    (bytes) => {
+      window.__hidden(true);
+      window.__hidden(false);
+      // In match mode a real MSG_START arrives on the same socket after siding.
+      window.__socket.onmessage(
+        new MessageEvent("message", { data: Uint8Array.from(bytes).buffer }),
+      );
+      window.__socket.onerror(new Event("error"));
+    },
+    [...start],
+  );
+  expect(await page.evaluate(() => window.__sent)).toEqual([]);
+  await expect(page.getByTestId("connection-status")).toHaveAttribute(
+    "data-phase",
+    "error",
+  );
+});
+
+for (const kind of ["time limit", "reset time"]) {
+  test(`server close leaves queued ${kind} inactive after a failed foreground send`, async ({
+    page,
+  }) => {
+    await standaloneDuel(page);
+    const clock =
+      kind === "time limit"
+        ? new YGOProStocTimeLimit().fromPartial({ player: 0, left_time: 120 })
+        : new YGOProStocGameMsg().fromPartial({
+            msg: new YGOProMsgResetTime().fromPartial({ player: 1, time: 120 }),
+          });
+    const chat = new YGOProStocChat().fromPartial({
+      player_type: 0,
+      msg: "queued before close",
+    });
+    await page.evaluate(
+      async (bytes) => {
+        const { sendChat } = await import("/src/api/index.ts");
+        const { getUIContainer } = await import("/src/container/compat.ts");
+        window.__socket.onmessage(
+          new MessageEvent("message", { data: Uint8Array.from(bytes).buffer }),
+        );
+        window.__socket.readyState = 3;
+        window.__socket.onclose(new Event("close"));
+        sendChat(getUIContainer().conn, "too late");
+      },
+      [...clock.toFullPayload(), ...chat.toFullPayload()],
+    );
+    // The message after the clock proves the buffered frame reached the UI.
+    await expect(page.getByText("queued before close").first()).toBeVisible();
+    const timers = page.getByTestId("duel-player-timer");
+    await expect(timers).toHaveCount(2);
+    expect(
+      await timers.evaluateAll((nodes) => nodes.map((n) => n.dataset.active)),
+    ).toEqual(["false", "false"]);
+    expect(await page.evaluate(() => window.__sent)).toEqual([]);
   });
 }

@@ -9,6 +9,5 @@ export default function handleChat(
   playEffect(AudioActionType.SOUND_CHAT);
   const context = container.context;
   const chat = message.stoc_chat;
-  context.chatStore.message = chat.msg;
-  context.chatStore.sender = chat.player;
+  context.chatStore.receive(chat.player, chat.msg);
 }

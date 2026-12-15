@@ -2,12 +2,13 @@
 
 import { OverlayScrollbarsComponentRef } from "overlayscrollbars-react";
 import { useEffect, useRef, useState } from "react";
-import { useSnapshot } from "valtio";
+import { subscribe } from "valtio";
 
 import { sendChat } from "@/api";
 import { getUIContainer } from "@/container/compat";
 // TODO: access store via `Container`
 import { chatStore, isMe, roomStore } from "@/stores";
+import { connectionStore } from "@/stores/connectionStore";
 
 interface ChatItem {
   name: string;
@@ -16,10 +17,8 @@ interface ChatItem {
 }
 
 export const useChat = (isDuel: boolean = false) => {
-  const container = getUIContainer();
   const [chatList, setChatList] = useState<ChatItem[]>([]);
   const [input, setInput] = useState<string | undefined>(undefined);
-  const chat = useSnapshot(chatStore);
   /** 滚动条的ref */
   const ref = useRef<OverlayScrollbarsComponentRef<"div">>(null);
 
@@ -33,49 +32,53 @@ export const useChat = (isDuel: boolean = false) => {
 
   /** 发信息 */
   const onSend = () => {
-    if (input !== undefined) {
-      sendChat(container.conn, input);
+    if (isDuel && connectionStore.phase === "resuming") return;
+    if (input !== undefined && sendChat(getUIContainer().conn, input))
       setInput("");
-    }
-  };
-
-  // 获取消息发送者的名字
-  const getSenderName = (sender: number) => {
-    if (sender < roomStore.players.length) {
-      if (isDuel && roomStore.tagSeats && sender < 4) {
-        // Chat uses post-choice wire seats, including the inactive partner.
-        return roomStore.getTagChatPlayer(sender)?.name;
-      }
-      if (isDuel) {
-        // 决斗内和决斗外场景sender是不一样的
-        if (isMe(sender)) {
-          return roomStore.getMePlayer()?.name;
-        } else {
-          return roomStore.getOpPlayer()?.name;
-        }
-      } else {
-        return roomStore.players[sender]?.name;
-      }
-    } else if (sender <= 8 || (sender >= 11 && sender <= 19)) {
-      return "System";
-    }
   };
 
   useEffect(() => {
-    if (chatStore.sender >= 0 && chatStore.message.length !== 0) {
-      const { sender } = chatStore;
-      const name = getSenderName(sender) ?? "?";
-      setChatList((prev) => [
-        ...prev,
-        {
-          name: name,
-          time: formatTimeToHHMMSS(),
-          content: chatStore.message,
-        },
-      ]);
-      scrollToBottom();
-    }
-  }, [chat]);
+    // 获取消息发送者的名字
+    const getSenderName = (sender: number) => {
+      if (sender < roomStore.players.length) {
+        if (isDuel && roomStore.tagSeats && sender < 4) {
+          // Chat uses post-choice wire seats, including the inactive partner.
+          return roomStore.getTagChatPlayer(sender)?.name;
+        }
+        if (isDuel) {
+          // 决斗内和决斗外场景sender是不一样的
+          if (isMe(sender)) {
+            return roomStore.getMePlayer()?.name;
+          } else {
+            return roomStore.getOpPlayer()?.name;
+          }
+        } else {
+          return roomStore.players[sender]?.name;
+        }
+      } else if (sender <= 8 || (sender >= 11 && sender <= 19)) {
+        return "System";
+      }
+    };
+
+    // Each dispatched chat can arrive in the same render batch as the next.
+    const receive = () => {
+      if (chatStore.sender >= 0 && chatStore.message.length !== 0) {
+        const { sender, message } = chatStore;
+        const name = getSenderName(sender) ?? "?";
+        setChatList((prev) => [
+          ...prev,
+          {
+            name: name,
+            time: formatTimeToHHMMSS(),
+            content: message,
+          },
+        ]);
+        scrollToBottom();
+      }
+    };
+    receive();
+    return subscribe(chatStore, receive);
+  }, [isDuel]);
 
   return {
     dialogs: chatList,

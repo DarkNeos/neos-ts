@@ -4,32 +4,71 @@
  * 所有长连接/Websocket相关的逻辑都应该收敛在这里。
  *
  * */
+import { adaptStoc } from "@/api/ocgcore/ocgAdapter/adapter";
 import { YgoProPacket } from "@/api/ocgcore/ocgAdapter/packet";
-import { CTOS_RESPONSE } from "@/api/ocgcore/ocgAdapter/protoDecl";
+import {
+  CTOS_RESPONSE,
+  CTOS_UPDATE_DECK,
+  MSG_NEW_TURN,
+  MSG_START,
+  MSG_WIN,
+  STOC_CHAT,
+  STOC_DUEL_END,
+  STOC_GAME_MSG,
+} from "@/api/ocgcore/ocgAdapter/protoDecl";
 import type { ReplayPlaybackInput } from "@/api/ocgcore/replay";
 import { LocalReplayStream, WebSocketStream } from "@/infra";
 import { failLive } from "@/infra/diagnostics";
 import type { SocketState } from "@/infra/stream";
-import { matStore, replayStore, resetDuel } from "@/stores";
+import { type DuelResume, LiveFrame } from "@/service/duelResume";
+import {
+  matStore,
+  replayStore,
+  resetDuel,
+  RoomStage,
+  roomStore,
+} from "@/stores";
 import { connectionStore } from "@/stores/connectionStore";
 import { resetDuelDialogs } from "@/stores/duelDialogs";
 
 import handleSocketOpen from "../service/onSocketOpen";
 
-// FIXME: 应该有个返回值，告诉业务方本次请求的结果。比如建立长连接失败。
+export interface LiveDuel {
+  deck?: Uint8Array<ArrayBuffer>;
+  game: "waiting" | "playing" | "finished";
+  pendingChats: Set<YgoProPacket>;
+  turns: YgoProPacket[];
+  background: boolean;
+  returnedAt?: number;
+  interrupted: boolean;
+}
+
+// A side-deck upload or a later library change must not replace the opening deck.
+const duels = new WeakMap<
+  WebSocketStream,
+  {
+    duel: LiveDuel;
+    onState: (state: SocketState, message?: string) => void;
+  }
+>();
+
 export function initSocket(initInfo: {
+  duel: LiveDuel;
+  resume?: DuelResume;
+  onRestored?: () => void;
   ip: string;
   player: string;
   passWd: string;
   customOnConnected?: (conn: WebSocketStream) => void;
-  onState?: (
+  onState: (
     state: SocketState,
     message?: string,
     kind?: "ws_timeout" | "dispatch_error",
   ) => void;
 }): WebSocketStream {
   const { ip, player, passWd, customOnConnected } = initInfo;
-  return new WebSocketStream(
+  const { duel, resume } = initInfo;
+  const conn = new WebSocketStream(
     ip,
     (conn, _event) => {
       handleSocketOpen(conn, ip, player, passWd);
@@ -37,12 +76,53 @@ export function initSocket(initInfo: {
     },
     initInfo.onState,
     (event) => {
-      if (!replayStore.isReplay)
-        YgoProPacket.deserialize(event.data).forEach((packet) =>
-          replayStore.record(packet),
-        );
+      const restoring = resume && !resume.restored;
+      const raw = YgoProPacket.deserialize(event.data);
+      const packets = restoring
+        ? raw.flatMap((packet) =>
+            resume.restored
+              ? [packet]
+              : resume.accept(packet, adaptStoc(packet)),
+          )
+        : raw;
+      if (!packets.length) return;
+      const frame = restoring
+        ? resume.reconcileTurns(packets, duel.turns, matStore.turnCount)
+        : undefined;
+      const display = frame
+        ? [...duel.pendingChats, ...frame.display]
+        : packets;
+      for (const packet of display) {
+        if (packet.proto === STOC_CHAT) duel.pendingChats.add(packet);
+      }
+      for (const [index, packet] of (frame?.recording ?? packets).entries()) {
+        const partners = frame?.partners[index];
+        if (partners && !replayStore.isReplay)
+          replayStore.restoreTagPartners(partners);
+        if (packet.proto === STOC_GAME_MSG) {
+          if (packet.exData[0] === MSG_START) {
+            duel.game = "playing";
+            // A match reuses its socket and opening deck across games.
+            duel.turns = [];
+            duel.background = false;
+            duel.returnedAt = undefined;
+            duel.interrupted = false;
+          }
+          if (packet.exData[0] === MSG_NEW_TURN) duel.turns.push(packet);
+          // A surrender request may be declined. Only a server result ends play.
+          if (packet.exData[0] === MSG_WIN) duel.game = "finished";
+        } else if (packet.proto === STOC_DUEL_END) duel.game = "finished";
+        if (!replayStore.isReplay) replayStore.record(packet);
+      }
+      return new LiveFrame(
+        display,
+        duel.pendingChats,
+        frame ? initInfo.onRestored : undefined,
+      );
     },
   );
+  duels.set(conn, { duel, onState: initInfo.onState });
+  return conn;
 }
 
 export function initReplaySocket(input: ReplayPlaybackInput): WebSocketStream {
@@ -62,30 +142,40 @@ export function sendSocketData(
     connectionStore.offline = true;
     return false;
   }
-  if (conn.ws.readyState !== WebSocket.OPEN) {
-    failLive("ws_closed", conn);
-    conn.close();
-    replayStore.archive();
-    resetDuelDialogs(true);
-    matStore.stopClock();
-    connectionStore.set("disconnected", "连接已断开，操作尚未发送");
+  const live = duels.get(conn);
+  const fail = (state: "closed" | "error", message: string) => {
+    // Only the live session knows whether a queued result still needs dispatch.
+    if (live) live.onState(state, message);
+    else {
+      conn.close();
+      failLive(state === "closed" ? "ws_closed" : "ws_error", conn);
+      replayStore.archive();
+      resetDuelDialogs(true);
+      matStore.stopClock();
+      connectionStore.set(
+        state === "closed" ? "disconnected" : "error",
+        message,
+      );
+    }
     return false;
-  }
+  };
+  if (conn.ws.readyState !== WebSocket.OPEN)
+    return fail("closed", "连接已断开，操作尚未发送");
   try {
     conn.ws.send(payload);
+    if (
+      live &&
+      payload[2] === CTOS_UPDATE_DECK &&
+      roomStore.stage === RoomStage.WAITING
+    )
+      live.duel.deck = payload.slice();
     if (payload[2] === CTOS_RESPONSE) {
       matStore.stopClock();
       matStore.clearPhaseCommands();
     }
     return true;
   } catch {
-    failLive("ws_error", conn);
-    conn.close();
-    replayStore.archive();
-    resetDuelDialogs(true);
-    matStore.stopClock();
-    connectionStore.set("error", "发送失败，请检查连接状态");
-    return false;
+    return fail("error", "发送失败，请检查连接状态");
   }
 }
 

@@ -155,7 +155,7 @@ export default async function handleGameMsg(
       matchKill.set(container.conn, msg.code);
       break;
     case "reset_time":
-      mat.timeLimits.set(msg.player, msg.time);
+      if (!container.conn.isClosed()) mat.timeLimits.set(msg.player, msg.time);
       break;
     case "tag_swap":
       onTagSwap(container, msg);

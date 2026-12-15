@@ -6,12 +6,14 @@ export type ConnectionPhase =
   | "initializing"
   | "connecting"
   | "joining"
+  | "resuming"
   | "connected"
   | "disconnected"
   | "error";
 
 export const connectionStore = proxy({
   phase: "idle" as ConnectionPhase,
+  generation: 0,
   message: "",
   offline: typeof navigator !== "undefined" && navigator.onLine === false,
   returnedFromBackground: false,

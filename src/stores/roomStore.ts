@@ -65,9 +65,12 @@ export class RoomStore implements NeosStore {
     return (this.localSeat ?? 0) >> 1;
   }
 
-  startTagDuel(localSide: number) {
+  startTagDuel(
+    localSide: number,
+    partners: [boolean, boolean] = [false, true],
+  ) {
     const [first, second] = roomSeatsBySide(this.localSeat ?? 0, localSide, 2);
-    this.tagSeats = [first[0], second[1]];
+    this.tagSeats = [first[Number(partners[0])], second[Number(partners[1])]];
   }
 
   swapTagPlayer(side: number) {

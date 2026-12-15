@@ -10,7 +10,11 @@ import { connectionStore } from "@/stores/connectionStore";
 import { Alert, Button, Space } from "@/ui/controls";
 import { endModalStore } from "@/ui/Duel/Message/EndModal";
 import { initializeApp } from "@/ui/Layout/utils";
-import { checkSessionConnection, disconnectSession } from "@/ui/Match/util";
+import {
+  backgroundSession,
+  checkSessionConnection,
+  disconnectSession,
+} from "@/ui/Match/util";
 import { CopyCase } from "@/ui/Shared/Diagnostics";
 
 import { SaveReplayButton } from "../SaveReplayButton";
@@ -21,6 +25,7 @@ const labels = {
   initializing: "PreparingDuel",
   connecting: "Connecting",
   joining: "WaitingForRoom",
+  resuming: "ResumingDuel",
 };
 
 export const ConnectionStatus = () => {
@@ -35,13 +40,17 @@ export const ConnectionStatus = () => {
   useEffect(() => {
     let hidden = document.hidden;
     const network = () => checkSessionConnection();
+    const background = () => {
+      hidden = true;
+      backgroundSession();
+    };
     const returned = () => {
       checkSessionConnection();
       if (connectionStore.phase === "connected")
         connectionStore.returnedFromBackground = true;
     };
     const visibility = () => {
-      if (document.hidden) hidden = true;
+      if (document.hidden) background();
       else if (hidden) {
         hidden = false;
         returned();
@@ -53,12 +62,14 @@ export const ConnectionStatus = () => {
     window.addEventListener("online", network);
     window.addEventListener("offline", network);
     window.addEventListener("focus", network);
+    window.addEventListener("pagehide", background);
     window.addEventListener("pageshow", pageshow);
     document.addEventListener("visibilitychange", visibility);
     return () => {
       window.removeEventListener("online", network);
       window.removeEventListener("offline", network);
       window.removeEventListener("focus", network);
+      window.removeEventListener("pagehide", background);
       window.removeEventListener("pageshow", pageshow);
       document.removeEventListener("visibilitychange", visibility);
     };
@@ -104,9 +115,11 @@ export const ConnectionStatus = () => {
   };
   return createPortal(
     <>
-      {inSession && !resultOpen && (failed || state.offline) && (
-        <div className={styles.blocker} data-testid="session-unavailable" />
-      )}
+      {inSession &&
+        !resultOpen &&
+        (failed || state.offline || state.phase === "resuming") && (
+          <div className={styles.blocker} data-testid="session-unavailable" />
+        )}
       <aside
         ref={bannerRef}
         className={styles.status}

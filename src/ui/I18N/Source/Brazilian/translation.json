@@ -60,6 +60,7 @@
     "WaitingForRoom": "Conectado. Aguardando a confirmação da sala…",
     "NetworkUnavailable": "Sem acesso à rede. Verifique sua conexão.",
     "ResourceInitFailed": "Não foi possível carregar os recursos. {{- error}}",
+    "ResumingDuel": "Retomando o duelo. Aguardando o servidor sincronizar o campo…",
     "BackInDuel": "Você voltou ao duelo. Confira a ação pendente e o tempo restante.",
     "ReloadResources": "Recarregar recursos",
     "CancelConnection": "Cancelar conexão",

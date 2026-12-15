@@ -61,7 +61,7 @@ export class WebSocketStream {
       message?: string,
       kind?: "ws_timeout" | "dispatch_error",
     ) => void,
-    onReceive?: (event: MessageEvent) => void,
+    onReceive?: (event: MessageEvent) => MessageEvent | undefined,
   ) {
     this.ws = new WebSocket(normalizeWebSocketAddress(ip));
     this.ws.binaryType = "arraybuffer";
@@ -114,8 +114,8 @@ export class WebSocketStream {
           if (this.deliberateClose) return;
           try {
             // 录像保存等接收工作不等待动画或结算弹窗。
-            onReceive?.(event);
-            controller.enqueue(event);
+            const received = onReceive ? onReceive(event) : event;
+            if (received) controller.enqueue(received);
           } catch (error) {
             onState?.(
               "error",
@@ -131,8 +131,11 @@ export class WebSocketStream {
           clearTimeout(timeout);
           const message = i18next.t("Match:CannotReachServer");
           failOpen(message);
+          // The session may have received a result that still needs dispatch.
+          // Close the transport and let its owner decide whether to cancel the queue.
           if (!this.deliberateClose) onState?.("error", message);
-          this.close();
+          if (!onState) this.close();
+          else if (!this.deliberateClose) ws.close();
         };
         ws.onclose = () => {
           clearTimeout(timeout);

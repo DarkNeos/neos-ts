@@ -59,6 +59,7 @@
     "WaitingForRoom": "已连接，等待服务器确认房间",
     "NetworkUnavailable": "网络不可用，请检查网络连接",
     "ResourceInitFailed": "资源初始化失败：{{- error}}",
+    "ResumingDuel": "正在恢复原对局，等待服务器同步场地…",
     "BackInDuel": "已返回对局，请查看当前操作提示和剩余时间",
     "ReloadResources": "重新加载资源",
     "CancelConnection": "取消连接",

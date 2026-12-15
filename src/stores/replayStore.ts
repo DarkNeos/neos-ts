@@ -240,6 +240,16 @@ class ReplayStore implements NeosStore {
     this.appendPlayerNames();
   }
 
+  restoreTagPartners(partners: [boolean, boolean]) {
+    if (
+      !this.recordingTag ||
+      partners.every((seat, i) => seat === this.recordingActive[i])
+    )
+      return;
+    this.recordingActive = [...partners];
+    this.appendPlayerNames();
+  }
+
   private appendPlayerNames() {
     if (!this.recordingTeams) return;
     const payload = encodeReplayNames(

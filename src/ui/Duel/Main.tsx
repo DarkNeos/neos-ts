@@ -13,6 +13,7 @@ import {
   sideStore,
   trainingStore,
 } from "@/stores";
+import { connectionStore } from "@/stores/connectionStore";
 import { disconnectSession } from "@/ui/Match/util";
 
 import {
@@ -45,6 +46,7 @@ export const loader: LoaderFunction = async () => {
 };
 
 export const Component: React.FC = () => {
+  const { generation } = useSnapshot(connectionStore);
   const { stage } = useSnapshot(sideStore);
   const { duelEnd } = useSnapshot(matStore);
   const { savingReplay } = useSnapshot(trainingStore);
@@ -90,19 +92,31 @@ export const Component: React.FC = () => {
 
   return (
     <>
-      <Underlying />
-      <SelectActionsModal />
-      <Alert />
       {createPortal(
         <div className="duel-right-rail">
           <FieldSelection />
           <CheckCounterModal />
           <HintNotification />
           <ChainCards />
-          <Menu />
+          <Menu key={generation} />
         </div>,
         document.body,
       )}
+      <DuelBoard key={generation} />
+      <ChatBox />
+      <ActionHistory />
+    </>
+  );
+};
+Component.displayName = "NeosDuel";
+
+// Rebind interactive controls without dropping the ongoing conversation.
+const DuelBoard: React.FC = () => {
+  return (
+    <>
+      <Underlying />
+      <SelectActionsModal />
+      <Alert />
       <LifeBar />
       <Mat />
       <LifeChange />
@@ -117,9 +131,6 @@ export const Component: React.FC = () => {
       <SimpleSelectCardsModal />
       <AnnounceModal />
       <EndModal />
-      <ChatBox />
-      <ActionHistory />
     </>
   );
 };
-Component.displayName = "NeosDuel";
