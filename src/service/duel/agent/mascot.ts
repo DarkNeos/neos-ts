@@ -4,12 +4,13 @@ import { type DuelAction, onDuelAction } from "../../../stores/duelAction.ts";
 
 export type Mascot = "GPT" | "Claude" | "DeepSeek" | "Robot";
 interface Gesture {
+  model: Mascot;
   id: number;
   stage: DuelAction["stage"];
 }
 
 export const agentMascot = proxy({
-  model: null as Mascot | null,
+  idleModel: null as Mascot | null,
   gestures: [] as Gesture[],
 });
 let serial = 0;
@@ -24,7 +25,7 @@ function appearance(model?: string): Mascot {
 }
 
 export function clearMascot() {
-  agentMascot.model = null;
+  agentMascot.idleModel = null;
   agentMascot.gestures = [];
 }
 
@@ -51,14 +52,11 @@ export function withMascot(
   // Successful cleanup can itself end or replace this grant.
   if (accepted && stage && !signal.aborted) {
     const next = appearance(model);
-    if (next !== agentMascot.model) {
-      agentMascot.model = next;
-      agentMascot.gestures = [];
-    }
+    agentMascot.idleModel = next;
     // Keep the current beat and at most two pending beats.
     const queue = agentMascot.gestures;
     if (queue.length === 3) queue.splice(1, 1);
-    queue.push({ stage, id: ++serial });
+    queue.push({ model: next, stage, id: ++serial });
   }
   return accepted;
 }

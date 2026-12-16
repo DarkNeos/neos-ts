@@ -1,16 +1,18 @@
 // A pinned card detail can remain open when the Agent resumes a selection.
 :global(body):has(> .companion) {
-  --duel-companion-size: clamp(
-    64px,
-    min(10vw, 16vh, 50vw - 425px * var(--neos-adaptive-scale) - 12px),
-    124px
-  );
-  --duel-companion-bottom: calc(
+  --duel-companion-size: clamp(64px, min(10vw, 16vh), 124px);
+  --duel-companion-bottom: max(
+    var(--extra-clearance, 0px),
     max(12px, env(safe-area-inset-bottom)) + var(--duel-me-height, 96px) + 6px
   );
   --duel-companion-space: calc(
     var(--duel-companion-bottom) + var(--duel-companion-size) + 28px
   );
+  // When the side margin narrows, sit above the tilted Extra Deck and its count.
+  @media (max-width: 1260px) and (max-aspect-ratio: 3/2) {
+    --duel-companion-size: clamp(48px, 8vw, 92px);
+    --extra-clearance: calc(50dvh - 240px * var(--neos-adaptive-scale));
+  }
 }
 
 .companion {
@@ -18,7 +20,7 @@
   --light: #9cedff;
   position: fixed;
   z-index: 90;
-  left: max(12px, env(safe-area-inset-left));
+  left: max(min(1vw, 12px), env(safe-area-inset-left));
   bottom: var(--duel-companion-bottom);
   width: var(--duel-companion-size);
   pointer-events: none;
@@ -48,9 +50,9 @@
     border-radius: 12px;
     color: var(--light);
     background: #101934;
-    padding: 2px 9px;
+    padding: 2px clamp(3px, var(--duel-companion-size) - 70px, 9px);
     font:
-      700 12px/1.1 system-ui,
+      700 clamp(10px, 1.4vw, 12px) / 1.1 system-ui,
       sans-serif;
   }
 }
@@ -70,42 +72,53 @@
   transform: rotate(12deg);
 }
 
+.spark,
+.card {
+  display: none;
+}
+
 @media (prefers-reduced-motion: no-preference) {
-  [data-stage="idle"] {
-    .pilot {
-      animation: breathe 2.8s ease-in-out infinite;
-    }
-    .eyes {
-      animation: blink 4s linear infinite;
-    }
-  }
-  [data-stage="edit"] {
-    .head {
-      animation: look 320ms ease-out;
-    }
-    .arm {
-      animation: pick 320ms ease-out;
-    }
+  :global(html[data-neos-animation="enabled"]) .companion {
+    .spark,
     .card {
-      animation: lift 320ms ease-out;
+      display: block;
     }
-    .spark {
-      animation: glint 320ms ease-out;
-      transform: translate(-6px, -28px);
+    &[data-stage="idle"] {
+      .pilot {
+        animation: breathe 2.8s ease-in-out infinite;
+      }
+      .eyes {
+        animation: blink 4s linear infinite;
+      }
     }
-  }
-  [data-stage="submit"] {
-    .pilot {
-      animation: nod 320ms ease-out;
+    &[data-stage="edit"] {
+      .head {
+        animation: look 320ms ease-out;
+      }
+      .arm {
+        animation: pick 320ms ease-out;
+      }
+      .card {
+        animation: lift 320ms ease-out;
+      }
+      .spark {
+        animation: glint 320ms ease-out;
+        transform: translate(-6px, -28px);
+      }
     }
-    .arm {
-      animation: press 320ms ease-out;
-    }
-    .key {
-      animation: down 320ms ease-out;
-    }
-    .spark {
-      animation: glint 320ms ease-out;
+    &[data-stage="submit"] {
+      .pilot {
+        animation: nod 320ms ease-out;
+      }
+      .arm {
+        animation: press 320ms ease-out;
+      }
+      .key {
+        animation: down 320ms ease-out;
+      }
+      .spark {
+        animation: glint 320ms ease-out;
+      }
     }
   }
 }

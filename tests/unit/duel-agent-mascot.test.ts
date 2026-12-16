@@ -29,13 +29,13 @@ test("a gesture needs a live, accepted Agent action", () => {
     }),
   );
   notifyDuelAction("card", "agent");
-  assert.equal(agentMascot.model, null);
+  assert.equal(agentMascot.idleModel, null);
   run(() => {
     grant.abort();
     notifyDuelAction("card", "agent");
     return true;
   });
-  assert.equal(agentMascot.model, null);
+  assert.equal(agentMascot.idleModel, null);
   assert.equal(agentMascot.gestures.length, 0);
 });
 
@@ -49,7 +49,7 @@ test("bursts retain distinct beats and old timers cannot affect a new model", ()
   }
   for (let i = 0; i < 10; i++) move("edit", "gpt-5");
   move("submit", "GPT");
-  assert.equal(agentMascot.model, "GPT");
+  assert.equal(agentMascot.idleModel, "GPT");
   assert.deepEqual(
     agentMascot.gestures.map((g) => g.stage),
     ["edit", "edit", "submit"],
@@ -58,10 +58,16 @@ test("bursts retain distinct beats and old timers cannot affect a new model", ()
   finishGesture(first.id);
   assert.equal(agentMascot.gestures[0].id, second.id);
   move("submit");
+  assert.deepEqual(
+    agentMascot.gestures.map((g) => g.model),
+    ["GPT", "GPT", "Robot"],
+  );
   finishGesture(second.id);
-  assert.equal(agentMascot.model, "Robot");
+  finishGesture(agentMascot.gestures[0].id);
+  finishGesture(second.id);
+  assert.equal(agentMascot.idleModel, "Robot");
   assert.equal(agentMascot.gestures.length, 1);
   finishGesture(agentMascot.gestures[0].id);
   assert.equal(agentMascot.gestures.length, 0);
-  assert.equal(agentMascot.model, "Robot");
+  assert.equal(agentMascot.idleModel, "Robot");
 });

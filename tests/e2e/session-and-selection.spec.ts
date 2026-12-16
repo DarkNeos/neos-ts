@@ -3346,13 +3346,19 @@ async function fullGame(page: Page) {
       void window.__game(kind, { player: 0, ...data });
       return next();
     };
-    const act = (decision, prefix, sends = 1) => {
+    const act = (decision, prefix, sends = 1, model?: string) => {
       const { requestId, revision, actions } = decision;
       const action = actions.find((a) => a.description.startsWith(prefix));
       if (!action) throw Error(prefix + " missing: " + JSON.stringify(actions));
       const before = window.__sent.length;
       // An extra field from CDP must not override the actual initiator.
-      const answer = { requestId, revision, actionId: action.id, initiator: "human" };
+      const answer = {
+        requestId,
+        revision,
+        actionId: action.id,
+        initiator: "human",
+        model,
+      };
       if (api.act(answer) !== "submitted" || api.act(answer) !== "rejected")
         throw Error("Bad receipt for " + prefix);
       if (window.__sent.length !== before + sends)
@@ -4945,18 +4951,18 @@ bridgeTest(
       document.addEventListener("animationstart", (event) => {
         const pet = event.target.closest('[data-testid="agent-mascot"]');
         if (pet && /pick|press/.test(event.animationName))
-          window.__beats.push(pet.dataset.stage);
+          window.__beats.push([pet.dataset.stage, pet.dataset.model]);
       });
-      act(step, "PICK #1", 0);
-      act(await next(), "PICK #2", 0);
+      act(step, "PICK #1", 0, "GPT");
+      act(await next(), "PICK #2", 0, "Claude");
       act(await next(), "SUBMIT");
     });
     const pet = page.getByTestId("agent-mascot");
     await expect(pet).toHaveAttribute("data-stage", "idle");
     expect(await page.evaluate(() => window.__beats)).toEqual([
-      "edit",
-      "edit",
-      "submit",
+      ["edit", "GPT"],
+      ["edit", "Claude"],
+      ["submit", "Robot"],
     ]);
     await idle(page);
     await page.getByTestId("duel-phase-select").click();
@@ -4998,5 +5004,50 @@ bridgeTest(
     await page.getByTestId("field-selection-submit").click();
     await expect(pet).toHaveCount(0);
     expect(await page.evaluate(() => window.__sent.length)).toBe(1);
+  },
+);
+
+bridgeTest(
+  "mascot clears the extra deck and honors motion preferences",
+  async (page) => {
+    await page.setViewportSize({ width: 1000, height: 920 });
+    await page.evaluate(async () => {
+      const { settingStore } = await import(
+        "/src/stores/settingStore/index.ts"
+      );
+      settingStore.animation.enabled = false;
+      const { EXTRA } = window.__protocol.CardZone;
+      window.__stores.cardStore.inner = [window.__card(EXTRA, 0, 1000001)];
+    });
+    const pet = page.getByTestId("agent-mascot");
+    const stack = page.locator(
+      '[data-testid="duel-card"][data-card-zone="EXTRA"]',
+    );
+    const count = page.locator(
+      '[data-player="me"] [data-testid="duel-zone-count"][data-zone="EXTRA"]',
+    );
+    await expect(stack).toBeVisible();
+    await expect(count).toHaveText("1");
+    expect(await page.evaluate(submit, await observe(page))).toBe("submitted");
+    await expect(pet).toBeVisible();
+    if (process.env.AGENT_EVIDENCE)
+      await page.screenshot({ path: process.env.AGENT_EVIDENCE + "/narrow.png" });
+    const animated = () =>
+      pet.evaluate((el) => el.getAnimations({ subtree: true }).length);
+    expect(await animated()).toBe(0);
+    const box = (await pet.boundingBox())!;
+    for (const target of [count, stack]) {
+      const bounds = (await target.boundingBox())!;
+      expect(box.y + box.height).toBeLessThan(bounds.y);
+    }
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.evaluate(async () => {
+      const { settingStore } = await import(
+        "/src/stores/settingStore/index.ts"
+      );
+      settingStore.animation.enabled = true;
+    });
+    await expect(pet).toHaveAttribute("data-stage", "idle");
+    expect(await animated()).toBe(0);
   },
 );

@@ -8,8 +8,9 @@ local player's life panel after the first accepted Agent input. An edit reaches
 for a card. A submission presses a key. Return to idle between actions. Keep
 the companion out of hit testing and below prompts. Reserve its height in
 the scrollable card inspector while it is visible so a pinned card does not
-hide the next Agent move. Respect reduced motion and
-the client's animation setting.
+hide the next Agent move. In narrow windows move above the Extra Deck
+and its count. With reduced motion or client animations disabled, display
+the static companion.
 
 ## Ownership and lifetime
 
@@ -27,7 +28,8 @@ the client's animation setting.
   Clear the companion on release, including takeover, Stop, result,
   disconnection and session replacement. No replay or spectator path changes.
 - Render original inline SVG art with CSS motion. Give quick consecutive
-  inputs distinct beats with a bounded visual queue. Never wait for a frame
+  inputs distinct beats with a bounded visual queue. Keep each appearance
+  with its gesture, even when two models act in the same frame. Never wait for a frame
   or timer in the input or packet path. Discard excess intermediate beats
   under sustained input and cancel pending animation work on release.
 

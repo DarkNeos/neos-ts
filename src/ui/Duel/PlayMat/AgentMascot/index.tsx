@@ -11,8 +11,9 @@ import {
 import styles from "./index.module.scss";
 
 export function AgentMascot() {
-  const { model, gestures } = useSnapshot(agentMascot);
+  const { idleModel, gestures } = useSnapshot(agentMascot);
   const beat = gestures[0];
+  const model = beat?.model ?? idleModel;
   useEffect(() => {
     if (!beat) return;
     const timer = window.setTimeout(() => finishGesture(beat.id), 340);
