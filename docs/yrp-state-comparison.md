@@ -331,3 +331,31 @@ following checkpoint. Include an alias that differs from its printed code.
 Check that a reset alias and missing zero-valued properties still produce
 individual differences. Compare the original lobby import at all 1,385
 checkpoints using batch and response to account for added refresh records.
+
+## Attack declarations after a participant moves
+
+In 20694.yrp the attack at record 1055 points from controller 0's monster
+slot 5 to controller 1's monster slot 0. The target returns to the deck in
+the batch ending at record 1059. The arrow disappears immediately, but
+the engine sends no new declaration or cancellation in that batch. Reading
+the arrow as the declaration loses the target for checkpoints 765 through 775.
+
+Keep the accepted MSG_ATTACK on the mat alongside the UUIDs used by the
+arrow and the duel Agent. The decoder supplies independent locations for
+each message. Save those locations only after resolving the participants.
+Moving either card clears the presentation, including its UUIDs, without
+following the card into a hidden zone or converting the attack to a direct
+attack. The existing attack reset points clear both states, including on
+battle, cancellation, damage-step end, phase changes and replay rebuild.
+A new attack replaces the previous declaration.
+
+Read the declared addresses and direct flag for the report's attack field.
+Keep the current arrow binding in the Neos observations. The independent
+core decoder and field comparisons stay unchanged. Live games and both
+replay formats use the same handler and retain their current visuals.
+
+Verify the movement through the socket dispatcher in Chrome, including
+the absence of the arrow, the end of the damage step and a subsequent
+direct attack. Compare all 781 lobby checkpoints and check that record
+1074 clears the declaration and record 1076 shows a direct attack from
+slot 2. An incorrect historical slot must still fail comparison.

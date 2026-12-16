@@ -18,6 +18,8 @@ export interface MatState {
 
   chains: ygopro.CardLocation[]; // 连锁的卡片位置
 
+  // 宣言时的位置保留到本次攻击结束。箭头和 Agent 只使用当前有效的 UUID 绑定。
+  attackMessage: ygopro.StocGameMessage.MsgAttack | null;
   attackDeclaration: {
     attackerUuid: string;
     targetUuid?: string;

@@ -1113,6 +1113,43 @@ test("zero-damage battle animates and holds the following move until return", as
   await expect(source(page, "hand")).toHaveAttribute("data-card-zone", "GRAVE");
 });
 
+test("returning a target to the deck hides the arrow but retains the declared slot until damage-step end", async ({
+  page,
+}) => {
+  await setupBattle(page);
+  const arrow = page.getByTestId("duel-attack-declaration");
+  const readAttack = () =>
+    page.evaluate(async () => {
+      const { snapshot } = await import("/scripts/yrp-comparison/neos.mjs");
+      const { attack, observations } = snapshot();
+      return { attack, indicator: observations.attackIndicator };
+    });
+  const attack = {
+    attacker: { controller: 1, zone: "MZONE", slot: 0 },
+    target: { controller: 0, zone: "MZONE", slot: 1 },
+    direct: false,
+  };
+  await send(page, declaration());
+  await send(page, [113]);
+  await expect(arrow).toHaveCount(1);
+  expect(await readAttack()).toEqual({ attack, indicator: attack });
+
+  await send(page, [50, ...u32(1000002), 0, 4, 1, 1, 0, 1, 0, 2, ...u32(0)]);
+  await expect(arrow).toHaveCount(0);
+  expect(await readAttack()).toEqual({ attack, indicator: null });
+  await send(page, [114]);
+  expect(await readAttack()).toEqual({ attack: null, indicator: null });
+
+  await send(page, [110, 0, 4, 2, 1, 0, 0, 0, 0]);
+  await expect(arrow).toHaveAttribute("data-target", "direct");
+  const direct = {
+    attacker: { controller: 0, zone: "MZONE", slot: 2 },
+    target: null,
+    direct: true,
+  };
+  expect(await readAttack()).toEqual({ attack: direct, indicator: direct });
+});
+
 test("retargeting, phase changes and leaving cards clear declarations; missing defenders do not become direct attacks", async ({
   page,
 }, info) => {

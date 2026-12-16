@@ -20,6 +20,7 @@ export default async (
   const target =
     attack.target_location && context.cardStore.find(attack.target_location);
   if (!attacker || (!attack.direct_attack && !target)) return;
+  context.matStore.attackMessage = attack;
   context.matStore.attackDeclaration = {
     attackerUuid: attacker.uuid,
     targetUuid: target?.uuid,
