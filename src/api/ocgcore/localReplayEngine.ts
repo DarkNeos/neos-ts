@@ -45,7 +45,7 @@ import {
   resolveYrpDecks,
   yrpHasPossibleReleasedCard,
 } from "./replayReleasedCards";
-import { replayScriptReader, retryWindaFusion } from "./replayScriptHistory";
+import { replayScriptReader, retryReplayScripts } from "./replayScriptHistory";
 import { yrp1DuelSeed } from "./replaySeed";
 import type { ReplayResources } from "./replayWorker";
 import { yrpDecks } from "./yrp";
@@ -177,11 +177,12 @@ export async function renderYrp(
         );
         if (!("rejected" in replay)) return { ...replay, decks };
         if (activeScripts === initialScripts) {
-          activeScripts = await retryWindaFusion(
+          activeScripts = await retryReplayScripts(
             initialScripts,
             yrp.header,
             replay.rejected,
             replay.responses,
+            replay.chainSource,
           );
           if (activeScripts !== initialScripts) continue;
         }
@@ -337,6 +338,7 @@ async function renderWithScripts(
         for (const message of messages) {
           if (message[0] === YGOProMsgRetry.identifier)
             return {
+              chainSource: duel.queryFieldInfo().field.chains.at(-1)?.code,
               rejected: records
                 .filter(({ type }) => requiresCoreResponse(type))
                 .slice(-4),

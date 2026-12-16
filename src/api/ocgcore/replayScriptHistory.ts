@@ -2,6 +2,7 @@ import type { ScriptReaderFn } from "koishipro-core.js";
 import {
   OcgcoreCommonConstants,
   YGOProMsgSelectCard,
+  YGOProMsgSelectDisField,
   YGOProMsgSelectPlace,
   YGOProMsgSelectPosition,
   YGOProMsgSortCard,
@@ -17,6 +18,14 @@ const BP_CHECK_ADDED = Date.parse("2026-11-28T03:33:24Z") / 1000;
 const CALL_SCRIPT = "./script/c57312333.lua";
 const CALL_SHA256 =
   "996fc6f0ca55120575043dabbc4fbd605e908582e8379bede2cb2026ef36ee3c";
+
+// MyCard/pre-release-database-cdb@37bd077c asked for one opposing
+// monster zone at a time until c65098e8 grouped the choices.
+const RA_INTRODUCED = Date.parse("2026-08-14T07:52:00Z") / 1000;
+const RA_ZONES_GROUPED = Date.parse("2026-11-11T15:25:57Z") / 1000;
+const RA_SCRIPT = "./script/c10000100.lua";
+const RA_SHA256 =
+  "6cee42965d421ee92eb0519867e6bb543b1c0ffaa75af65d95cb6d4318e347b2";
 
 const WINDA_SCRIPT = "./script/c94977269.lua";
 const WINDA_SHA256 =
@@ -43,16 +52,54 @@ export async function replayScriptReader(
   );
 }
 
-// MyCard/ygopro-scripts@977058e5 uses the mixed-material procedure for
-// Winda. It asks for the fixed material before asking for its partner.
-export async function retryWindaFusion(
+export async function retryReplayScripts(
   scripts: ScriptReaderFn,
   header: ReplayHeader | null,
   prompts: YGOProYrp3dRawPacket[],
   responses: Uint8Array[],
+  chainSource?: number,
 ): Promise<ScriptReaderFn> {
-  if (header?.id !== REPLAY_ID_YRP2 || !hasWindaSelection(prompts, responses))
+  if (header?.id !== REPLAY_ID_YRP2) return scripts;
+  const prompt = prompts.at(-1);
+  if (prompt?.type !== YGOProMsgSelectDisField.identifier)
+    return retryWindaFusion(scripts, prompts, responses);
+
+  if (
+    header.hash < RA_INTRODUCED ||
+    header.hash >= RA_ZONES_GROUPED ||
+    chainSource !== 101307030 ||
+    responses.at(-1)?.length !== 3
+  )
     return scripts;
+
+  const selection = new YGOProMsgSelectDisField().fromPayload(
+    Uint8Array.of(prompt.type, ...prompt.payload),
+  );
+  if (selection.count <= 1) return scripts;
+
+  // Let the core validate each triple and return the bit to exclude next.
+  return replaceScript(
+    scripts,
+    RA_SCRIPT,
+    RA_SHA256,
+    "local dis=Duel.SelectField(tp,e:GetLabel(),0,LOCATION_MZONE,(~fdzone|0x60)<<16)",
+    [
+      "local dis=0",
+      "for i=1,e:GetLabel() do",
+      "\tdis=dis|Duel.SelectField(tp,1,0,LOCATION_MZONE,((~fdzone|0x60)<<16)|dis)",
+      "end",
+    ].join("\n\t"),
+  );
+}
+
+// MyCard/ygopro-scripts@977058e5 uses the mixed-material procedure for
+// Winda. It asks for the fixed material before asking for its partner.
+async function retryWindaFusion(
+  scripts: ScriptReaderFn,
+  prompts: YGOProYrp3dRawPacket[],
+  responses: Uint8Array[],
+): Promise<ScriptReaderFn> {
+  if (!hasWindaSelection(prompts, responses)) return scripts;
   return replaceScript(
     scripts,
     WINDA_SCRIPT,
