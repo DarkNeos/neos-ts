@@ -49,6 +49,7 @@ export function supportsAgent() {
 }
 
 export const agentStatus = proxy({
+  grantId: 0,
   permission: null as Permission | null,
 });
 // Randomize the starting request number across documents.
@@ -382,6 +383,7 @@ function startSession(permission: Permission): DuelAgent | null {
   offered?.abort();
   offered = undefined;
   session = grant;
+  agentStatus.grantId = pending.id;
   agentStatus.permission = permission;
   const cancel = () =>
     grant.stop(receivedDuelEnd(container.conn) ? "finished" : "changed");

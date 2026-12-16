@@ -256,13 +256,13 @@ export const Menu = () => {
 };
 
 const AgentControl = () => {
-  const { permission } = useSnapshot(agentStatus);
+  const { grantId, permission } = useSnapshot(agentStatus);
   const { t } = useTranslation("Menu");
   useEffect(() => () => stopAgent(), []);
   if (!permission) return null;
   return (
     <>
-      <AgentMascot />
+      <AgentMascot key={grantId} />
       <Button
         type="primary"
         data-testid="agent-stop"

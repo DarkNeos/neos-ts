@@ -37,7 +37,10 @@ the static companion.
   control. Hold only the visual timer until the art is ready, for at most
   two seconds. On failure or timeout use the inline SVG robot for this
   grant and ignore late loads. The next grant can retry. Unknown models
-  always use the robot without waiting for artwork.
+  always use the robot without waiting for artwork. A queued robot also
+  releases any blocked earlier gestures with the SVG fallback. Keep that
+  choice until each gesture ends. Key the view by the initial prompt ID
+  of its grant so synchronous reattachment starts a fresh load.
 - The [AI-chan gallery](https://github.com/lmy414/ai-chan-sheets) informed
   the dragon, flower and winter whale themes. The new sheet was generated
   from text with OpenAI image generation. It contains no gallery assets.

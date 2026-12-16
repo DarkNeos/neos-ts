@@ -4986,6 +4986,62 @@ for (const failure of ["error", "stall"]) {
 }
 
 bridgeTest(
+  "mascot releases a mixed burst during loading and retries on synchronous reattachment",
+  async (page) => {
+    const pet = page.getByTestId("agent-mascot");
+    const gate = Promise.withResolvers<void>();
+    await page.route(
+      /companions[^/]*\.webp$/,
+      async (route) => {
+        await gate.promise;
+        await route.abort();
+      },
+      { times: 1 },
+    );
+    try {
+      await fullGame(page);
+      await offerCardPair(page);
+      await page.evaluate(async () => {
+        const { act, next } = window.__play;
+        act(await next(), "PICK #1", 0, "GPT");
+        act(await next(), "PICK #2", 0);
+      });
+      // The known action and the robot both run before the two-second timeout.
+      await expect(pet).toHaveAttribute("data-model", "Robot", {
+        timeout: 1500,
+      });
+      await expect(pet).toHaveAttribute("data-stage", "idle");
+      gate.resolve();
+      await page.evaluate(async () => {
+        const { act, next } = window.__play;
+        act(await next(), "REMOVE #1", 0, "Claude");
+      });
+      await expect(pet).toHaveText("Claude");
+      await expect(pet.locator("svg")).toBeVisible();
+      const result = await page.evaluate(() => {
+        window.neosDuelAgent.stop();
+        const api = window.neosDuelAgent;
+        const { requestId, revision, actions } = api.observe();
+        return api.act({
+          requestId,
+          revision,
+          actionId: actions[0].id,
+          model: "DeepSeek",
+        });
+      });
+      expect(result).toBe("submitted");
+      await expect(pet).toHaveText("DeepSeek");
+      await expect(pet.locator("div")).toHaveCSS(
+        "background-image",
+        /companions/,
+      );
+    } finally {
+      gate.resolve();
+    }
+  },
+);
+
+bridgeTest(
   "mascot animates a burst of edits and submit in order",
   async (page) => {
     await fullGame(page);

@@ -36,7 +36,20 @@ export function AgentMascot() {
     return cleanup;
   }, []);
 
-  const waiting = model !== "Robot" && art === "loading";
+  // Do not hold a queued robot behind a sprite download. Use the fallback
+  // through the end of this gesture even if the sheet arrives mid-animation.
+  const [fallbackId, setFallbackId] = useState<number>();
+  const robot =
+    model === "Robot" ||
+    art === "failed" ||
+    (beat !== undefined && fallbackId === beat.id);
+  const waiting = !robot && art === "loading";
+  const robotQueued =
+    waiting && gestures.some((item) => item.model === "Robot");
+  useEffect(() => {
+    if (robotQueued && beat) setFallbackId(beat.id);
+  }, [robotQueued, beat]);
+
   useEffect(() => {
     if (!beat || waiting) return;
     const timer = window.setTimeout(() => finishGesture(beat.id), 340);
@@ -51,7 +64,7 @@ export function AgentMascot() {
       data-model={model}
       data-stage={beat?.stage ?? "idle"}
     >
-      {model === "Robot" || art === "failed" ? (
+      {robot ? (
         <Robot key={beat?.id} stage={beat?.stage} />
       ) : (
         <div
