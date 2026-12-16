@@ -1,0 +1,266 @@
+// A pinned card detail can remain open when the Agent resumes a selection.
+:global(body):has(> .companion) {
+  --duel-companion-size: clamp(64px, min(10vw, 16vh), 124px);
+  --duel-companion-bottom: max(
+    var(--extra-clearance, 0px),
+    var(--life-offset, 0px) + max(12px, env(safe-area-inset-bottom)) +
+      var(--duel-me-height, 96px) + 6px
+  );
+  --duel-companion-space: calc(
+    var(--duel-companion-bottom) + var(--duel-companion-size) + 28px
+  );
+  // When the side margin narrows, sit above the tilted Extra Deck and its count.
+  @media (max-width: 1260px) and (max-aspect-ratio: 3/2), (max-width: 700px) {
+    --duel-companion-size: min(8vw, 92px);
+    --extra-clearance: calc(50dvh - 240px * var(--neos-adaptive-scale));
+  }
+
+  // LifeBar sits above the full-width toolbar in portrait windows.
+  @media (max-width: 600px) and (orientation: portrait) {
+    --life-offset: calc(100dvh - var(--duel-toolbar-top, 100dvh));
+  }
+
+  // Fit the gutter beside the Field Zone. Tall windows have room above the board.
+  @media (max-width: 700px) {
+    @media (max-aspect-ratio: 3/4) and (min-height: 500px) {
+      --duel-companion-size: 64px;
+      --duel-companion-space: 0px;
+      > .companion {
+        inset: 8px 12px auto auto;
+      }
+    }
+    @media (aspect-ratio > 3/4), (height < 500px) {
+      > .companion span {
+        display: none;
+      }
+    }
+  }
+
+  // Keep the inspector's full scroll area on short windows.
+  @media (max-height: 559px) {
+    --duel-companion-space: 0px;
+    &:has(:global(.duel-inspection-detail.neos-drawer-open)) > .companion {
+      inset: 8px 8px auto auto;
+      @media (max-width: 800px) {
+        display: none;
+      }
+    }
+  }
+}
+
+.companion {
+  --suit: #8295ca;
+  --light: #9cedff;
+  position: fixed;
+  z-index: 90;
+  left: max(min(1vw, 12px), env(safe-area-inset-left));
+  bottom: var(--duel-companion-bottom);
+  width: var(--duel-companion-size);
+  pointer-events: none;
+  user-select: none;
+  text-align: center;
+
+  &[data-model="GPT"] {
+    --suit: #bb92ff;
+    --light: #f3deff;
+  }
+  &[data-model="Claude"] {
+    --suit: #f58250;
+    --light: #ffdb8f;
+  }
+  &[data-model="DeepSeek"] {
+    --suit: #427ef4;
+    --light: #90eaff;
+  }
+
+  .sprite,
+  svg {
+    display: block;
+    filter: drop-shadow(0 1px 1px #081023) drop-shadow(0 0 1px #fff);
+  }
+  span {
+    display: inline-block;
+    border: 1px solid var(--suit);
+    border-radius: 12px;
+    color: var(--light);
+    background: #101934;
+    padding: 2px clamp(3px, var(--duel-companion-size) - 70px, 9px);
+    font:
+      700 clamp(10px, 1.4vw, 12px) / 1.1 system-ui,
+      sans-serif;
+  }
+}
+
+// Columns are idle, lift and press. The last row is slightly taller.
+.sprite {
+  aspect-ratio: 1;
+  background-repeat: no-repeat;
+  background-size: 300% 302%;
+  background-position: 0 0;
+}
+[data-model="Claude"] .sprite {
+  background-position-y: 49.5%;
+}
+[data-model="DeepSeek"] .sprite {
+  background-size: 300% 296%;
+  background-position-y: 100%;
+}
+
+.arm {
+  transform-origin: 60px 80px;
+}
+.eyes {
+  transform-origin: center;
+  transform-box: fill-box;
+}
+.card {
+  transform-origin: 90px 66px;
+  transform: rotate(12deg);
+}
+
+.spark,
+.card {
+  // Remain hidden after the animation ends, even if React retires it later.
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :global(html[data-neos-animation="enabled"]) .companion {
+    &[data-stage="idle"] {
+      .sprite,
+      .pilot {
+        animation: breathe 2.8s ease-in-out infinite;
+      }
+      .eyes {
+        animation: blink 4s linear infinite;
+      }
+    }
+    &[data-stage="edit"] {
+      .sprite {
+        background-position-x: 50%;
+        animation: pickCard 320ms ease-out;
+      }
+      .arm {
+        animation: pick 320ms ease-out;
+      }
+      .card {
+        animation: lift 320ms ease-out;
+      }
+      .spark {
+        animation: glint 320ms ease-out;
+        transform: translate(-6px, -28px);
+      }
+    }
+    &[data-stage="submit"] {
+      .sprite {
+        background-position-x: 100%;
+        animation: pressButton 320ms ease-out;
+      }
+      .pilot {
+        animation: nod 320ms ease-out;
+      }
+      .arm {
+        animation: press 320ms ease-out;
+      }
+      .key {
+        animation: down 320ms ease-out;
+      }
+      .spark {
+        animation: glint 320ms ease-out;
+      }
+    }
+  }
+}
+
+@keyframes breathe {
+  50% {
+    transform: translateY(-2px);
+  }
+}
+@keyframes blink {
+  0%,
+  89%,
+  95%,
+  100% {
+    transform: scaleY(1);
+  }
+  92% {
+    transform: scaleY(0.08);
+  }
+}
+@keyframes pickCard {
+  30% {
+    transform: translateY(-6px);
+  }
+  65% {
+    transform: translateY(-3px);
+  }
+}
+@keyframes pressButton {
+  20% {
+    transform: translateY(-3px);
+  }
+  42% {
+    transform: translateY(4px);
+  }
+  75% {
+    transform: translateY(-1px);
+  }
+}
+@keyframes pick {
+  40%,
+  65% {
+    transform: translate(6px, -3px) rotate(-33deg);
+  }
+}
+@keyframes lift {
+  0%,
+  100% {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  40%,
+  65% {
+    opacity: 1;
+    transform: translateY(-14px) rotate(12deg);
+  }
+}
+@keyframes nod {
+  18% {
+    transform: translateY(-3px);
+  }
+  45% {
+    transform: translateY(6px);
+  }
+}
+@keyframes press {
+  18% {
+    transform: rotate(-48deg);
+  }
+  44%,
+  58% {
+    transform: translate(4px, 6px) rotate(5deg);
+  }
+}
+@keyframes down {
+  0%,
+  34%,
+  100% {
+    transform: none;
+  }
+  44%,
+  58% {
+    transform: translateY(5px);
+  }
+}
+@keyframes glint {
+  0%,
+  30%,
+  100% {
+    opacity: 0;
+  }
+  44%,
+  66% {
+    opacity: 1;
+  }
+}

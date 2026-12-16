@@ -3,9 +3,11 @@
 .drawer {
   width: clamp(164px, 19vw, 240px) !important;
   left: 12px;
-  --height: calc(100dvh - 216px);
-  top: 108px;
-  height: var(--height) !important;
+  --inset: 108px;
+  top: var(--inset);
+  height: calc(
+    100dvh - var(--inset) - max(var(--inset), var(--duel-companion-space, 0px))
+  ) !important;
   position: relative;
   border-radius: 14px;
   :global(.neos-drawer-body) {
@@ -125,8 +127,7 @@
 
 @media (max-height: 500px) {
   .drawer {
-    top: 72px;
-    --height: calc(100dvh - 144px);
+    --inset: 72px;
     :global(.neos-drawer-title) {
       font-size: 12px;
     }

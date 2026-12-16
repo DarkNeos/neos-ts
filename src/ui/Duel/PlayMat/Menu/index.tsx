@@ -44,6 +44,7 @@ import { TrainingExitButton } from "@/ui/Training/ExitButton";
 import { startTraining } from "@/ui/Training/util";
 
 import { displayActionHistory } from "../../Message";
+import { AgentMascot } from "../AgentMascot";
 import { openChatBox } from "../ChatBox";
 import { allChain, availableChain, ignoreChain, smartChain } from "../labels";
 import { PhaseControl } from "../PhaseControl";
@@ -255,15 +256,22 @@ export const Menu = () => {
 };
 
 const AgentControl = () => {
-  const { permission } = useSnapshot(agentStatus);
+  const { grantId, permission } = useSnapshot(agentStatus);
   const { t } = useTranslation("Menu");
   useEffect(() => () => stopAgent(), []);
   if (!permission) return null;
   return (
-    <Button type="primary" data-testid="agent-stop" onClick={() => stopAgent()}>
-      {t(permission === "play" ? "AgentPlaying" : "AgentReading")} ·{" "}
-      {t("AgentStop")}
-    </Button>
+    <>
+      <AgentMascot key={grantId} />
+      <Button
+        type="primary"
+        data-testid="agent-stop"
+        onClick={() => stopAgent()}
+      >
+        {t(permission === "play" ? "AgentPlaying" : "AgentReading")} ·{" "}
+        {t("AgentStop")}
+      </Button>
+    </>
   );
 };
 
