@@ -52,6 +52,8 @@ Range: bytes=5000000-8087551
 
 服务器忽略 Range 并返回 `200 OK` 时，直接使用该完整响应。如果浏览器不能读取 Content-Range，或响应声明使用压缩表示，则重新完整下载。HTTP 允许服务器忽略 Range，详见 [RFC 9110 第 14 节](https://www.rfc-editor.org/rfc/rfc9110.html#name-range-requests)。当前 CDN 已开放 Range 请求和 Content-Range 等响应头，真实 Chrome 请求已验证可用。
 
+正式卡库的各段若在总长度、ETag 或 Last-Modified 上不一致，客户端会丢弃本轮分段，为原地址追加一次性 `retry` 参数并尝试一次不带 Range 的[整包下载](release-database-recovery.md)。整包通过 HTTP 和 SQLite 校验后才写入原缓存键。失败时仍可使用上一份完整缓存，没有可用缓存时可从提示或账号菜单重新加载。
+
 分段不会降低总下载量。sql.js 仍需拿到完整卡库才能初始化。不保存未完成分段，下载完成后才写入 IndexedDB；刷新页面时按上述缓存和版本规则决定是否重新下载。
 
 ## 验证
@@ -64,4 +66,4 @@ npx playwright test tests/e2e/resource-download.spec.ts --workers=1
 npx playwright test tests/e2e/pre-release-database.spec.ts tests/e2e/pre-release-scripts.spec.ts --workers=1
 ```
 
-9 项下载测试覆盖真实 5 MB 分段边界、拼接后的 SHA-256、服务器忽略 Range、缺失 Content-Range、当前段重试、错误偏移、截断内容、文件版本变化、响应体超时、取消和首页卡库初始化。现有自定义服务器的 2 项兼容性测试也已通过。
+下载测试覆盖真实 5 MB 分段边界、拼接后的 SHA-256、服务器忽略 Range、缺失 Content-Range、当前段重试、错误偏移、截断内容、文件版本变化、响应体超时、取消和首页卡库初始化。现有自定义服务器的 2 项兼容性测试也已通过。
