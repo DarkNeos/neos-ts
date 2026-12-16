@@ -119,8 +119,6 @@ end
     "c100000004.lua": "error('unused card must not load')",
   };
   const zip = await JSZip.loadAsync(resources.scripts[0]);
-  zip.file("script/c100000001.lua", "error('stale release script')");
-  resources.scripts[0] = await zip.generateAsync({ type: "arraybuffer" });
   for (const [filename, script] of Object.entries(scriptFiles))
     zip.file(`script/${filename}`, script);
   const reference = {

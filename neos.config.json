@@ -29,12 +29,6 @@
   ],
   "diagnosticsUrl": "https://neos-diagnostics.moecube.com:444/v1/events",
   "assetsPath": "/neos-assets",
-  "localReplay": {
-    "scripts": [
-      "https://cdn02.moecube.com:444/koishipro/script-zip/script.zip",
-      "https://cdntx.moecube.com/koishipro/script-zip/script.zip"
-    ]
-  },
   "releaseResource": {
     "img": "https://cdn02.moecube.com:444/images/ygopro-images-zh-CN",
     "cdb": "https://cdn02.moecube.com:444/ygopro-database/zh-CN/cards.cdb",

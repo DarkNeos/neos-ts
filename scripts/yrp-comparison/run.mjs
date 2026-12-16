@@ -228,6 +228,9 @@ async function run({ input, output, resources, port }) {
     });
     await page.context().route("**/*", async (route) => {
       const u = new URL(route.request().url());
+      // Serve the selected inspection bundle before allowing same-origin Vite assets.
+      if (u.pathname.endsWith("/script-zip/script.zip"))
+        return route.fulfill({ body: files.get("script.zip") });
       if (u.origin === origin) {
         if (u.pathname !== "/__yrp_checkpoint") return route.continue();
         if (!collecting) return route.abort();

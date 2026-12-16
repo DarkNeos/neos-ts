@@ -45,7 +45,6 @@ import {
   resolveYrpDecks,
   yrpHasPossibleReleasedCard,
 } from "./replayReleasedCards";
-import { replayScriptReader, retryShaddollFusion } from "./replayScriptHistory";
 import { yrp1DuelSeed } from "./replaySeed";
 import type { ReplayResources } from "./replayWorker";
 import { yrpDecks } from "./yrp";
@@ -147,13 +146,8 @@ export async function renderYrp(
         if (resolveCode(id) === id) preReleaseCardIds.add(id);
       }
     }
-    const initialScripts = await replayScriptReader(scripts, yrp.header);
-    let activeScripts = initialScripts;
     const reader = createPreReleaseScriptReader(
-      createReleasedCardScriptReader(
-        (path) => activeScripts(path),
-        resolveCode,
-      ),
+      createReleasedCardScriptReader(scripts, resolveCode),
       preReleaseCardIds,
       resources.preReleaseScriptsUrl,
       progress,
@@ -175,17 +169,7 @@ export async function renderYrp(
           resolveAnnounceResponse,
           options.observeBatch,
         );
-        if (!("rejected" in replay)) return { ...replay, decks };
-        if (activeScripts === initialScripts) {
-          activeScripts = await retryShaddollFusion(
-            initialScripts,
-            yrp.header,
-            replay.rejected,
-            replay.responses,
-          );
-          if (activeScripts !== initialScripts) continue;
-        }
-        throw new Error("录像操作与当前内核或脚本不匹配，无法重演");
+        return { ...replay, decks };
       } catch (error) {
         if (!(await reader.loadMissing())) throw error;
       }
@@ -336,12 +320,7 @@ async function renderWithScripts(
         let observeSources = false;
         for (const message of messages) {
           if (message[0] === YGOProMsgRetry.identifier)
-            return {
-              rejected: records.filter(({ type }) =>
-                requiresCoreResponse(type),
-              ),
-              responses: yrp.responses.slice(0, response),
-            };
+            throw new Error("录像操作与当前内核或脚本不匹配，无法重演");
           append(message);
           const id = message[0];
           if (id === YGOProMsgChainNegated.identifier)
