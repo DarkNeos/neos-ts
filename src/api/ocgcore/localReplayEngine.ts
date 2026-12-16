@@ -45,7 +45,7 @@ import {
   resolveYrpDecks,
   yrpHasPossibleReleasedCard,
 } from "./replayReleasedCards";
-import { replayScriptReader, retryWindaFusion } from "./replayScriptHistory";
+import { replayScriptReader, retryShaddollFusion } from "./replayScriptHistory";
 import { yrp1DuelSeed } from "./replaySeed";
 import type { ReplayResources } from "./replayWorker";
 import { yrpDecks } from "./yrp";
@@ -177,7 +177,7 @@ export async function renderYrp(
         );
         if (!("rejected" in replay)) return { ...replay, decks };
         if (activeScripts === initialScripts) {
-          activeScripts = await retryWindaFusion(
+          activeScripts = await retryShaddollFusion(
             initialScripts,
             yrp.header,
             replay.rejected,

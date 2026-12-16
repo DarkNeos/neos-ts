@@ -18,6 +18,10 @@ const CALL_SCRIPT = "./script/c57312333.lua";
 const CALL_SHA256 =
   "996fc6f0ca55120575043dabbc4fbd605e908582e8379bede2cb2026ef36ee3c";
 
+const APKALLONE_SCRIPT = "./script/c50907446.lua";
+const APKALLONE_SHA256 =
+  "e83dd5d6ca89c67a676c327ca44d7c5acde51f6726140a004d81cc73d6e01311";
+
 const WINDA_SCRIPT = "./script/c94977269.lua";
 const WINDA_SHA256 =
   "0f7307ad238dcbcc5fc98e81a0e8d3bd2dc52c093af021fa2c77cc7ffa482a20";
@@ -43,16 +47,28 @@ export async function replayScriptReader(
   );
 }
 
-// MyCard/ygopro-scripts@977058e5 uses the mixed-material procedure for
-// Winda. It asks for the fixed material before asking for its partner.
-export async function retryWindaFusion(
+// MyCard/ygopro-scripts@977058e5 uses the mixed-material procedure.
+// Retry only the Fusion Monster implicated by the rejected prompt sequence.
+export async function retryShaddollFusion(
   scripts: ScriptReaderFn,
   header: ReplayHeader | null,
   prompts: YGOProYrp3dRawPacket[],
   responses: Uint8Array[],
 ): Promise<ScriptReaderFn> {
-  if (header?.id !== REPLAY_ID_YRP2 || !hasWindaSelection(prompts, responses))
-    return scripts;
+  if (header?.id !== REPLAY_ID_YRP2) return scripts;
+  if (hasApkalloneUndo(prompts, responses))
+    return replaceScript(
+      scripts,
+      APKALLONE_SCRIPT,
+      APKALLONE_SHA256,
+      /local e1=Effect\.CreateEffect\(c\).*?c:RegisterEffect\(e1\)/s,
+      "aux.AddFusionProcFunRep(c,function(mc,fc,sub,mg,sg) " +
+        "return mc:IsFusionSetCard(0x9d) and " +
+        "(not sg or not sg:IsExists(Card.IsFusionAttribute,1,mc,mc:GetFusionAttribute())) " +
+        "end,2,true)",
+    );
+
+  if (!hasWindaSelection(prompts, responses)) return scripts;
   return replaceScript(
     scripts,
     WINDA_SCRIPT,
@@ -60,6 +76,56 @@ export async function retryWindaFusion(
     "aux.AddFusionProcShaddoll(c,ATTRIBUTE_DARK)",
     "aux.AddFusionProcFun2(c,function(mc) return mc:IsFusionSetCard(0x9d) end," +
       "function(mc) return aux.FShaddollFilter2(mc,ATTRIBUTE_DARK) end,true)",
+  );
+}
+
+function singleCardPrompt({ type, payload }: YGOProYrp3dRawPacket) {
+  if (type !== YGOProMsgSelectCard.identifier) return;
+  const prompt = new YGOProMsgSelectCard().fromPayload(
+    Uint8Array.of(type, ...payload),
+  );
+  if (prompt.min === 1 && prompt.max === 1) return prompt;
+}
+
+function isSingleChoice(response: Uint8Array) {
+  return response.length === 2 && response[0] === 1;
+}
+
+function hasApkalloneUndo(
+  prompts: YGOProYrp3dRawPacket[],
+  responses: Uint8Array[],
+) {
+  if (prompts.length < 3 || responses.length < 3) return false;
+  const choices = responses.slice(-3);
+  if (!choices.every(isSingleChoice)) return false;
+  const [fusion, first, second] = prompts.slice(-3).map(singleCardPrompt);
+  if (!fusion || !first || !second) return false;
+
+  const [choice, material, undo] = choices;
+  const card = fusion.cards[choice[1]];
+  const selected = first.cards[material[1]];
+  // SelectUnselectCard appends the selected material after the partners.
+  // The snapshot's second SelectCard only lists the partners.
+  return (
+    card?.code === 50907446 &&
+    card.location === OcgcoreCommonConstants.LOCATION_EXTRA &&
+    card.controller === fusion.player &&
+    first.player === fusion.player &&
+    second.player === fusion.player &&
+    selected !== undefined &&
+    second.cards.length > 0 &&
+    second.cards.length < first.cards.length &&
+    undo[1] === second.cards.length &&
+    second.cards.every((partner) =>
+      first.cards.some(
+        (candidate) =>
+          candidate !== selected &&
+          candidate.code === partner.code &&
+          candidate.controller === partner.controller &&
+          candidate.location === partner.location &&
+          candidate.sequence === partner.sequence,
+      ),
+    )
   );
 }
 
@@ -75,34 +141,22 @@ function hasWindaSelection(
   const [fusion, material, next, position] = prompts.slice(-count);
   const [choice, fixed, partner] = responses.slice(-count);
   if (
-    fusion.type !== YGOProMsgSelectCard.identifier ||
-    material.type !== YGOProMsgSelectCard.identifier ||
     (next.type !== YGOProMsgSelectPlace.identifier &&
       (position || next.type !== YGOProMsgSortCard.identifier)) ||
-    choice.length !== 2 ||
-    choice[0] !== 1 ||
-    fixed.length !== 2 ||
-    fixed[0] !== 1 ||
+    !isSingleChoice(choice) ||
+    !isSingleChoice(fixed) ||
     fixed[1] !== 0 ||
-    partner.length !== 2 ||
-    partner[0] !== 1
+    !isSingleChoice(partner)
   )
     return false;
-  const selection = new YGOProMsgSelectCard().fromPayload(
-    Uint8Array.of(fusion.type, ...fusion.payload),
-  );
+  const selection = singleCardPrompt(fusion);
+  const partnerPrompt = singleCardPrompt(material);
+  if (!selection || !partnerPrompt) return false;
   const card = selection.cards[choice[1]];
-  const partnerPrompt = new YGOProMsgSelectCard().fromPayload(
-    Uint8Array.of(material.type, ...material.payload),
-  );
   return (
-    selection.min === 1 &&
-    selection.max === 1 &&
     card?.location === OcgcoreCommonConstants.LOCATION_EXTRA &&
     card.controller === selection.player &&
     (card.code === 94977269 || card.code === 94977270) &&
-    partnerPrompt.min === 1 &&
-    partnerPrompt.max === 1 &&
     partner[1] < partnerPrompt.cards.length &&
     prompts
       .slice(-count)
@@ -118,7 +172,7 @@ async function replaceScript(
   scripts: ScriptReaderFn,
   path: string,
   expected: string,
-  before: string,
+  before: string | RegExp,
   after: string,
 ): Promise<ScriptReaderFn> {
   if (!globalThis.crypto?.subtle) return scripts;
