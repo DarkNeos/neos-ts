@@ -26,10 +26,13 @@ registerDuelDialogReset(() => duelSelection.reset());
 // A synchronous response can open a different prompt before cleanup runs.
 export function selectionHintCleanup(mat: Container["context"]["matStore"]) {
   const owner = duelPromptVersion;
+  const { esHint, esSelectHint } = mat.hint;
   return () => {
     if (owner !== duelPromptVersion) return;
-    mat.hint.esHint = undefined;
-    mat.hint.esSelectHint = undefined;
+    // A later HINT can arrive before the next question.
+    if (mat.hint.esHint === esHint) mat.hint.esHint = undefined;
+    if (mat.hint.esSelectHint === esSelectHint)
+      mat.hint.esSelectHint = undefined;
   };
 }
 

@@ -3804,13 +3804,18 @@ bridgeTest(
   },
 );
 
-for (const [packet, practice] of [
+for (const [packet, practice, phase] of [
   ["MSG_WIN", true],
   ["STOC_DUEL_END", true],
   ["MSG_WIN", false],
   ["STOC_DUEL_END", false],
+  ["MSG_WIN", false, true],
 ] as const) {
-  const room = practice ? "direct main phase bridge" : "ordinary room";
+  const room = practice
+    ? "direct main phase bridge"
+    : phase
+    ? "phase cleanup failure"
+    : "ordinary room";
   test(`${room} a received result ${packet} preempts a blocking prompt on an open socket`, async ({
     page,
   }) => {
@@ -3874,7 +3879,28 @@ for (const [packet, practice] of [
       receive(STOC_GAME_MSG, 13, 0, 187, 4, 0, 0);
     }, practice);
     await expect(page.getByTestId("duel-yesno-yes")).toBeVisible();
-    if (!practice) {
+    if (phase) {
+      const result = await page.evaluate(async (packet) => {
+        await window.__idle();
+        const { matStore } = window.__stores;
+        const id = matStore.phase.command.id;
+        const clear = matStore.clearPhaseCommands;
+        matStore.clearPhaseCommands = () => {
+          throw new Error("interrupted result cleanup");
+        };
+        try {
+          window.__finish(packet);
+        } finally {
+          matStore.clearPhaseCommands = clear;
+        }
+        return [
+          matStore.activeActions.phases(),
+          matStore.activeActions.submitPhase(id, "end"),
+          window.__sent,
+        ];
+      }, packet);
+      expect(result).toEqual([[], false, []]);
+    } else if (!practice) {
       const sent = await page.evaluate((packet) => {
         const button = document.querySelector('[data-testid="duel-yesno-yes"]');
         window.__finish(packet);
@@ -4763,5 +4789,87 @@ bridgeTest(
     expect(await page.evaluate(() => window.__sent)).toEqual([
       [5, 0, 1, 0, 0, 0, 0],
     ]);
+  },
+);
+
+for (const mode of ["next", "hint", "disconnect"]) {
+  bridgeTest(
+    "unanswered selection releases only its own hints on " + mode,
+    async (page) => {
+      await page.evaluate(() => {
+        const { matStore, cardStore } = window.__stores;
+        matStore.hint.esHint = "old title";
+        matStore.hint.esSelectHint = "old instructions";
+        const card = window.__card(window.__protocol.CardZone.HAND, 0, 1000001);
+        cardStore.inner = [card];
+        window.__original = window.__game("select_card", {
+          player: 0,
+          cancelable: true,
+          min: 1,
+          max: 1,
+          cards: [{ code: card.code, location: card.location, response: 0 }],
+        });
+      });
+      await expect(page.getByTestId("duel-select-card-submit")).toBeVisible();
+      const state = await page.evaluate(async (mode) => {
+        const { resetDuelDialogs } = await import("/src/stores/duelDialogs.ts");
+        const { matStore } = window.__stores;
+        if (mode === "hint") matStore.hint.esHint = "new title";
+        if (mode === "disconnect") resetDuelDialogs(true);
+        else await window.__game("wait", {});
+        await window.__original;
+        return [matStore.hint.esHint, matStore.hint.esSelectHint, window.__sent];
+      }, mode);
+      expect(state).toEqual([
+        mode === "hint" ? "new title" : undefined,
+        undefined,
+        [],
+      ]);
+    },
+  );
+}
+
+bridgeTest(
+  "retired counter focus cannot write into a shorter replacement",
+  async (page) => {
+    await page.evaluate(async () => {
+      const { displayCheckCounterModal, counterState } = await import(
+        "/src/service/duel/counters.ts"
+      );
+      const { MZONE, GRAVE } = window.__protocol.CardZone;
+      const cards = [MZONE, GRAVE].map((zone) => window.__card(zone, 0, 1000001));
+      window.__stores.cardStore.inner = cards;
+      const options = cards.map(({ code, location }) => ({
+        code,
+        location,
+        max: 1,
+      }));
+      const open = (size) =>
+        displayCheckCounterModal({
+          min: 1,
+          counterType: 1,
+          options: options.slice(0, size),
+        });
+      void open(2);
+      window.__replaceCounter = () => {
+        void open(1);
+        return counterState;
+      };
+    });
+    const bar = page.getByTestId("field-counter");
+    await expect(bar).toBeVisible();
+    const focused = await bar.getByRole("button").first().evaluate((old) => {
+      const state = window.__replaceCounter();
+      old.click();
+      return state.focused;
+    });
+    expect(focused).toBe(-1);
+    await expect(bar.getByRole("button")).toHaveCount(1);
+    await page.evaluate(async () => {
+      const { counterState } = await import("/src/service/duel/counters.ts");
+      counterState.payment.set(0, 1);
+    });
+    await bar.getByRole("button").click();
+    expect(await page.evaluate(() => window.__sent.length)).toBe(1);
   },
 );

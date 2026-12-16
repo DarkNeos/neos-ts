@@ -6,7 +6,7 @@ import { ygopro } from "@/api";
 import { ActiveActionProcess } from "../activeActionProcess";
 import { BattlePresentation } from "../battlePresentation";
 import type { CardType } from "../cardStore";
-import { registerDuelDialogReset } from "../duelDialogs";
+import { registerDuelDialogReset, runDuelCleanup } from "../duelDialogs";
 import { type NeosStore } from "../shared";
 import { remainingTime } from "./clock";
 import { ChainSetting, InitInfo, MatState } from "./types";
@@ -207,8 +207,9 @@ export class MatStore implements MatState, NeosStore {
  */
 export const matStore = proxy<MatStore>(new MatStore());
 registerDuelDialogReset(() => {
-  matStore.clearAttack();
-  matStore.clearPhaseCommands();
+  if (!runDuelCleanup(() => matStore.clearPhaseCommands()))
+    runDuelCleanup(() => matStore.activeActions.reset());
+  runDuelCleanup(() => matStore.clearAttack());
   matStore.chainCards = [];
   matStore.playerHints = {};
   matStore.waitingForPlayer = false;

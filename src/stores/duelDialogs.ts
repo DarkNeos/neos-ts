@@ -31,10 +31,10 @@ export function runDuelCleanup(reset: () => void) {
 }
 
 export function resetDuelDialogs(preserveResult = false) {
-  markDuelPromptChange();
   resets.forEach((preserve, reset) => {
     if (!preserveResult || !preserve) runDuelCleanup(reset);
   });
+  markDuelPromptChange();
 }
 
 export function createDuelDialog<T = void>(

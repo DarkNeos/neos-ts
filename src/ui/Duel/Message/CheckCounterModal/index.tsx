@@ -63,7 +63,12 @@ export const CheckCounterModal = () => {
         {other.length > 0 && (
           <div className={fieldStyles.choices}>
             {other.map((i) => (
-              <Button key={i} onClick={() => (counterState.focused = i)}>
+              <Button
+                key={i}
+                onClick={() => {
+                  if (payment.current()) counterState.focused = i;
+                }}
+              >
                 {describeLocation(options[i].location)} ·{" "}
                 {fetchCard(options[i].code).text.name || "未知卡片"}
               </Button>

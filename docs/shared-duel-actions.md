@@ -78,3 +78,8 @@ a false answer, if the sender replaces the dialog in the same call stack.
 Card hints belong to the originating prompt version. Retiring a request
 runs the individual cleanups independently, so a faulty presentation cannot
 leave unrelated stale answers live.
+
+On reset, release only the retiring selection's unchanged hint fields
+before advancing the version. A newer hint may arrive before a question.
+Ignore focus events from obsolete counter requests. Reject phase commands
+once the socket has a result even if board cleanup encounters an error.

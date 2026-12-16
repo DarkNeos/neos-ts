@@ -30,7 +30,6 @@ export function captureRequest(container: Container) {
 export function retireRequest(container: Container) {
   if (currentUIContainer() !== container) return;
   generation++;
-  markDuelPromptChange();
   const { matStore } = container.context;
   if (!runDuelCleanup(() => matStore.clearPhaseCommands()))
     runDuelCleanup(() => matStore.activeActions.reset());
@@ -38,4 +37,6 @@ export function retireRequest(container: Container) {
   runDuelCleanup(resetCounters);
   resetDecisions();
   runDuelCleanup(() => duelSelection.reset());
+  // Release the retiring selection’s hints before changing their owner.
+  markDuelPromptChange();
 }

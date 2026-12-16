@@ -8,6 +8,7 @@ import {
 } from "@/api";
 import type { Container } from "@/container";
 import { currentUIContainer } from "@/container/compat";
+import { receivedDuelEnd } from "@/middleware/socket";
 import { type CardType, InteractType, replayStore } from "@/stores";
 import type { ActiveAction } from "@/stores/activeActionProcess";
 import { connectionStore } from "@/stores/connectionStore";
@@ -110,6 +111,7 @@ export function openActiveActions(
         matStore.isMe(player) &&
         matStore.isMe(matStore.currentPlayer) &&
         !matStore.duelEnd &&
+        !receivedDuelEnd(conn) &&
         !replayStore.isReplay &&
         !fieldInteraction.active &&
         !connectionStore.offline &&
