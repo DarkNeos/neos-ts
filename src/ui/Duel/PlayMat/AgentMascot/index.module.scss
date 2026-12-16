@@ -13,6 +13,17 @@
     --duel-companion-size: clamp(48px, 8vw, 92px);
     --extra-clearance: calc(50dvh - 240px * var(--neos-adaptive-scale));
   }
+
+  // Keep the inspector's full scroll area on short windows.
+  @media (max-height: 559px) {
+    --duel-companion-space: 0px;
+    &:has(:global(.duel-inspection-detail.neos-drawer-open)) > .companion {
+      inset: 8px 8px auto auto;
+      @media (max-width: 800px) {
+        display: none;
+      }
+    }
+  }
 }
 
 .companion {
@@ -74,15 +85,12 @@
 
 .spark,
 .card {
-  display: none;
+  // Remain hidden after the animation ends, even if React retires it later.
+  opacity: 0;
 }
 
 @media (prefers-reduced-motion: no-preference) {
   :global(html[data-neos-animation="enabled"]) .companion {
-    .spark,
-    .card {
-      display: block;
-    }
     &[data-stage="idle"] {
       .pilot {
         animation: breathe 2.8s ease-in-out infinite;

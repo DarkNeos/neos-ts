@@ -5001,6 +5001,16 @@ bridgeTest(
         node.closest(".neos-drawer-content").getBoundingClientRect().bottom,
     );
     expect(bounds).toBeLessThan((await pet.boundingBox())!.y);
+
+    await page.setViewportSize({ width: 1000, height: 280 });
+    const inspector = page.locator(".duel-inspection-detail .neos-drawer-content");
+    await expect(inspector).toBeVisible();
+    const box = (await inspector.boundingBox())!;
+    expect(box.height).toBeGreaterThanOrEqual(120);
+    expect((await pet.boundingBox())!.x).toBeGreaterThan(box.x + box.width);
+    await expect(stopButton(page)).toBeVisible();
+    if (process.env.AGENT_EVIDENCE)
+      await page.screenshot({ path: process.env.AGENT_EVIDENCE + "/short.png" });
     await page.getByTestId("field-selection-submit").click();
     await expect(pet).toHaveCount(0);
     expect(await page.evaluate(() => window.__sent.length)).toBe(1);

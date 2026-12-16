@@ -9,7 +9,9 @@ for a card. A submission presses a key. Return to idle between actions. Keep
 the companion out of hit testing and below prompts. Reserve its height in
 the scrollable card inspector while it is visible so a pinned card does not
 hide the next Agent move. In narrow windows move above the Extra Deck
-and its count. With reduced motion or client animations disabled, display
+and its count. On short windows a pinned inspector keeps its full height.
+Move the companion to the upper right while reading, or hide it if that
+window is also narrow. With reduced motion or client animations disabled, display
 the static companion.
 
 ## Ownership and lifetime
