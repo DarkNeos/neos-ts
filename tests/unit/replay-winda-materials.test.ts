@@ -8,7 +8,7 @@ import {
 } from "ygopro-msg-encode";
 import { REPLAY_ID_YRP2, ReplayHeader } from "ygopro-yrp-encode";
 
-import { retryWindaFusion } from "../../src/api/ocgcore/replayScriptHistory.ts";
+import { retryFusionScripts } from "../../src/api/ocgcore/replayScriptHistory.ts";
 
 const path = "./script/c94977269.lua";
 const current = "aux.AddFusionProcShaddoll(c,ATTRIBUTE_DARK)";
@@ -78,7 +78,7 @@ test("a rejected Winda position can follow two recorded material choices", async
   const scripts = knownScript(t);
   const original = structuredClone(responses);
   for (const code of [94977269, 94977270]) {
-    const read = await retryWindaFusion(
+    const read = await retryFusionScripts(
       scripts,
       header,
       prompts(code),
@@ -100,7 +100,7 @@ test("the shifted partner choice may be rejected at sort or place", async (t) =>
   sort.player = 1;
   const [fusion, material, place] = prompts(94977269);
   for (const last of [packet(sort), place]) {
-    const read = await retryWindaFusion(
+    const read = await retryFusionScripts(
       scripts,
       header,
       [fusion, material, last],
@@ -124,7 +124,7 @@ test("unrelated rejections and unknown revisions keep their original reader", as
     [material, place, position],
   ])
     assert.equal(
-      await retryWindaFusion(unexpected, header, requests, responses),
+      await retryFusionScripts(unexpected, header, requests, responses),
       unexpected,
     );
   for (const inputs of [
@@ -134,16 +134,16 @@ test("unrelated rejections and unknown revisions keep their original reader", as
     [],
   ])
     assert.equal(
-      await retryWindaFusion(unexpected, header, prompts(), inputs),
+      await retryFusionScripts(unexpected, header, prompts(), inputs),
       unexpected,
     );
   assert.equal(
-    await retryWindaFusion(unexpected, null, prompts(), responses),
+    await retryFusionScripts(unexpected, null, prompts(), responses),
     unexpected,
   );
   for (const read of [() => current, () => null]) {
     assert.equal(
-      await retryWindaFusion(read, header, prompts(), responses),
+      await retryFusionScripts(read, header, prompts(), responses),
       read,
     );
   }
