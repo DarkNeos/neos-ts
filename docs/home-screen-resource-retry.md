@@ -41,6 +41,8 @@ The prerelease version promise only pins the separate prerelease pair.
   socket. Clear the pending connection so that the same resource error
   does not reappear as a transport failure. Independent connection notices
   retain their own controls and visibility across dismissal and retry.
+  While offline, show only the network notice and its actions. On return,
+  restore the pending resource notice unless it was already dismissed.
 
 ## Diagnostics
 

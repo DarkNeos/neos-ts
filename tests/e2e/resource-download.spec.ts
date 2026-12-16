@@ -484,3 +484,31 @@ test("dismissing a resource failure keeps independent connection controls", asyn
   await expect(banner.getByRole("button", { name: "知道了" })).toHaveCount(0);
   expect((await initializationState(page)).ready).toBe(false);
 });
+
+test("offline notices cannot dismiss a pending resource failure", async ({
+  page,
+  context,
+}) => {
+  const { state } = await databaseRoutes(page);
+  state.mismatch = true;
+  await page.goto("/match");
+  const banner = page.getByTestId("connection-status");
+  await expect(banner).toContainText("下载期间资源已更新");
+  const id = await banner.locator("code").innerText();
+  await context.setOffline(true);
+  await expect(banner).toContainText("网络不可用");
+  await expect(banner.locator("code")).toHaveCount(0);
+  await expect(
+    banner.getByRole("button", { name: /知道了|重新加载资源/ }),
+  ).toHaveCount(0);
+  await context.setOffline(false);
+  await expect(banner).toContainText("下载期间资源已更新");
+  await expect(banner.locator("code")).toHaveText(id);
+  await banner.getByRole("button", { name: "知道了" }).click();
+  await expect(banner).toHaveCount(0);
+  await context.setOffline(true);
+  await expect(banner).toContainText("网络不可用");
+  await context.setOffline(false);
+  await expect(banner).toHaveCount(0);
+  expect((await initializationState(page)).ready).toBe(false);
+});

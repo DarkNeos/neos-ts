@@ -76,7 +76,7 @@ export const ConnectionStatus = () => {
   }, []);
   const busy = state.phase in labels;
   const failed = state.phase === "error" || state.phase === "disconnected";
-  const resourceError = init.errorDismissed ? "" : init.error;
+  const resourceError = state.offline || init.errorDismissed ? "" : init.error;
   const visible =
     !savingReplay &&
     (busy ||
