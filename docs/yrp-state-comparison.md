@@ -224,6 +224,28 @@ Verify the solve boundary and the following batch in the comparison tests,
 exercise the two messages through the browser dispatcher, and compare every
 checkpoint of the original lobby import with the recorded resource set.
 
+### A win during chain resolution
+
+In `12744.yrp`, MSG_CHAIN_SOLVED at record 1778 finishes link 3. Links 1
+and 2 (146746 and 73642297) are still active. At record 1779 MSG_WIN
+declares player 0 the winner with reason 2. No further solve or chain end
+arrives. The replay closes the chain panel and both histories clear, but
+the field query still lists the two interrupted links.
+
+The comparison worker derives the active stack from the field query and
+the messages in each batch. Once MSG_WIN has set the result, report an
+empty active stack and keep the full query in
+`coreState.observations.queriedChains`. Do not infer a win from an empty
+history, a stopped engine or a missing response. Before a result, keep
+checking all unresolved links, including any the query exposes early.
+This leaves live play, replay controls and the JSON format unchanged.
+Offline rechecks still compare the snapshots stored in the input report.
+
+Exercise both sides of the win boundary in the observer test. A replay
+that retains a link after the win should still fail comparison. Import
+the original YRP in Chrome and verify all 1,242 paired checkpoints,
+including the two active links immediately before the result.
+
 ## Chain sources across a hand shuffle
 
 In 33947.yrp two copies of the activating card are in the same hand. The

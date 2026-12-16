@@ -9,6 +9,7 @@ import { test } from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
 import { waitForBoardWrite } from "../../../scripts/yrp-comparison/acknowledgement.mjs";
 import { differences } from "../../../scripts/yrp-comparison/compare.mjs";
+import { coreObserver } from "../../../scripts/yrp-comparison/core.mjs";
 import { shutdown } from "../../../scripts/yrp-comparison/shutdown.mjs";
 import { generate } from "./generate.ts";
 
@@ -545,17 +546,75 @@ test("only card identities use release redirects at their own addresses", () => 
   }
 });
 
-test("attack keeps its declared target through a move and clears at damage-step end or cancellation", async () => {
-  const { coreObserver } = await import(
-    "../../../scripts/yrp-comparison/core.mjs"
+function emptyFieldDuel(chains = []) {
+  // MSG_RELOAD_FIELD, rule, two empty player fields, then the queried stack.
+  const field = Uint8Array.of(
+    162,
+    5,
+    ...new Uint8Array(50),
+    chains.length,
+    ...chains.flat(),
   );
-  const field = new Uint8Array(53);
-  field[0] = 162;
-  field[1] = 5;
-  const duel = {
+  return {
     queryFieldInfo: () => ({ raw: field }),
     queryFieldCard: () => ({ raw: new Uint8Array() }),
   };
+}
+
+test("MSG_WIN interrupts unresolved links but preserves the raw field query", async () => {
+  const boards = [];
+  const observe = coreObserver(
+    { hostName: "A", clientName: "B", responses: [] },
+    (point) => boards.push(structuredClone(point.coreState)),
+  );
+  // Each field entry also forms the payload of MSG_CHAINING before its index.
+  const links = [1, 2, 3].map((code) => {
+    const location = [0, 4, code]; // controller 0, MZONE, distinct slots
+    return [code, 0, 0, 0, ...location, 1, ...location, 0, 0, 0, 0];
+  });
+  const pending = links.slice(0, 2);
+  await observe({ duel: emptyFieldDuel(), batch: -1, messages: [] });
+  // The query can expose a link before the first MSG_CHAINING.
+  await observe({ duel: emptyFieldDuel([links[0]]), batch: 0, messages: [] });
+  assert.equal(boards.at(-1).chains[0].code, 1);
+  await observe({
+    duel: emptyFieldDuel(links),
+    batch: 1,
+    messages: links.map((link, i) => Uint8Array.of(70, ...link, i + 1)),
+  });
+  await observe({
+    duel: emptyFieldDuel(links),
+    batch: 2,
+    messages: [Uint8Array.of(73, 3)],
+  });
+  await observe({
+    duel: emptyFieldDuel(pending),
+    batch: 3,
+    messages: [Uint8Array.of(5, 0, 2)],
+  });
+
+  const [solved, won] = boards.slice(-2);
+  assert.deepEqual(
+    solved.chains.map((link) => link.code),
+    [1, 2],
+  );
+  assert.deepEqual(
+    solved.chainHistory.map((link) => link.solved),
+    [false, false, true],
+  );
+  assert.deepEqual(won.winner, { controller: 0, reason: 2 });
+  assert.deepEqual(won.observations.queriedChains, solved.chains);
+  assert.deepEqual(won.chainHistory, []);
+  assert.deepEqual(won.chains, []);
+  const stale = { players: [], chains: solved.chains };
+  assert.deepEqual(
+    differences({ players: [], chains: won.chains }, stale).map((d) => d.path),
+    ["/chains/0", "/chains/1"],
+  );
+});
+
+test("attack keeps its declared target through a move and clears at damage-step end or cancellation", async () => {
+  const duel = emptyFieldDuel();
   const boards = [];
   const observe = coreObserver(
     { hostName: "A", clientName: "B", responses: [] },

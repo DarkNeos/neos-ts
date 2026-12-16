@@ -337,7 +337,8 @@ export function coreObserver(yrp, write) {
         ...board,
         // The field query can retain a link after MSG_CHAIN_SOLVED, even
         // across more batches. Its stack slots use the original link numbers.
-        chains: board.chains.filter((_, i) => !links[i]?.solved),
+        // MSG_WIN interrupts any remaining links without a final MSG_CHAIN_END.
+        chains: winner ? [] : board.chains.filter((_, i) => !links[i]?.solved),
         observations: { queriedChains: board.chains },
         disabledField,
         deckReversed,
