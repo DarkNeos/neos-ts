@@ -61,6 +61,7 @@ const initInfo: MatState["initInfo"] = proxy({
 
 const initialState: Omit<MatState, "reset" | "clearPhaseCommands"> = {
   chains: [],
+  attackMessage: null,
   attackDeclaration: null,
   chainCards: [],
   playerHints: {},
@@ -121,6 +122,7 @@ const initialState: Omit<MatState, "reset" | "clearPhaseCommands"> = {
 export class MatStore implements MatState, NeosStore {
   readonly activeActions = ref(new ActiveActionProcess<CardType>());
   readonly battlePresentation = ref(new BattlePresentation());
+  attackMessage: MatState["attackMessage"] = null;
   attackDeclaration: MatState["attackDeclaration"] = null;
   stopClock = initialState.stopClock;
   chains = initialState.chains;
@@ -146,6 +148,10 @@ export class MatStore implements MatState, NeosStore {
   // methods
   isMe = initialState.isMe;
   clearAttack(): void {
+    this.attackMessage = null;
+    this.clearAttackPresentation();
+  }
+  clearAttackPresentation(): void {
     this.attackDeclaration = null;
     this.battlePresentation.cancel();
   }

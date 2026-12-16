@@ -57,7 +57,7 @@ function visibleIdentity(el) {
   );
   return match ? Number(match[1]) : "unknown";
 }
-function snapshot() {
+export function snapshot() {
   const byId = new Map(cardStore.inner.map((c) => [c.uuid, c]));
   const dom = new Map(
     [...document.querySelectorAll('[data-testid="duel-card"]')].map((el) => [
@@ -193,7 +193,7 @@ function snapshot() {
     trigger: address(matStore.chains[i]) ?? null,
     description: unavailable,
   }));
-  const atk = matStore.attackDeclaration;
+  const { attackMessage, attackDeclaration } = matStore;
   return {
     players,
     chains,
@@ -216,11 +216,11 @@ function snapshot() {
       : null,
     winner: unavailable,
     prompt: unavailable,
-    attack: atk
+    attack: attackMessage
       ? {
-          attacker: target(atk.attackerUuid),
-          target: target(atk.targetUuid),
-          direct: atk.directAttack,
+          attacker: address(attackMessage.attacker_location),
+          target: address(attackMessage.target_location) ?? null,
+          direct: attackMessage.direct_attack,
         }
       : null,
     chainHistory: matStore.chainCards.map((c) => ({
@@ -240,6 +240,13 @@ function snapshot() {
       },
     })),
     observations: {
+      attackIndicator: attackDeclaration
+        ? {
+            attacker: target(attackDeclaration.attackerUuid),
+            target: target(attackDeclaration.targetUuid),
+            direct: attackDeclaration.directAttack,
+          }
+        : null,
       phaseCommand: matStore.phase.command,
       hint: { ...matStore.hint },
       playerHints: { ...matStore.playerHints },

@@ -490,7 +490,7 @@ test("only card identities use release redirects at their own addresses", () => 
   }
 });
 
-test("attack survives the damage-step start and clears on cancellation", async () => {
+test("attack keeps its declared target through a move and clears at damage-step end or cancellation", async () => {
   const { coreObserver } = await import(
     "../../../scripts/yrp-comparison/core.mjs"
   );
@@ -511,6 +511,9 @@ test("attack survives the damage-step start and clears on cancellation", async (
     null,
     attacked,
     Uint8Array.of(113),
+    Uint8Array.of(50, 1, 0, 0, 0, 1, 4, 2, 4, 1, 1, 0, 2, 0, 0, 0, 0),
+    Uint8Array.of(114),
+    attacked,
     Uint8Array.of(112),
   ].entries()) {
     await observe({
@@ -529,7 +532,16 @@ test("attack survives the damage-step start and clears on cancellation", async (
   });
   assert.deepEqual(boards[2].attack, boards[1].attack);
   assert.equal(boards[2].phase, 0x20);
-  assert.equal(boards[3].attack, null);
+  assert.deepEqual(boards[3].attack, boards[1].attack);
+  const core = { players: [], attack: boards[3].attack };
+  const neos = structuredClone(core);
+  neos.attack.target.slot = 0;
+  assert.deepEqual(differences(core, neos), [
+    { path: "/attack/target/slot", core: 2, neos: 0 },
+  ]);
+  assert.equal(boards[4].attack, null);
+  assert.deepEqual(boards[5].attack, boards[1].attack);
+  assert.equal(boards[6].attack, null);
 });
 
 test("a failed browser close cannot skip or indefinitely await Vite shutdown", async (t) => {
