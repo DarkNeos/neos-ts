@@ -130,7 +130,7 @@ async function downloadBinary(url: string, options: CachedBinaryOptions) {
 
     // 原地址可能持续返回冲突的分段。只尝试一次新地址整包，不复用分段，不改变缓存键。
     const fresh = new URL(url, globalThis.location?.href);
-    fresh.searchParams.set("retry", uuid());
+    fresh.searchParams.append("retry", uuid());
     try {
       const full = await pfetch(fresh.href, { init });
       if (full.status !== 200 || full.headers.has("content-range"))

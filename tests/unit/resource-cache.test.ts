@@ -57,7 +57,7 @@ for (const [changed, field] of Object.entries({
   });
 }
 
-const releaseUrl = "https://example.test/cards.cdb?locale=cn";
+const releaseUrl = "https://example.test/cards.cdb?locale=cn&retry=existing";
 
 function conflictingRanges(range: string) {
   const first = range === "bytes=0-4999999";
@@ -81,9 +81,11 @@ test("each release conflict starts one fresh GET with the original query", async
     }
     urls.push(url);
     const fresh = new URL(url);
-    assert.ok(fresh.searchParams.get("retry"));
-    fresh.searchParams.delete("retry");
-    assert.equal(fresh.href, releaseUrl);
+    const retries = fresh.searchParams.getAll("retry");
+    assert.equal(retries.length, 2);
+    assert.equal(retries[0], "existing");
+    assert.ok(retries[1]);
+    assert.equal(fresh.href, `${releaseUrl}&retry=${retries[1]}`);
     return new Response("new!data");
   });
   for (let attempt = 0; attempt < 2; attempt++) {
