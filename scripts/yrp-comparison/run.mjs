@@ -17,7 +17,7 @@ import { chromium } from "playwright";
 import { createServer } from "vite";
 import { parseYrp } from "../../src/api/ocgcore/yrp.ts";
 import { compareCheckpoint } from "./compare.mjs";
-import { shutdown } from "./shutdown.mjs";
+import { guardAgainstLeakedHandles, shutdown } from "./shutdown.mjs";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const hash = (bytes) => createHash("sha256").update(bytes).digest("hex");
@@ -339,7 +339,6 @@ async function run({ input, output, resources, port }) {
     if (interruption) throw Error(interruption);
     if (!paired || paired !== spool.length || !termination)
       throw Error("Incomplete replay comparison");
-    meta.termination = termination;
   } catch (e) {
     meta.error = e.message;
   }
@@ -348,6 +347,9 @@ async function run({ input, output, resources, port }) {
   try {
     try {
       await pending;
+      // The last write or page error can arrive between watchdog ticks.
+      meta.error ??= inspectionError;
+      if (!meta.error) meta.termination = termination;
       while (next < spool.length) {
         const sample = JSON.parse(await readFile(pointFile(next++), "utf8"));
         await append(
@@ -380,14 +382,7 @@ async function run({ input, output, resources, port }) {
     const cleanup = await Promise.allSettled(
       [staging, temp].map((dir) => rm(dir, { recursive: true, force: true })),
     );
-    // A timed-out service may still own a socket or watcher. This timer never
-    // keeps a clean run alive or interrupts publication or file cleanup.
-    if (server) {
-      setTimeout(() => {
-        console.warn("Forcing replay comparison exit after shutdown");
-        process.exit();
-      }, 1000).unref();
-    }
+    if (server) await guardAgainstLeakedHandles();
     for (const result of cleanup)
       if (result.status === "rejected") throw result.reason;
   }

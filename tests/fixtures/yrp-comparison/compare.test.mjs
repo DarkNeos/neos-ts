@@ -1,9 +1,12 @@
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
+import { once } from "node:events";
 import { mkdtemp, readFile, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { text } from "node:stream/consumers";
 import { test } from "node:test";
+import { setTimeout as delay } from "node:timers/promises";
 import { differences } from "../../../scripts/yrp-comparison/compare.mjs";
 import { shutdown } from "../../../scripts/yrp-comparison/shutdown.mjs";
 import { generate } from "./generate.ts";
@@ -530,3 +533,29 @@ test("a failed browser close cannot skip or indefinitely await Vite shutdown", a
     ],
   );
 });
+
+test(
+  "a slow summary pipe drains before the leaked-handle deadline",
+  { timeout: 15000 },
+  async (t) => {
+    const child = spawn(process.execPath, [
+      "--input-type=module",
+      "-e",
+      `
+      import { guardAgainstLeakedHandles } from "./scripts/yrp-comparison/shutdown.mjs";
+      process.stdout.write("x".repeat(4 * 1024 * 1024));
+      console.log("summary");
+      console.error("ready");
+      await guardAgainstLeakedHandles();
+    `,
+    ]);
+    t.after(() => child.kill());
+    const closed = once(child, "close");
+    await once(child.stderr, "data");
+    // Hold the read end longer than the guard's one-second grace period.
+    await delay(1500);
+    const output = await text(child.stdout);
+    assert.deepEqual(await closed, [0, null]);
+    assert.ok(output.endsWith("summary\n"));
+  },
+);

@@ -17,17 +17,18 @@ offline recheck and live duel paths unchanged.
 
 1. Stop accepting checkpoint callbacks when inspection ends. An inspection
    error or timeout can race an in-flight spool or board write. Drain accepted
-   file operations before appending unpaired core snapshots. Do not wait for
-   another browser round trip to seal the report.
+   file operations and check for late errors before appending unpaired core
+   snapshots. Do not wait for a browser round trip to seal the report.
 2. Write the trailer, close the file and atomically rename it within the output
    directory. Print the summary only after publication succeeds. Preserve the
    comparison exit codes (0 equal, 1 different, 2 execution error). A failed
    publication must still run cleanup and return an error.
 3. Start Chrome and Vite shutdown independently. Give each a bounded grace
    period and report cleanup failures on stderr. Remove the private spool and
-   staging directory. If a leaked handle still keeps the CLI alive after all
-   file work and output are complete, exit with the established status. No
-   shutdown deadline applies to replay reconstruction or report writing.
+   staging directory. Flush stdout and stderr before starting the final
+   one-second grace period. If a handle still keeps the CLI alive, flush the
+   warning and exit with the established status. The shutdown deadline
+   applies only after replay reconstruction and report writing.
 
 ## Verification
 
