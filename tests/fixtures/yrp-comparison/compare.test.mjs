@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { differences } from "../../../scripts/yrp-comparison/compare.mjs";
+import { shutdown } from "../../../scripts/yrp-comparison/shutdown.mjs";
 import { generate } from "./generate.ts";
 
 test("lobby reconstruction writes independently readable core and rendered boards", async (t) => {
@@ -55,6 +56,37 @@ test("lobby reconstruction writes independently readable core and rendered board
         }
     }
   }
+  // Keep a live Node handle after Chrome disconnects and withhold the close
+  // acknowledgement. Even in this case publication must precede shutdown.
+  const output = path.join(dir, "stalled.json");
+  const stalled = spawnSync(
+    process.execPath,
+    [
+      "--import",
+      new URL("./stall-close.mjs", import.meta.url).href,
+      "scripts/yrp-comparison/run.mjs",
+      path.join(dir, "zero.yrp"),
+      "--resources",
+      dir,
+      "--output",
+      output,
+    ],
+    { encoding: "utf8", timeout: 90000, killSignal: "SIGKILL" },
+  );
+  assert.equal(stalled.status, 0, stalled.stderr);
+  const published = JSON.parse(await readFile(output, "utf8"));
+  assert.equal(published.result, "equal");
+  assert.ok(published.checkpointCount > 1);
+  assert.equal(published.checkpoints.length, published.checkpointCount);
+  assert.deepEqual(JSON.parse(stalled.stdout), {
+    output,
+    result: "equal",
+    checkpoints: published.checkpointCount,
+  });
+  assert.match(stalled.stderr, /Report at browser close: equal/);
+  assert.match(stalled.stderr, /Failed to close Chrome: timed out/);
+  assert.match(stalled.stderr, /Forcing replay comparison exit/);
+
   async function compareActivationCost(name) {
     const doc = await compare(name, 0, path.join(dir, name + "-resources"));
     assert.equal(doc.termination, "responses-exhausted");
@@ -478,4 +510,23 @@ test("attack survives the damage-step start and clears on cancellation", async (
   assert.deepEqual(boards[2].attack, boards[1].attack);
   assert.equal(boards[2].phase, 0x20);
   assert.equal(boards[3].attack, null);
+});
+
+test("a failed browser close cannot skip or indefinitely await Vite shutdown", async (t) => {
+  const warn = t.mock.method(console, "warn", () => {});
+  const browser = {
+    close: async () => {
+      throw Error("disconnected");
+    },
+  };
+  const server = { close: t.mock.fn(() => new Promise(() => {})) };
+  await shutdown(browser, server, 10);
+  assert.equal(server.close.mock.callCount(), 1);
+  assert.deepEqual(
+    warn.mock.calls.map((call) => call.arguments[0]),
+    [
+      "Failed to close Chrome: disconnected",
+      "Failed to close Vite: timed out after 10 ms",
+    ],
+  );
 });
