@@ -53,12 +53,27 @@ const snapshot = {
 } satisfies Decision;
 
 test("provider request drops private fields", () => {
+  const ref = {
+    side: "self" as const,
+    zone: "MZONE",
+    sequence: 1,
+    uuid: "private",
+    code: "private",
+  };
   const extra = {
     ...snapshot,
     endpoint: "private",
     raw: "private",
     cards: [{ ...snapshot.cards[0], debug: "private" }],
-    chains: [{ side: "self" as const, solved: true, raw: "private" }],
+    attackDeclaration: {
+      attacker: ref,
+      directAttack: false,
+      target: ref,
+      raw: "private",
+    },
+    chains: [
+      { side: "self" as const, solved: true, raw: "private", targets: [ref] },
+    ],
     counts: {
       ...snapshot.counts,
       self: { ...snapshot.counts.self, data: "private" },
@@ -71,6 +86,11 @@ test("provider request drops private fields", () => {
   const request = buildAttachedRequest(extra);
   assert.equal(request.stepId, 15);
   assert.match(JSON.stringify(request), /self MOVE/);
+  assert.match(
+    JSON.stringify(request),
+    /"targets":\[\{"side":"self","zone":"MZONE"/,
+  );
+  assert.match(JSON.stringify(request), /"attackDeclaration":/);
   assert.deepEqual(request.legalActions, snapshot.actions);
   assert.doesNotMatch(
     JSON.stringify(request),

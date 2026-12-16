@@ -153,6 +153,10 @@ for (const cause of [
     if (cause === "finished") session.stop("finished");
     if (cause === "timeout") assert.equal(await api.stopped, "timeout");
     assert.equal(api.act(answer), "rejected");
+    if (cause === "board" || cause === "illegal") {
+      assert.equal(api.observe()?.requestId, answer.requestId);
+      api.stop();
+    }
     assert.equal(await waiting, null);
     assert.equal(api.observe(), null);
     assert.deepEqual(sent, []);

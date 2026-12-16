@@ -142,8 +142,14 @@ counts gives hand, deck and extra sizes. cards shows player-visible facts.
   attached cards. A material under an Xyz monster can pay an effect cost.
 - name and effect can be localized. Read the effect for costs, targets,
   limits and exceptions. chains lists responding effects and whether they
-  resolved (solved). events gives recent operations. Inspect the next
-  snapshot to verify changes to life, cards, positions and counts.
+  resolved (solved). negated says if the activation or effect was negated.
+  targets lists the affected cards still marked on the field. events gives
+  recent operations. Inspect the next snapshot for changes to life and cards.
+- attackDeclaration shows the attacker and directAttack. For a monster
+  attack, target gives the defending slot. Match attacker, target and chain
+  targets to cards by side, zone, sequence and visible id when available.
+  For example, protect the monster in self MZONE[1] when it is the target,
+  even if the same monster name also appears in MZONE[2].
 
 ## act — commands and expected results
 

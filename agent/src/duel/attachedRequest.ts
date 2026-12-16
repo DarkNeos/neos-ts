@@ -1,4 +1,7 @@
-import type { Decision } from "../../../src/service/duel/agent/session.ts";
+import type {
+  Decision,
+  FieldRef,
+} from "../../../src/service/duel/agent/session.ts";
 import type { LlmDecisionRequest } from "../types.ts";
 
 // Allow only declared primitive fields from CDP.
@@ -17,6 +20,8 @@ const event =
   /^(self|opponent) (MOVE|EFFECT|TARGETED|CONFIRMED|ATTACK|SUMMON|SP_SUMMON|FLIP_SUMMON|SET|HINT)$/;
 
 export function buildAttachedRequest(s: Decision): LlmDecisionRequest {
+  const field = (ref: FieldRef) => pick(ref, "side", "zone", "sequence", "id");
+  const attack = s.attackDeclaration;
   const counts = (side: "self" | "opponent") =>
     pick(s.counts[side], "hand", "deck", "extra");
   return {
@@ -57,7 +62,15 @@ export function buildAttachedRequest(s: Decision): LlmDecisionRequest {
           "defense",
         ),
       ),
-      chains: s.chains.map((c) => pick(c, "side", "cardId", "solved")),
+      attackDeclaration: attack && {
+        ...pick(attack, "directAttack"),
+        attacker: field(attack.attacker),
+        target: attack.target && field(attack.target),
+      },
+      chains: s.chains.map((c) => ({
+        ...pick(c, "side", "cardId", "solved", "negated"),
+        targets: c.targets?.map(field),
+      })),
       events: s.events.filter((e) => typeof e === "string" && event.test(e)),
     },
     legalActions: s.actions.map((a) => pick(a, "id", "description")),

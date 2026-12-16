@@ -3669,3 +3669,208 @@ bridgeTest(
     ).toEqual([null, "rejected", 1]);
   },
 );
+
+bridgeTest(
+  "closing question keeps the next option and its revision intact",
+  async (page) => {
+    await fullGame(page);
+    const question = await page.evaluate(async () => {
+      const { HINT_NUMBER } =
+        window.__protocol.StocGameMessage.MsgHint.HintType;
+      await window.__game("hint", {
+        hint_type: HINT_NUMBER,
+        player: 1,
+        hint_data: 1,
+      });
+      return window.__play.ask("select_yes_no", { effect_description: 1211 });
+    });
+    const yes = page.getByTestId("duel-yesno-yes");
+    await expect(yes).toBeVisible();
+    // Wait for the first dialog to enter before starting its close animation.
+    await yes.click({ trial: true });
+    const next = await page.evaluate(async (question) => {
+      const { ask, act } = window.__play;
+      act(question, "YES");
+      const { HINT_NUMBER } =
+        window.__protocol.StocGameMessage.MsgHint.HintType;
+      await window.__game("hint", {
+        hint_type: HINT_NUMBER,
+        player: 1,
+        hint_data: 7,
+      });
+      return ask("select_option", {
+        options: [
+          { code: 1211, response: 0 },
+          { code: 1295, response: 1 },
+        ],
+      });
+    }, question);
+    expect(next.question).toContain("7");
+    await expect(yes).toBeHidden();
+    expect(
+      await page.evaluate(() => window.__play.api.observe().question),
+    ).toBe(next.question);
+    expect(
+      await page.evaluate((decision) => {
+        window.__play.act(decision, "OPTION #2");
+        return window.__sent.length;
+      }, next),
+    ).toBe(2);
+  },
+);
+
+bridgeTest(
+  "a response distinguishes attack and chain targets without revealing hidden cards",
+  async (page) => {
+    await fullGame(page);
+    const state = await page.evaluate(async () => {
+      const { ask, api } = window.__play;
+      const { cardStore, matStore } = window.__stores;
+      const {
+        CardZone: { MZONE, SZONE, DECK },
+        CardPosition,
+      } = window.__protocol;
+      const attacker = window.__card(MZONE, 0, 1000001, 1);
+      const defender = window.__card(MZONE, 1, 1000001);
+      const other = window.__card(MZONE, 2, 1000001);
+      const hidden = window.__card(SZONE, 2, 98765432, 1);
+      hidden.uuid = "private-target";
+      hidden.location.position = CardPosition.FACEDOWN_DEFENSE;
+      cardStore.inner = [defender, other, attacker, hidden];
+      await window.__game("new_turn", { player: 1 });
+      await window.__game("attack", {
+        attacker_location: attacker.location,
+        target_location: defender.location,
+        direct_attack: false,
+      });
+      matStore.chainCards = [
+        {
+          code: 1000001,
+          controller: 1,
+          cardUuid: attacker.uuid,
+          solved: false,
+        },
+      ];
+      await window.__game("become_target", {
+        locations: [other.location, hidden.location],
+      });
+      const before = await ask("select_chain", {
+        special_count: 1,
+        chains: [
+          {
+            location: defender.location,
+            code: defender.code,
+            response: 0,
+          },
+        ],
+      });
+      cardStore.inner[3].location.zone = DECK;
+      await window.__game("attack", {
+        attacker_location: attacker.location,
+        direct_attack: true,
+      });
+      return [before, api.observe()];
+    });
+    const [before, after] = state;
+    const monster = (i) =>
+      before.cards.find((c) => c.side === "self" && c.sequence === i).id;
+    expect(before.attackDeclaration).toMatchObject({
+      attacker: { side: "opponent", zone: "MZONE", sequence: 0 },
+      directAttack: false,
+      target: { side: "self", sequence: 1, id: monster(1) },
+    });
+    expect(before.chains[0].targets).toEqual([
+      { side: "self", zone: "MZONE", sequence: 2, id: monster(2) },
+      { side: "opponent", zone: "SZONE", sequence: 2 },
+    ]);
+    expect(after.attackDeclaration.directAttack).toBe(true);
+    expect(after.attackDeclaration.target).toBeUndefined();
+    expect(after.chains[0].targets).toHaveLength(1);
+    expect(JSON.stringify([state, buildAttachedRequest(before)])).not.toMatch(
+      /private-target|98765432|Uuid/,
+    );
+  },
+);
+
+test("direct main phase bridge a received result preempts a blocking prompt on an open socket", async ({
+  page,
+}) => {
+  await setup(page);
+  await page.evaluate(async () => {
+    const { initSocket } = await import("/src/middleware/socket.ts");
+    const { initUIContainer } = await import("/src/container/compat.ts");
+    const Socket = window.WebSocket;
+    window.WebSocket = class {
+      readyState = Socket.OPEN;
+      send(data) {
+        window.__sent.push([...data]);
+      }
+      close() {
+        this.readyState = Socket.CLOSED;
+      }
+    };
+    try {
+      initUIContainer(
+        initSocket({
+          ip: "wss://test.invalid",
+          player: "local",
+          passWd: "",
+          onState: () => {},
+          duel: {
+            game: "playing",
+            pendingChats: new Set(),
+            turns: [],
+            background: false,
+            interrupted: false,
+          },
+        }),
+      );
+    } finally {
+      window.WebSocket = Socket;
+    }
+  });
+  await page.evaluate(prepareMainPhase);
+  await page.evaluate(async () => {
+    const { pollSocketLooper } = await import("/src/service/executor.ts");
+    const { YgoProPacket } = await import(
+      "/src/api/ocgcore/ocgAdapter/packet.ts"
+    );
+    const { STOC_GAME_MSG, MSG_WIN } = await import(
+      "/src/api/ocgcore/ocgAdapter/protoDecl.ts"
+    );
+    void pollSocketLooper(window.__duel);
+    const receive = (...data) =>
+      window.__duel.conn.ws.onmessage({
+        data: new YgoProPacket(
+          data.length + 1,
+          STOC_GAME_MSG,
+          Uint8Array.from(data),
+        ).serialize().buffer,
+      });
+    window.__win = () => receive(MSG_WIN, 1, 1);
+    receive(13, 0, 187, 4, 0, 0);
+  });
+  await expect(page.getByTestId("duel-yesno-yes")).toBeVisible();
+  const result = await page.evaluate(async () => {
+    const handle = window.neosDuelAgent.attach("play");
+    const { requestId, revision, actions } = handle.observe();
+    const waiting = handle.waitForDecision(requestId);
+    window.__win();
+    return {
+      status: window.neosAgent.status(),
+      receipt: handle.act({ requestId, revision, actionId: actions[0].id }),
+      sent: window.__sent.length,
+      next: await waiting,
+      reason: await handle.stopped,
+    };
+  });
+  expect(result).toMatchObject({
+    status: { result: "loss", duel: false },
+    receipt: "rejected",
+    sent: 0,
+    next: null,
+    reason: "finished",
+  });
+  await expect(page.getByTestId("duel-end-modal")).toBeVisible();
+  await stopped(page);
+});

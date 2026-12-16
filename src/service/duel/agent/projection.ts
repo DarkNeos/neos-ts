@@ -13,6 +13,7 @@ import type {
   CardView,
   Choice,
   Decision,
+  FieldRef,
   Projection,
   Side,
 } from "./session";
@@ -223,6 +224,7 @@ export function createProjection(container: Container, signal?: AbortSignal) {
     };
     const choices: Choice[] = [];
     const views = new Map<CardType, CardView>();
+    const field = new Map<string, FieldRef>();
     const visible = new Set<string>();
     // Allocate ids in visible location order, independent of deck storage order.
     const cards = cardStore.inner
@@ -257,6 +259,15 @@ export function createProjection(container: Container, signal?: AbortSignal) {
       if (!view) continue;
       board.cards.push(view);
       if (card.location.is_overlay) continue;
+      if ([MZONE, SZONE].includes(zone)) {
+        const ref: FieldRef = {
+          side,
+          zone: view.zone,
+          sequence: view.sequence,
+        };
+        if (view.id) ref.id = view.id;
+        field.set(card.uuid, ref);
+      }
       if (view.id && [MZONE, SZONE].includes(zone)) {
         const n = cardStore.findOverlay(zone, controller, view.sequence).length;
         if (n) view.materialCount = n;
@@ -264,11 +275,29 @@ export function createProjection(container: Container, signal?: AbortSignal) {
       views.set(card, view);
     }
     for (const uuid of ids.keys()) if (!visible.has(uuid)) ids.delete(uuid);
-    board.chains = mat.chainCards.map(({ controller, solved, cardUuid }) => ({
-      side: sideOf(controller),
-      solved,
-      cardId: cardUuid ? ids.get(cardUuid)?.id : undefined,
-    }));
+    // Use only the locations visible on this board, including a face-down
+    // target's slot. Never follow an old target into the hand or deck.
+    const declaration = mat.attackDeclaration;
+    if (declaration) {
+      const { attackerUuid, targetUuid, directAttack } = declaration;
+      const attacker = field.get(attackerUuid);
+      const target =
+        targetUuid && !directAttack ? field.get(targetUuid) : undefined;
+      if (
+        attacker?.zone === "MZONE" &&
+        (directAttack || target?.zone === "MZONE")
+      )
+        board.attackDeclaration = { attacker, directAttack, target };
+    }
+    board.chains = mat.chainCards.map(
+      ({ controller, solved, cardUuid, negated, targets }) => ({
+        side: sideOf(controller),
+        solved,
+        negated,
+        cardId: cardUuid ? ids.get(cardUuid)?.id : undefined,
+        targets: targets?.flatMap((uuid) => field.get(uuid) ?? []),
+      }),
+    );
     if (prompt === "idle" || prompt === "battle") {
       const command = mat.phase.command;
       if (command?.type !== prompt || !mat.isMe(command.player))

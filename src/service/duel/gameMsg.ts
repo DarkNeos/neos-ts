@@ -1,5 +1,6 @@
 import { ygopro } from "@/api";
 import { Container } from "@/container";
+import { receivedWinner } from "@/middleware/socket";
 import { replayStore } from "@/stores";
 
 import { beforeAgentMessage, offerFor } from "./agent/bridge";
@@ -146,6 +147,14 @@ export default async function handleGameMsg(
   if (!interactive && !["hint", "retry", "wait"].includes(msg.gameMsg)) {
     container.context.matStore.stopClock();
   }
+
+  // A result already received on this socket supersedes queued questions.
+  if (
+    (interactive || msg.gameMsg === "confirm_cards") &&
+    container.context.roomStore.requestedAI &&
+    receivedWinner(container.conn) !== undefined
+  )
+    return;
 
   if (interactive) {
     mat.waitingForPlayer = false;

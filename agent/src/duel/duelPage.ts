@@ -108,7 +108,7 @@ export async function openDuelPage(
         " ? window.neosDuelAgent : null",
     });
     signal.throwIfAborted();
-    if (!entry.objectId) throw new Error("No active Main Phase prompt");
+    if (!entry.objectId) throw new Error("No active duel decision");
   } catch (error) {
     close();
     throw error;

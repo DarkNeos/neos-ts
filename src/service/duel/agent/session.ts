@@ -14,6 +14,7 @@ export interface CardView {
   attack?: number;
   defense?: number;
 }
+export type FieldRef = Pick<CardView, "side" | "zone" | "sequence" | "id">;
 export interface Board {
   perspective: "first" | "second";
   turn: number;
@@ -23,7 +24,18 @@ export interface Board {
   seconds: Record<Side, number | null>;
   counts: Record<Side, { hand: number; deck: number; extra: number }>;
   cards: CardView[];
-  chains: { side: Side; cardId?: string; solved: boolean }[];
+  attackDeclaration?: {
+    attacker: FieldRef;
+    directAttack: boolean;
+    target?: FieldRef;
+  };
+  chains: {
+    side: Side;
+    cardId?: string;
+    solved: boolean;
+    negated?: "activation" | "effect";
+    targets?: FieldRef[];
+  }[];
   events: string[];
 }
 export interface Candidate {

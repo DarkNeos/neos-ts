@@ -124,6 +124,7 @@ function eligible(container: Container) {
     !location.hash &&
     hasUIConnection() &&
     getUIContainer() === container &&
+    receivedWinner(container.conn) === undefined &&
     connectionStore.phase === "connected" &&
     !connectionStore.offline &&
     !container.conn.cancelled &&
@@ -378,7 +379,7 @@ function startSession(permission: Permission): DuelAgent | null {
   offered = undefined;
   session = grant;
   agentStatus.permission = permission;
-  const cancel = () => grant.stop("changed");
+  const cancel = () => grant.stop(duelResult() ? "finished" : "changed");
   for (const store of [
     connectionStore,
     room,

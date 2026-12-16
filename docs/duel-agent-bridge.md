@@ -22,13 +22,16 @@ Decide which prompts to publish from the prompted player, independently of
 whose turn it is. Retire the previous request before presentation awaits.
 Keep the session while the server progresses, including on a retry with
 fresh IDs. End it on game result, player intervention or loss of session
-identity. The server owns the game clock. Never fabricate a move to beat it.
+identity. A received result invalidates answers and releases any waiting
+dialog before its presentation reaches the message queue. The server owns the game clock. Never fabricate a move to beat it.
 
 ## Decisions
 
 The dispatcher and existing dialog owners publish only offered choices.
 The bridge projects primitive player-visible facts and locally held
-callbacks. Never expose socket responses or infer hidden cards from caches.
+callbacks. Use public field slots and visible copy IDs to describe attack
+and chain targets. Snapshot each yes/no title before opening the dialog.
+Closing animations must not edit the next request. Never expose socket responses or infer hidden cards from caches.
 Recheck request, revision, choice and optional caller deadline before
 dispatch. A new request invalidates prior IDs even for identical prompts.
 Local steps such as choosing materials publish another decision without

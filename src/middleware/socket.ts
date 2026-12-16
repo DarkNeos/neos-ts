@@ -17,6 +17,7 @@ import {
   STOC_GAME_MSG,
 } from "@/api/ocgcore/ocgAdapter/protoDecl";
 import type { ReplayPlaybackInput } from "@/api/ocgcore/replay";
+import { currentUIContainer } from "@/container/compat";
 import { LocalReplayStream, WebSocketStream } from "@/infra";
 import { failLive } from "@/infra/diagnostics";
 import type { SocketState } from "@/infra/stream";
@@ -120,6 +121,14 @@ export function initSocket(initInfo: {
           if (packet.exData[0] === MSG_WIN) {
             duel.game = "finished";
             duel.winner = packet.exData[1];
+            // A result can arrive while the consumer awaits a player response.
+            // Cancel that dialog without sending, then drain the queue in order.
+            if (
+              currentUIContainer()?.conn === conn &&
+              roomStore.requestedAI &&
+              !replayStore.isReplay
+            )
+              resetDuelDialogs(true);
           }
         } else if (packet.proto === STOC_DUEL_END) duel.game = "finished";
         if (!replayStore.isReplay) replayStore.record(packet);
