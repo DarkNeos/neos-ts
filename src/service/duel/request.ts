@@ -3,6 +3,7 @@ import { currentUIContainer } from "@/container/compat";
 import {
   markDuelPromptChange,
   registerDuelDialogReset,
+  runDuelCleanup,
 } from "@/stores/duelDialogs";
 import { duelSelection } from "@/stores/duelSelection";
 
@@ -30,9 +31,11 @@ export function retireRequest(container: Container) {
   if (currentUIContainer() !== container) return;
   generation++;
   markDuelPromptChange();
-  container.context.matStore.clearPhaseCommands();
-  resetPlacement();
-  resetCounters();
+  const { matStore } = container.context;
+  if (!runDuelCleanup(() => matStore.clearPhaseCommands()))
+    runDuelCleanup(() => matStore.activeActions.reset());
+  runDuelCleanup(resetPlacement);
+  runDuelCleanup(resetCounters);
   resetDecisions();
-  duelSelection.reset();
+  runDuelCleanup(() => duelSelection.reset());
 }

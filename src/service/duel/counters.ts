@@ -94,5 +94,5 @@ export function displayCheckCounterModal(
     refresh();
   }
   offer?.(counterDialog(container, payment, request));
-  return payment.result;
+  return payment.answer;
 }

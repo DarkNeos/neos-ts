@@ -160,6 +160,7 @@ test("a sent decision survives synchronous replacement without closing the next 
   })!;
   assert.equal(first.submit(4, "agent"), true);
   assert.equal(await first.result, undefined);
+  assert.equal(await first.answer, 4);
   assert.equal(first.submit(4, "agent"), false);
   assert.equal(next!.current(), true);
   assert.equal(choice.submit(5, next!.id), true);

@@ -19,16 +19,21 @@ export function markDuelPromptChange() {
   duelPromptVersion++;
 }
 
+// A broken presentation must not block other prompts or their waiters.
+export function runDuelCleanup(reset: () => void) {
+  try {
+    reset();
+    return true;
+  } catch (error) {
+    console.warn("Could not reset a duel dialog", error);
+    return false;
+  }
+}
+
 export function resetDuelDialogs(preserveResult = false) {
   markDuelPromptChange();
   resets.forEach((preserve, reset) => {
-    if (preserveResult && preserve) return;
-    try {
-      reset();
-    } catch (error) {
-      // A broken presentation must not block other prompts or their waiters.
-      console.warn("Could not reset a duel dialog", error);
-    }
+    if (!preserveResult || !preserve) runDuelCleanup(reset);
   });
 }
 

@@ -5,8 +5,14 @@ import type {
   CardSelectionOption,
   CardSelectionRequest,
 } from "@/stores/cardSelectionTypes";
-import { registerDuelDialogReset } from "@/stores/duelDialogs";
-import { openCardSelection } from "@/stores/duelSelection";
+import {
+  markDuelPromptChange,
+  registerDuelDialogReset,
+} from "@/stores/duelDialogs";
+import {
+  openCardSelection,
+  selectionHintCleanup,
+} from "@/stores/duelSelection";
 
 // 这类弹窗只返回卡片给调用方，不发送协议响应，因此使用独立的选卡实例。
 export const selection = new CardSelectionProcess<CardSelectionOption>();
@@ -17,6 +23,7 @@ export const displaySimpleSelectCardsModal = async (args: {
   signal?: AbortSignal;
 }) => {
   if (args.signal?.aborted) return [];
+  markDuelPromptChange();
   const pending = selection.open(
     {
       selectionKind: "count",
@@ -31,10 +38,7 @@ export const displaySimpleSelectCardsModal = async (args: {
       totalLevels: 0,
       overflow: false,
     },
-    () => {
-      matStore.hint.esHint = undefined;
-      matStore.hint.esSelectHint = undefined;
-    },
+    selectionHintCleanup(matStore),
     { preselect: true },
   );
 

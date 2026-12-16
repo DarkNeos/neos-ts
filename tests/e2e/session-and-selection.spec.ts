@@ -4681,13 +4681,86 @@ bridgeTest(
         throw new Error("interrupted cleanup");
       };
       const sent = first.submit(true);
-      await original;
-      return [sent, first.submit(true), window.__sent];
+      return [sent, await original, first.submit(true), window.__sent];
     });
-    expect(result).toEqual([true, false, [[5, 0, 1, 1, 0, 0, 0]]]);
+    expect(result).toEqual([true, true, false, [[5, 0, 1, 1, 0, 0, 0]]]);
     await page.getByTestId("duel-yesno-no").click();
     expect(await page.evaluate(() => window.__sent)).toEqual([
       [5, 0, 1, 1, 0, 0, 0],
+      [5, 0, 1, 0, 0, 0, 0],
+    ]);
+  },
+);
+
+for (const automatic of [false, true]) {
+  bridgeTest(
+    `synchronous replacement keeps its own hints after ${automatic ? "automatic" : "manual"} selection`,
+    async (page) => {
+      await page.evaluate(async (automatic) => {
+        const { displayOptionModal } = await import(
+          "/src/service/duel/decisions.ts"
+        );
+        const { cardStore, matStore } = window.__stores;
+        const card = window.__card(window.__protocol.CardZone.HAND, 0, 1000001);
+        cardStore.inner = [card];
+        const socket = window.__duel.conn.ws;
+        const send = socket.send.bind(socket);
+        socket.send = (data) => {
+          socket.send = send;
+          send(data);
+          void displayOptionModal("replacement", [{ info: "new", response: 2 }], 1);
+          matStore.hint.esHint = "next";
+          matStore.hint.esSelectHint = "new choice";
+        };
+        window.__original = window.__game("select_card", {
+          player: 0,
+          cancelable: !automatic,
+          min: 1,
+          max: 1,
+          cards: [{ code: card.code, location: card.location, response: 0 }],
+        });
+      }, automatic);
+      if (!automatic) await page.getByTestId("duel-select-card-submit").click();
+      await expect(page.getByTestId("duel-option-modal")).toContainText("next");
+      expect(
+        await page.evaluate(async () => {
+          await window.__original;
+          const { esHint, esSelectHint } = window.__stores.matStore.hint;
+          return [esHint, esSelectHint, window.__sent];
+        }),
+      ).toEqual(["next", "new choice", [[3, 0, 1, 1, 0]]]);
+    },
+  );
+}
+
+bridgeTest(
+  "retirement releases the old wait even when phase cleanup fails",
+  async (page) => {
+    const stale = await page.evaluate(async () => {
+      const { displayYesNoModal, yesNoState } = await import(
+        "/src/service/duel/decisions.ts"
+      );
+      const original = displayYesNoModal("first");
+      const first = yesNoState.request;
+      const { matStore } = window.__stores;
+      const clear = matStore.clearPhaseCommands;
+      matStore.clearPhaseCommands = () => {
+        throw new Error("interrupted retirement");
+      };
+      try {
+        void window.__game("select_yes_no", {
+          player: 0,
+          effect_description: 1211,
+        });
+        await original;
+        return first.submit(true);
+      } finally {
+        matStore.clearPhaseCommands = clear;
+      }
+    });
+    expect(stale).toBe(false);
+    await page.getByTestId("duel-yesno-no").click();
+    expect(await page.evaluate(() => window.__sent)).toEqual([
       [5, 0, 1, 0, 0, 0, 0],
     ]);
   },

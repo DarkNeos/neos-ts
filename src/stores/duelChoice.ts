@@ -21,6 +21,7 @@ export class DuelChoice<T> {
   private current?: ChoiceRequest<T> & {
     id: number;
     submitting: boolean;
+    submittedValue?: T;
     abort: () => void;
   };
   private dialog: ReturnType<typeof createDuelDialog<T | undefined>>;
@@ -41,7 +42,7 @@ export class DuelChoice<T> {
   open(options: ChoiceRequest<T>) {
     if (options.signal?.aborted) return;
     this.reset();
-    const request = {
+    const request: NonNullable<typeof this.current> = {
       ...options,
       id: ++this.sequence,
       submitting: false,
@@ -54,7 +55,10 @@ export class DuelChoice<T> {
     request.signal?.addEventListener("abort", request.abort, { once: true });
     return {
       id: request.id,
+      // The dialog wait is cancelled on replacement. The business answer
+      // still belongs to the original sender if it succeeds synchronously.
       result,
+      answer: result.then((value) => request.submittedValue ?? value),
       current: () => this.current === request,
       editable: () =>
         this.current === request &&
@@ -95,10 +99,12 @@ export class DuelChoice<T> {
       if (!request.respond(value, initiator)) return false;
       // A successful send can synchronously reset dialogs during cleanup.
       // A nested picker still needs its original wait to deliver a value.
-      if (request.kind)
+      if (request.kind) {
+        request.submittedValue = value;
         return finishDuelAction(request.kind, initiator, () => {
           if (this.current === request) this.dialog.finish(value);
         });
+      }
       if (this.current !== request) return false;
       this.dialog.finish(value);
       return true;

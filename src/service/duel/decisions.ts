@@ -15,6 +15,7 @@ import { currentUIContainer, getUIContainer } from "@/container/compat";
 import { emptySearchConditions } from "@/middleware/sqlite/fts";
 import { type CardType, matStore } from "@/stores";
 import { DuelChoice } from "@/stores/duelChoice";
+import { runDuelCleanup } from "@/stores/duelDialogs";
 import {
   type DuelList,
   openDuelList,
@@ -85,7 +86,7 @@ function presentOptions(
       list,
     ),
   );
-  return request.result.then((values) => values && optionMask(values));
+  return request.answer.then((values) => values && optionMask(values));
 }
 
 export function displayOptionModal(
@@ -184,7 +185,7 @@ export async function displayYesNoModal(
   matStore.hint.esHint = undefined;
   Object.assign(yesNoState, { msg: title, code, confirmOnly, request });
   offer?.(yesNoDialog(request, title, code, confirmOnly));
-  return (await request.result) ?? false;
+  return (await request.answer) ?? false;
 }
 
 export const positionState = proxy({
@@ -275,5 +276,5 @@ export function resetDecisions() {
     revealChoice,
     declarationChoice,
   ])
-    choice.reset();
+    runDuelCleanup(() => choice.reset());
 }

@@ -11,6 +11,7 @@ import { currentUIContainer } from "@/container/compat";
 import { type CardType, InteractType, replayStore } from "@/stores";
 import type { ActiveAction } from "@/stores/activeActionProcess";
 import { connectionStore } from "@/stores/connectionStore";
+import { runDuelCleanup } from "@/stores/duelDialogs";
 import { fieldInteraction } from "@/stores/fieldCards";
 
 import { chooseOption } from "./decisions";
@@ -28,7 +29,7 @@ export function openActiveActions(
   const { matStore, cardStore } = container.context;
   const { conn } = container;
   const { player } = input.message;
-  matStore.clearPhaseCommands();
+  runDuelCleanup(() => matStore.clearPhaseCommands());
   for (const card of cardStore.inner) card.idleInteractivities = [];
   const actions: ActiveAction<CardType>[] = [];
   const add = (

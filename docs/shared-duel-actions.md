@@ -71,3 +71,10 @@ network message. In that case, the original waiter gets its own result
 and a late cleanup failure cannot reset the new dialog. Rendered controls
 subscribe to the bound action itself so identical replacement data still
 installs a fresh callback.
+
+DuelChoice keeps the existing dialog result for presentation cancellation.
+Its answer promise additionally captures the validated submission, including
+a false answer, if the sender replaces the dialog in the same call stack.
+Card hints belong to the originating prompt version. Retiring a request
+runs the individual cleanups independently, so a faulty presentation cannot
+leave unrelated stale answers live.
