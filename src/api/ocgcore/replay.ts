@@ -29,6 +29,8 @@ export type ReplayChainSources = ReadonlyMap<
   YGOProMsgReloadField["chains"]
 >;
 
+export type ReplayShuffleUpdates = ReadonlyMap<number, readonly Uint8Array[]>;
+
 interface ReplayRecord {
   func: number;
   data: ArrayBuffer;
@@ -47,7 +49,12 @@ class ReplayFrame {
     private readonly data: Uint8Array,
     private readonly selectPlace?: boolean,
     readonly chainSources?: ygopro.CardLocation[],
+    private readonly shuffleUpdates?: readonly Uint8Array[],
   ) {}
+
+  decodeShuffleUpdates() {
+    return this.shuffleUpdates?.map(decodeGame);
+  }
 
   decode() {
     const message = decodeGame(this.data);
@@ -134,6 +141,7 @@ export function prepareReplayTimeline(
   data: ArrayBuffer,
   lookup: ReplayHintLookup,
   chainSources?: ReplayChainSources,
+  shuffleUpdates?: ReplayShuffleUpdates,
 ) {
   const records = readYrp3dPackets(new Uint8Array(data)).filter(
     (record) => record.type !== 231,
@@ -157,11 +165,15 @@ export function prepareReplayTimeline(
       );
     names.push(duelMessageName(message));
     hasPossibleReleasedCard ||= gameMessageHasPossibleReleasedCard(message);
-    return new ReplayFrame(
+    const frame = new ReplayFrame(
       bytes,
       hint?.selectPlace,
       chainSources?.get(index)?.map(chainCardLocation),
+      shuffleUpdates?.get(index),
     );
+    for (const update of frame.decodeShuffleUpdates() ?? [])
+      hasPossibleReleasedCard ||= gameMessageHasPossibleReleasedCard(update);
+    return frame;
   });
   return { frames, names, hasPossibleReleasedCard };
 }

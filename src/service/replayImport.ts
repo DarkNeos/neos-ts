@@ -5,6 +5,7 @@ import {
   prepareReplayTimeline,
   type ReplayChainSources,
   type ReplayPlaybackInput,
+  type ReplayShuffleUpdates,
 } from "@/api/ocgcore/replay";
 import {
   extractReplayDecks,
@@ -36,6 +37,7 @@ export const replayImport = new ReplayImportSession<
     let decks: ReplayDeck[] = [];
     let deckError = "";
     let chainSources: ReplayChainSources | undefined;
+    let shuffleUpdates: ReplayShuffleUpdates | undefined;
     if (mode === "play") {
       options.onProgress?.(i18next.t("ReplayModal:PreparingCards"));
       await initializeApp();
@@ -48,6 +50,7 @@ export const replayImport = new ReplayImportSession<
         throw new Error(i18next.t("ReplayModal:NoPlaybackData"));
       data = result.replay;
       chainSources = result.chainSources;
+      shuffleUpdates = result.shuffleUpdates;
       decks = result.decks;
     } else {
       try {
@@ -80,6 +83,7 @@ export const replayImport = new ReplayImportSession<
           Boolean(getCardStr(fetchCard(word >>> 4), word & 0xf)),
       },
       chainSources,
+      shuffleUpdates,
     );
     if (!replay.names.includes("start"))
       throw new Error(i18next.t("ReplayModal:MissingDuelStart"));

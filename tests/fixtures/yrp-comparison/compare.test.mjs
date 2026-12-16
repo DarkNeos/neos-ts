@@ -142,6 +142,33 @@ test("lobby reconstruction writes independently readable core and rendered board
     }
   }
 
+  const shuffleSet = await compare(
+    "shuffle-set",
+    0,
+    path.join(dir, "shuffle-set-resources"),
+  );
+  const permutations = new Set();
+  for (const [index, point] of shuffleSet.checkpoints.entries()) {
+    if (!point.events.some((event) => event.id === 36)) continue;
+    const prior = shuffleSet.checkpoints[index - 1];
+    // A single step to the shuffle must include the query, even after a swap.
+    assert.equal(point.record, prior.record + 1);
+    const slots = (p) => p.players[1].zones.SZONE.slice(1, 3);
+    const expected = slots(point.coreState).map((card) => card.code);
+    assert.deepEqual([...expected].sort(), [90000163, 90000164]);
+    permutations.add(expected[0] === slots(prior.coreState)[0].code);
+    for (const [i, card] of slots(point.neosState).entries()) {
+      assert.equal(card.code, expected[i]);
+      assert.equal(card.alias, expected[i]);
+      assert.equal(card.type, 4);
+      assert.equal(card.position, 10);
+      assert.equal(card.revealFlags, 0);
+      assert.equal(card.observations.ui.facePreview, true);
+      assert.equal(card.observations.ui.visibleIdentity, expected[i]);
+    }
+  }
+  assert.deepEqual(permutations, new Set([true, false]));
+
   const sort = await compare(
     "deck-sort",
     0,
