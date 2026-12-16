@@ -107,6 +107,25 @@ aspects of visibility. The comparison also checks the outward-facing identity on
 field slots and hands, and the top card in the main deck, graveyard and banished
 pile. A known set spell/trap can display the replay preview.
 
+### Life after lethal damage
+
+In `13814.yrp`, controller 1 has 1,900 LP at record 792. A direct hit
+for 2,000 leaves the signed field query at −100 for both the damage
+and win records (793 and 794). Clamping the result to zero loses the
+last 100 points of damage.
+
+Apply the signed change once to the player's LP in the shared duel
+handler. Live play, YRP and YRP3D playback, and seeking all use that
+value. The life bar rolls to the stored total while the damage effect
+shows the full hit. The win message still determines the result.
+
+Compare the store and life bar independently with the signed query.
+Both lobby comparisons and offline rechecks must flag a zero in either
+reading when the engine reports −100. Verify all 581 checkpoints and
+exercise the live dispatcher from both seats. In YRP3D fixture 5,
+checkpoint 410 changes from 0 to −800 after a 2,800 hit against 2,000 LP.
+Fixtures 3 and 4 still reach exactly zero.
+
 ### Released card identities
 
 The engine keeps prerelease codes to preserve deck order. The lobby may show

@@ -171,7 +171,10 @@ for (const selfType of [2, 3]) {
     await expect(change).toHaveAttribute("data-kind", "damage");
     await expect(change.getByRole("status")).toHaveText("−9000");
     await page.clock.runFor(1050);
-    await expect(life(page, side)).toHaveText("0");
+    await expect(life(page, side)).toHaveText("-2000");
+    await send(page, 92, 0, 2500);
+    await page.clock.runFor(1050);
+    await expect(life(page, side)).toHaveText("500");
     await expect(life(page, side === "me" ? "op" : "me")).toHaveText("8000");
   });
 }
