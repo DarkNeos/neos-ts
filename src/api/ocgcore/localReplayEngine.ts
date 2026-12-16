@@ -36,6 +36,7 @@ import {
 } from "../releasedCardCodeMap";
 import { CardSources } from "./cardSources";
 import { requiresCoreResponse, splitCoreMessages } from "./coreMessages";
+import { normalizeShuffleSetCard } from "./ocgAdapter/shuffleSetCard";
 import { createPreReleaseScriptReader } from "./preReleaseScripts";
 import type { ReplayDeck } from "./replayDecks";
 import { encodeReplayNames } from "./replayNames";
@@ -374,7 +375,7 @@ async function renderWithScripts(
           if (id === YGOProMsgShuffleSetCard.identifier) {
             // Destinations are omitted for hosts without materials.
             const { cards } = new YGOProMsgShuffleSetCard().fromPayload(
-              message,
+              normalizeShuffleSetCard(message),
             );
             for (const { oldLocation } of cards)
               snapshots.delete(

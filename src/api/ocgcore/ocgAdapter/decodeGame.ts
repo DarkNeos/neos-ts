@@ -4,6 +4,7 @@ import { validateGameFrame } from "../coreMessages";
 import { ygopro } from "../protocol";
 import decodeReplayNames from "./decodeReplayNames";
 import { decodeHand } from "./handType";
+import { normalizeShuffleSetCard } from "./shuffleSetCard";
 import {
   numberToCardPosition,
   numberToCardZone,
@@ -947,23 +948,8 @@ export function decodeGame(data: Uint8Array): G {
     normalized.set(data.subarray(2), 3);
     data = normalized;
   }
-  // 当前库按交错排列读取盖卡洗混，服务器先写完原位置，再写全部目标位置。
-  if (id === 36) {
-    const count = data[2];
-    if (data.length !== 3 + count * 8) throw new Error("盖卡洗混消息长度无效");
-    const normalized = Uint8Array.from(data);
-    for (let index = 0; index < count; index++) {
-      normalized.set(
-        data.subarray(3 + index * 4, 7 + index * 4),
-        3 + index * 8,
-      );
-      normalized.set(
-        data.subarray(3 + (count + index) * 4, 7 + (count + index) * 4),
-        7 + index * 8,
-      );
-    }
-    data = normalized;
-  }
+  if (id === wire.YGOProMsgShuffleSetCard.identifier)
+    data = normalizeShuffleSetCard(data);
   return (
     decoders.get(id)?.(data) ?? {
       gameMsg: "unimplemented",

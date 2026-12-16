@@ -9,6 +9,7 @@ import * as wire from "ygopro-msg-encode";
 import { YGOProYrp } from "ygopro-yrp-encode";
 import { writeYrp3dPackets } from "ygopro-yrp3d-encode";
 
+import { normalizeShuffleSetCard } from "../../src/api/ocgcore/ocgAdapter/shuffleSetCard.ts";
 import {
   parseReleasedCardCodes,
   resolveReleasedCardCodeFromMap,
@@ -416,14 +417,23 @@ test("a local shuffle observation follows chain order at its batch boundary", ()
 });
 
 test("set shuffle refreshes decode afresh on seek and only accompany local frames", () => {
+  const packet = Buffer.from("2408020108010a0108020a0000000000000000", "hex");
+  const { cards } = new wire.YGOProMsgShuffleSetCard().fromPayload(
+    normalizeShuffleSetCard(packet),
+  );
+  assert.deepEqual(
+    cards.map(({ oldLocation: c }) => [c.controller, c.location, c.sequence]),
+    [
+      [1, 8, 1],
+      [1, 8, 2],
+    ],
+  );
+  assert.equal(
+    packet.toString("hex"),
+    "2408020108010a0108020a0000000000000000",
+  );
   const bytes = writeYrp3dPackets([
-    {
-      type: wire.YGOProMsgShuffleSetCard.identifier,
-      payload: Buffer.from(
-        "0802 0108000a 0108010a 00000000 00000000".replaceAll(" ", ""),
-        "hex",
-      ),
-    },
+    { type: packet[0], payload: packet.subarray(1) },
   ]).slice().buffer;
   // QUERY_CODE is the only reference to the temporary ID.
   const update = Buffer.alloc(15);
