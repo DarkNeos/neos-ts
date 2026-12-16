@@ -15,6 +15,7 @@ import {
   placeStore,
 } from "../../src/stores/index.ts";
 import { replayImport } from "../../src/service/replayImport.ts";
+import { waitForBoardWrite } from "./acknowledgement.mjs";
 import { zones, sortAddress } from "./core.mjs";
 
 const unavailable = "not-exposed";
@@ -277,7 +278,11 @@ export function install() {
     const inspected = await replayPlayback.seek(records.at(-1), {
       records: new Set(records),
       afterRender: (index) =>
-        window.receiveNeos(index, JSON.parse(JSON.stringify(snapshot()))),
+        waitForBoardWrite(
+          index,
+          window.receiveNeos(index, JSON.parse(JSON.stringify(snapshot()))),
+          window.lastWrittenRecord,
+        ),
     });
     if (!inspected)
       throw Error("Replay reconstruction failed or was cancelled");

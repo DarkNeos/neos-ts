@@ -170,6 +170,7 @@ test("compares the opening board when the duel route mounts late", async ({
 
   await page.getByTestId("replay-toggle").waitFor();
   const records: number[] = [];
+  await page.exposeFunction("lastWrittenRecord", () => records.at(-1) ?? null);
   await page.exposeFunction(
     "receiveNeos",
     (

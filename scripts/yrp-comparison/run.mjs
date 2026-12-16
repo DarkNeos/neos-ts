@@ -288,6 +288,13 @@ async function run({ input, output, resources, port }) {
         }
       }),
     );
+    await page.exposeFunction("lastWrittenRecord", async () => {
+      // One rendered record can cover multiple batches. Wait for the whole
+      // collection task before reading the cursor, including any write failure.
+      await pending;
+      if (inspectionError) throw Error(inspectionError);
+      return collecting && next > 0 ? spool[next - 1] : null;
+    });
     await page.goto(origin + "/match");
     await page.evaluate(async () => {
       (await import("/scripts/yrp-comparison/neos.mjs")).install();
