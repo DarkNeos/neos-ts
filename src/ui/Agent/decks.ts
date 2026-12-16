@@ -15,11 +15,27 @@ export function localDeck(name: string) {
   return { deckName, main: [...main], extra: [...extra], side: [...side] };
 }
 
-export function findCards(query: string) {
-  if (typeof query !== "string" || !query.trim() || query.length > 120)
-    return [];
-  return searchCards({ query, conditions: emptySearchConditions })
-    .filter(({ data }) => !isToken(data.type ?? 0))
+function deckCard(code: number) {
+  if (!Number.isSafeInteger(code) || code <= 0 || code > 0xffffffff) return;
+  const card = fetchCard(code);
+  if (card.text.name && card.data.type && !isToken(card.data.type)) return card;
+}
+
+function matches(query: string | number) {
+  if (typeof query === "string") {
+    if (!query.trim() || query.length > 120) return [];
+    if (!/^\d+$/.test(query.trim()))
+      return searchCards({ query, conditions: emptySearchConditions }).filter(
+        ({ data }) => !isToken(data.type ?? 0),
+      );
+    query = Number(query);
+  }
+  const card = deckCard(query);
+  return card ? [card] : [];
+}
+
+export function findCards(query: string | number) {
+  return matches(query)
     .slice(0, 24)
     .map(({ id, text, data }) => ({
       code: id,
@@ -64,14 +80,10 @@ export function parseDeck(input: IDeck): IDeck | null {
   const zones = { main, extra, side };
   for (const zone of ["main", "extra", "side"] as const) {
     for (const code of zones[zone]) {
-      if (!Number.isSafeInteger(code) || code <= 0 || code > 0xffffffff)
-        return null;
-      const { data, text } = fetchCard(code);
+      const type = deckCard(code)?.data.type;
       if (
-        !text.name ||
-        !data.type ||
-        isToken(data.type) ||
-        (zone !== "side" && isExtraDeckCard(data.type) !== (zone === "extra"))
+        !type ||
+        (zone !== "side" && isExtraDeckCard(type) !== (zone === "extra"))
       )
         return null;
     }

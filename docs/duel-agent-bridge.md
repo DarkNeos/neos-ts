@@ -1,11 +1,12 @@
 # Direct CDP design
 
-[Setup and API](../agent/README.md). Chrome owns the debugger. The router
-publishes the lobby API after loading the app. Wait for the route and draft
-transaction before using a deck. Ready uploads once because upload alone can
-start play. Keep Ready and Start receipts through temporary state changes.
-Each repeated server choice gets a new request. Takeover preserves training
-checks for actions already sent.
+[Setup and API](../agent/README.md). Wait for route and draft readiness.
+Upload once on Ready since upload can start play. Keep Ready and Start
+receipts through state changes. Renew repeated prompts. On takeover verify
+training actions already sent.
+
+Numbers and digit strings reuse deck validation for exact card lookup.
+Other text searches names and effects.
 
 Publish only supported decisions for a confirmed local player. The requested
 AI rule limits scope but cannot authenticate an opponent. Bind the prompt

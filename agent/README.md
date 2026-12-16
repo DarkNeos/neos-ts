@@ -29,8 +29,9 @@ Substitute your port and origin below.
 > uncertainty. Never retry a submission. Leave the browser open.
 
 Use main-world `Runtime.evaluate` with `awaitPromise` and `returnByValue`.
-Wait for `status().canEdit` before editing. Existing names and drafts are
-protected. No Neos consent step or CLI is required.
+Wait for `status().canEdit`. Use known codes directly in `buildDeck`.
+Optional `searchCards("15025844")` and `searchCards(15025844)` look up
+one code. An empty list means no matches. No Neos consent step or CLI.
 
 Use `practice` for the [fixture](../tests/e2e/fixtures/live/decks/select-idle-cmd-basic.ydk),
 `ai` with optional `bot` from `listBots()[i].deck`, or `training` for automatic

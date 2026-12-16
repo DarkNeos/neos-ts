@@ -102,12 +102,12 @@ export function createAgent(
 
   return Object.freeze({
     help: () => [
-      "Use this same tab across /build, /waitroom and /duel. Await promises. Stop on null, refusal, uncertain sends or player input. Never resend.",
-      "Wait for window.neosAgent.status().canEdit in the lobby. Await listDecks(), then use searchCards(query) or getDeck(name).",
-      "Await buildDeck({deckName, main, extra, side}) with numeric card codes to create and select a new local deck, or await selectDeck(name). No overwrites.",
-      "Await joinRoom({deckName, mode}) for the roomId. Use practice for a fixed AI, no shuffle and incomplete decks. ai supports an optional bot from listBots()[i].deck. training auto-prepares with first=true by default.",
-      "Await waitForAction(roomId) after joining and after each submitted room action. For its action and requestId, call ready(requestId), start(requestId), chooseHand(requestId, 'rock'|'scissors'|'paper') or chooseTurn(requestId, 'first'|'second').",
-      "When action is duel or already in a supported Main Phase use window.neosDuelAgent.observe(). Choose an id from actions and call synchronous act({requestId, revision, actionId}) on that same API. For submitted only, await waitForDecision(previousRequestId). stop() returns control.",
+      "Keep this tab. Await promises. Stop on null, rejection, uncertain sends or manual input. Never resend.",
+      "Wait for window.neosAgent.status().canEdit. Optional: listDecks(), getDeck(name), searchCards(text or code). Numbers and digit strings match exact codes. [] means no matches.",
+      "Skip search for known codes. Await buildDeck({deckName, main, extra, side}) with numeric codes to create and select a local deck, or selectDeck(name). No overwrites.",
+      "Await joinRoom({deckName, mode}) for roomId. practice: fixed AI, no shuffle or deck checks. ai: optional bot from listBots()[i].deck. training: auto-prepare, first defaults to true.",
+      "Await waitForAction(roomId) after joining and each submission. Use its requestId once with ready(id), start(id), chooseHand(id, 'rock'|'scissors'|'paper') or chooseTurn(id, 'first'|'second').",
+      "On duel or in a supported Main Phase call window.neosDuelAgent.observe(). Pick from actions. On that API call synchronous act({requestId, revision, actionId}). Only after submitted await waitForDecision(previousRequestId). stop() releases control.",
     ],
     status: () => ({
       page: location.pathname,
@@ -127,7 +127,7 @@ export function createAgent(
       return lobby() ? deckStore.decks.map((d) => d.deckName) : null;
     },
     getDeck: (name: string) => (lobby() ? localDeck(name) : null),
-    searchCards: (query: string) =>
+    searchCards: (query: string | number) =>
       lobby() && initStore.ready ? findCards(query) : [],
     buildDeck(input: IDeck) {
       return edit(async (signal) => {

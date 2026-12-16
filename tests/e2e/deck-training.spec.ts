@@ -1397,6 +1397,7 @@ test.describe("CDP lobby", () => {
         duplicate: await api.buildDeck({ ...deck, main: [1000001] }),
         names: await api.listDecks(),
         cards: api.searchCards("训练测试卡 0"),
+        lookup: [98978921, " 098978921 ", "999999", -1, 1.5].map(api.searchCards),
         link: api.searchCards("Link Spider")[0],
         spell: api.searchCards("训练测试卡 3")[0],
         selected: api.status().deckName,
@@ -1410,6 +1411,7 @@ test.describe("CDP lobby", () => {
       selected: deck.deckName,
     });
     expect(result.link).toMatchObject({ code: 98978921, attack: 1000 });
+    expect(result.lookup).toEqual([[result.link], [result.link], [], [], []]);
     expect(result.link).not.toHaveProperty("defense");
     expect(result.spell).toMatchObject({ code: 1000004 });
     expect(result.spell).not.toHaveProperty("attack");

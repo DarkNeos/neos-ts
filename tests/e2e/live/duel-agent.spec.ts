@@ -140,6 +140,9 @@ async function play(tp: "first" | "second", baseURL: string, info: TestInfo) {
       )
       .toBe(true);
     expect(
+      await evaluate('window.neosAgent.searchCards("15025844")'),
+    ).toMatchObject([{ code: 15025844 }]);
+    expect(
       await evaluate(
         "window.neosAgent.buildDeck(" + JSON.stringify(deck) + ")",
       ),
