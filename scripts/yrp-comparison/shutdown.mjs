@@ -23,3 +23,19 @@ export async function shutdown(browser, server, timeout = 5000) {
 
   await Promise.all([close("Chrome", browser), close("Vite", server)]);
 }
+
+export async function guardAgainstLeakedHandles() {
+  // A slow pipe can keep Node alive too. Queue a callback behind the summary
+  // and any diagnostics before starting the grace period for leaked handles.
+  await Promise.all(
+    [process.stdout, process.stderr].map(
+      (stream) => new Promise((resolve) => stream.write("", resolve)),
+    ),
+  );
+  setTimeout(() => {
+    process.stderr.write(
+      "Forcing replay comparison exit after shutdown\n",
+      () => process.exit(),
+    );
+  }, 1000).unref();
+}
