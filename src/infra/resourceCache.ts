@@ -1,6 +1,6 @@
 import { get, set } from "idb-keyval";
 
-import { pfetch, ResourceHttpError } from "./pfetch";
+import { pfetch, ResourceHttpError } from "./pfetch.ts";
 
 interface CachedResource {
   bytes: ArrayBuffer | null;
@@ -11,6 +11,7 @@ const MAX_AGE = 24 * 60 * 60 * 1000;
 
 interface CachedBinaryOptions {
   signal?: AbortSignal;
+  cache?: RequestCache;
   progress?: (progress: number) => void;
   validate?: (bytes: ArrayBuffer) => void;
   /** 版本变化时刷新，下载失败仍保留旧版本供下次重试。 */
@@ -68,7 +69,9 @@ export async function cachedBinary(
       chunkSize: 5_000_000,
       init: {
         signal: options.signal,
-        cache: options.version === undefined ? undefined : "no-cache",
+        cache:
+          options.cache ??
+          (options.version === undefined ? undefined : "no-cache"),
       },
       progressCallback: options.progress,
     });

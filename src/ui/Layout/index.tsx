@@ -7,6 +7,7 @@ import {
   MenuOutlined,
   MenuUnfoldOutlined,
   QuestionCircleOutlined,
+  ReloadOutlined,
   SettingFilled,
   TeamOutlined,
   UserOutlined,
@@ -33,7 +34,7 @@ import { useAdaptiveViewportScale } from "@/hook";
 import { useLobbyMotion } from "@/hook/useLobbyMotion";
 import { DUEL_DESIGN_HEIGHT } from "@/hook/viewportScale";
 import { routeCategory } from "@/infra/diagnostics/cases";
-import { accountStore } from "@/stores";
+import { accountStore, initStore } from "@/stores";
 import { deckLibraryStore } from "@/stores/deckLibraryStore";
 import { mdproDeckStore } from "@/stores/mdproDeckStore";
 import { Avatar, Button, Dropdown } from "@/ui/controls";
@@ -186,7 +187,18 @@ export const Component = () => {
     document.fullscreenElement
       ? document.exitFullscreen()
       : document.documentElement.requestFullscreen();
+  const { errorDismissed } = useSnapshot(initStore);
   const accountItems = [
+    ...(errorDismissed
+      ? [
+          {
+            key: "reload-resources",
+            icon: <ReloadOutlined />,
+            label: i18n("Match:ReloadResources"),
+            onClick: () => void initializeApp().catch(() => undefined),
+          },
+        ]
+      : []),
     {
       key: "feedback",
       icon: <QuestionCircleOutlined />,

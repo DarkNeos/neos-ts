@@ -206,17 +206,16 @@ test("times out reading a range body and stops retrying after cancellation", asy
   expect(result.requests).toEqual(Array(4).fill("bytes=0-3"));
 });
 
-test("initializes the app from card databases downloaded in 5 MB ranges", async ({
-  page,
-}) => {
+async function databaseRoutes(page: Page) {
+  const state = { mismatch: false };
   const SQL = await initSqlJs();
   const db = new SQL.Database();
   db.run(
-    "CREATE TABLE datas (id INTEGER, type INTEGER); CREATE TABLE texts (id INTEGER, name TEXT, desc TEXT); INSERT INTO datas VALUES (123, 1); INSERT INTO texts VALUES (123, '分段下载测试', '卡库初始化成功');",
+    "CREATE TABLE datas (id INTEGER, type INTEGER, alias INTEGER DEFAULT 0, setcode INTEGER DEFAULT 0); CREATE TABLE texts (id INTEGER, name TEXT, desc TEXT);",
   );
   const preRelease = Buffer.from(db.export());
   db.run(
-    "CREATE TABLE padding (data BLOB); INSERT INTO padding VALUES (zeroblob(5100000));",
+    "INSERT INTO datas (id,type) VALUES (123, 1); INSERT INTO texts VALUES (123, '分段下载测试', '卡库初始化成功'); CREATE TABLE padding (data BLOB); INSERT INTO padding VALUES (zeroblob(5100000));",
   );
   const release = Buffer.from(db.export());
   db.close();
@@ -237,7 +236,8 @@ test("initializes the app from card databases downloaded in 5 MB ranges", async 
       headers: {
         "Content-Range": `bytes ${start}-${end}/${body.length}`,
         "Access-Control-Allow-Origin": "*",
-        "Access-Control-Expose-Headers": "Content-Range",
+        "Access-Control-Expose-Headers": "Content-Range, ETag",
+        ETag: state.mismatch && start > 0 ? '"v2"' : '"v1"',
       },
       body: body.subarray(start, end + 1),
     });
@@ -249,6 +249,16 @@ test("initializes the app from card databases downloaded in 5 MB ranges", async 
   await page.route("**/api/mdpro3/deck/list?*", (route) =>
     route.fulfill({ json: { code: 0, data: { total: 0, records: [] } } }),
   );
+  await page.route(/\/\d+\.(webp|jpg)$/, (route) =>
+    route.fulfill({ path: "neos-assets/card_back.webp" }),
+  );
+  return { state, requests, release };
+}
+
+test("initializes the app from card databases downloaded in 5 MB ranges", async ({
+  page,
+}) => {
+  const { requests, release } = await databaseRoutes(page);
   await page.goto("/");
   await expect
     .poll(() =>
@@ -269,4 +279,162 @@ test("initializes the app from card databases downloaded in 5 MB ranges", async 
       .filter(({ file }) => file === "test-release.cdb")
       .map(({ range }) => range),
   ).toEqual(["bytes=0-4999999"]);
+});
+
+async function initializationState(page: Page) {
+  return page.evaluate(async () => {
+    const { initStore } = await import("/src/stores/index.ts");
+    const { useConfig } = await import("/src/config/index.ts");
+    const key = "neos-replay-resource-v1:" + useConfig().releaseResource.cdb;
+    const cached = await new Promise<ArrayBuffer | undefined>(
+      (resolve, reject) => {
+        const open = indexedDB.open("keyval-store");
+        open.onerror = () => reject(open.error);
+        open.onsuccess = () => {
+          const db = open.result;
+          const get = db.transaction("keyval").objectStore("keyval").get(key);
+          get.onsuccess = () => resolve(get.result?.bytes);
+          get.onerror = () => reject(get.error);
+          db.close();
+        };
+      },
+    );
+    return {
+      ready: initStore.ready,
+      progress: initStore.sqlite.progress,
+      cached: cached
+        ? Array.from(
+            new Uint8Array(await crypto.subtle.digest("SHA-256", cached)),
+          )
+        : null,
+    };
+  });
+}
+
+for (const via of ["banner", "account menu"]) {
+  test(`recovers from stale ranges via the ${via} without a refresh`, async ({
+    page,
+    context,
+  }, info) => {
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    await page.setViewportSize({ width: 390, height: 844 });
+    const { state, requests, release } = await databaseRoutes(page);
+    state.mismatch = true;
+    await page.addInitScript(() => {
+      const fetch = window.fetch;
+      window.fetch = (input, init) => {
+        if (String(input).includes("/cards.cdb") && init?.cache !== "no-store")
+          throw new Error("Database range could reuse stale HTTP cache");
+        return fetch(input, init);
+      };
+    });
+    let navigations = 0;
+    page.on("request", (request) => {
+      if (request.isNavigationRequest()) navigations++;
+    });
+    await page.goto("/match");
+    const banner = page.getByTestId("connection-status");
+    const retry = banner.getByRole("button", { name: "重新加载资源" });
+    const failed = { ready: false, progress: 0, cached: null };
+    const ranges = () =>
+      requests
+        .filter(({ file }) => file === "cards.cdb")
+        .map(({ range }) => range);
+    const attempt = ["bytes=0-4999999", `bytes=5000000-${release.length - 1}`];
+    const expectFailure = async (count: number) => {
+      await expect.poll(() => ranges().length).toBe(2 * count);
+      await expect(banner).toHaveCount(1);
+      await expect(banner).toContainText("下载期间资源已更新");
+      expect(await initializationState(page)).toEqual(failed);
+    };
+    await expectFailure(1);
+    await banner.getByRole("button", { name: "复制诊断编号" }).click();
+    await expect
+      .poll(() => page.evaluate(() => navigator.clipboard.readText()))
+      .toBe(await banner.locator("code").innerText());
+    await retry.click();
+    await expectFailure(2);
+    await retry.click();
+    await expectFailure(3);
+    await expect(page.getByTestId("site-entrance")).toHaveCount(0);
+    await page.screenshot({ path: info.outputPath("failure.png") });
+    const retryFromMenu = async () => {
+      await banner.getByRole("button", { name: "知道了" }).click();
+      await expect(banner).toHaveCount(0);
+      expect(await initializationState(page)).toEqual(failed);
+      await page.getByTestId("match-mode-appearance").click();
+      await expect(page.getByTestId("sleeve-slot-meMain")).toBeVisible();
+      await page.getByRole("button", { name: "完成" }).click();
+      await page.getByRole("button", { name: "账号菜单" }).click();
+      const action = page.getByRole("menuitem", { name: "重新加载资源" });
+      await expect(action).toBeVisible();
+      await expect(banner).toHaveCount(0);
+      await page.screenshot({ path: info.outputPath("menu.png") });
+      await action.click();
+    };
+    if (via === "account menu") {
+      await retryFromMenu();
+      await expectFailure(4);
+    }
+    state.mismatch = false;
+    if (via === "account menu") await retryFromMenu();
+    else await retry.click();
+    await expect
+      .poll(() => initializationState(page))
+      .toEqual({
+        ready: true,
+        progress: 1,
+        cached: Array.from(createHash("sha256").update(release).digest()),
+      });
+    await expect(banner).toHaveCount(0);
+    expect(ranges()).toEqual(
+      Array(via === "account menu" ? 5 : 4)
+        .fill(attempt)
+        .flat(),
+    );
+    expect(
+      requests.filter(({ file }) => file === "test-release.cdb"),
+    ).toHaveLength(1);
+    await page.getByRole("button", { name: "卡组编辑" }).click();
+    const search = page.getByTestId("deck-search-input");
+    await search.fill("分段下载测试");
+    await search.press("Enter");
+    const card = page.locator(
+      '[data-card-source="search"][data-card-code="123"]',
+    );
+    await card.scrollIntoViewIfNeeded();
+    await expect(card).toBeInViewport();
+    expect(navigations).toBe(1);
+    await page.screenshot({ path: info.outputPath("search.png") });
+  });
+}
+
+test("waits for the pending database before offering a retry after a WASM failure", async ({
+  page,
+}) => {
+  const { requests } = await databaseRoutes(page);
+  await page.route("**/sql-wasm.wasm", (route) =>
+    route.fulfill({ status: 503 }),
+  );
+  const pending = Promise.withResolvers<void>();
+  await page.route(/\/test-release\.cdb\?/, async (route) => {
+    await pending.promise;
+    await route.fallback();
+  });
+  await page.goto("/match");
+  // The release database has finished, but the prerelease request is still outstanding.
+  await expect
+    .poll(async () => (await initializationState(page)).cached)
+    .not.toBeNull();
+  const banner = page.getByTestId("connection-status");
+  await expect(banner).toHaveCount(0);
+  pending.resolve();
+  await expect(banner).toContainText("HTTP 503");
+  expect((await initializationState(page)).progress).toBe(0);
+  await page.unroute("**/sql-wasm.wasm");
+  await banner.getByRole("button", { name: "重新加载资源" }).click();
+  await expect
+    .poll(async () => (await initializationState(page)).ready)
+    .toBe(true);
+  expect(requests).toHaveLength(3);
 });

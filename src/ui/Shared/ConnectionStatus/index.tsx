@@ -76,12 +76,13 @@ export const ConnectionStatus = () => {
   }, []);
   const busy = state.phase in labels;
   const failed = state.phase === "error" || state.phase === "disconnected";
+  const resourceError = init.errorDismissed ? "" : init.error;
   const visible =
     !savingReplay &&
     (busy ||
       failed ||
       state.offline ||
-      Boolean(init.error) ||
+      Boolean(resourceError) ||
       (state.returnedFromBackground && inSession));
   const bannerRef = useRef<HTMLElement>(null);
   useLayoutEffect(() => {
@@ -104,7 +105,7 @@ export const ConnectionStatus = () => {
       root.removeProperty("--connection-notice-bottom");
     };
   }, [visible]);
-  const diagnosticId = init.error ? init.diagnosticId : activeId();
+  const diagnosticId = resourceError ? init.diagnosticId : activeId();
   if (!visible) return null;
   const leave = () => {
     // disconnectSession 会清除训练标记，因此先决定失败或取消后的返回位置。
@@ -128,12 +129,12 @@ export const ConnectionStatus = () => {
         aria-live="polite"
       >
         <Alert
-          type={failed || state.offline || init.error ? "warning" : "info"}
+          type={failed || state.offline || resourceError ? "warning" : "info"}
           message={
             state.offline
               ? t("Match:NetworkUnavailable")
-              : init.error
-              ? t("Match:ResourceInitFailed", { error: init.error })
+              : resourceError
+              ? t("Match:ResourceInitFailed", { error: resourceError })
               : busy
               ? t("Match:" + labels[state.phase as keyof typeof labels])
               : failed
@@ -142,17 +143,22 @@ export const ConnectionStatus = () => {
           }
           action={
             <Space wrap>
-              {(failed || state.offline || init.error) && diagnosticId && (
+              {(failed || state.offline || resourceError) && diagnosticId && (
                 <CopyCase id={diagnosticId} />
               )}
               {failed && !replayStore.isReplay && <SaveReplayButton />}
-              {init.error && (
+              {resourceError && (
                 <Button
                   loading={init.loading}
                   onClick={() =>
                     void initializeApp()
                       .then(() => {
-                        if (!inSession) connectionStore.set("idle");
+                        if (
+                          !inSession &&
+                          failed &&
+                          connectionStore.phase === state.phase
+                        )
+                          connectionStore.set("idle");
                       })
                       .catch(() => undefined)
                   }
@@ -171,11 +177,12 @@ export const ConnectionStatus = () => {
                     : t("Match:BackToRetry")}
                 </Button>
               )}
-              {!busy && !failed && !state.offline && !init.error && (
+              {!busy && !failed && !state.offline && (
                 <Button
                   type="primary"
                   onClick={() => {
-                    connectionStore.returnedFromBackground = false;
+                    if (resourceError) initStore.errorDismissed = true;
+                    else connectionStore.returnedFromBackground = false;
                   }}
                 >
                   {t("Match:Dismiss")}

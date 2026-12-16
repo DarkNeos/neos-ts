@@ -97,6 +97,8 @@ function helper<T extends sqliteCmd>(action: sqliteAction<T>) {
         const download = (url: string, version?: string) =>
           cachedBinary(url, {
             version,
+            // WebKit 可分别缓存版本不一致的 206 响应。卡库只复用 IndexedDB 中的完整文件。
+            cache: "no-store",
             progress: action.initInfo?.progressCallback,
             validate: (bytes) => {
               if (
@@ -116,7 +118,8 @@ function helper<T extends sqliteCmd>(action: sqliteAction<T>) {
         );
 
         // 等 WASM 和两份数据库全部下载完成再替换，避免下载失败时只加载了其中一份。
-        return Promise.all([loadSql(), releasePromise, preReleasePromise]).then(
+        const inputs = [loadSql(), releasePromise, preReleasePromise] as const;
+        return Promise.all(inputs).then(
           ([SQL, releaseBuffer, preReleaseBuffer]) => {
             const next = new CardSources(SQL, {
               release: releaseBuffer,
@@ -127,6 +130,11 @@ function helper<T extends sqliteCmd>(action: sqliteAction<T>) {
             previous?.close();
 
             console.log("YGODB inited!");
+          },
+          async (error) => {
+            // 等待其余下载停止写入进度和缓存，再允许下一轮初始化。
+            await Promise.allSettled(inputs);
+            throw error;
           },
         );
       } else {
