@@ -1,6 +1,6 @@
 import { ygopro } from "@/api";
 import { Container } from "@/container";
-import { receivedWinner } from "@/middleware/socket";
+import { receivedDuelEnd } from "@/middleware/socket";
 import { replayStore } from "@/stores";
 
 import { beforeAgentMessage, offerFor } from "./agent/bridge";
@@ -152,7 +152,7 @@ export default async function handleGameMsg(
   if (
     (interactive || msg.gameMsg === "confirm_cards") &&
     container.context.roomStore.requestedAI &&
-    receivedWinner(container.conn) !== undefined
+    receivedDuelEnd(container.conn)
   )
     return;
 

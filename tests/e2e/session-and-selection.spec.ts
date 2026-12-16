@@ -3792,85 +3792,142 @@ bridgeTest(
   },
 );
 
-test("direct main phase bridge a received result preempts a blocking prompt on an open socket", async ({
-  page,
-}) => {
-  await setup(page);
-  await page.evaluate(async () => {
-    const { initSocket } = await import("/src/middleware/socket.ts");
-    const { initUIContainer } = await import("/src/container/compat.ts");
-    const Socket = window.WebSocket;
-    window.WebSocket = class {
-      readyState = Socket.OPEN;
-      send(data) {
-        window.__sent.push([...data]);
+for (const packet of ["MSG_WIN", "STOC_DUEL_END"]) {
+  test(`direct main phase bridge a received result ${packet} preempts a blocking prompt on an open socket`, async ({
+    page,
+  }) => {
+    await setup(page);
+    await page.evaluate(async () => {
+      const { initSocket } = await import("/src/middleware/socket.ts");
+      const { initUIContainer } = await import("/src/container/compat.ts");
+      const Socket = window.WebSocket;
+      window.WebSocket = class {
+        readyState = Socket.OPEN;
+        send(data) {
+          window.__sent.push([...data]);
+        }
+        close() {
+          this.readyState = Socket.CLOSED;
+        }
+      };
+      try {
+        initUIContainer(
+          initSocket({
+            ip: "wss://test.invalid",
+            player: "local",
+            passWd: "",
+            onState: () => {},
+            duel: {
+              game: "playing",
+              pendingChats: new Set(),
+              turns: [],
+              background: false,
+              interrupted: false,
+            },
+          }),
+        );
+      } finally {
+        window.WebSocket = Socket;
       }
-      close() {
-        this.readyState = Socket.CLOSED;
-      }
-    };
-    try {
-      initUIContainer(
-        initSocket({
-          ip: "wss://test.invalid",
-          player: "local",
-          passWd: "",
-          onState: () => {},
-          duel: {
-            game: "playing",
-            pendingChats: new Set(),
-            turns: [],
-            background: false,
-            interrupted: false,
-          },
-        }),
+    });
+    await page.evaluate(prepareMainPhase);
+    await page.evaluate(async () => {
+      const { pollSocketLooper } = await import("/src/service/executor.ts");
+      const { YgoProPacket } = await import(
+        "/src/api/ocgcore/ocgAdapter/packet.ts"
       );
-    } finally {
-      window.WebSocket = Socket;
+      const { STOC_GAME_MSG, MSG_WIN, STOC_DUEL_END } = await import(
+        "/src/api/ocgcore/ocgAdapter/protoDecl.ts"
+      );
+      void pollSocketLooper(window.__duel);
+      const receive = (proto, ...data) =>
+        window.__duel.conn.ws.onmessage({
+          data: new YgoProPacket(
+            data.length + 1,
+            proto,
+            Uint8Array.from(data),
+          ).serialize().buffer,
+        });
+      window.__finish = (packet) =>
+        packet === "MSG_WIN"
+          ? receive(STOC_GAME_MSG, MSG_WIN, 1, 1)
+          : receive(STOC_DUEL_END);
+      receive(STOC_GAME_MSG, 13, 0, 187, 4, 0, 0);
+    });
+    await expect(page.getByTestId("duel-yesno-yes")).toBeVisible();
+    const result = await page.evaluate(async (packet) => {
+      const handle = window.neosDuelAgent.attach("play");
+      const { requestId, revision, actions } = handle.observe();
+      const waiting = handle.waitForDecision(requestId);
+      window.__finish(packet);
+      return {
+        status: window.neosAgent.status(),
+        receipt: handle.act({ requestId, revision, actionId: actions[0].id }),
+        sent: window.__sent.length,
+        next: await waiting,
+        reason: await handle.stopped,
+      };
+    }, packet);
+    expect(result).toMatchObject({
+      status: { result: packet === "MSG_WIN" ? "loss" : null, duel: false },
+      receipt: "rejected",
+      sent: 0,
+      next: null,
+      reason: "finished",
+    });
+    if (packet === "MSG_WIN")
+      await expect(page.getByTestId("duel-end-modal")).toBeVisible();
+    else await expect(page).toHaveURL(/\/match\/?$/);
+    await stopped(page);
+  });
+}
+
+bridgeTest(
+  "modal preselection preserves the first response for a waiting agent",
+  async (page) => {
+    await fullGame(page);
+    for (const prefix of ["CHAIN", "PASS", "PICK", "CANCEL"]) {
+      const prompt = await page.evaluate(async (prefix) => {
+        const { api, act } = window.__play;
+        const { cardStore } = window.__stores;
+        const { HAND, GRAVE, DECK } = window.__protocol.CardZone;
+        const chain = ["CHAIN", "PASS"].includes(prefix);
+        const card = window.__card(
+          chain ? HAND : prefix === "PICK" ? GRAVE : DECK,
+          0,
+          1000001,
+        );
+        cardStore.inner = [card];
+        const initial = api.observe();
+        if (initial.prompt === "idle") act(initial, "PHASE end");
+        const waiting = api.waitForDecision();
+        const options = [
+          { code: card.code, location: card.location, response: 0 },
+        ];
+        if (chain)
+          void window.__game("select_chain", {
+            player: 0,
+            special_count: 1,
+            chains: options,
+          });
+        else
+          void window.__game("select_card", {
+            player: 0,
+            min: 1,
+            max: 1,
+            cancelable: true,
+            cards: options,
+          });
+        return waiting;
+      }, prefix);
+      await expect(page.getByTestId("duel-select-card-submit")).toBeEnabled();
+      const current = await observe(page);
+      expect(current).toEqual(prompt);
+      await page.evaluate(
+        ({ prompt, prefix }) => window.__play.act(prompt, prefix),
+        { prompt, prefix },
+      );
+      await expect(page.getByTestId("duel-select-card-submit")).toBeHidden();
     }
-  });
-  await page.evaluate(prepareMainPhase);
-  await page.evaluate(async () => {
-    const { pollSocketLooper } = await import("/src/service/executor.ts");
-    const { YgoProPacket } = await import(
-      "/src/api/ocgcore/ocgAdapter/packet.ts"
-    );
-    const { STOC_GAME_MSG, MSG_WIN } = await import(
-      "/src/api/ocgcore/ocgAdapter/protoDecl.ts"
-    );
-    void pollSocketLooper(window.__duel);
-    const receive = (...data) =>
-      window.__duel.conn.ws.onmessage({
-        data: new YgoProPacket(
-          data.length + 1,
-          STOC_GAME_MSG,
-          Uint8Array.from(data),
-        ).serialize().buffer,
-      });
-    window.__win = () => receive(MSG_WIN, 1, 1);
-    receive(13, 0, 187, 4, 0, 0);
-  });
-  await expect(page.getByTestId("duel-yesno-yes")).toBeVisible();
-  const result = await page.evaluate(async () => {
-    const handle = window.neosDuelAgent.attach("play");
-    const { requestId, revision, actions } = handle.observe();
-    const waiting = handle.waitForDecision(requestId);
-    window.__win();
-    return {
-      status: window.neosAgent.status(),
-      receipt: handle.act({ requestId, revision, actionId: actions[0].id }),
-      sent: window.__sent.length,
-      next: await waiting,
-      reason: await handle.stopped,
-    };
-  });
-  expect(result).toMatchObject({
-    status: { result: "loss", duel: false },
-    receipt: "rejected",
-    sent: 0,
-    next: null,
-    reason: "finished",
-  });
-  await expect(page.getByTestId("duel-end-modal")).toBeVisible();
-  await stopped(page);
-});
+  },
+);

@@ -6,7 +6,7 @@ import {
   getUIContainer,
   hasUIConnection,
 } from "@/container/compat";
-import { receivedWinner } from "@/middleware/socket";
+import { receivedDuelEnd, receivedWinner } from "@/middleware/socket";
 import { replayStore, RoomStage } from "@/stores";
 import { connectionStore } from "@/stores/connectionStore";
 import { registerDuelDialogReset } from "@/stores/duelDialogs";
@@ -124,7 +124,7 @@ function eligible(container: Container) {
     !location.hash &&
     hasUIConnection() &&
     getUIContainer() === container &&
-    receivedWinner(container.conn) === undefined &&
+    !receivedDuelEnd(container.conn) &&
     connectionStore.phase === "connected" &&
     !connectionStore.offline &&
     !container.conn.cancelled &&
@@ -164,7 +164,10 @@ function clearPending() {
 registerDuelDialogReset(() => {
   ++epoch;
   clearPending();
-  stopAgent(duelResult() ? "finished" : "changed");
+  const ui = currentUIContainer();
+  const finished = ui && receivedDuelEnd(ui.conn);
+  stopAgent(finished ? "finished" : "changed");
+  if (finished) duelPrompts.dispatchEvent(new Event("finish"));
 });
 
 /** Retire stale answers before presentation awaits. Only a different game
@@ -379,7 +382,8 @@ function startSession(permission: Permission): DuelAgent | null {
   offered = undefined;
   session = grant;
   agentStatus.permission = permission;
-  const cancel = () => grant.stop(duelResult() ? "finished" : "changed");
+  const cancel = () =>
+    grant.stop(receivedDuelEnd(container.conn) ? "finished" : "changed");
   for (const store of [
     connectionStore,
     room,

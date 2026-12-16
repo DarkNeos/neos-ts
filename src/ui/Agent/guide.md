@@ -16,7 +16,7 @@ status() -> {page, loaded, connection, deckName, canNavigate, canEdit, duel, res
   Path, app readiness, connection phase, selected local name or null,
   navigation, editing and duel API availability. During the duel, result
   is null until a server result arrives, then "win", "loss" or "draw"
-  from your side. A disconnect by itself gives no result.
+  from your side. A disconnect or end notification without a winner leaves result null.
 listRoutes() -> string[]
   "/" home, "/build" editor, "/match" lobby, "/for-agent" reference.
   Session events control /waitroom, /duel and /side.

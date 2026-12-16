@@ -55,6 +55,10 @@ const duels = new WeakMap<
 >();
 
 // A normal close can precede presentation of a queued MSG_WIN.
+export function receivedDuelEnd(conn: WebSocketStream) {
+  return duels.get(conn)?.duel.game === "finished";
+}
+
 export function receivedWinner(conn: WebSocketStream) {
   return duels.get(conn)?.duel.winner;
 }
@@ -118,19 +122,21 @@ export function initSocket(initInfo: {
           }
           if (packet.exData[0] === MSG_NEW_TURN) duel.turns.push(packet);
           // A surrender request may be declined. Only a server result ends play.
-          if (packet.exData[0] === MSG_WIN) {
-            duel.game = "finished";
-            duel.winner = packet.exData[1];
-            // A result can arrive while the consumer awaits a player response.
-            // Cancel that dialog without sending, then drain the queue in order.
-            if (
-              currentUIContainer()?.conn === conn &&
-              roomStore.requestedAI &&
-              !replayStore.isReplay
-            )
-              resetDuelDialogs(true);
-          }
-        } else if (packet.proto === STOC_DUEL_END) duel.game = "finished";
+        }
+        const hasWinner =
+          packet.proto === STOC_GAME_MSG && packet.exData[0] === MSG_WIN;
+        if (hasWinner || packet.proto === STOC_DUEL_END) {
+          duel.game = "finished";
+          if (hasWinner) duel.winner = packet.exData[1];
+          // A result can arrive while the consumer awaits a player response.
+          // Cancel that dialog without sending, then drain the queue in order.
+          if (
+            currentUIContainer()?.conn === conn &&
+            roomStore.requestedAI &&
+            !replayStore.isReplay
+          )
+            resetDuelDialogs(true);
+        }
         if (!replayStore.isReplay) replayStore.record(packet);
       }
       return new LiveFrame(

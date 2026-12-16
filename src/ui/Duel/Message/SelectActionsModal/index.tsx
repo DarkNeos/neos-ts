@@ -8,7 +8,7 @@ import type {
 import { duelSelection, respondToCardSelection } from "@/stores/duelSelection";
 import { fieldInteraction } from "@/stores/fieldCards";
 
-import { SelectCardsModal } from "../SelectCardsModal";
+import { openModalSelection, SelectCardsModal } from "../SelectCardsModal";
 
 export const SelectActionsModal: React.FC = () => {
   const { active: onField } = useSnapshot(fieldInteraction);
@@ -20,7 +20,8 @@ export const displaySelectActionsModal = (
   args: Partial<CardSelectionRequest<CardSelectionOption>>,
 ) => {
   const container = getUIContainer();
-  return duelSelection.open(
+  return openModalSelection(
+    duelSelection,
     {
       selectionKind: "count",
       min: 0,

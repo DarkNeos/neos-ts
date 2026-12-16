@@ -81,6 +81,12 @@ export function offerSelection(
     : selectionKind === "sum"
     ? "sum"
     : "card";
+  // A modal's preselection is a visual aid for immediate answers. It is
+  // neither a local edit nor a server selection the agent can undo.
+  const direct =
+    single ||
+    isChain ||
+    (max === 1 && !overflow && min === 1 && kind === "card");
   const label = (i: number) =>
     "#" + (i + 1) + " " + describeCard(container, selectables[i]);
   const { hint } = container.context.matStore;
@@ -103,7 +109,7 @@ export function offerSelection(
           ? "sum " + (overflow ? "at least " : "exactly ") + totalLevels
           : "",
         ...mustSelects.map((c) => "Required: " + describeCard(container, c)),
-        ...state.selected.map((i) => "Picked: " + label(i)),
+        ...(direct ? [] : state.selected.map((i) => "Picked: " + label(i))),
       ]
         .filter(Boolean)
         .join(" · "),
@@ -112,17 +118,13 @@ export function offerSelection(
       selectables.forEach((card, i) => {
         if (!duelSelection.canChoose(i)) return;
         const selected = state.selected.includes(i);
-        const direct =
-          single ||
-          isChain ||
-          (max === 1 && !overflow && min === 1 && kind === "card");
         const verb = isChain
           ? "CHAIN"
           : single
           ? card.selected
             ? "UNSELECT"
             : "SELECT"
-          : selected
+          : selected && !direct
           ? "REMOVE"
           : "PICK";
         choices.push({
@@ -135,7 +137,7 @@ export function offerSelection(
           },
         });
       });
-      if (state.valid && !single && !isChain)
+      if (state.valid && !direct)
         choices.push({
           description: "SUBMIT selection",
           submit: () => duelSelection.submit() === true,
