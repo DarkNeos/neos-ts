@@ -4,6 +4,7 @@ import {
   YGOProMsgSelectCard,
   YGOProMsgSelectPlace,
   YGOProMsgSelectPosition,
+  YGOProMsgSelectUnselectCard,
   YGOProMsgSortCard,
 } from "ygopro-msg-encode";
 import { REPLAY_ID_YRP2, type ReplayHeader } from "ygopro-yrp-encode";
@@ -43,16 +44,28 @@ export async function replayScriptReader(
   );
 }
 
-// MyCard/ygopro-scripts@977058e5 uses the mixed-material procedure for
-// Winda. It asks for the fixed material before asking for its partner.
-export async function retryWindaFusion(
+export async function retryShaddollFusion(
   scripts: ScriptReaderFn,
   header: ReplayHeader | null,
   prompts: YGOProYrp3dRawPacket[],
   responses: Uint8Array[],
 ): Promise<ScriptReaderFn> {
-  if (header?.id !== REPLAY_ID_YRP2 || !hasWindaSelection(prompts, responses))
-    return scripts;
+  if (header?.id !== REPLAY_ID_YRP2) return scripts;
+  // MyCard/ygopro-scripts@0858683b uses AddFusionProcMix for 32467459.
+  // Keep the card's own filters and confirm its required material first.
+  if (hasShiftedMaterialChoice(prompts, responses)) {
+    const select = "local g=mg:SelectSubGroup";
+    return replaceScript(
+      scripts,
+      "./script/c32467459.lua",
+      "e0917b423ad4706b44d10225772fa8c97147388a0e090efdb5a954b70aeb13b2",
+      select,
+      "if gc then Duel.SetSelectedCard(gc) end\n\t" + select,
+    );
+  }
+  // MyCard/ygopro-scripts@977058e5 asks for Winda's fixed material
+  // before asking for its partner.
+  if (!hasWindaSelection(prompts, responses)) return scripts;
   return replaceScript(
     scripts,
     WINDA_SCRIPT,
@@ -61,6 +74,98 @@ export async function retryWindaFusion(
     "aux.AddFusionProcFun2(c,function(mc) return mc:IsFusionSetCard(0x9d) end," +
       "function(mc) return aux.FShaddollFilter2(mc,ATTRIBUTE_DARK) end,true)",
   );
+}
+
+function selectCard(packet: YGOProYrp3dRawPacket) {
+  return new YGOProMsgSelectCard().fromPayload(
+    Uint8Array.of(packet.type, ...packet.payload),
+  );
+}
+
+function hasShiftedMaterialChoice(
+  prompts: YGOProYrp3dRawPacket[],
+  responses: Uint8Array[],
+) {
+  const rejected = prompts.at(-1);
+  const choice = responses.at(-1);
+  if (
+    prompts.length !== responses.length ||
+    rejected?.type !== YGOProMsgSelectCard.identifier ||
+    choice?.length !== 2 ||
+    choice[0] !== 1
+  )
+    return false;
+
+  const search = selectCard(rejected);
+  const inDeck = (card: { controller: number; location: number }) =>
+    card.controller === search.player &&
+    card.location === OcgcoreCommonConstants.LOCATION_DECK;
+  if (
+    search.cancelable ||
+    search.min !== 1 ||
+    search.max !== 1 ||
+    !search.cards.length ||
+    choice[1] !== search.cards.length ||
+    !search.cards.every(inDeck)
+  )
+    return false;
+
+  // The wrong material can be returned to the deck many prompts before
+  // a search first exposes the missing candidate (see replay-two-hearts.md).
+  return prompts.some((prompt, i) => {
+    const sort = prompts[i + 4];
+    if (
+      prompt.type !== YGOProMsgSelectCard.identifier ||
+      sort?.type !== YGOProMsgSortCard.identifier ||
+      responses[i].length !== 2 ||
+      responses[i][0] !== 1
+    )
+      return false;
+    const fusion = selectCard(prompt);
+    const target = fusion.cards[responses[i][1]];
+    if (
+      fusion.player !== search.player ||
+      fusion.min !== 1 ||
+      fusion.max !== 1 ||
+      target?.code !== 32467459 ||
+      target.controller !== search.player ||
+      target.location !== OcgcoreCommonConstants.LOCATION_EXTRA
+    )
+      return false;
+
+    const returned = new YGOProMsgSortCard().fromPayload(
+      Uint8Array.of(sort.type, ...sort.payload),
+    );
+    if (
+      returned.player !== search.player ||
+      returned.cards.length !== 3 ||
+      !returned.cards.every(inDeck)
+    )
+      return false;
+
+    for (let step = 0; step < 3; step++) {
+      const { type, payload } = prompts[i + 1 + step];
+      const pick = responses[i + 1 + step];
+      if (type !== YGOProMsgSelectUnselectCard.identifier) return false;
+      const material = new YGOProMsgSelectUnselectCard().fromPayload(
+        Uint8Array.of(type, ...payload),
+      );
+      if (
+        material.player !== search.player ||
+        material.min !== 3 ||
+        material.max !== 3 ||
+        material.unselectableCards.length !== step ||
+        pick.length !== 2 ||
+        pick[0] !== 1 ||
+        pick[1] >= material.selectableCards.length ||
+        (step === 0 &&
+          (pick[1] !== 0 || material.selectableCards.length === 1)) ||
+        (step === 2 && material.selectableCards.length !== 1)
+      )
+        return false;
+    }
+    return true;
+  });
 }
 
 function hasWindaSelection(
@@ -88,13 +193,9 @@ function hasWindaSelection(
     partner[0] !== 1
   )
     return false;
-  const selection = new YGOProMsgSelectCard().fromPayload(
-    Uint8Array.of(fusion.type, ...fusion.payload),
-  );
+  const selection = selectCard(fusion);
   const card = selection.cards[choice[1]];
-  const partnerPrompt = new YGOProMsgSelectCard().fromPayload(
-    Uint8Array.of(material.type, ...material.payload),
-  );
+  const partnerPrompt = selectCard(material);
   return (
     selection.min === 1 &&
     selection.max === 1 &&
