@@ -37,6 +37,34 @@ the opening pause, release the route, and check that inspection returns the
 requested rendered boards in order. Run the CLI with the original resource set
 to check pairing and report any remaining state differences.
 
+## Progress after a rendered board is written
+
+In 00734.yrp the last paired record was 136 (checkpoint 88, response 36).
+The next batch contains a selection hint and ends at record 138. The hint
+handler updates the store synchronously. Replaying the same file can yield
+331 matches. The original timeout alone cannot identify which wait stalled.
+
+The mat first confirms the current render revision. The inspection callback
+then sends a snapshot to the runner and waits for Playwright to return the
+binding result before dispatching more records. Withholding that result
+after record 136 has been written reproduces the 45-second stall with 242
+unpaired checkpoints, even though the page is responsive.
+
+Keep backpressure and send each board once. If the binding result is slow,
+ask the runner once for the last fully written record. Only a positive
+confirmation for this exact record may stand in for the missing reply.
+The runner serializes writes, including all batches sharing a record.
+Check its cursor after those writes and reject progress on collection errors.
+A slow write, an earlier record or a missing reply cannot acknowledge a
+different board. Keep the existing watchdog for a genuinely stalled page.
+This affects the diagnostic observer only. The render revision handshake,
+lobby playback, live duels, comparison rules and JSON format stay unchanged.
+
+Verify delayed and missing acknowledgements, write failures and late replies.
+In Chrome, withhold a binding result mid-replay and check each checkpoint
+against an uninterrupted run. Repeat with 00734.yrp through record 448 and
+check the full JSON, including the chain and hint at records 136 and 138.
+
 ## Run a comparison
 
 Use Node 24, the pinned submodule, the lockfile dependencies, and installed
