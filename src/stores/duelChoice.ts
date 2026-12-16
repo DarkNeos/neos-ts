@@ -81,9 +81,11 @@ export class DuelChoice<T> {
       return false;
     request.submitting = true;
     try {
-      if (!request.respond(value, initiator) || this.current !== request)
-        return false;
-      this.dialog.finish(value);
+      if (!request.respond(value, initiator)) return false;
+      // A successful send can synchronously reset dialogs during cleanup.
+      // A nested picker still needs its original wait to deliver a value.
+      if (this.current === request) this.dialog.finish(value);
+      else if (!request.kind) return false;
       if (request.kind) notifyDuelAction(request.kind, initiator);
       return true;
     } finally {

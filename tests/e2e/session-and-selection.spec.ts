@@ -4034,3 +4034,43 @@ bridgeTest(
     expect(await page.evaluate(() => window.__sent.length)).toBe(1);
   },
 );
+
+bridgeTest(
+  "a sent dialog keeps its initiator when cleanup resets the duel",
+  async (page) => {
+    const result = await page.evaluate(async () => {
+      const { onDuelAction } = await import("/src/stores/duelAction.ts");
+      const events = [];
+      onDuelAction((event) => events.push(event));
+      const api = window.neosDuelAgent.attach("play");
+      const waiting = api.waitForDecision(api.observe().requestId);
+      void window.__game("select_yes_no", {
+        player: 0,
+        effect_description: 1211,
+      });
+      const { requestId, revision, actions } = await waiting;
+      const answer = {
+        requestId,
+        revision,
+        actionId: actions.find((a) => a.description === "YES").id,
+      };
+      const { matStore } = window.__stores;
+      const clear = matStore.clearPhaseCommands;
+      matStore.clearPhaseCommands = () => {
+        matStore.clearPhaseCommands = clear;
+        throw new Error("interrupted cleanup");
+      };
+      return {
+        receipts: [api.act(answer), api.act(answer)],
+        packets: window.__sent.length,
+        events,
+      };
+    });
+    expect(result).toEqual({
+      receipts: ["submitted", "rejected"],
+      packets: 1,
+      events: [{ kind: "yesNo", initiator: "agent", stage: "submit" }],
+    });
+    await stopped(page);
+  },
+);

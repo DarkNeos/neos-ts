@@ -56,7 +56,9 @@ An `edit` changes a pending choice. A `submit` completes one decision,
 including local confirmations. For example, an agent can pick a material
 and a human can submit it after takeover. Ignore stale answers, failed
 sends, automatic responses, initial preselection and dialog cleanup.
-Keep the metadata out of packets, persisted data and the public API.
+Once a send succeeds, preserve its receipt and initiator even if local
+cleanup has already reset or replaced the dialog. Only close the original
+request. Keep the metadata out of packets, persisted data and the public API.
 This identifies the input path. Automation clicking UI controls counts
 as human input. It provides no authentication guarantee.
 

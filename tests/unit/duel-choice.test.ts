@@ -145,3 +145,27 @@ test("a failed agent submission and stale replies never mask a human retry", asy
     { kind: "option", initiator: "human", stage: "submit" },
   ]);
 });
+
+test("a sent decision survives synchronous replacement without closing the next prompt", async (t) => {
+  const accepted: DuelAction[] = [];
+  t.after(onDuelAction((event) => accepted.push(event)));
+  const choice = new DuelChoice<number>(() => {});
+  let next: ReturnType<typeof choice.open>;
+  const first = choice.open({
+    kind: "option",
+    respond: () => {
+      next = choice.open({ kind: "option", respond: () => true });
+      return true;
+    },
+  })!;
+  assert.equal(first.submit(4, "agent"), true);
+  assert.equal(await first.result, undefined);
+  assert.equal(first.submit(4, "agent"), false);
+  assert.equal(next!.current(), true);
+  assert.equal(choice.submit(5, next!.id), true);
+  assert.equal(await next!.result, 5);
+  assert.deepEqual(accepted, [
+    { kind: "option", initiator: "agent", stage: "submit" },
+    { kind: "option", initiator: "human", stage: "submit" },
+  ]);
+});
