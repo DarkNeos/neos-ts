@@ -58,6 +58,7 @@ export interface Answer {
   requestId: number;
   revision: number;
   actionId: string;
+  model?: string;
 }
 export type StopReason = "stopped" | "timeout" | "changed" | "finished";
 export interface DuelAgent {
@@ -70,7 +71,7 @@ export interface DuelAgent {
 
 export interface Choice {
   description: string;
-  submit: (initiator: DuelActionInitiator) => boolean;
+  submit: (initiator: DuelActionInitiator, model?: string) => boolean;
   /** A local edit leaves the same server prompt open. */
   local?: boolean;
 }
@@ -191,6 +192,7 @@ export function createSession(
         return "rejected";
       }
       let requestId, revision, actionId;
+      let model: string | undefined;
       readingAnswer = true;
       try {
         requestId = answer.requestId;
@@ -202,6 +204,12 @@ export function createSession(
         )
           return "rejected";
         ({ revision, actionId } = answer);
+        // CDP sends plain data. Never invoke a getter for a cosmetic hint.
+        try {
+          model = Object.getOwnPropertyDescriptor(answer, "model")?.value;
+        } catch {
+          // An unreadable optional hint has the same appearance as an omitted one.
+        }
       } catch {
         stop("changed");
         return "rejected";
@@ -234,7 +242,7 @@ export function createSession(
       if (!active) return "rejected";
       submitted = snapshot.requestId;
       try {
-        if (choices[index].submit("agent")) {
+        if (choices[index].submit("agent", model)) {
           arm();
           return "submitted";
         }

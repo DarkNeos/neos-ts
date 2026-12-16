@@ -4039,35 +4039,47 @@ bridgeTest(
   },
 );
 
+async function offerCardPair(page: Page) {
+  await page.evaluate(() => {
+    const { cardStore } = window.__stores;
+    const { MZONE } = window.__protocol.CardZone;
+    cardStore.inner = [0, 1, 2].map((i) => window.__card(MZONE, i, 1000001));
+    const cards = cardStore.inner.map(({ code, location }, response) => ({
+      code,
+      location,
+      response,
+    }));
+    void window.__game("select_card", {
+      player: 0,
+      cards,
+      min: 2,
+      max: 2,
+      cancelable: true,
+    });
+  });
+  await expect(page.getByTestId("field-selection")).toBeVisible();
+}
+
 bridgeTest(
   "initiator changes when a human submits the agent's picks",
   async (page) => {
     await fullGame(page);
+    await offerCardPair(page);
     await page.evaluate(async () => {
       const { onDuelAction } = await import("/src/stores/duelAction.ts");
       const events = [];
       window.__actions = events;
       onDuelAction((event) => events.push(event));
-      const { ask, act, next } = window.__play;
-      const { cardStore } = window.__stores;
-      const { MZONE } = window.__protocol.CardZone;
-      cardStore.inner = [0, 1, 2].map((i) => window.__card(MZONE, i, 1000001));
-      const cards = cardStore.inner.map(({ code, location }, response) => ({
-        code,
-        location,
-        response,
-      }));
-      const step = await ask("select_card", {
-        cards,
-        min: 2,
-        max: 2,
-        cancelable: true,
-      });
+      const { act, next } = window.__play;
+      const step = await next();
       act(step, "PICK #1", 0);
       act(await next(), "PICK #2", 0);
     });
+    const pet = page.getByTestId("agent-mascot");
+    await expect(pet).toBeVisible();
     await stopButton(page).click();
     await stopped(page);
+    await expect(pet).toHaveCount(0);
     await page.getByTestId("field-selection-submit").click();
     expect(await page.evaluate(() => window.__actions)).toEqual([
       { kind: "card", initiator: "agent", stage: "edit" },
@@ -4871,5 +4883,85 @@ bridgeTest(
     });
     await bar.getByRole("button").click();
     expect(await page.evaluate(() => window.__sent.length)).toBe(1);
+  },
+);
+
+bridgeTest(
+  "mascot only follows accepted answers in this grant",
+  async (page) => {
+    const pet = page.getByTestId("agent-mascot");
+    await expect(pet).toHaveCount(0);
+    const stale = await observe(page);
+    await active(page);
+    await expect(pet).toHaveCount(0);
+    await idle(page);
+    expect(await page.evaluate(submit, stale)).toBe("rejected");
+    await expect(pet).toHaveCount(0);
+
+    for (const [model, appearance] of [
+      ["GPT", "GPT"],
+      ["claude-sonnet", "Claude"],
+      ["DeepSeek", "DeepSeek"],
+      ["unrecognized", "Robot"],
+      ["GPT", "GPT"],
+      [undefined, "Robot"],
+    ] as const) {
+      const { requestId, revision, actions } = await observe(page);
+      const answer = { requestId, revision, actionId: actions[0].id };
+      expect(
+        await page.evaluate(
+          (input) => window.neosDuelAgent.act(input),
+          model ? { ...answer, model } : answer,
+        ),
+      ).toBe("submitted");
+      await expect(pet).toHaveAttribute("data-model", appearance);
+      await expect(pet).toHaveCSS("pointer-events", "none");
+      await expect(pet).toHaveAttribute("data-stage", "idle");
+      await idle(page);
+    }
+    expect(await page.evaluate(() => window.__sent.length)).toBe(6);
+    await page.evaluate(() => {
+      void window.__game("win", { win_player: 0, reason: 1 });
+    });
+    await stopped(page);
+    await expect(pet).toHaveCount(0);
+    await setupBridge(page);
+    await observe(page);
+    await active(page);
+    await expect(pet).toHaveCount(0);
+  },
+);
+
+bridgeTest(
+  "mascot animates a burst of edits and submit in order",
+  async (page) => {
+    await fullGame(page);
+    await offerCardPair(page);
+    await page.evaluate(async () => {
+      const { act, next } = window.__play;
+      const step = await next();
+      window.__beats = [];
+      // Record each actual gesture, including two identical consecutive edits.
+      document.addEventListener("animationstart", (event) => {
+        const pet = event.target.closest('[data-testid="agent-mascot"]');
+        if (pet && /pick|press/.test(event.animationName))
+          window.__beats.push(pet.dataset.stage);
+      });
+      act(step, "PICK #1", 0);
+      act(await next(), "PICK #2", 0);
+      act(await next(), "SUBMIT");
+    });
+    const pet = page.getByTestId("agent-mascot");
+    await expect(pet).toHaveAttribute("data-stage", "idle");
+    expect(await page.evaluate(() => window.__beats)).toEqual([
+      "edit",
+      "edit",
+      "submit",
+    ]);
+    await idle(page);
+    await page.getByTestId("duel-phase-select").click();
+    await expect(pet).toHaveCount(0);
+    await page.getByTestId("duel-phase-end").click();
+    expect(await page.evaluate(() => window.__sent.length)).toBe(2);
   },
 );

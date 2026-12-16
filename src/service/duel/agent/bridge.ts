@@ -14,6 +14,7 @@ import { registerDuelDialogReset } from "@/stores/duelDialogs";
 import { fieldInteraction } from "@/stores/fieldCards";
 
 import { captureRequest } from "../request";
+import { clearMascot, withMascot } from "./mascot";
 import { createProjection } from "./projection";
 import {
   type Choice,
@@ -355,10 +356,10 @@ function startSession(permission: Permission): DuelAgent | null {
       }
       for (const choice of view.choices) {
         const send = choice.submit;
-        choice.submit = (initiator) => {
+        choice.submit = (initiator, model) => {
           if (pending !== current || !current.current()) return false;
           if (!choice.local) clearPending();
-          const ok = send(initiator);
+          const ok = withMascot(model, cleanup.signal, () => send(initiator));
           if (ok && choice.local && pending === current && current.current()) {
             current.id = ++serial;
             session?.publish();
@@ -370,6 +371,7 @@ function startSession(permission: Permission): DuelAgent | null {
     },
     () => {
       cleanup.abort();
+      clearMascot();
       for (const remove of subscriptions) remove();
       retireOffer();
       session = undefined;

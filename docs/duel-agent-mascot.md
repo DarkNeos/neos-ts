@@ -1,0 +1,39 @@
+# A companion for accepted CDP moves
+
+## Player experience
+
+In a desktop Chrome training or controlled AI duel, the Stop button indicates
+control even while the harness is only reading. Show a small companion by the
+local player's life panel after the first accepted Agent input. An edit reaches
+for a card. A submission presses a key. Return to idle between actions. Keep
+the companion out of hit testing and below prompts. Respect reduced motion and
+the client's animation setting.
+
+## Ownership and lifetime
+
+- Direct and attached play share the same optional per-answer `model` hint.
+  Read plain data under the existing answer guard. Only map known families to
+  artwork. Missing or unknown values select a robot, even after a known model.
+  No model is inferred from permission or sent to the game server.
+- The bridge already wraps synchronous choice dispatch. Listen to
+  `onDuelAction` during that dispatch, taking the stage only from an accepted
+  Agent event. Keep the event contract, validation, initiator, revision and
+  receipt unchanged. An observation, an AI opponent or a rejected answer
+  cannot start a gesture.
+- Keep only presentation data for the current grant. Check its abort signal
+  after dispatch because closing a prompt can synchronously end the duel.
+  Clear the companion on release, including takeover, Stop, result,
+  disconnection and session replacement. No replay or spectator path changes.
+- Render original inline SVG art with CSS motion. Give quick consecutive
+  inputs distinct beats with a bounded visual queue. Never wait for a frame
+  or timer in the input or packet path. Discard excess intermediate beats
+  under sustained input and cancel pending animation work on release.
+
+## Verification
+
+Exercise optional metadata and the existing stale, duplicate and revoked
+answer checks in unit tests. In Chrome compare manual and CDP picks, confirmation
+and phase changes against events and packet counts. Check each appearance,
+idle, bursts, click-through, takeover mid-selection, Stop, and a fresh game.
+Run the Agent suites and controlled live opening, plus type, lint and build
+checks. Retain side-by-side evidence and a separate trial build for review.

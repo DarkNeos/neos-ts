@@ -1,0 +1,177 @@
+.companion {
+  --suit: #8295ca;
+  --light: #9cedff;
+  position: fixed;
+  z-index: 90;
+  left: max(16px, env(safe-area-inset-left));
+  bottom: calc(
+    max(12px, env(safe-area-inset-bottom)) + var(--duel-me-height, 96px) + 6px
+  );
+  width: clamp(76px, min(10vw, 16vh), 124px);
+  pointer-events: none;
+  user-select: none;
+  text-align: center;
+
+  &[data-model="GPT"] {
+    --suit: #23b698;
+    --light: #a3ffdc;
+  }
+  &[data-model="Claude"] {
+    --suit: #f58250;
+    --light: #ffdb8f;
+  }
+  &[data-model="DeepSeek"] {
+    --suit: #427ef4;
+    --light: #90eaff;
+  }
+
+  svg {
+    display: block;
+    filter: drop-shadow(0 1px 1px #081023) drop-shadow(0 0 1px #fff);
+  }
+  span {
+    display: inline-block;
+    border: 1px solid var(--suit);
+    border-radius: 12px;
+    color: var(--light);
+    background: #101934;
+    padding: 2px 9px;
+    font:
+      700 12px/1.1 system-ui,
+      sans-serif;
+  }
+}
+
+.head {
+  transform-origin: 45px 70px;
+}
+.arm {
+  transform-origin: 60px 80px;
+}
+.eyes {
+  transform-origin: center;
+  transform-box: fill-box;
+}
+.card {
+  transform-origin: 90px 66px;
+  transform: rotate(12deg);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-stage="idle"] {
+    .pilot {
+      animation: breathe 2.8s ease-in-out infinite;
+    }
+    .eyes {
+      animation: blink 4s linear infinite;
+    }
+  }
+  [data-stage="edit"] {
+    .head {
+      animation: look 320ms ease-out;
+    }
+    .arm {
+      animation: pick 320ms ease-out;
+    }
+    .card {
+      animation: lift 320ms ease-out;
+    }
+    .spark {
+      animation: glint 320ms ease-out;
+      transform: translate(-6px, -28px);
+    }
+  }
+  [data-stage="submit"] {
+    .pilot {
+      animation: nod 320ms ease-out;
+    }
+    .arm {
+      animation: press 320ms ease-out;
+    }
+    .key {
+      animation: down 320ms ease-out;
+    }
+    .spark {
+      animation: glint 320ms ease-out;
+    }
+  }
+}
+
+@keyframes breathe {
+  50% {
+    transform: translateY(-2px);
+  }
+}
+@keyframes blink {
+  0%,
+  89%,
+  95%,
+  100% {
+    transform: scaleY(1);
+  }
+  92% {
+    transform: scaleY(0.08);
+  }
+}
+@keyframes look {
+  40% {
+    transform: rotate(9deg);
+  }
+}
+@keyframes pick {
+  40%,
+  65% {
+    transform: translate(6px, -3px) rotate(-33deg);
+  }
+}
+@keyframes lift {
+  0%,
+  100% {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  40%,
+  65% {
+    opacity: 1;
+    transform: translateY(-14px) rotate(12deg);
+  }
+}
+@keyframes nod {
+  18% {
+    transform: translateY(-3px);
+  }
+  45% {
+    transform: translateY(6px);
+  }
+}
+@keyframes press {
+  18% {
+    transform: rotate(-48deg);
+  }
+  44%,
+  58% {
+    transform: translate(4px, 6px) rotate(5deg);
+  }
+}
+@keyframes down {
+  0%,
+  34%,
+  100% {
+    transform: none;
+  }
+  44%,
+  58% {
+    transform: translateY(5px);
+  }
+}
+@keyframes glint {
+  0%,
+  30%,
+  100% {
+    opacity: 0;
+  }
+  44%,
+  66% {
+    opacity: 1;
+  }
+}
