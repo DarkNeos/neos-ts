@@ -40,7 +40,12 @@ export class DuelChoice<T> {
     this.current = request;
     const result = this.dialog.wait();
     request.signal?.addEventListener("abort", request.abort, { once: true });
-    return { id: request.id, result };
+    return {
+      id: request.id,
+      result,
+      current: () => this.current === request,
+      submit: (value: T) => this.submit(value, request.id),
+    };
   }
 
   submit(value: T, id: number): boolean {

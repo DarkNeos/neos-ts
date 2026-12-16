@@ -1,6 +1,8 @@
 import { ygopro } from "@/api";
 import { Container } from "@/container";
 import { displayCheckCounterModal } from "@/ui/Duel/Message";
+
+import { offerFor } from "./agent/bridge";
 type MsgSelectCounter = ygopro.StocGameMessage.MsgSelectCounter;
 
 export default async (
@@ -26,5 +28,6 @@ export default async (
       ),
     },
     container,
+    offerFor(container, selectCounter.player),
   );
 };

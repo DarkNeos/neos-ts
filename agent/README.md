@@ -22,11 +22,14 @@ Adapt this [API](../src/ui/Agent/guide.md) example to your port, tab and goal.
 > Create CDP trial with main cards 55144522, 15025844, 83968380 and eight
 > more copies of 15025844. Join practice, ready up, start if asked, choose
 > rock and go first. Summon Mystical Elf in monster slot 2, set Jar of Greed
-> in spell/trap slot 0 and end my Main Phase.
+> in spell/trap slot 0, then keep playing through both turns, chains,
+> targeting and combat until the game ends or I take over. Report the
+> result from window.neosAgent.status().result. Leave the tab open.
 
 Already in training or a controlled AI duel? Specify the exact `/duel` tab
-and goal. No CLI or Neos approval needed. Control expires after 60s idle
-or 2s before the player timeout.
+and goal. No CLI or Neos approval needed. Answer each prompt using the
+latest IDs. The server clock continues while you decide. Stop, Escape
+or manual input ends control. The direct bridge has no idle timeout.
 
 ### Optional Neos CLI
 

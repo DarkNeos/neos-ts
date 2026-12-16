@@ -3,6 +3,8 @@ import { proxy, useSnapshot } from "valtio";
 
 import { type CardMeta, sendSelectOptionResponse } from "@/api";
 import { getUIContainer } from "@/container/compat";
+import type { Offer } from "@/service/duel/agent/bridge";
+import { listDialog } from "@/service/duel/agent/listDialog";
 import { matStore } from "@/stores";
 import { DuelChoice } from "@/stores/duelChoice";
 import { Button } from "@/ui/controls";
@@ -120,6 +122,7 @@ function presentOptions(
   options: Options,
   min: number,
   adapter: {
+    offer?: Offer;
     respond(response: number): boolean;
     eligible?(): boolean;
     signal?: AbortSignal;
@@ -141,6 +144,15 @@ function presentOptions(
   store.min = min;
   store.requestId = request.id;
   store.isOpen = true;
+  adapter.offer?.(
+    listDialog(
+      request,
+      "option",
+      () => [matStore.hint.esHint, title].filter(Boolean).join(" "),
+      options,
+      min,
+    ),
+  );
   return request.result.then((values) => values && responseOf(values));
 }
 
@@ -148,9 +160,11 @@ export const displayOptionModal = (
   title: string,
   options: Options,
   min: number,
+  offer?: Offer,
 ) => {
   const conn = getUIContainer().conn;
   return presentOptions(title, options, min, {
+    offer,
     eligible: () => getUIContainer().conn === conn,
     respond: (response) => sendSelectOptionResponse(conn, response),
   });

@@ -1,9 +1,11 @@
 import { fetchStrings, Region, ygopro } from "@/api";
 import { displayOptionModal } from "@/ui/Duel/Message";
+
+import type { Offer } from "./agent/bridge";
 import MsgAnnounce = ygopro.StocGameMessage.MsgAnnounce;
 import { displayAnnounceModal } from "@/ui/Duel/Message/AnnounceModal";
 
-export default async (announce: MsgAnnounce) => {
+export default async (announce: MsgAnnounce, offer?: Offer) => {
   const type_ = announce.announce_type;
   let min = announce.min;
   if (
@@ -22,6 +24,7 @@ export default async (announce: MsgAnnounce) => {
           response: option.response,
         })),
         min,
+        offer,
       );
 
       break;
@@ -34,12 +37,16 @@ export default async (announce: MsgAnnounce) => {
           response: option.response,
         })),
         min,
+        offer,
       );
 
       break;
     }
     case MsgAnnounce.AnnounceType.Card: {
-      await displayAnnounceModal(announce.options.map((option) => option.code));
+      await displayAnnounceModal(
+        announce.options.map((option) => option.code),
+        offer,
+      );
 
       break;
     }
@@ -51,6 +58,7 @@ export default async (announce: MsgAnnounce) => {
           response: option.response,
         })),
         min,
+        offer,
       );
 
       break;

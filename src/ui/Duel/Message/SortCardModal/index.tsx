@@ -4,7 +4,9 @@ import { proxy, useSnapshot } from "valtio";
 
 import { type CardMeta, sendSortCardResponse } from "@/api";
 import { getUIContainer } from "@/container/compat";
-import { createDuelDialog } from "@/stores/duelDialogs";
+import type { Offer } from "@/service/duel/agent/bridge";
+import { listDialog } from "@/service/duel/agent/listDialog";
+import { DuelChoice } from "@/stores/duelChoice";
 import { Button } from "@/ui/controls";
 import { ScrollableArea, YgoCard } from "@/ui/Shared";
 
@@ -17,18 +19,19 @@ interface SortOption {
   response: number;
 }
 interface SortCardModalProps {
+  requestId: number;
   isOpen: boolean;
   options: SortOption[];
 }
 
 const localStore = proxy<SortCardModalProps>({
+  requestId: 0,
   isOpen: false,
   options: [],
 });
 
 export const SortCardModal = () => {
-  const container = getUIContainer();
-  const { isOpen, options } = useSnapshot(localStore);
+  const { isOpen, options, requestId } = useSnapshot(localStore);
   const [selecteds, setSelecteds] = useState<number[]>([]);
   const complete = options.length > 0 && selecteds.length === options.length;
 
@@ -37,20 +40,9 @@ export const SortCardModal = () => {
   }, [options, isOpen]);
 
   const onFinish = (order = selecteds) => {
-    if (
-      !localStore.isOpen ||
-      order.length === 0 ||
-      order.length !== localStore.options.length
-    )
-      return;
-    // 协议按原候选顺序返回排序后的位置，不能直接发送玩家的点击顺序。
-    // 例如点击顺序 [2, 0, 1] 应转换为位置数组 [1, 2, 0]。
-    const ranks = new Array<number>(localStore.options.length);
-    order.forEach((response, position) => {
-      ranks[response] = position;
-    });
-    sendSortCardResponse(container.conn, ranks);
-    rs();
+    // Bind a late click to the dialog that rendered it.
+    // eslint-disable-next-line valtio/state-snapshot-rule
+    if (order.length) choice.submit(order, requestId);
   };
 
   return (
@@ -62,14 +54,7 @@ export const SortCardModal = () => {
       open={isOpen}
       footer={
         <>
-          <Button
-            onClick={() => {
-              if (localStore.isOpen) {
-                sendSortCardResponse(container.conn, [255]);
-                rs();
-              }
-            }}
-          >
+          <Button onClick={() => choice.submit([], requestId)}>
             保持原顺序
           </Button>
           <Button
@@ -165,14 +150,47 @@ export const SortCardModal = () => {
   );
 };
 
-const dialog = createDuelDialog(() => {
+const choice = new DuelChoice<number[]>(() => {
   localStore.isOpen = false;
   localStore.options = [];
-}, undefined);
-const rs = dialog.finish;
+});
 
-export const displaySortCardModal = async (options: SortOption[]) => {
+export const displaySortCardModal = async (
+  options: SortOption[],
+  offer?: Offer,
+) => {
+  const { conn } = getUIContainer();
+  const request = choice.open({
+    eligible: () => getUIContainer().conn === conn,
+    validate: (order) =>
+      !order.length ||
+      (order.length === options.length &&
+        new Set(order).size === order.length &&
+        order.every((n) => options.some((o) => o.response === n))),
+    respond: (order) => {
+      if (!order.length) return sendSortCardResponse(conn, [255]);
+      // The wire carries each original card's rank, not the click sequence.
+      const ranks = new Array<number>(order.length);
+      order.forEach((index, rank) => {
+        ranks[index] = rank;
+      });
+      return sendSortCardResponse(conn, ranks);
+    },
+  })!;
+  localStore.requestId = request.id;
   localStore.options = options;
   localStore.isOpen = true;
-  await dialog.wait();
+  offer?.(
+    listDialog(
+      request,
+      "sort",
+      () => "Choose order",
+      options.map(({ meta, response }) => ({
+        info: [meta.id, meta.text.name].join(" "),
+        response,
+      })),
+      options.length,
+    ),
+  );
+  await request.result;
 };

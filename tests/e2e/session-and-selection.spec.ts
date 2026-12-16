@@ -2825,7 +2825,7 @@ bridgeTest("direct calls across evaluations", async (page) => {
 });
 
 bridgeTest("live names, stats and Link cards", async (page) => {
-  const [original, changed, renamed, unavailable] = await page.evaluate(async () => {
+  const [original, changed, renamed, special] = await page.evaluate(async () => {
     const { cardStore } = window.__stores;
     const { TYPE_MONSTER, TYPE_LINK } = await import("/src/common.ts");
     const { default: update } = await import("/src/service/duel/updateData.ts");
@@ -2847,7 +2847,7 @@ bridgeTest("live names, stats and Link cards", async (page) => {
     await apply({alias: 1000001});
     const renamed = api.observe();
     await prompt(IdleType.SPSUMMON);
-    return [original, changed, renamed, !window.neosDuelAgent];
+    return [original, changed, renamed, api.observe().actions[0].description];
   });
   expect(original.cards[1].attack).toBe(1000);
   expect(original.cards[1]).not.toHaveProperty("defense");
@@ -2856,7 +2856,7 @@ bridgeTest("live names, stats and Link cards", async (page) => {
   expect(renamed.cards[0].name).toBe("圣月之魔导士 恩底弥翁");
   expect(renamed.actions[0].description).toContain(renamed.cards[0].name);
   expect(renamed.revision).toBeGreaterThan(changed.revision);
-  expect(unavailable).toBe(true);
+  expect(special).toMatch(/^SP_SUMMON /);
 });
 
 bridgeTest("shuffle retires identical cards", async (page) => {
@@ -3038,8 +3038,8 @@ bridgeTest("late answers after takeover or reset", async (page) => {
   await page.getByTestId("duel-phase-main1").click();
   await attach(page);
   await idle(page);
-  await rejected(page);
-  await attach(page);
+  expect(await page.evaluate(()=>window.__late())).toBe("rejected");
+  await active(page);
   await page.evaluate(async () => {
     const { connectionStore } = await import(
       "/src/stores/connectionStore.ts"
@@ -3055,7 +3055,8 @@ bridgeTest("late answers after takeover or reset", async (page) => {
   await page.evaluate(() =>
     window.__game("select_battle_cmd", { player: 0, battle_cmds: [], enable_ep: true }),
   );
-  await rejected(page);
+  expect(await page.evaluate(()=>window.__late())).toBe("rejected");
+  await active(page);
 });
 
 bridgeTest("manual input retires pending choices", async (page) => {
@@ -3100,33 +3101,26 @@ bridgeTest("read once with no running clock", async (page) => {
   }
 });
 
-bridgeTest("only the active clock limits control", async (page) => {
+bridgeTest("the server clock alone does not revoke control", async (page) => {
   await attach(page);
-  await setClock(page, 0);
+  for(const player of [0,1]) {
+    await setClock(page,120,player,1);
+    await active(page);
+  }
+  await setClock(page,120,0,0);
   await active(page);
-  await setClock(page, 120, 1, 1);
-  await active(page);
-  await setClock(page, 120, 0, 3);
+  await page.keyboard.press("Escape");
   await rejected(page);
-  await setClock(page, 120, 0, 30);
-  await idle(page);
-  await attach(page);
-  const late = await page.evaluate(async () => {
-    const { matStore } = window.__stores;
-    matStore.timeLimits.set(0, 0);
-    return [window.__late(), window.__sent.length];
-  });
-  expect(late).toEqual(["rejected", 0]);
 });
 
 bridgeTest("dialog ownership and clock updates", async (page) => {
   await attach(page);
   const receipt = await page.evaluate(async () => {
-    const { yieldToPlayer } = await import(
+    const { beforeAgentMessage } = await import(
       "/src/service/duel/agent/bridge.ts"
     );
     const current = window.__duel;
-    yieldToPlayer({ ...current });
+    beforeAgentMessage({ ...current }, "win", 0);
     current.context.roomStore.timeLimit = 120;
     const clock = current.context.matStore.timeLimits;
     clock.set(0, 30);
@@ -3137,6 +3131,8 @@ bridgeTest("dialog ownership and clock updates", async (page) => {
   await active(page);
   // A server correction can restart a stopped clock.
   await setClock(page, 120, 0, 4);
+  await active(page);
+  await page.keyboard.press("Escape");
   await rejected(page, 1);
 });
 
@@ -3324,3 +3320,352 @@ bridgeTest("redact all paths to the model", async (page) => {
     JSON.stringify([state, buildAttachedRequest(state), state.actions]),
   ).not.toMatch(/secret|98765432|123456789|response|uuid|local|http/i);
 });
+
+// All prompts in a scenario must be answered on the original bridge.
+async function fullGame(page: Page) {
+  await page.evaluate(() => {
+    const api = window.neosDuelAgent;
+    const initial = api.observe();
+    const issued = new Set([initial.requestId]);
+    const log = [];
+    const next = async () => {
+      const decision = await api.waitForDecision();
+      if (
+        !decision ||
+        issued.has(decision.requestId) ||
+        api !== window.neosDuelAgent
+      )
+        throw Error("Missing, repeated or replaced decision");
+      issued.add(decision.requestId);
+      return decision;
+    };
+    const ask = async (kind, data) => {
+      void window.__game(kind, { player: 0, ...data });
+      return next();
+    };
+    const act = (decision, prefix, sends = 1) => {
+      const { requestId, revision, actions } = decision;
+      const action = actions.find((a) => a.description.startsWith(prefix));
+      if (!action) throw Error(prefix + " missing: " + JSON.stringify(actions));
+      const before = window.__sent.length;
+      const answer = { requestId, revision, actionId: action.id };
+      if (api.act(answer) !== "submitted" || api.act(answer) !== "rejected")
+        throw Error("Bad receipt for " + prefix);
+      if (window.__sent.length !== before + sends)
+        throw Error("Wrong number of packets for " + prefix);
+      log.push([decision.prompt, prefix]);
+    };
+    window.__play = { ask, act, next, api, log };
+  });
+}
+
+bridgeTest(
+  "battle, targeting, opponent chains and later turns keep control",
+  async (page) => {
+    await fullGame(page);
+    const result = await page.evaluate(async () => {
+      const { ask, act, api, log } = window.__play;
+      const { matStore, cardStore, ChainSetting } = window.__stores;
+      const { CardZone, StocGameMessage: G } = window.__protocol;
+      const { BattleType } = G.MsgSelectBattleCmd.BattleCmd;
+      const { MZONE, SZONE } = CardZone;
+      const code = 1000001;
+      const attacker = window.__card(MZONE, 0, code);
+      const target = window.__card(MZONE, 1, code, 1);
+      const trap = window.__card(SZONE, 0, code);
+      cardStore.inner = [attacker, target, trap];
+      const card = (c, response) => ({ location: c.location, code, response });
+      const battle = {
+        enable_m2: true,
+        enable_ep: true,
+        battle_cmds: [
+          {
+            battle_type: BattleType.ATTACK,
+            battle_datas: [
+              {
+                card_info: { controller: 0, location: MZONE, sequence: 0 },
+                response: 1,
+                direct_attackable: true,
+              },
+            ],
+          },
+        ],
+      };
+      const step = await ask("select_battle_cmd", battle);
+      act(step, "ATTACK");
+      const select = await ask("select_card", {
+        min: 1,
+        max: 1,
+        cancelable: true,
+        cards: [card(target, 2)],
+      });
+      act(select, "PICK #1");
+      const main2 = await ask("select_battle_cmd", battle);
+      act(main2, "PHASE main2");
+      const next = api.waitForDecision(main2.requestId);
+      await window.__game("new_turn", { player: 1 });
+      matStore.chainSetting = ChainSetting.CHAIN_IGNORE;
+      const chain = { player: 0, special_count: 0, chains: [card(trap, 5)] };
+      void window.__game("select_chain", chain);
+      const optional = await next;
+      act(optional, "PASS chain");
+      chain.chains[0].forced = true;
+      const forced = await ask("select_chain", chain);
+      act(forced, "CHAIN");
+      await window.__game("new_turn", { player: 0 });
+      act(
+        await ask("select_idle_cmd", { idle_cmds: [], enable_ep: true }),
+        "PHASE end",
+      );
+      const waiting = api.waitForDecision();
+      void window.__game("win", { win_player: 0, reason: 1 });
+      return {
+        actor: optional.actor,
+        forced: forced.actions.length,
+        attack: step.actions[0].description,
+        log,
+        end: await waiting,
+        result: window.neosAgent.status().result,
+      };
+    });
+    expect(result).toMatchObject({
+      actor: "opponent",
+      forced: 1,
+      attack: expect.stringContaining("direct attack available"),
+      end: null,
+      result: "win",
+      log: [
+        ["battle", "ATTACK"],
+        ["card", "PICK #1"],
+        ["battle", "PHASE main2"],
+        ["chain", "PASS chain"],
+        ["chain", "CHAIN"],
+        ["idle", "PHASE end"],
+      ],
+    });
+    await stopped(page);
+  },
+);
+
+bridgeTest(
+  "materials, tributes, toggles and multi-slot placement",
+  async (page) => {
+    await fullGame(page);
+    const result = await page.evaluate(async () => {
+      const { ask, act, next, api, log } = window.__play;
+      const { cardStore } = window.__stores;
+      const { MZONE } = window.__protocol.CardZone;
+      const code = 1000001;
+      cardStore.inner = [0, 1, 2].map((i) => window.__card(MZONE, i, code));
+      const cards = cardStore.inner.map(({ location }, response) => ({
+        code,
+        location,
+        response,
+      }));
+      const select = await ask("select_card", {
+        cards,
+        min: 2,
+        max: 2,
+        cancelable: true,
+      });
+      act(select, "PICK #1", 0);
+      const one = await next();
+      act(one, "REMOVE #1", 0);
+      act(await next(), "PICK #2", 0);
+      act(await next(), "PICK #3", 0);
+      act(await next(), "SUBMIT");
+      const picked = window.__sent.at(-1).slice(3);
+      const tribute = await ask("select_tribute", {
+        min: 2,
+        max: 1,
+        cancelable: true,
+        selectable_cards: cards.map((c, i) => ({
+          ...c,
+          level: i === 0 ? 2 : 1,
+        })),
+      });
+      act(tribute, "PICK #1", 0);
+      act(await next(), "SUBMIT");
+      const sum = await ask("select_sum", {
+        min: 1,
+        max: 1,
+        level_sum: 7,
+        overflow: 0,
+        must_select_cards: [{ ...cards[0], level1: 3 }],
+        selectable_cards: [
+          { ...cards[1], level1: 2, level2: 4 },
+          { ...cards[2], level1: 1 },
+        ],
+      });
+      act(sum, "PICK #1", 0);
+      act(await next(), "SUBMIT");
+      const toggle = {
+        selectable_cards: [cards[0]],
+        selected_cards: [cards[1]],
+        min: 1,
+        max: 2,
+        finishable: true,
+        cancelable: true,
+      };
+      for (const prefix of ["SELECT #1", "UNSELECT #2", "FINISH", "CANCEL"])
+        act(await ask("select_unselect_card", toggle), prefix);
+      await window.__place("SZONE", 2);
+      act(await next(), "PLACE self SZONE[0]", 0);
+      const last = await next();
+      act(last, "PLACE self SZONE[2]");
+      return {
+        picked,
+        remaining: last.actions.length,
+        one: one.actions.length,
+        tribute: tribute.actions.length,
+        sum: sum.actions.length,
+        sumQuestion: sum.question,
+        count: window.__sent.length,
+        log,
+      };
+    });
+    expect(result).toMatchObject({
+      picked: [2, 1, 2],
+      remaining: 2,
+      one: 4,
+      tribute: 2,
+      sum: 1,
+      sumQuestion: expect.stringContaining("Required:"),
+      count: 8,
+    });
+  },
+);
+
+bridgeTest(
+  "modal decisions, announcements and counter payments",
+  async (page) => {
+    await fullGame(page);
+    const result = await page.evaluate(async () => {
+      const { ask, act, next, api, log } = window.__play;
+      const { CardZone, CardPosition, StocGameMessage: G } = window.__protocol;
+      const { AnnounceType } = G.MsgAnnounce;
+      const code = 1000001;
+      const options = [0, 1, 2].map((response) => ({ code, response }));
+      const card = window.__card(CardZone.MZONE, 0, code);
+      window.__stores.cardStore.inner = [card];
+      act(await ask("select_yes_no", { effect_description: 1211 }), "YES");
+      act(
+        await ask("select_effect_yn", {
+          code,
+          location: card.location,
+          effect_description: 1211,
+        }),
+        "NO",
+      );
+      act(
+        await ask("select_position", {
+          code,
+          positions: [{ position: CardPosition.FACEUP_DEFENSE }],
+        }),
+        "POSITION FACEUP_DEFENSE",
+      );
+      act(
+        await ask("select_option", { options: [{ code: 1211, response: 6 }] }),
+        "OPTION #1",
+      );
+      act(await ask("rock_paper_scissors", {}), "OPTION #2");
+      act(await ask("sort_card", { options }), "ORDER #3", 0);
+      act(await next(), "ORDER #1", 0);
+      act(await next(), "ORDER #2", 0);
+      act(await next(), "SUBMIT sort");
+      const ranks = window.__sent.at(-1).slice(3);
+      act(await ask("sort_card", { options }), "KEEP");
+      const counter = await ask("select_counter", {
+        counter_type: 1,
+        min: 2,
+        options: [{ location: card.location, code, counter_count: 2 }],
+      });
+      act(counter, "TAKE", 0);
+      act(await next(), "RETURN", 0);
+      act(await next(), "TAKE", 0);
+      act(await next(), "TAKE", 0);
+      act(await next(), "SUBMIT counters");
+      const counters = window.__sent.at(-1).slice(3);
+      for (const announce_type of [AnnounceType.RACE, AnnounceType.Attribute]) {
+        act(
+          await ask("announce", {
+            announce_type,
+            min: 2,
+            options: [
+              { code: 0, response: 1 },
+              { code: 1, response: 2 },
+            ],
+          }),
+          "OPTION #1",
+          0,
+        );
+        act(await next(), "OPTION #2", 0);
+        act(await next(), "SUBMIT option");
+      }
+      act(
+        await ask("announce", { announce_type: AnnounceType.Number, options }),
+        "OPTION #2",
+      );
+      const declare = await ask("announce", {
+        announce_type: AnnounceType.Card,
+        options: [{ code: 1 }],
+      });
+      const missing = api.declarations(declare.requestId, "no such card");
+      const valid = api.declarations(declare.requestId, code);
+      if (api.observe().revision !== valid.revision)
+        throw Error("Unexpected revision change");
+      act(valid, "DECLARE 1000001");
+      return { ranks, counters, missing, count: window.__sent.length, log };
+    });
+    expect(result).toMatchObject({
+      ranks: [1, 2, 0],
+      counters: [2, 0],
+      missing: null,
+      count: 12,
+    });
+  },
+);
+
+bridgeTest(
+  "retry is a new decision and player takeover cancels a pending chain",
+  async (page) => {
+    await fullGame(page);
+    const prompt = await page.evaluate(async () => {
+      const { api, act, ask } = window.__play;
+      const { cardStore } = window.__stores;
+      const trap = window.__card(window.__protocol.CardZone.SZONE, 0, 1000001);
+      cardStore.inner = [trap];
+      const chain = {
+        special_count: 1,
+        chains: [{ location: trap.location, code: trap.code, response: 0 }],
+      };
+      const decision = await ask("select_chain", chain);
+      act(decision, "PASS");
+      const next = api.waitForDecision(decision.requestId);
+      void window.__game("retry", {});
+      const fresh = await next;
+      if (!fresh || fresh.requestId === decision.requestId)
+        throw Error("Missing retry");
+      window.__pending = api.waitForDecision(fresh.requestId);
+      return fresh;
+    });
+    expect(prompt.prompt).toBe("chain");
+    await active(page);
+    await page.keyboard.press("Escape");
+    await stopped(page);
+    expect(
+      await page.evaluate(async (s) => {
+        const { api } = window.__play;
+        return [
+          await window.__pending,
+          api.act({
+            requestId: s.requestId,
+            revision: s.revision,
+            actionId: s.actions[0].id,
+          }),
+          window.__sent.length,
+        ];
+      }, prompt),
+    ).toEqual([null, "rejected", 1]);
+  },
+);

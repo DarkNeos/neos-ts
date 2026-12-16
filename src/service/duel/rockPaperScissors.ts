@@ -1,7 +1,12 @@
 import { ygopro } from "@/api";
 import { displayOptionModal } from "@/ui/Duel/Message";
 
-export default async (mora: ygopro.StocGameMessage.MsgRockPaperScissors) => {
+import type { Offer } from "./agent/bridge";
+
+export default async (
+  mora: ygopro.StocGameMessage.MsgRockPaperScissors,
+  offer?: Offer,
+) => {
   const _player = mora.player;
 
   // TODO: I18n
@@ -13,5 +18,6 @@ export default async (mora: ygopro.StocGameMessage.MsgRockPaperScissors) => {
       { info: "布", response: 3 },
     ],
     1,
+    offer,
   );
 };

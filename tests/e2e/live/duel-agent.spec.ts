@@ -277,12 +277,12 @@ async function play(tp: "first" | "second", baseURL: string, info: TestInfo) {
           ms,
           result,
         });
-        decision = await evaluate(
-          "window.neosDuelAgent?.waitForDecision(" + requestId + ")",
-        );
         if (i === 4) {
-          expect(decision == null).toBe(true);
+          await expect(page.getByTestId("duel-phase-select")).not.toHaveAttribute("data-current-phase","main1");
+          await expect(stopButton).toBeVisible();
+          await evaluate("window.neosDuelAgent.stop()");
         } else {
+          decision = await evaluate("window.neosDuelAgent.waitForDecision(" + requestId + ")");
           expect(decision.requestId).not.toBe(requestId);
           log.push({
             feedback: decision.prompt,
@@ -302,7 +302,7 @@ async function play(tp: "first" | "second", baseURL: string, info: TestInfo) {
         "data-current-phase",
         "main1",
       );
-      log.push({ stopped: "phase-changed" });
+      log.push({ stopped: "explicit-after-phase" });
     } else {
       await new Promise<void>((resolve) =>
         harness.listen(0, "127.0.0.1", resolve),

@@ -4,6 +4,7 @@ import { useConfig } from "@/config";
 import { aiBots, getAIPassword } from "@/config/aiBots";
 import { hasUIConnection } from "@/container/compat";
 import {
+  duelResult,
   onPlayerInput,
   stopAgent,
   supportsAgent,
@@ -152,6 +153,7 @@ export function createAgent(router: ReturnType<typeof createBrowserRouter>) {
       canNavigate: idle() && canSelect() && !busy,
       canEdit: initStore.ready && lobby() && canSelect() && !busy,
       duel: !!window.neosDuelAgent,
+      result: duelResult(),
     }),
     async listDecks() {
       if (!lobby()) return null;

@@ -521,7 +521,7 @@ test("replay seeking skips all sequential confirmations", async ({ page }) => {
   await expect(page.locator('[data-card-confirming="true"]')).toHaveCount(0);
 });
 
-test("a local confirmation hands control back before the player acknowledges it", async ({
+test("a local confirmation allows Agent acknowledgement without a network response", async ({
   page,
 }) => {
   await setup(page);
@@ -529,17 +529,19 @@ test("a local confirmation hands control back before the player acknowledges it"
   const submission = await page.evaluate(async () => {
     await window.__place("SZONE", 1);
     const api = window.neosDuelAgent.attach("play");
-    window.__stopped = api.stopped;
+    window.__api = api;
     const { requestId, revision, actions } = api.observe();
     return api.act({ requestId, revision, actionId: actions[0].id });
   });
   expect(submission).toEqual("submitted");
   await page.evaluate(() => window.__startConfirm(4));
   await expect(page.getByTestId("duel-confirm-cards-modal")).toBeVisible();
-  await expect(page.getByTestId("agent-stop")).toHaveCount(0);
-  expect(await page.evaluate(() => window.__stopped)).toBe("unsupported");
+  await expect(page.getByTestId("agent-stop")).toBeVisible();
   expect(await done(page)).toBe(false);
-  await page.getByTestId("duel-confirm-cards-finish").click();
+  expect(await page.evaluate(() => {
+    const s = window.__api.observe();
+    return [s.prompt, s.actions[0].description, window.__api.act({...s,actionId:s.actions[0].id})];
+  })).toEqual(["confirm","CONFIRM","submitted"]);
   await expect.poll(() => done(page)).toBe(true);
   expect(await page.evaluate(() => window.__sent)).toHaveLength(1);
 });

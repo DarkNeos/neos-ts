@@ -34,6 +34,7 @@ import { resetDuelDialogs } from "@/stores/duelDialogs";
 import handleSocketOpen from "../service/onSocketOpen";
 
 export interface LiveDuel {
+  winner?: number;
   deck?: Uint8Array<ArrayBuffer>;
   game: "waiting" | "playing" | "finished";
   pendingChats: Set<YgoProPacket>;
@@ -51,6 +52,11 @@ const duels = new WeakMap<
     onState: (state: SocketState, message?: string) => void;
   }
 >();
+
+// A normal close can precede presentation of a queued MSG_WIN.
+export function receivedWinner(conn: WebSocketStream) {
+  return duels.get(conn)?.duel.winner;
+}
 
 export function initSocket(initInfo: {
   duel: LiveDuel;
@@ -102,6 +108,7 @@ export function initSocket(initInfo: {
         if (packet.proto === STOC_GAME_MSG) {
           if (packet.exData[0] === MSG_START) {
             duel.game = "playing";
+            duel.winner = undefined;
             // A match reuses its socket and opening deck across games.
             duel.turns = [];
             duel.background = false;
@@ -110,7 +117,10 @@ export function initSocket(initInfo: {
           }
           if (packet.exData[0] === MSG_NEW_TURN) duel.turns.push(packet);
           // A surrender request may be declined. Only a server result ends play.
-          if (packet.exData[0] === MSG_WIN) duel.game = "finished";
+          if (packet.exData[0] === MSG_WIN) {
+            duel.game = "finished";
+            duel.winner = packet.exData[1];
+          }
         } else if (packet.proto === STOC_DUEL_END) duel.game = "finished";
         if (!replayStore.isReplay) replayStore.record(packet);
       }

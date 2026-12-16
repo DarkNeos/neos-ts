@@ -1,8 +1,12 @@
 import { proxy, subscribe } from "valtio";
 
-import { ygopro } from "@/api";
 import type { Container } from "@/container";
-import { getUIContainer, hasUIConnection } from "@/container/compat";
+import {
+  currentUIContainer,
+  getUIContainer,
+  hasUIConnection,
+} from "@/container/compat";
+import { receivedWinner } from "@/middleware/socket";
 import { replayStore, RoomStage } from "@/stores";
 import { connectionStore } from "@/stores/connectionStore";
 import { registerDuelDialogReset } from "@/stores/duelDialogs";
@@ -10,7 +14,9 @@ import { fieldInteraction } from "@/stores/fieldCards";
 
 import { createProjection } from "./projection";
 import {
+  type Choice,
   createSession,
+  type DialogKind,
   type DuelAgent,
   type Permission,
   type StopReason,
@@ -18,6 +24,11 @@ import {
 
 interface DuelBridge extends Omit<DuelAgent, "stopped"> {
   attach(mode: Permission): DuelAgent | null;
+  declarations(
+    requestId: number,
+    query: string | number,
+    page?: number,
+  ): ReturnType<DuelAgent["observe"]>;
 }
 
 declare global {
@@ -41,10 +52,60 @@ export const agentStatus = proxy({
 // Randomize the starting request number across documents.
 const seed = crypto.getRandomValues(new Uint32Array(2));
 let serial = (seed[0] % 65536) * 2 ** 32 + seed[1];
+export interface Dialog {
+  kind: DialogKind;
+  current(): boolean;
+  question(): string;
+  choices(): Choice[];
+  result: Promise<unknown>;
+  search?(query: string | number, page: number): Choice[];
+}
+export interface Offer {
+  (dialog: Dialog): void;
+  current(): boolean;
+}
+let arriving: Container | undefined;
+
+export function expectDuel(container: Container) {
+  arriving = container;
+  return () => {
+    if (arriving === container) arriving = undefined;
+  };
+}
+
+export function wantsChain(container: Container) {
+  return (
+    (arriving === container || agentStatus.permission === "play") &&
+    eligible(container)
+  );
+}
+type Kind = "idle" | "battle" | "place" | DialogKind;
+let epoch = 0;
+let outcome: { generation: number; winner: number } | undefined;
+export function duelResult() {
+  const container = currentUIContainer();
+  if (
+    location.pathname !== "/duel" ||
+    !container?.context.roomStore.requestedAI ||
+    replayStore.isReplay
+  )
+    return null;
+  const winner =
+    outcome?.generation === connectionStore.generation
+      ? outcome.winner
+      : receivedWinner(container.conn);
+  if (winner === undefined) return null;
+  return winner === 2
+    ? "draw"
+    : container.context.matStore.isMe(winner)
+    ? "win"
+    : "loss";
+}
 let pending:
   | {
       container: Container;
-      kind: "idle" | "place";
+      kind: Kind;
+      dialog?: Dialog;
       id: number;
       valid: () => boolean;
       current: () => boolean;
@@ -55,7 +116,6 @@ let session: ReturnType<typeof createSession> | undefined;
 
 function eligible(container: Container) {
   const { matStore: mat, roomStore: room } = container.context;
-  const { MAIN1, MAIN2 } = ygopro.StocGameMessage.MsgNewPhase.PhaseType;
   return (
     room.requestedAI &&
     supportsAgent() &&
@@ -72,18 +132,13 @@ function eligible(container: Container) {
     room.confirmedSingleSeat !== undefined &&
     room.stage === RoomStage.DUEL_START &&
     !mat.duelEnd &&
-    !fieldInteraction.active &&
-    [1, 2].includes(mat.selfType) &&
-    mat.isMe(mat.currentPlayer) &&
-    [MAIN1, MAIN2].includes(mat.phase.currentPhase)
+    [1, 2].includes(mat.selfType)
   );
 }
 
 export function stopAgent(reason: StopReason = "stopped") {
   if (reason === "stopped" && offered) refreshOffer();
   else session?.stop(reason);
-  if (reason === "unsupported" || reason === "retry")
-    duelPrompts.dispatchEvent(new Event("yield"));
 }
 
 let offered: AbortController | undefined;
@@ -105,45 +160,53 @@ function clearPending() {
   if (!session) retireOffer();
 }
 
-/** Only a blocking prompt belonging to the live UI can take back control. */
-export function yieldToPlayer(container: Container) {
-  if (!hasUIConnection() || getUIContainer() !== container) return;
-  clearPending();
-  stopAgent("unsupported");
-}
-
 registerDuelDialogReset(() => {
-  stopAgent("changed");
+  ++epoch;
   clearPending();
+  stopAgent(duelResult() ? "finished" : "changed");
 });
 
-/** Called before any presentation await, including on identical replacements. */
+/** Retire stale answers before presentation awaits. Only a different game
+ * or session ends control. The turn owner can differ from the respondent. */
 export function beforeAgentMessage(
   container: Container,
   kind: string,
-  interactive: boolean,
+  winner?: number,
 ) {
   if (!hasUIConnection() || getUIContainer() !== container) return;
-  if (kind === "retry") stopAgent("retry");
-  if (kind === "win") duelPrompts.dispatchEvent(new Event("yield"));
-  if (kind === "new_phase") stopAgent("phase-changed");
-  if (
-    pending ||
-    ["win", "start", "new_turn", "reload_field", "tag_swap"].includes(kind)
-  )
-    stopAgent("changed");
+  ++epoch;
   clearPending();
-  if (
-    interactive &&
-    !["select_idle_cmd", "select_place", "select_chain"].includes(kind)
-  )
-    stopAgent("unsupported");
+  if (kind === "win") {
+    if (eligible(container) && winner !== undefined)
+      outcome = { generation: connectionStore.generation, winner };
+    stopAgent("finished");
+    duelPrompts.dispatchEvent(new Event("finish"));
+  }
+  if (["start", "reload_field", "tag_swap"].includes(kind)) {
+    outcome = undefined;
+    stopAgent("changed");
+  }
+}
+
+// Capture the connection and message BEFORE any asynchronous card lookup.
+export function offerFor(container: Container, player?: number): Offer {
+  const ticket = epoch;
+  const ui = currentUIContainer() === container;
+  const current = () =>
+    !ui || (ticket === epoch && currentUIContainer() === container);
+  return Object.assign(
+    (dialog: Dialog) => {
+      if (current()) publishAgentPrompt(container, dialog.kind, player, dialog);
+    },
+    { current },
+  );
 }
 
 export function publishAgentPrompt(
   container: Container,
-  kind: "idle" | "place",
-  player: number,
+  kind: Kind,
+  player?: number,
+  dialog?: Dialog,
 ) {
   if (!hasUIConnection() || getUIContainer() !== container) return;
   const {
@@ -151,12 +214,9 @@ export function publishAgentPrompt(
     placeStore: places,
     roomStore: room,
   } = container.context;
-  if (pending) {
-    stopAgent("changed");
-    clearPending();
-  }
-  if (!eligible(container) || !mat.isMe(player))
-    return stopAgent("unsupported");
+  clearPending();
+  if (!eligible(container) || (player !== undefined && !mat.isMe(player)))
+    return;
   // Freeze identity at publication, including before attachment.
   const seat = room.localSeat;
   const perspective = mat.selfType;
@@ -172,19 +232,17 @@ export function publishAgentPrompt(
     connectionStore.generation === generation;
   const command = mat.phase.command;
   const responses = places.selectPlaceResponses;
-  if (kind === "place" && places.selectPlaceRequiredCount !== 1)
-    return stopAgent("unsupported");
-  // Manual play can consume a prompt before the next packet.
   const ownsPrompt = () =>
     valid() &&
-    (kind === "idle"
-      ? command?.type === "idle" && command === mat.phase.command
-      : responses === places.selectPlaceResponses);
+    (dialog
+      ? dialog.current()
+      : kind === "place"
+      ? responses === places.selectPlaceResponses
+      : !fieldInteraction.active &&
+        command?.type === kind &&
+        command === mat.phase.command);
   const invalidate = () => {
-    if (!ownsPrompt()) {
-      clearPending();
-      stopAgent("changed");
-    }
+    if (!ownsPrompt()) clearPending();
   };
   const subscriptions = [
     connectionStore,
@@ -196,14 +254,21 @@ export function publishAgentPrompt(
   if (kind === "place") subscriptions.push(subscribe(places, invalidate, true));
   pending = {
     container,
+    dialog,
     kind,
     id: ++serial,
     valid,
-    current: () => ownsPrompt() && (kind === "idle" || !responses.length),
+    current: ownsPrompt,
     unsubscribe: () => {
       for (const remove of subscriptions) remove();
     },
   };
+  if (dialog) {
+    const retire = () => {
+      if (pending?.dialog === dialog) clearPending();
+    };
+    void dialog.result.then(retire, retire);
+  }
   if (session) session.publish();
   else exposeBridge();
 }
@@ -213,8 +278,8 @@ function exposeBridge() {
   // Release can re-enter here after all choices disappear.
   if (!pending?.current()) return;
   const { container, id, kind } = pending;
-  if (!createProjection(container)(id, kind).choices.length)
-    return yieldToPlayer(container);
+  if (!pending.dialog && !createProjection(container)(id, kind).choices.length)
+    return;
   let direct: DuelAgent | null = null;
   const bridge: DuelBridge = {
     attach(mode) {
@@ -232,6 +297,24 @@ function exposeBridge() {
     },
     act(answer, expiresAt) {
       return direct?.act(answer, expiresAt) ?? "rejected";
+    },
+    declarations(requestId, query, page = 0) {
+      if (
+        window.neosDuelAgent !== bridge ||
+        !direct ||
+        pending?.id !== requestId ||
+        !pending.current() ||
+        !pending.dialog?.search ||
+        !Number.isSafeInteger(page) ||
+        page < 0 ||
+        !(typeof query === "string" || typeof query === "number")
+      )
+        return null;
+      const found = pending.dialog.search(query, page);
+      if (!found.length) return null;
+      pending.dialog.choices = () => found;
+      pending.id = ++serial;
+      return direct.observe();
     },
     stop() {
       if (window.neosDuelAgent === bridge) stopAgent();
@@ -253,32 +336,31 @@ function startSession(permission: Permission): DuelAgent | null {
   // Reattaching to an unanswered prompt must not revive a previous answer.
   pending.id = ++serial;
   const subscriptions: (() => void)[] = [];
-  // Reserve two seconds of the active player clock for takeover.
-  const clockDeadline = () => {
-    const clock = mat.timeLimits;
-    if (
-      permission !== "play" ||
-      clock.activePlayer === null ||
-      !mat.isMe(clock.activePlayer) ||
-      clock.me < 0 ||
-      !clock.receivedAt ||
-      (clock.limit === 0 && !room.timeLimit)
-    )
-      return Infinity;
-    return clock.receivedAt + clock.me * 1000 - 2000;
-  };
   const grant = createSession(
     permission,
     () => {
       if (!valid()) return;
       if (!pending) return project(0, "waiting");
       if (pending.container !== container || !pending.current()) return;
-      const view = project(pending.id, pending.kind);
+      const current = pending;
+      const view = project(current.id, current.kind);
+      if (current.dialog) {
+        view.question = current.dialog.question();
+        view.choices = current.dialog
+          .choices()
+          .map((choice) => ({ ...choice }));
+      }
       for (const choice of view.choices) {
         const send = choice.submit;
         choice.submit = () => {
-          clearPending();
-          return send();
+          if (pending !== current || !current.current()) return false;
+          if (!choice.local) clearPending();
+          const ok = send();
+          if (ok && choice.local && pending === current && current.current()) {
+            current.id = ++serial;
+            session?.publish();
+          }
+          return ok;
         };
       }
       return view;
@@ -291,15 +373,12 @@ function startSession(permission: Permission): DuelAgent | null {
       agentStatus.permission = null;
       if (pending?.current()) exposeBridge();
     },
-    60_000,
-    clockDeadline,
   );
   offered?.abort();
   offered = undefined;
   session = grant;
   agentStatus.permission = permission;
   const cancel = () => grant.stop("changed");
-  subscriptions.push(subscribe(mat.timeLimits, grant.reschedule));
   for (const store of [
     connectionStore,
     room,

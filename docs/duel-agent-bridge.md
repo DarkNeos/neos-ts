@@ -1,15 +1,45 @@
-# CDP lifecycle
+# Direct CDP control through the end of a duel
 
 [Setup](../agent/README.md) · [API](../src/ui/Agent/guide.md)
 
-Preload before checking takeover and drafts. Returning to the lobby ends
-the room and resumes edits. Ready may start play, so upload once. Verify
-sent actions on takeover.
+## Goal and scope
 
-An AI request cannot authenticate an opponent. Bind prompts to document,
-connection, seat and view. Retire before animation. Track cards only while
-visible. Filter nested fields again in the CLI.
+Players can delegate one training or controlled AI game in desktop Chrome.
+The same controller must see decisions through battle, the opponent's turn,
+chains, local confirmations, and later turns. The existing main-phase API
+and one-read handles remain usable. No automatic policy chooses attacks,
+targets or optional effects. Players retain manual controls and Stop.
+There is no new wire protocol, model account, ranked matchmaking, replay
+control, sideboarding or automatic reconnection.
 
-Recheck deadline, prompt, revision and choice. Clock ticks keep revision.
-Consume before dispatch. Roll back failed placement. Never retry uncertain
-sends. Drain CLI work before detaching.
+## Lifetime
+
+Preload routes before checking takeover and dirty drafts. Returning to the
+lobby ends the room and resumes edits. Ready may start play, so upload once.
+An AI request cannot authenticate an opponent. Bind control to the live
+document, connection generation, confirmed local seat and perspective.
+Decide which prompts to publish from the prompted player, independently of
+whose turn it is. Retire the previous request before presentation awaits.
+Keep the session while the server progresses, including on a retry with
+fresh IDs. End it on game result, player intervention or loss of session
+identity. The server owns the game clock. Never fabricate a move to beat it.
+
+## Decisions
+
+The dispatcher and existing dialog owners publish only offered choices.
+The bridge projects primitive player-visible facts and locally held
+callbacks. Never expose socket responses or infer hidden cards from caches.
+Recheck request, revision, choice and optional caller deadline before
+dispatch. A new request invalidates prior IDs even for identical prompts.
+Local steps such as choosing materials publish another decision without
+sending an incomplete answer. Existing selection rules, DuelChoice,
+ActiveActionProcess and placement helpers own validation and submission.
+Preserve manual prompt ownership on takeover. Exclude replay and spectator
+flows. Filter nested fields again in the CLI and drain work before detach.
+
+## Verification
+
+Test legal choices, exact packet counts, multi-step validation, private
+identity, stale replies, opponent-turn effects and player takeover. Check
+manual dialogs and replay regression. Start through /for-agent, play a
+controlled game to the server result, and capture public decision evidence.

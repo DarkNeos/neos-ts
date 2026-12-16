@@ -7,13 +7,25 @@ import {
 import { displaySelectActionsModal } from "@/ui/Duel/Message/SelectActionsModal";
 import { clearSelectInfo } from "@/ui/Duel/utils";
 
+import type { Offer } from "./agent/bridge";
+import { offerSelection } from "./agent/selection";
+
 export async function selectCards(
   container: Container,
   options: FieldSelectionOptions,
+  offer?: Offer,
 ) {
-  if (container.conn.cancelled || container.conn.isClosed()) return;
+  if (
+    container.conn.cancelled ||
+    container.conn.isClosed() ||
+    (offer && !offer.current())
+  )
+    return;
   resetFieldPrompt();
   clearSelectInfo();
-  await (displayFieldSelection(container, options) ??
-    displaySelectActionsModal({ ...options, selecteds: [] }));
+  const result =
+    displayFieldSelection(container, options) ??
+    displaySelectActionsModal({ ...options, selecteds: [] });
+  if (offer) offerSelection(container, offer, result);
+  await result;
 }

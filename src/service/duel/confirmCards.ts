@@ -6,7 +6,7 @@ import { registerDuelDialogReset } from "@/stores/duelDialogs";
 import { displayConfirmCardsModal } from "@/ui/Duel/Message/ConfirmCardsModal";
 import { callCardConfirm } from "@/ui/Duel/PlayMat/Card";
 
-import { yieldToPlayer } from "./agent/bridge";
+import { offerFor } from "./agent/bridge";
 
 export default async (
   container: Container,
@@ -71,10 +71,13 @@ export default async (
       isPlayer &&
       !replayStore.isReplay
     ) {
-      yieldToPlayer(container);
       playEffect(AudioActionType.SOUND_REVEAL);
       // 只等待本地确认，不向服务器发送选卡响应。
-      await displayConfirmCardsModal(targets);
+      await displayConfirmCardsModal(
+        targets,
+        offerFor(container),
+        confirmCards.cards.map((card) => card.code),
+      );
     } else {
       // 同一牌堆的卡片逐张展示，上一张收回后再展示下一张，避免重叠遮挡。
       for (const target of targets) {

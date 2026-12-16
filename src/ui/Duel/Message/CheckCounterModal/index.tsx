@@ -8,6 +8,9 @@ import {
   type ygopro,
 } from "@/api";
 import { getUIContainer } from "@/container/compat";
+import type { Offer } from "@/service/duel/agent/bridge";
+import { describeSlot } from "@/service/duel/agent/selection";
+import type { Choice } from "@/service/duel/agent/session";
 import { validCounterPayment } from "@/stores/counterPayment";
 import { DuelChoice } from "@/stores/duelChoice";
 import {
@@ -129,6 +132,7 @@ export const CheckCounterModal = () => {
 export function displayCheckCounterModal(
   request: CounterRequest,
   container = getUIContainer(),
+  offer?: Offer,
 ) {
   if (container.conn.cancelled || container.conn.isClosed()) return;
   resetFieldPrompt();
@@ -179,5 +183,53 @@ export function displayCheckCounterModal(
       });
     refresh();
   }
+  offer?.({
+    ...pending,
+    kind: "counter",
+    question: () =>
+      "Remove " +
+      request.min +
+      " counters of type " +
+      request.counterType +
+      ". Assigned: " +
+      state.counts.join(", "),
+    choices: () => {
+      const result: Choice[] = [];
+      const total = state.counts.reduce((a, b) => a + b, 0);
+      request.options.forEach(({ location, max }, i) => {
+        const label =
+          "#" +
+          (i + 1) +
+          " " +
+          describeSlot(container, location) +
+          " " +
+          state.counts[i] +
+          "/" +
+          max;
+        for (const delta of [1, -1]) {
+          if (
+            delta === 1
+              ? total >= request.min || state.counts[i] >= max
+              : state.counts[i] === 0
+          )
+            continue;
+          result.push({
+            description: (delta === 1 ? "TAKE " : "RETURN ") + label,
+            local: true,
+            submit: () => {
+              setQuantity(i, state.counts[i] + delta);
+              return true;
+            },
+          });
+        }
+      });
+      if (validCounterPayment(state.counts, request))
+        result.push({
+          description: "SUBMIT counters",
+          submit: () => pending.submit([...state.counts]),
+        });
+      return result;
+    },
+  });
   return pending.result;
 }

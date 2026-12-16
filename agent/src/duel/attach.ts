@@ -88,12 +88,12 @@ async function play(
   const llm = createLlmClient(config);
   const { interrupted } = control;
   let stoppedDuringSend: string | undefined;
-  let phaseChanged = false;
+  let finished = false;
   const stopped = handle
     .evaluate((api) => api.stopped)
     .then(
       (reason) => {
-        phaseChanged = reason === "phase-changed";
+        finished = reason === "finished";
         if (control.sending) stoppedDuringSend = reason;
         else console.log(JSON.stringify({ stopped: reason }));
         interrupted.abort();
@@ -115,8 +115,8 @@ async function play(
       await step(deadline, () => stopped);
       throw new Error("Control revoked");
     } catch (error) {
-      // A phase change confirms progress only after a positive receipt.
-      if (after !== undefined && phaseChanged) return null;
+      // A game result confirms progress only after a positive receipt.
+      if (after !== undefined && finished) return null;
       throw error;
     }
   };

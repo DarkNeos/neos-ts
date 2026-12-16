@@ -1,4 +1,6 @@
 import { sendSelectMultiResponse, ygopro } from "@/api";
+
+import { offerFor } from "./agent/bridge";
 import MsgSelectCard = ygopro.StocGameMessage.MsgSelectCard;
 
 import { Container } from "@/container";
@@ -7,6 +9,7 @@ import { fetchCheckCardMeta } from "../utils";
 import { selectCards } from "./cardSelection";
 
 export default async (container: Container, selectCard: MsgSelectCard) => {
+  const offer = offerFor(container, selectCard.player);
   const { cancelable, min, max, cards } = selectCard;
   const conn = container.conn;
   const context = container.context;
@@ -39,15 +42,19 @@ export default async (container: Container, selectCard: MsgSelectCard) => {
 
   const { mustSelects, selectables } = await fetchCheckCardMeta(context, cards);
   if (container.conn.cancelled) return;
-  await selectCards(container, {
-    selectionKind: "count",
-    totalLevels: 0,
-    overflow: false,
-    single: false,
-    cancelable,
-    min,
-    max,
-    mustSelects,
-    selectables,
-  });
+  await selectCards(
+    container,
+    {
+      selectionKind: "count",
+      totalLevels: 0,
+      overflow: false,
+      single: false,
+      cancelable,
+      min,
+      max,
+      mustSelects,
+      selectables,
+    },
+    offer,
+  );
 };

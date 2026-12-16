@@ -5,6 +5,7 @@ import { proxy, useSnapshot } from "valtio";
 import { getCardImgUrl, sendSelectPositionResponse, ygopro } from "@/api";
 import { getUIContainer } from "@/container/compat";
 import { getLanguage, type Language } from "@/infra/language";
+import type { Offer } from "@/service/duel/agent/bridge";
 import { DuelChoice } from "@/stores/duelChoice";
 import { Button } from "@/ui/controls";
 
@@ -138,6 +139,7 @@ const choice = new DuelChoice<ygopro.CardPosition>(() => {
 export const displayPositionModal = async (
   positions: ygopro.CardPosition[],
   code = 0,
+  offer?: Offer,
 ) => {
   const conn = getUIContainer().conn;
   const request = choice.open({
@@ -150,5 +152,15 @@ export const displayPositionModal = async (
   localStore.positions = positions;
   localStore.requestId = request.id;
   localStore.isOpen = true;
+  offer?.({
+    ...request,
+    kind: "position",
+    question: () => "Choose a position for " + code,
+    choices: () =>
+      positions.map((pos) => ({
+        description: "POSITION " + ygopro.CardPosition[pos],
+        submit: () => request.submit(pos),
+      })),
+  });
   await request.result;
 };

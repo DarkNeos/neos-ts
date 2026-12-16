@@ -33,21 +33,29 @@ export interface Candidate {
 export interface Decision extends Board {
   requestId: number;
   revision: number;
-  prompt: "idle" | "place" | "waiting";
+  prompt: "idle" | "battle" | "place" | "waiting" | DialogKind;
+  question?: string;
   actions: Candidate[];
 }
+export type DialogKind =
+  | "chain"
+  | "card"
+  | "tribute"
+  | "sum"
+  | "toggle"
+  | "yesNo"
+  | "option"
+  | "position"
+  | "counter"
+  | "sort"
+  | "announce"
+  | "confirm";
 export interface Answer {
   requestId: number;
   revision: number;
   actionId: string;
 }
-export type StopReason =
-  | "stopped"
-  | "timeout"
-  | "changed"
-  | "unsupported"
-  | "phase-changed"
-  | "retry";
+export type StopReason = "stopped" | "timeout" | "changed" | "finished";
 export interface DuelAgent {
   observe(): Decision | null;
   waitForDecision(after?: number): Promise<Decision | null>;
@@ -59,12 +67,15 @@ export interface DuelAgent {
 export interface Choice {
   description: string;
   submit: () => boolean;
+  /** A local edit leaves the same server prompt open. */
+  local?: boolean;
 }
 export interface Projection {
   board: Board;
   requestId: number;
   prompt: Decision["prompt"];
   choices: Choice[];
+  question?: string;
 }
 
 /** Keep the capability separate from its owner. Only the four operations and
@@ -73,8 +84,7 @@ export function createSession(
   permission: Permission,
   project: () => Projection | undefined,
   release: () => void,
-  timeoutMs = 60_000,
-  clockDeadline?: () => number,
+  timeoutMs = Infinity,
 ) {
   let active = true;
   let revision = 0;
@@ -89,18 +99,12 @@ export function createSession(
   });
   let timer: ReturnType<typeof setTimeout>;
   let deadline: number;
-  const expires = () => Math.min(deadline, clockDeadline?.() ?? Infinity);
-  function reschedule() {
-    if (!active) return;
-    clearTimeout(timer);
-    timer = setTimeout(
-      () => stop("timeout"),
-      Math.max(0, expires() - Date.now()),
-    );
-  }
   function arm() {
+    if (!active) return;
     deadline = Date.now() + timeoutMs;
-    reschedule();
+    clearTimeout(timer);
+    if (Number.isFinite(deadline))
+      timer = setTimeout(() => stop("timeout"), timeoutMs);
   }
   function stop(reason: StopReason) {
     if (!active) return;
@@ -113,10 +117,10 @@ export function createSession(
   }
   function read() {
     if (!active) return;
-    if (Date.now() >= expires()) return stop("timeout");
+    if (Date.now() >= deadline) return stop("timeout");
     const view = project();
     if (!view) return stop("changed");
-    const { board, requestId, choices, prompt } = view;
+    const { board, requestId, choices, prompt, question } = view;
     if (requestId > 0) issued.add(requestId);
     const actions = choices.map(({ description }, i) => ({
       id: `a${requestId}_${i + 1}`,
@@ -128,6 +132,7 @@ export function createSession(
       seconds: undefined,
       requestId,
       prompt,
+      question,
       actions,
     });
     if (signature !== next) {
@@ -138,6 +143,7 @@ export function createSession(
       ...board,
       requestId,
       prompt,
+      question,
       revision,
       actions,
     };
@@ -210,19 +216,14 @@ export function createSession(
       const view = read();
       if (!view) return "rejected";
       const { snapshot, choices } = view;
-      const index = snapshot.actions.findIndex(({ id }) => id === actionId);
-      if (
-        index < 0 ||
-        snapshot.requestId === submitted ||
-        requestId !== snapshot.requestId ||
-        revision !== snapshot.revision
-      ) {
-        stop("changed");
+      // A stale evaluation must not interrupt a newer decision.
+      if (snapshot.requestId !== requestId || submitted === requestId)
         return "rejected";
-      }
+      const index = snapshot.actions.findIndex(({ id }) => id === actionId);
+      if (index < 0 || revision !== snapshot.revision) return "rejected";
       // Chrome can resume a queued call after the CLI deadline.
       const now = Date.now();
-      if (now >= expires() || (expiresAt !== undefined && now >= expiresAt)) {
+      if (now >= deadline || (expiresAt !== undefined && now >= expiresAt)) {
         stop("timeout");
         return "rejected";
       }
@@ -247,10 +248,9 @@ export function createSession(
   return {
     api: Object.freeze(api),
     stop,
-    reschedule,
     publish() {
       const decision = snapshot();
-      if (!decision?.actions.length) return stop("unsupported");
+      if (!decision?.actions.length) return;
       arm();
       const resolve = waiting;
       waiting = undefined;

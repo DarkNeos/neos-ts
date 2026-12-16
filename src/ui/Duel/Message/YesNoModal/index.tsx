@@ -3,6 +3,7 @@ import { proxy, useSnapshot } from "valtio";
 
 import { sendSelectEffectYnResponse } from "@/api";
 import { getUIContainer } from "@/container/compat";
+import type { Offer } from "@/service/duel/agent/bridge";
 import { matStore } from "@/stores";
 import { DuelChoice } from "@/stores/duelChoice";
 import { Button } from "@/ui/controls";
@@ -98,6 +99,7 @@ export const displayYesNoModal = async (
   msg: string,
   confirmOnly = false,
   code = 0,
+  offer?: Offer,
 ) => {
   const conn = getUIContainer().conn;
   const request = choice.open({
@@ -110,5 +112,18 @@ export const displayYesNoModal = async (
   localStore.confirmOnly = confirmOnly;
   localStore.requestId = request.id;
   localStore.isOpen = true;
+  offer?.({
+    ...request,
+    kind: confirmOnly ? "confirm" : "yesNo",
+    question: () =>
+      [matStore.hint.esHint, msg, code || ""].filter(Boolean).join(" "),
+    choices: () =>
+      confirmOnly
+        ? [{ description: "CONFIRM", submit: () => request.submit(true) }]
+        : [true, false].map((yes) => ({
+            description: yes ? "YES" : "NO",
+            submit: () => request.submit(yes),
+          })),
+  });
   return (await request.result) ?? false;
 };

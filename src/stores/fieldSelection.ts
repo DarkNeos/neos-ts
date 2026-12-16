@@ -48,7 +48,7 @@ export function displayFieldSelection(
     release();
     refreshCards = undefined;
     fieldSelection.effects = [];
-    respondToCardSelection(container, result);
+    return respondToCardSelection(container, result);
   });
   fieldSelection.hint = [
     container.context.matStore.hint.esHint,

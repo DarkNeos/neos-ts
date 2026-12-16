@@ -4,7 +4,7 @@ import { subscribe } from "valtio";
 import { ygopro } from "@/api";
 import type { Container } from "@/container";
 import { getUIContainer, hasUIConnection } from "@/container/compat";
-import { duelPrompts } from "@/service/duel/agent/bridge";
+import { duelPrompts, expectDuel } from "@/service/duel/agent/bridge";
 import {
   type IDeck,
   replayStore,
@@ -49,6 +49,7 @@ export function openRoomSession(
 ) {
   const container = getUIContainer();
   const generation = connectionStore.generation;
+  const clearArrival = expectDuel(container);
   const deckVersion = JSON.stringify(deck);
   const roomId = uuid();
   let seat: number | undefined;
@@ -68,20 +69,18 @@ export function openRoomSession(
     trainingStore,
     replayStore,
   ].map((store) => subscribe(store, inspect, true));
-  let deadline = Date.now() + 60000;
-  let timer = setTimeout(stop, 60000);
   changed.addEventListener("change", inspect);
   duelPrompts.addEventListener("prompt", inspect);
-  duelPrompts.addEventListener("yield", stop);
+  duelPrompts.addEventListener("finish", stop);
   signal.addEventListener("abort", stop, { once: true });
   function stop() {
     if (!active) return;
     active = false;
-    clearTimeout(timer);
+    clearArrival();
     subscriptions.forEach((fn) => fn());
     changed.removeEventListener("change", inspect);
     duelPrompts.removeEventListener("prompt", inspect);
-    duelPrompts.removeEventListener("yield", stop);
+    duelPrompts.removeEventListener("finish", stop);
     signal.removeEventListener("abort", stop);
     if (
       training &&
@@ -98,7 +97,6 @@ export function openRoomSession(
     const nextSeat = roomStore.confirmedSingleSeat;
     const me = roomStore.getMePlayer();
     if (
-      Date.now() >= deadline ||
       signal.aborted ||
       !hasUIConnection() ||
       getUIContainer() !== container ||
@@ -230,9 +228,6 @@ export function openRoomSession(
       }
       pending.sent = true;
       if (cmd === "ready" || cmd === "start") submitted.add(cmd);
-      clearTimeout(timer);
-      deadline = Date.now() + 60000;
-      timer = setTimeout(stop, 60000);
       try {
         const sent =
           cmd === "chooseHand"

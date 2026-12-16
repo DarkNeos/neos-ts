@@ -1610,7 +1610,7 @@ for (const cancel of ["stop", "Escape"]) {
 
 for (const chain of [true, false]) {
   const prompt = chain ? "initial chain" : "empty idle";
-  test("CDP lobby yields on " + prompt, async ({ page }) => {
+  test("CDP lobby waits through " + prompt, async ({ page }) => {
     const { session, pending } = await agentRoom(page, "training");
     const read = await pending();
     session.socket.send(packet(STOC_SELECT_HAND));
@@ -1631,8 +1631,16 @@ for (const chain of [true, false]) {
       }
     }, chain);
     if (chain) await expect(page.getByText("没有卡片可以连锁。")).toBeVisible();
-    expect(await read()).toBeNull();
-    expect(await page.evaluate(() => !!window.neosDuelAgent)).toBe(false);
+    else {
+      expect(await page.evaluate(() => !!window.neosDuelAgent)).toBe(false);
+      await page.evaluate(async () => {
+        const { getUIContainer } = await import("/src/container/compat.ts");
+        const { default: idle } = await import("/src/service/duel/selectIdleCmd.ts");
+        await idle(getUIContainer(), { player:0, idle_cmds:[], enable_ep:true });
+      });
+    }
+    expect(await read()).toEqual({action:"duel"});
+    expect(await page.evaluate(() => window.neosDuelAgent.observe().prompt)).toBe(chain?"confirm":"idle");
     expect(sent(session, CTOS_RESPONSE)).toHaveLength(0);
   });
 }

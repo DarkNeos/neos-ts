@@ -20,8 +20,8 @@ export function respondToCardSelection(
   container.context.matStore.hint.esSelectHint = undefined;
   // reset 没有协议响应；断线后的完成回调也只清理提示，不再发送数据。
   if (!result.response || container.conn.cancelled || container.conn.isClosed())
-    return;
+    return false;
   if (result.response.kind === "single")
-    sendSelectSingleResponse(container.conn, result.response.value);
-  else sendSelectMultiResponse(container.conn, result.response.values);
+    return sendSelectSingleResponse(container.conn, result.response.value);
+  return sendSelectMultiResponse(container.conn, result.response.values);
 }

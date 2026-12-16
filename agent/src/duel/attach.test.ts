@@ -91,8 +91,8 @@ test("fixture requires a known choice", () => {
 for (const scenario of [
   "queued interrupt",
   "early revocation",
-  "phase before rejection",
-  "phase before lost receipt",
+  "finish before rejection",
+  "finish before lost receipt",
 ] as const) {
   test("attached client waits for " + scenario, async () => {
     const config = await stub("--action-timeout-ms", "5000");
@@ -103,9 +103,9 @@ for (const scenario of [
       observe: () => snapshot,
       stopped: queue.promise.then(() =>
         scenario === "early revocation"
-          ? "unsupported"
-          : scenario.startsWith("phase")
-          ? "phase-changed"
+          ? "changed"
+          : scenario.startsWith("finish")
+          ? "finished"
           : "stopped",
       ),
       waitForDecision: async () => {
@@ -117,8 +117,8 @@ for (const scenario of [
         return snapshot;
       },
       act: () => {
-        if (scenario === "phase before rejection") return "rejected";
-        if (scenario === "phase before lost receipt") throw new Error("lost");
+        if (scenario === "finish before rejection") return "rejected";
+        if (scenario === "finish before lost receipt") throw new Error("lost");
         events.push("submitted");
         return "submitted";
       },
@@ -129,7 +129,7 @@ for (const scenario of [
         if (arg && typeof arg === "object" && "answer" in arg) {
           started.resolve();
           await queue.promise;
-          if (scenario.startsWith("phase"))
+          if (scenario.startsWith("finish"))
             await new Promise<void>((resolve) => setImmediate(resolve));
         }
         return await fn(api, arg!);

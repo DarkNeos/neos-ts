@@ -229,7 +229,7 @@ export function sendSelectMultiResponse(
   };
   const payload = encodeCtos(response);
 
-  sendSocketData(conn, payload);
+  return sendSocketData(conn, payload);
 }
 
 export function sendSelectSingleResponse(conn: WebSocketStream, value: number) {
@@ -244,7 +244,7 @@ export function sendSelectSingleResponse(conn: WebSocketStream, value: number) {
   };
   const payload = encodeCtos(response);
 
-  sendSocketData(conn, payload);
+  return sendSocketData(conn, payload);
 }
 
 export function sendSelectEffectYnResponse(
@@ -349,5 +349,5 @@ export function sendSortCardResponse(
   };
   const payload = encodeCtos(response);
 
-  sendSocketData(conn, payload);
+  return sendSocketData(conn, payload);
 }

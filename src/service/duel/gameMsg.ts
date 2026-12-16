@@ -2,7 +2,7 @@ import { ygopro } from "@/api";
 import { Container } from "@/container";
 import { replayStore } from "@/stores";
 
-import { beforeAgentMessage } from "./agent/bridge";
+import { beforeAgentMessage, offerFor } from "./agent/bridge";
 import onAnnounce from "./announce";
 import onMsgAttack from "./attack";
 import onMsgAttackDisable from "./attackDisable";
@@ -106,7 +106,11 @@ export default async function handleGameMsg(
       "reload_field",
     ].includes(msg.gameMsg);
   if (replacesPrompt || msg.gameMsg === "retry")
-    beforeAgentMessage(container, msg.gameMsg, interactive);
+    beforeAgentMessage(
+      container,
+      msg.gameMsg,
+      msg.gameMsg === "win" ? msg.win.win_player : undefined,
+    );
   if (msg.gameMsg === "retry") {
     const prompt = previousPrompt.get(container.conn);
     if (prompt && !container.conn.cancelled && !replayStore.isReplay)
@@ -235,12 +239,18 @@ export default async function handleGameMsg(
       break;
     }
     case "select_effect_yn": {
-      await onMsgSelectEffectYn(msg.select_effect_yn);
+      await onMsgSelectEffectYn(
+        msg.select_effect_yn,
+        offerFor(container, msg.select_effect_yn.player),
+      );
 
       break;
     }
     case "select_position": {
-      await onMsgSelectPosition(msg.select_position);
+      await onMsgSelectPosition(
+        msg.select_position,
+        offerFor(container, msg.select_position.player),
+      );
 
       break;
     }
@@ -270,7 +280,10 @@ export default async function handleGameMsg(
       break;
     }
     case "select_yes_no": {
-      await onMsgSelectYesNo(msg.select_yes_no);
+      await onMsgSelectYesNo(
+        msg.select_yes_no,
+        offerFor(container, msg.select_yes_no.player),
+      );
 
       break;
     }
@@ -329,7 +342,10 @@ export default async function handleGameMsg(
       break;
     }
     case "sort_card": {
-      await onMsgSortCard(msg.sort_card);
+      await onMsgSortCard(
+        msg.sort_card,
+        offerFor(container, msg.sort_card.player),
+      );
 
       break;
     }
@@ -398,7 +414,7 @@ export default async function handleGameMsg(
       break;
     }
     case "announce": {
-      await onAnnounce(msg.announce);
+      await onAnnounce(msg.announce, offerFor(container, msg.announce.player));
 
       break;
     }
@@ -437,7 +453,10 @@ export default async function handleGameMsg(
       break;
     }
     case "rock_paper_scissors": {
-      await onMsgRockPaperScissors(msg.rock_paper_scissors);
+      await onMsgRockPaperScissors(
+        msg.rock_paper_scissors,
+        offerFor(container, msg.rock_paper_scissors.player),
+      );
 
       break;
     }

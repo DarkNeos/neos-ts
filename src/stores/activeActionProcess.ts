@@ -4,6 +4,7 @@ export interface ActiveAction<T> {
   interactType: number;
   response: number;
   activateIndex?: number;
+  offeredCode?: number;
   directAttackAble?: boolean;
 }
 interface ActionRequest<T> {
@@ -77,6 +78,16 @@ export class ActiveActionProcess<T> {
         choose: () => this.choose(request, actions, cards),
       };
     });
+  }
+
+  // An external player picks one exact card and effect in a single decision.
+  choices() {
+    const request = this.current;
+    if (!request || !this.isCurrent(request)) return [];
+    return request.actions.map((action) => ({
+      ...action,
+      submit: () => this.submit(request, action.response),
+    }));
   }
 
   phases(currentPhase?: string) {

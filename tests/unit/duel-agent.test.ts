@@ -82,6 +82,15 @@ test("clock ticks preserve a single submission", () => {
   api.stop();
 });
 
+test("a stale revision or absent choice does not relinquish control", () => {
+  const { api, answer, sent } = setup();
+  assert.equal(api.act({ ...answer, revision: -1 }), "rejected");
+  assert.equal(api.act({ ...answer, actionId: "unoffered" }), "rejected");
+  assert.equal(api.act(answer), "submitted");
+  assert.deepEqual(sent, ["end"]);
+  api.stop();
+});
+
 test("reject queued calls past the CLI deadline", async () => {
   const { api, answer, sent } = setup();
   assert.equal(api.act(answer, Date.now() - 1), "rejected");
@@ -100,9 +109,28 @@ test("identical options wake a fresh request", async () => {
   assert.equal(api.act({ ...answer, requestId: 999 }), "rejected");
   assert.equal(api.observe()?.requestId, 2);
   assert.equal(api.act(answer), "rejected");
-  assert.equal(api.observe(), null);
+  assert.equal(api.observe()?.requestId, 2);
   assert.deepEqual(sent, []);
   api.stop();
+});
+
+test("continue through a non-actionable update until a decision arrives", async () => {
+  const { session, api, prompt, answer } = setup();
+  const pending = api.waitForDecision(1);
+  const choices = prompt.choices;
+  prompt.choices = [];
+  prompt.requestId++;
+  session.publish();
+  prompt.requestId++;
+  prompt.prompt = "battle";
+  prompt.board.actor = "opponent";
+  prompt.choices = choices;
+  session.publish();
+  assert.equal((await pending)?.prompt, "battle");
+  assert.equal(api.act(answer), "rejected");
+  assert.equal(api.observe()?.requestId, 3);
+  session.stop("finished");
+  assert.equal(await api.stopped, "finished");
 });
 
 for (const cause of [
@@ -110,7 +138,7 @@ for (const cause of [
   "illegal",
   "connection",
   "stop",
-  "unsupported",
+  "finished",
   "timeout",
 ]) {
   test(`${cause} invalidates pending work and never retries`, async () => {
@@ -122,10 +150,7 @@ for (const cause of [
     if (cause === "illegal") answer.actionId = "invented";
     if (cause === "connection") disconnect();
     if (cause === "stop") api.stop();
-    if (cause === "unsupported") {
-      prompt.choices = [];
-      session.publish();
-    }
+    if (cause === "finished") session.stop("finished");
     if (cause === "timeout") assert.equal(await api.stopped, "timeout");
     assert.equal(api.act(answer), "rejected");
     assert.equal(await waiting, null);

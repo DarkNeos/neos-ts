@@ -1,6 +1,6 @@
 import { subscribe } from "valtio";
 
-import { getCardDisplayName, ygopro } from "@/api";
+import { fetchCard, getCardDisplayName, getStrings, ygopro } from "@/api";
 import { isGraveInspectionBlocked } from "@/api/duelHints";
 import type { Container } from "@/container";
 import { type CardType, HistoryOp, InteractType } from "@/stores";
@@ -19,13 +19,6 @@ import type {
 
 const { HAND, DECK, EXTRA, GRAVE, REMOVED, MZONE, SZONE } = ygopro.CardZone;
 const { FACEUP, FACEUP_ATTACK, FACEUP_DEFENSE } = ygopro.CardPosition;
-const direct = [
-  InteractType.SUMMON,
-  InteractType.MSET,
-  InteractType.SSET,
-  InteractType.ACTIVATE,
-];
-
 function visibleIdentity(card: CardType, side: Side) {
   const { zone, position } = card.location;
   if (!card.code) return false;
@@ -69,35 +62,56 @@ function cardView(
   return view;
 }
 
-function cardChoices(
+function commandChoices(
   container: Container,
-  card: CardType,
-  view: CardView,
+  views: Map<CardType, CardView>,
   choices: Choice[],
 ) {
-  const { activeActions } = container.context.matStore;
-  if (view.side !== "self") return;
-  for (const option of activeActions.options([card])) {
-    if (!option.submitDirect || !direct.includes(option.interactType)) continue;
-    const identity = view.id
-      ? `${view.id} ${view.name ?? view.code}`
+  const { matStore: mat } = container.context;
+  for (const action of mat.activeActions.choices()) {
+    const {
+      card,
+      offeredCode,
+      activateIndex,
+      interactType,
+      directAttackAble,
+      submit,
+    } = action;
+    const view = views.get(card);
+    const { zone, controller, sequence } = card.location;
+    const side = mat.isMe(controller) ? "self" : "opponent";
+    const code =
+      side === "self" && !isGraveInspectionBlocked(card.location, mat)
+        ? offeredCode
+        : undefined;
+    const identity = view?.id
+      ? [view.id, view.name ?? view.code].join(" ")
+      : code
+      ? [code, fetchCard(code).text.name].join(" ")
       : "set card";
+    const target =
+      zone === DECK ? "DECK" : ygopro.CardZone[zone] + "[" + sequence + "]";
+    const text =
+      activateIndex && (view?.id || code) ? getStrings(activateIndex) : "";
+    const extra =
+      interactType === InteractType.ATTACK && directAttackAble
+        ? " (direct attack available)"
+        : text
+        ? " — " + text
+        : "";
     choices.push({
-      description: `${InteractType[option.interactType]} ${identity} self ${
-        view.zone
-      }[${view.sequence}]`,
-      submit: option.submitDirect,
+      description:
+        [InteractType[interactType], identity, side, target].join(" ") + extra,
+      submit,
     });
   }
 }
 
 function placeChoices(container: Container, choices: Choice[]) {
   const { matStore, placeStore } = container.context;
-  if (
-    placeStore.selectPlaceRequiredCount !== 1 ||
-    placeStore.selectPlaceResponses.length
-  )
-    return;
+  const local =
+    placeStore.selectPlaceResponses.length + 1 <
+    placeStore.selectPlaceRequiredCount;
   if (placeStore.cancelPlacePlayer !== null) {
     choices.push({
       description: "CANCEL placement",
@@ -109,6 +123,7 @@ function placeChoices(container: Container, choices: Choice[]) {
       for (const { interactivity } of placeStore.inner[zone][who]) {
         if (
           !interactivity ||
+          placeStore.hasPlaceResponse(interactivity.response) ||
           interactivity.interactType !== InteractType.PLACE_SELECTABLE
         )
           continue;
@@ -116,6 +131,7 @@ function placeChoices(container: Container, choices: Choice[]) {
         const side = matStore.isMe(controller) ? "self" : "opponent";
         choices.push({
           description: `PLACE ${side} ${ygopro.CardZone[zone]}[${sequence}]`,
+          local,
           submit: () => choosePlace(container, interactivity),
         });
       }
@@ -206,6 +222,7 @@ export function createProjection(container: Container, signal?: AbortSignal) {
         ),
     };
     const choices: Choice[] = [];
+    const views = new Map<CardType, CardView>();
     const visible = new Set<string>();
     // Allocate ids in visible location order, independent of deck storage order.
     const cards = cardStore.inner
@@ -244,7 +261,7 @@ export function createProjection(container: Container, signal?: AbortSignal) {
         const n = cardStore.findOverlay(zone, controller, view.sequence).length;
         if (n) view.materialCount = n;
       }
-      if (prompt === "idle") cardChoices(container, card, view, choices);
+      views.set(card, view);
     }
     for (const uuid of ids.keys()) if (!visible.has(uuid)) ids.delete(uuid);
     board.chains = mat.chainCards.map(({ controller, solved, cardUuid }) => ({
@@ -252,11 +269,12 @@ export function createProjection(container: Container, signal?: AbortSignal) {
       solved,
       cardId: cardUuid ? ids.get(cardUuid)?.id : undefined,
     }));
-    if (prompt === "idle") {
+    if (prompt === "idle" || prompt === "battle") {
       const command = mat.phase.command;
-      if (command?.type !== "idle" || !mat.isMe(command.player))
+      if (command?.type !== prompt || !mat.isMe(command.player))
         choices.length = 0;
-      else
+      else {
+        commandChoices(container, views, choices);
         for (const phase of mat.activeActions.phases()) {
           choices.push({
             description:
@@ -264,8 +282,18 @@ export function createProjection(container: Container, signal?: AbortSignal) {
             submit: () => mat.activeActions.submitPhase(command.id, phase),
           });
         }
+      }
     }
-    if (prompt === "place") placeChoices(container, choices);
-    return { board, requestId, prompt, choices };
+    let question: string | undefined;
+    if (prompt === "place") {
+      const { selectPlaceRequiredCount, selectPlaceResponses } =
+        container.context.placeStore;
+      question =
+        "Choose " +
+        (selectPlaceRequiredCount - selectPlaceResponses.length) +
+        " more slot(s)";
+      placeChoices(container, choices);
+    }
+    return { board, requestId, prompt, choices, question };
   };
 }

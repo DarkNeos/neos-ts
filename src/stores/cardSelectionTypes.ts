@@ -6,6 +6,8 @@ import type { SelectionRules } from "./selectionRules";
 /** 候选身份由协议序号与位置确定，不能使用卡号区分同名卡。 */
 export interface CardSelectionOption {
   meta: CardMeta;
+  /** Explicit disclosure in this prompt, independent of cached card data. */
+  offeredCode?: number;
   location?: ygopro.CardLocation;
   effectDesc?: string;
   tributeValue?: number;

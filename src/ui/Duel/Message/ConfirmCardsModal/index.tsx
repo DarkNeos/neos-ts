@@ -1,6 +1,8 @@
 import { useEffect } from "react";
 import { proxy, useSnapshot } from "valtio";
 
+import { fetchCard } from "@/api";
+import type { Offer } from "@/service/duel/agent/bridge";
 import type { CardType } from "@/stores";
 import { createDuelDialog } from "@/stores/duelDialogs";
 import { Button } from "@/ui/controls";
@@ -59,9 +61,36 @@ export const ConfirmCardsModal = () => {
   );
 };
 
-export const displayConfirmCardsModal = (cards: CardType[]) => {
+export const displayConfirmCardsModal = (
+  cards: CardType[],
+  offer?: Offer,
+  codes: number[] = [],
+) => {
   dialog.finish();
   state.cards = cards;
   state.isOpen = true;
-  return dialog.wait();
+  const result = dialog.wait();
+  const owner = state.cards;
+  offer?.({
+    kind: "confirm",
+    result,
+    current: () => state.isOpen && state.cards === owner,
+    question: () =>
+      "Revealed cards: " +
+      codes
+        .map((code) =>
+          code ? code + " " + (fetchCard(code).text.name ?? "") : "unknown",
+        )
+        .join(", "),
+    choices: () => [
+      {
+        description: "CONFIRM",
+        submit: () => {
+          dialog.finish();
+          return true;
+        },
+      },
+    ],
+  });
+  return result;
 };

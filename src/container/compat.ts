@@ -38,8 +38,12 @@ export function hasUIConnection(): boolean {
   return !!container && !container.conn.isClosed();
 }
 
+export function currentUIContainer() {
+  return CONTAINERS.get(UI_KEY);
+}
+
 export function getUIContainer(): Container {
-  const container = CONTAINERS.get(UI_KEY);
+  const container = currentUIContainer();
 
   if (container) {
     return container;
