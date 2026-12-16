@@ -382,9 +382,10 @@ async function run({ input, output, resources, port }) {
     const cleanup = await Promise.allSettled(
       [staging, temp].map((dir) => rm(dir, { recursive: true, force: true })),
     );
-    if (server) await guardAgainstLeakedHandles();
     for (const result of cleanup)
-      if (result.status === "rejected") throw result.reason;
+      if (result.status === "rejected")
+        console.warn("Failed to remove temporary directory:", result.reason);
+    if (server) await guardAgainstLeakedHandles();
   }
 }
 
