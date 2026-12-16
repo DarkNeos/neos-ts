@@ -1,5 +1,6 @@
 // JSON Pointer paths identify an exact member of either embedded snapshot.
 const absent = "missing";
+const lifePath = /^\/players\/\d+\/(life|observations\/uiLife)$/;
 const cardCodePath =
   /^\/players\/\d+\/zones\/[^/]+\/\d+\/(code|alias|materials\/\d+|observations\/ui\/(code|visibleIdentity))$/;
 const chainCodePath = /^\/(chains|chainHistory)\/\d+\/code$/;
@@ -9,7 +10,10 @@ export function differences(core, neos, releasedCardCodes = {}) {
   function visit(path, a, b) {
     if (a === undefined) a = absent;
     if (b === undefined) b = absent;
-    if (a === b || a === "not-exposed" || b === "not-exposed") return;
+    // Damage can leave the signed core query below zero through the win batch.
+    const expected =
+      typeof a === "number" && a < 0 && lifePath.test(path) ? 0 : a;
+    if (expected === b || a === "not-exposed" || b === "not-exposed") return;
     if (
       typeof a === "number" &&
       typeof b === "number" &&

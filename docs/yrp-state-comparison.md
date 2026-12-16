@@ -107,6 +107,24 @@ aspects of visibility. The comparison also checks the outward-facing identity on
 field slots and hands, and the top card in the main deck, graveyard and banished
 pile. A known set spell/trap can display the replay preview.
 
+### Life after lethal damage
+
+In `13814.yrp`, controller 1 has 1,900 LP at record 792. A direct hit
+for 2,000 leaves the signed field query at −100 for both the damage
+and win records (793 and 794). The shared damage handler floors LP at
+zero. The store and the life bar both report zero.
+
+For each player, compare the store's `life` and the rendered `uiLife`
+independently against `max(0, core life)` at every checkpoint. The win
+batch has no damage event of its own. Keep the raw query and both Neos
+readings in the report, including the original values in any difference.
+Lobby comparisons and offline rechecks use the same rule. Playback,
+live duels and the report format are unchanged.
+
+Verify all 581 pairs in the original replay. A stale positive reading,
+a negative Neos reading or a missing life bar must still fail at its
+own path. Check positive LP and unrelated signed fields as well.
+
 ### Released card identities
 
 The engine keeps prerelease codes to preserve deck order. The lobby may show
