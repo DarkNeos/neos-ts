@@ -10,15 +10,12 @@ import { buildAttachedRequest } from "./attachedRequest.ts";
 import { fixtureDecision, runAttached } from "./attach.ts";
 
 function settings(command: string, ...args: string[]) {
-  return loadAgentConfig([
-    command,
-    "--cdp-port",
-    "9222",
-    "--base-url",
-    "http://localhost:5173",
-    ...args,
-  ]);
+  const base = ["--cdp-port", "9222", "--base-url", "http://localhost:5173"];
+  return loadAgentConfig([command, ...base, ...args]);
 }
+
+const stub = (...args: string[]) =>
+  settings("attach-play", "--llm-provider", "stub", ...args);
 
 function handleFor(api: DuelAgent): GrantHandle {
   return { evaluate: async (fn, arg) => fn(api, arg!) };
@@ -55,7 +52,7 @@ const snapshot = {
   ],
 } satisfies Decision;
 
-test("only semantic state and public candidates enter a provider request", () => {
+test("provider request drops private fields", () => {
   const extra = {
     ...snapshot,
     endpoint: "private",
@@ -81,7 +78,7 @@ test("only semantic state and public candidates enter a provider request", () =>
   );
 });
 
-test("fixture plays an identified Elf and refuses an unknown choice", () => {
+test("fixture requires a known choice", () => {
   assert.equal(fixtureDecision(snapshot).actionId, "a15_1");
   assert.throws(() =>
     fixtureDecision({
@@ -98,20 +95,13 @@ for (const scenario of [
   "phase before lost receipt",
 ] as const) {
   test("attached client waits for " + scenario, async () => {
-    const config = await settings(
-      "attach-play",
-      "--llm-provider",
-      "stub",
-      "--action-timeout-ms",
-      "5000",
-    );
+    const config = await stub("--action-timeout-ms", "5000");
     const events: string[] = [];
-    const { promise: queued, resolve: release } = Promise.withResolvers<void>();
-    const { promise: pending, resolve: started } =
-      Promise.withResolvers<void>();
+    const queue = Promise.withResolvers<void>();
+    const started = Promise.withResolvers<void>();
     const api: DuelAgent = {
       observe: () => snapshot,
-      stopped: queued.then(() =>
+      stopped: queue.promise.then(() =>
         scenario === "early revocation"
           ? "unsupported"
           : scenario.startsWith("phase")
@@ -121,7 +111,7 @@ for (const scenario of [
       waitForDecision: async () => {
         events.push("read");
         if (scenario === "early revocation") {
-          started();
+          started.resolve();
           return null;
         }
         return snapshot;
@@ -132,15 +122,13 @@ for (const scenario of [
         events.push("submitted");
         return "submitted";
       },
-      stop: () => {
-        events.push("cleanup");
-      },
+      stop: () => events.push("cleanup"),
     };
     const handle: GrantHandle = {
       async evaluate(fn, arg) {
         if (arg && typeof arg === "object" && "answer" in arg) {
-          started();
-          await queued;
+          started.resolve();
+          await queue.promise;
           if (scenario.startsWith("phase"))
             await new Promise<void>((resolve) => setImmediate(resolve));
         }
@@ -151,16 +139,14 @@ for (const scenario of [
       runAttached(config, async () => ({
         attach: async () => handle,
         checkTarget: async () => {},
-        close: () => {
-          events.push("disconnected");
-        },
+        close: () => events.push("disconnected"),
       })),
     );
-    await pending;
+    await started.promise;
     if (scenario === "queued interrupt") process.emit("SIGINT", "SIGINT");
     await new Promise<void>((resolve) => setImmediate(resolve));
     assert.deepEqual(events, ["read"]);
-    release();
+    queue.resolve();
     await done;
     assert.deepEqual(
       events,
@@ -171,7 +157,7 @@ for (const scenario of [
   });
 }
 
-test("an expired evaluation or a replaced bridge cannot start a session", async () => {
+test("reject expired calls and replaced bridges", async () => {
   const config = await settings("attach-observe");
   let consumed = false;
   const url = config.baseURL + "/duel";
@@ -236,9 +222,7 @@ for (const phase of [
       act() {
         throw new Error("unexpected send");
       },
-      stop() {
-        events.push("stop");
-      },
+      stop: () => events.push("stop"),
     };
     const listeners = () =>
       ["SIGINT", "SIGTERM"].map((name) => process.listenerCount(name));
@@ -261,9 +245,7 @@ for (const phase of [
           }
           signal.throwIfAborted();
         },
-        close() {
-          events.push("close");
-        },
+        close: () => events.push("close"),
       })),
     );
     assert.deepEqual(listeners(), before);
@@ -282,13 +264,7 @@ for (const failure of ["stop", "attach", "refusal"]) {
   test("reports a failed " + failure + " without retry", async (t) => {
     const play = failure === "stop";
     const config = play
-      ? await settings(
-          "attach-play",
-          "--llm-provider",
-          "stub",
-          "--max-steps",
-          "1",
-        )
+      ? await stub("--max-steps", "1")
       : await settings("attach-observe", "--action-timeout-ms", "10");
     const events: string[] = [];
     t.mock.method(console, "error", (message: string) => events.push(message));
@@ -320,9 +296,7 @@ for (const failure of ["stop", "attach", "refusal"]) {
         async checkTarget() {
           if (!play) events.push("unexpected verification");
         },
-        close() {
-          events.push("close");
-        },
+        close: () => events.push("close"),
       })),
       refused ? /Attachment refused/ : /Unconfirmed release/,
     );

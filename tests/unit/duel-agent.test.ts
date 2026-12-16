@@ -7,6 +7,7 @@ import {
 
 function setup(timeout = 5000, mode: "observe" | "play" = "play") {
   const sent: string[] = [];
+  const counts = () => ({ hand: 5, deck: 35, extra: 0 });
   const prompt: Projection = {
     requestId: 1,
     prompt: "idle",
@@ -17,10 +18,7 @@ function setup(timeout = 5000, mode: "observe" | "play" = "play") {
       phase: "MAIN1",
       actor: "self",
       seconds: { self: 10, opponent: null },
-      counts: {
-        self: { hand: 5, deck: 35, extra: 0 },
-        opponent: { hand: 5, deck: 35, extra: 0 },
-      },
+      counts: { self: counts(), opponent: counts() },
       cards: [],
       chains: [],
       events: [],
@@ -47,11 +45,8 @@ function setup(timeout = 5000, mode: "observe" | "play" = "play") {
   const { api } = session;
   session.publish();
   const initial = api.observe()!;
-  const answer = {
-    requestId: initial.requestId,
-    revision: initial.revision,
-    actionId: initial.actions[0].id,
-  };
+  const { requestId, revision, actions } = initial;
+  const answer = { requestId, revision, actionId: actions[0].id };
   return {
     api,
     session,
@@ -65,7 +60,7 @@ function setup(timeout = 5000, mode: "observe" | "play" = "play") {
   };
 }
 
-test("authorized reads are detached and read permission cannot submit", async () => {
+test("detached single read without play", async () => {
   const { api, initial, prompt, answer, sent } = setup(5000, "observe");
   initial.life.self = 1;
   initial.actions[0].description = "forged";
@@ -78,7 +73,7 @@ test("authorized reads are detached and read permission cannot submit", async ()
   api.stop();
 });
 
-test("time can advance while one submission consumes the prompt", () => {
+test("clock ticks preserve a single submission", () => {
   const { prompt, api, answer, sent } = setup();
   prompt.board.seconds.self = 9;
   assert.equal(api.act(answer), "submitted");
@@ -87,14 +82,14 @@ test("time can advance while one submission consumes the prompt", () => {
   api.stop();
 });
 
-test("a queued browser call that outlives the CLI deadline never dispatches", async () => {
+test("reject queued calls past the CLI deadline", async () => {
   const { api, answer, sent } = setup();
   assert.equal(api.act(answer, Date.now() - 1), "rejected");
   assert.equal(await api.stopped, "timeout");
   assert.deepEqual(sent, []);
 });
 
-test("event wait wakes for a fresh id even when the options look identical", async () => {
+test("identical options wake a fresh request", async () => {
   const { session, api, answer, prompt, sent } = setup();
   const waiting = api.waitForDecision(1);
   prompt.requestId++;
@@ -123,27 +118,15 @@ for (const cause of [
       cause === "timeout" ? 20 : 5000,
     );
     const waiting = api.waitForDecision(1);
-    switch (cause) {
-      case "board":
-        prompt.board.life.self--;
-        break;
-      case "illegal":
-        answer.actionId = "invented";
-        break;
-      case "connection":
-        disconnect();
-        break;
-      case "stop":
-        api.stop();
-        break;
-      case "unsupported":
-        prompt.choices = [];
-        session.publish();
-        break;
-      case "timeout":
-        assert.equal(await api.stopped, "timeout");
-        break;
+    if (cause === "board") prompt.board.life.self--;
+    if (cause === "illegal") answer.actionId = "invented";
+    if (cause === "connection") disconnect();
+    if (cause === "stop") api.stop();
+    if (cause === "unsupported") {
+      prompt.choices = [];
+      session.publish();
     }
+    if (cause === "timeout") assert.equal(await api.stopped, "timeout");
     assert.equal(api.act(answer), "rejected");
     assert.equal(await waiting, null);
     assert.equal(api.observe(), null);
@@ -151,23 +134,8 @@ for (const cause of [
   });
 }
 
-test("reading a submitted answer can revoke the handle before dispatch", () => {
-  const { api, answer, sent } = setup();
-  assert.equal(
-    api.act({
-      ...answer,
-      get actionId() {
-        api.stop();
-        return answer.actionId;
-      },
-    }),
-    "rejected",
-  );
-  assert.deepEqual(sent, []);
-});
-
-for (const invalid of ["missing", "throwing", "recursive"]) {
-  test(invalid + " answers stop the grant and release any waiter", async () => {
+for (const invalid of ["missing", "throwing", "recursive", "revoked"]) {
+  test(invalid + " answer releases the waiter", async () => {
     const { api, sent, answer } = setup();
     const waiting = api.waitForDecision(answer.requestId);
     const bad =
@@ -176,20 +144,24 @@ for (const invalid of ["missing", "throwing", "recursive"]) {
         : {
             ...answer,
             get actionId() {
-              if (invalid === "throwing") throw new Error("unreadable");
-              api.act(answer);
+              if (invalid === "throwing") throw Error("unreadable");
+              if (invalid === "revoked") api.stop();
+              else api.act(answer);
               return answer.actionId;
             },
           };
     assert.equal(api.act(bad as typeof answer), "rejected");
     assert.equal(api.act(answer), "rejected");
     assert.equal(await waiting, null);
-    assert.equal(await api.stopped, "changed");
+    assert.equal(
+      await api.stopped,
+      invalid === "revoked" ? "stopped" : "changed",
+    );
     assert.deepEqual(sent, []);
   });
 }
 
-test("an uncertain dispatch revokes the grant without reporting a rejection or leaking the cause", async () => {
+test("unknown dispatch outcome is final and redacted", async () => {
   const { api, prompt, sent, answer } = setup();
   const pending = api.waitForDecision(answer.requestId);
   prompt.choices[0].submit = () => {

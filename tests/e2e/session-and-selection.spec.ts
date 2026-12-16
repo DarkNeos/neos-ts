@@ -15,6 +15,7 @@ import {
 
 import type { Decision } from "../../src/service/duel/agent/session";
 import { buildAttachedRequest } from "../../agent/src/duel/attachedRequest";
+import { prepareMainPhase } from "./helpers/duel-agent";
 import { expectCardFace } from "./helpers/card-geometry";
 import { serverReplayPayload } from "./helpers/serverReplay";
 
@@ -2767,68 +2768,8 @@ const idle = (page: Page) => page.evaluate(() => window.__idle());
 
 async function setupBridge(page: Page) {
   await setup(page);
-  await page.evaluate(async () => {
-    const { getUIContainer } = await import("/src/container/compat.ts");
-    const { ygopro } = await import("/src/api/index.ts");
-    const { connectionStore } = await import(
-      "/src/stores/connectionStore.ts"
-    );
-    window.__stores = await import("/src/stores/index.ts");
-    const { RoomStage } = window.__stores;
-    const { default: dispatch } = await import(
-      "/src/service/duel/gameMsg.ts"
-    );
-    const c = getUIContainer();
-    const { matStore, roomStore } = c.context;
-    connectionStore.set("connected");
-    Object.assign(roomStore, {
-      requestedAI: true,
-      mode: 0,
-      joined: true,
-      stage: RoomStage.DUEL_START,
-      selfType: 1,
-      players: [{ name: "local", isMe: true, state: 1 }],
-    });
-    matStore.phase.currentPhase =
-      ygopro.StocGameMessage.MsgNewPhase.PhaseType.MAIN1;
-    window.__game = (msg) =>
-      dispatch(c, { msg: "stoc_game_msg", stoc_game_msg: msg });
-    window.__duel = c;
-    window.__perspective = (player) => {
-      matStore.selfType = player + 1;
-      matStore.currentPlayer = player;
-    };
-    window.__protocol = ygopro;
-    window.__card = (zone, sequence, code, controller = 0) => ({
-      code,
-      uuid: [zone, sequence, controller].join("-"),
-      meta: { id: code, data: {}, text: {} },
-      location: new ygopro.CardLocation({
-        zone, sequence, controller, position: ygopro.CardPosition.FACEUP_ATTACK,
-      }),
-      counters: {},
-      idleInteractivities: [],
-      selectInfo: { selectable: false, selected: false },
-      status: 0,
-      isToken: false,
-      targeted: false,
-    });
-    window.__place = async (zone, count) => {
-      const places = Array.from({ length: count + 1 }, (_, sequence) => ({
-        controller: 0, zone: ygopro.CardZone[zone], sequence,
-      }));
-      await window.__game({
-        gameMsg: "select_place", select_place: { player: 0, places, count },
-      });
-      return places;
-    };
-    window.__idle = (player = 0) =>
-      window.__game({
-        gameMsg: "select_idle_cmd",
-        select_idle_cmd: { player, idle_cmds: [], enable_ep: true },
-      });
-    await window.__idle();
-  });
+  await page.evaluate(prepareMainPhase);
+  await idle(page);
   expect(await exposed(page)).toBe(true);
 }
 
@@ -2894,16 +2835,7 @@ bridgeTest("live names, stats and Link cards", async (page) => {
       ...window.__card(MZONE, sequence, 1000002),
       meta: { id: 1000002, data: { type, atk: 1000, def: 2, alias: 0 }, text: {name: "original"} },
     }));
-    const prompt = (idle_type) => window.__game({
-      gameMsg: "select_idle_cmd",
-      select_idle_cmd: {
-        player: 0,
-        idle_cmds: [{
-          idle_type,
-          idle_datas: [{card_info: {controller: 0, location: MZONE, sequence: 0}, response: 1}],
-        }],
-      },
-    });
+    const prompt = (type) => window.__command(type, MZONE);
     await prompt(IdleType.ACTIVATE);
     const api = window.neosDuelAgent;
     const original = api.observe();
@@ -2938,11 +2870,8 @@ bridgeTest("shuffle retires identical cards", async (page) => {
     );
     const read = () => window.neosDuelAgent.observe().cards;
     const before = read();
-    await window.__game({
-      gameMsg: "shuffle_hand_extra",
-      shuffle_hand_extra: {
-        player: 0, zone: HAND, cards: [1000002, 1000001, 1000001],
-      },
+    await window.__game("shuffle_hand_extra", {
+      player: 0, zone: HAND, cards: [1000002, 1000001, 1000001],
     });
     const after = read();
     Object.assign(cardStore.inner[2].location, {
@@ -3026,18 +2955,17 @@ bridgeTest("reject ineligible or busy players", async (page) => {
     }, reason);
     expect(await exposed(page)).toBe(false);
   }
-  await page.evaluate(async () => {
+  const exposedTwice = await page.evaluate(async () => {
     const { roomStore } = window.__stores;
     roomStore.requestedAI = true;
     roomStore.players.push({ name: "other", isMe: true, state: 1 });
     await window.__idle();
-  });
-  expect(await exposed(page)).toBe(false);
-  await page.evaluate(async () => {
-    const { roomStore } = window.__stores;
+    const duplicate = !!window.neosDuelAgent;
     roomStore.players.pop();
     await window.__idle();
+    return duplicate;
   });
+  expect(exposedTwice).toBe(false);
   await attach(page);
   expect(
     await page.evaluate(() => window.neosDuelAgent.attach("play")),
@@ -3136,10 +3064,7 @@ bridgeTest("late answers after takeover or reset", async (page) => {
   await idle(page);
   await attach(page);
   await page.evaluate(() =>
-    window.__game({
-      gameMsg: "select_battle_cmd",
-      select_battle_cmd: { player: 0, battle_cmds: [], enable_ep: true },
-    }),
+    window.__game("select_battle_cmd", { player: 0, battle_cmds: [], enable_ep: true }),
   );
   await rejected(page);
 });
@@ -3317,10 +3242,7 @@ for (const player of [0, 1]) {
       await clear(false);
       if (api.observe().cards.length) throw Error("explicit hide ignored");
       await reveal();
-      await window.__game({
-        gameMsg: "shuffle_hand_extra",
-        shuffle_hand_extra: { player: controller, zone: HAND, cards: [0, 0] },
-      });
+      await window.__game("shuffle_hand_extra", { player: controller, zone: HAND, cards: [0, 0] });
       return {shown, hidden: api.observe(), returned};
     }, player);
     expect(shown.counts.opponent.hand).toBe(2);
@@ -3398,7 +3320,7 @@ for (const player of [0, 1]) {
 }
 
 bridgeTest("redact all paths to the model", async (page) => {
-  await page.evaluate(async () => {
+  const state = await page.evaluate(async () => {
     const { cardStore, historyStore, matStore } = window.__stores;
     const { SZONE, HAND, DECK } = window.__protocol.CardZone;
     cardStore.inner = [SZONE, SZONE, HAND, DECK].map((zone, i) => {
@@ -3412,34 +3334,9 @@ bridgeTest("redact all paths to the model", async (page) => {
       { code: 98765432, controller: 1, cardUuid: "secret-1", solved: false },
     ];
     historyStore.historys = [
-      {
-        card: 98765432,
-        opponent: true,
-        operation: 9,
-        text: "secret history",
-      },
+      { card: 98765432, opponent: true, operation: 9, text: "secret history" },
     ];
-    await window.__game({
-      gameMsg: "select_idle_cmd",
-      select_idle_cmd: {
-        player: 0,
-        idle_cmds: [
-          {
-            idle_type: 6,
-            idle_datas: [
-              {
-                card_info: { controller: 0, location: SZONE, sequence: 0 },
-                effect_description: 98765432,
-                response: 123456789,
-              },
-            ],
-          },
-        ],
-        enable_ep: true,
-      },
-    });
-  });
-  const state = await page.evaluate(() => {
+    await window.__command(6, SZONE, { effect_description: 98765432, response: 123456789 }, true);
     const api = window.neosDuelAgent.attach("play");
     const state = api.observe();
     api.stop();

@@ -1,6 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
 import initSqlJs from "sql.js";
 
+import { prepareMainPhase } from "./helpers/duel-agent";
 import { expectCardFace } from "./helpers/card-geometry";
 
 let database: Buffer;
@@ -524,43 +525,9 @@ test("a local confirmation hands control back before the player acknowledges it"
   page,
 }) => {
   await setup(page);
-  await page.evaluate(async () => {
-    const { getUIContainer } = await import("/src/container/compat.ts");
-    const { ygopro } = await import("/src/api/index.ts");
-    const { RoomStage, roomStore, matStore } = await import(
-      "/src/stores/index.ts"
-    );
-    const { connectionStore } = await import("/src/stores/connectionStore.ts");
-    const { default: dispatch } = await import("/src/service/duel/gameMsg.ts");
-    connectionStore.set("connected");
-    Object.assign(roomStore, {
-      requestedAI: true,
-      mode: 0,
-      joined: true,
-      stage: RoomStage.DUEL_START,
-      selfType: 1,
-      players: [{ name: "local", isMe: true, state: 1 }],
-    });
-    matStore.currentPlayer = 0;
-    matStore.phase.currentPhase =
-      ygopro.StocGameMessage.MsgNewPhase.PhaseType.MAIN1;
-    await dispatch(getUIContainer(), {
-      msg: "stoc_game_msg",
-      stoc_game_msg: {
-        gameMsg: "select_place",
-        select_place: {
-          player: 0,
-          count: 1,
-          places: [0, 1].map((sequence) => ({
-            controller: 0,
-            zone: ygopro.CardZone.SZONE,
-            sequence,
-          })),
-        },
-      },
-    });
-  });
-  const submission = await page.evaluate(() => {
+  await page.evaluate(prepareMainPhase);
+  const submission = await page.evaluate(async () => {
+    await window.__place("SZONE", 1);
     const api = window.neosDuelAgent.attach("play");
     window.__stopped = api.stopped;
     const { requestId, revision, actions } = api.observe();
