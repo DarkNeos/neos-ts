@@ -17,7 +17,8 @@ and bytes from the overlay for any collisions. Reject a missing or malformed
 input. Never switch to a different ruleset when the download fails.
 
 Publish the result with the Vite build. This avoids browser CORS restrictions
-on the source archives. A changed ZIP gets a new URL. Development prepares
+on the source archives. A changed ZIP gets a new URL. The browser keeps one cached bundle and
+only reuses it for the same URL, including on network failures. Development prepares
 the same bundle on demand. Only local YRP playback fetches it. An existing
 script in this bundle takes priority over a separate prerelease file.
 A missing prerelease dependency can still be downloaded and the duel restarted

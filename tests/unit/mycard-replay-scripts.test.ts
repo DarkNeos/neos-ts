@@ -22,16 +22,18 @@ test("uses server_rc Lua verbatim for both replacements and additions", async ()
     "script/procedure.lua": "-- competitive",
     "script/c1.lua": "-- 新效果\r\n",
     "script/c2.lua": "-- prerelease",
+    "script/sub/helper.lua": "-- nested",
     "test-release.cdb": "data",
     "other.lua": "-- outside script root",
   });
   const bytes = await packageScripts(await official, rc);
-  const out = await JSZip.loadAsync(bytes);
+  const out = await JSZip.loadAsync(bytes, { createFolders: false });
   assert.deepEqual(Object.keys(out.files).sort(), [
     "c1.lua",
     "c2.lua",
     "constant.lua",
     "procedure.lua",
+    "sub/helper.lua",
     "utility.lua",
   ]);
   const read = await ZipScriptReader(bytes);
@@ -40,6 +42,7 @@ test("uses server_rc Lua verbatim for both replacements and additions", async ()
     "procedure.lua": "-- competitive",
     "c1.lua": "-- 新效果\r\n",
     "c2.lua": "-- prerelease",
+    "sub/helper.lua": "-- nested",
   }))
     assert.equal(
       new TextDecoder().decode(read("./script/" + filename) as Uint8Array),
@@ -63,4 +66,9 @@ test("an incomplete or malformed competitive package fails the build", async () 
     "c1.lua": "-- replacement",
   });
   await assert.rejects(packageScripts(partial, rc), /Missing constant/);
+  const corrupt = Buffer.from(rc);
+  const offset = corrupt.indexOf("-- replacement");
+  assert.ok(offset > 0);
+  corrupt[offset] ^= 1;
+  await assert.rejects(packageScripts(await official, corrupt), /CRC32/);
 });

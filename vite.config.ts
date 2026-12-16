@@ -33,18 +33,21 @@ function replayScripts(): Plugin {
     configureServer(server) {
       // Keep server startup and diagnostic runs independent of remote resources.
       let pending: ReturnType<typeof latestScripts> | undefined;
-      server.middlewares.use("/" + fileName, async (_req, res, next) => {
-        try {
-          pending ??= latestScripts();
-          const { source } = await pending;
-          res.setHeader("Content-Type", "application/zip");
-          res.setHeader("Content-Length", source.length);
-          res.end(source);
-        } catch (error) {
-          pending = undefined;
-          next(error);
-        }
-      });
+      server.middlewares.use(
+        server.config.base + fileName,
+        async (_req, res, next) => {
+          try {
+            pending ??= latestScripts();
+            const { source } = await pending;
+            res.setHeader("Content-Type", "application/zip");
+            res.setHeader("Content-Length", source.length);
+            res.end(source);
+          } catch (error) {
+            pending = undefined;
+            next(error);
+          }
+        },
+      );
     },
   };
 }

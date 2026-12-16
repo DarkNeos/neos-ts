@@ -19,7 +19,7 @@ export async function packageScripts(base, rc) {
     [base, "ygopro-scripts-master/"],
     [rc, "server-dist/script/"],
   ]) {
-    const source = await JSZip.loadAsync(bytes);
+    const source = await JSZip.loadAsync(bytes, { checkCRC32: true });
     let count = 0;
     for (const file of Object.values(source.files)) {
       if (
@@ -36,7 +36,10 @@ export async function packageScripts(base, rc) {
         throw Error("Unexpected script path: " + file.name);
       const body = await file.async("nodebuffer");
       if (!body.length) throw Error("Empty script: " + file.name);
-      zip.file(path, body, { date: new Date("2000-01-01T00:00:00Z") });
+      zip.file(path, body, {
+        date: new Date("2000-01-01T00:00:00Z"),
+        createFolders: false,
+      });
       count++;
     }
     if (!count) throw Error("No Lua scripts under " + root);
