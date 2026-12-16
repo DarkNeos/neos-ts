@@ -3,7 +3,11 @@ import test from "node:test";
 
 import { cachedBinary } from "../../src/infra/resourceCache.ts";
 
-for (const changed of ["total", "ETag", "Last-Modified"]) {
+for (const [changed, field] of Object.entries({
+  total: "length",
+  ETag: "etag",
+  "Last-Modified": "last_modified",
+})) {
   test(`discards ranges with a changed ${changed} and retries from byte zero`, async (t) => {
     const calls: string[] = [];
     let stable = false;
@@ -33,10 +37,13 @@ for (const changed of ["total", "ETag", "Last-Modified"]) {
     const progress: number[] = [];
     const load = () =>
       cachedBinary("https://example.test/cards.cdb", {
-        cache: "no-store",
+        database: "prerelease",
         progress: (value) => progress.push(value),
       });
-    await assert.rejects(load(), /下载期间资源已更新/);
+    await assert.rejects(load(), {
+      message: /下载期间资源已更新/,
+      kind: `cdb_prerelease_${field}`,
+    });
     assert.ok(!progress.includes(1));
     stable = true;
     assert.equal(new TextDecoder().decode(await load()), "new!data");

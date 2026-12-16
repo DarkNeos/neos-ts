@@ -39,6 +39,17 @@ The prerelease version promise only pins the separate prerelease pair.
   A new failure can therefore be shown even with the same message and case
   ID. Connection notices retain their own controls and visibility.
 
+## Diagnostics
+
+Keep the existing resource_error event and classify a failed database
+download by database and first mismatched field. For example,
+`cdb_release_etag` identifies an ETag mismatch in the release database.
+Never include a URL, response header value, raw exception or card data.
+Allow these six fixed kinds only on resource errors. If an older receiver
+rejects a kind with HTTP 400, retry as the original generic Error with the
+same case ID and sequence. Other permanent errors keep their existing
+delivery policy. No storage migration is needed.
+
 ## Verification
 
 Exercise changes of total length, ETag and Last-Modified, late parallel

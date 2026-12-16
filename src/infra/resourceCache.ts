@@ -1,6 +1,6 @@
 import { get, set } from "idb-keyval";
 
-import { pfetch, ResourceHttpError } from "./pfetch.ts";
+import { pfetch, ResourceHttpError, ResourceVersionError } from "./pfetch.ts";
 
 interface CachedResource {
   bytes: ArrayBuffer | null;
@@ -9,9 +9,21 @@ interface CachedResource {
 }
 const MAX_AGE = 24 * 60 * 60 * 1000;
 
+export type CardDatabase = "release" | "prerelease";
+
+export class DatabaseVersionError extends ResourceVersionError {
+  readonly kind: `cdb_${CardDatabase}_${ResourceVersionError["field"]}`;
+
+  constructor(database: CardDatabase, mismatch: ResourceVersionError) {
+    super(mismatch.field);
+    this.name = "DatabaseVersionError";
+    this.kind = `cdb_${database}_${mismatch.field}`;
+  }
+}
+
 interface CachedBinaryOptions {
   signal?: AbortSignal;
-  cache?: RequestCache;
+  database?: CardDatabase;
   progress?: (progress: number) => void;
   validate?: (bytes: ArrayBuffer) => void;
   /** 版本变化时刷新，下载失败仍保留旧版本供下次重试。 */
@@ -69,9 +81,12 @@ export async function cachedBinary(
       chunkSize: 5_000_000,
       init: {
         signal: options.signal,
-        cache:
-          options.cache ??
-          (options.version === undefined ? undefined : "no-cache"),
+        // WebKit 可分别缓存版本不一致的 206 响应。卡库只复用 IndexedDB 中的完整文件。
+        cache: options.database
+          ? "no-store"
+          : options.version === undefined
+          ? undefined
+          : "no-cache",
       },
       progressCallback: options.progress,
     });
@@ -91,6 +106,8 @@ export async function cachedBinary(
       return null;
     }
     if (cached && !options.signal?.aborted) return cached.bytes;
+    if (options.database && error instanceof ResourceVersionError)
+      throw new DatabaseVersionError(options.database, error);
     throw error;
   }
 }

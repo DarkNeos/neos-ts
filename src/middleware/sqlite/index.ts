@@ -14,7 +14,7 @@ import { CardSources } from "@/api/ocgcore/cardSources";
 import { TYPE_LINK } from "@/common";
 import { pfetch } from "@/infra";
 import { getCardResourceLocale } from "@/infra/language";
-import { cachedBinary } from "@/infra/resourceCache";
+import { cachedBinary, type CardDatabase } from "@/infra/resourceCache";
 
 import { FtsParams, invokeFts } from "./fts";
 
@@ -94,11 +94,14 @@ function helper<T extends sqliteCmd>(action: sqliteAction<T>) {
       if (info) {
         const locale = getCardResourceLocale();
 
-        const download = (url: string, version?: string) =>
+        const download = (
+          database: CardDatabase,
+          url: string,
+          version?: string,
+        ) =>
           cachedBinary(url, {
+            database,
             version,
-            // WebKit 可分别缓存版本不一致的 206 响应。卡库只复用 IndexedDB 中的完整文件。
-            cache: "no-store",
             progress: action.initInfo?.progressCallback,
             validate: (bytes) => {
               if (
@@ -110,9 +113,11 @@ function helper<T extends sqliteCmd>(action: sqliteAction<T>) {
             },
           });
         const releasePromise = download(
+          "release",
           info.releaseDbUrl.replace("zh-CN", locale),
         );
         const preReleasePromise = download(
+          "prerelease",
           info.preReleaseDbUrl.replace("zh-CN", locale),
           info.preReleaseDbVersion,
         );

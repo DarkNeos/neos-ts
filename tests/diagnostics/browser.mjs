@@ -70,6 +70,8 @@ try {
   const page = await context.newPage();
   page.setDefaultTimeout(15000);
   if (save) await mkdir(save, { recursive: true });
+  let mismatch = !online;
+  let legacyReceiver = false;
   let resourceFailure = false;
   let blockedResources = 0;
   let resumeLeft;
@@ -80,6 +82,15 @@ try {
     const req = route.request();
     const url = new URL(req.url());
     if (req.url() === endpoint) {
+      if (
+        legacyReceiver &&
+        req.method() === "POST" &&
+        req.postDataJSON().events[0].error_kind === "cdb_release_etag"
+      )
+        return route.fulfill({
+          status: 400,
+          headers: { "Access-Control-Allow-Origin": origin },
+        });
       // Fill the in-memory queue locally without sending the filler to production.
       if (
         req.method() === "POST" &&
@@ -117,6 +128,19 @@ try {
     ) {
       blockedResources++;
       return route.fulfill({ status: 503 });
+    }
+    if (mismatch && url.pathname.endsWith("/cards.cdb")) {
+      const start = req.headers().range === "bytes=0-4999999" ? 0 : 4;
+      return route.fulfill({
+        status: 206,
+        headers: {
+          "Content-Range": `bytes ${start}-${start + 3}/8`,
+          "Access-Control-Allow-Origin": origin,
+          "Access-Control-Expose-Headers": "Content-Range, ETag",
+          ETag: start ? '"new"' : '"old"',
+        },
+        body: "data",
+      });
     }
     if (url.pathname.endsWith(".cdb")) return route.fulfill({ body: cards });
     if (url.pathname.endsWith(".conf"))
@@ -265,6 +289,32 @@ try {
     const id = await copy(page.getByRole("dialog", { name: "诊断编号" }));
     await page.keyboard.press("Escape");
     return id;
+  }
+  if (!online) {
+    for (const legacy of [false, true]) {
+      legacyReceiver = legacy;
+      await page.goto(origin + "/match");
+      const id = await copy(page.getByTestId("connection-status"));
+      await delivered(id, "resource_error");
+      const attempts = received.filter((batch) => batch.case_id === id);
+      const detail = {
+        event: "resource_error",
+        route: "lobby",
+        seq: 1,
+        error_kind: "cdb_release_etag",
+      };
+      assert.deepEqual(
+        attempts.map((batch) => batch.events[0]),
+        legacy ? [detail, { ...detail, error_kind: "Error" }] : [detail],
+      );
+      console.log(
+        "database range diagnostics",
+        legacy ? "legacy" : "current",
+        attempts.map((b) => b.status),
+      );
+    }
+    legacyReceiver = false;
+    mismatch = false;
   }
   await page.goto(origin);
   if (process.env.NEOS_DIAGNOSTICS_FRESH_RELEASE === "1") {

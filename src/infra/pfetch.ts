@@ -6,6 +6,16 @@ interface FetchOptions {
   chunkSize?: number;
 }
 
+export class ResourceVersionError extends Error {
+  readonly field: "length" | "etag" | "last_modified";
+
+  constructor(field: ResourceVersionError["field"]) {
+    super("下载期间资源已更新，请重试");
+    this.name = "ResourceVersionError";
+    this.field = field;
+  }
+}
+
 export class ResourceHttpError extends Error {
   readonly status: number;
 
@@ -130,13 +140,13 @@ async function fetchByRange(
       responseHeaders = new Headers(response.headers);
       etag = response.headers.get("etag");
       lastModified = response.headers.get("last-modified");
-    } else if (
-      // 各段必须使用相同长度和版本标识，避免资源更新时拼接不同版本。
-      total !== bytes.byteLength ||
-      response.headers.get("etag") !== etag ||
-      response.headers.get("last-modified") !== lastModified
-    ) {
-      throw new Error("下载期间资源已更新，请重试");
+    } else {
+      // 只记录首个不一致的字段名，不携带实际响应头。
+      if (total !== bytes.byteLength) throw new ResourceVersionError("length");
+      if (response.headers.get("etag") !== etag)
+        throw new ResourceVersionError("etag");
+      if (response.headers.get("last-modified") !== lastModified)
+        throw new ResourceVersionError("last_modified");
     }
     bytes.set(chunk, offset);
     offset += chunk.byteLength;

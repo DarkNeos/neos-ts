@@ -70,6 +70,15 @@ async function deliver(item: Pending) {
       }),
     });
     retry = response.status >= 500 || [408, 409, 429].includes(response.status);
+    if (
+      response.status === 400 &&
+      item.data.event === "resource_error" &&
+      item.data.error_kind?.startsWith("cdb_")
+    ) {
+      // 旧接收端拒绝新增的分类时，沿用原序号退回通用错误，避免丢失诊断。
+      item.data.error_kind = "Error";
+      retry = true;
+    }
   } catch {
     /* Retry temporary transport failures with the original sequence number. */
   } finally {
