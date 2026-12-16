@@ -1,3 +1,5 @@
+import { type DuelActionInitiator, notifyDuelAction } from "./duelAction.ts";
+
 export type ActionSource = "idle" | "battle";
 export interface ActiveAction<T> {
   card: T;
@@ -14,7 +16,11 @@ interface ActionRequest<T> {
 }
 interface ActionAdapter<T> {
   eligible: () => boolean;
-  send: (source: ActionSource, response: number) => boolean;
+  send: (
+    source: ActionSource,
+    response: number,
+    initiator: DuelActionInitiator,
+  ) => boolean;
   chooseCard: (cards: T[], signal: AbortSignal) => Promise<T | undefined>;
   chooseEffect: (
     actions: ActiveAction<T>[],
@@ -86,7 +92,8 @@ export class ActiveActionProcess<T> {
     if (!request || !this.isCurrent(request)) return [];
     return request.actions.map((action) => ({
       ...action,
-      submit: () => this.submit(request, action.response),
+      submit: (initiator: DuelActionInitiator) =>
+        this.submit(request, action.response, initiator),
     }));
   }
 
@@ -100,12 +107,13 @@ export class ActiveActionProcess<T> {
     requestId: number | undefined,
     phase: string,
     currentPhase?: string,
+    initiator: DuelActionInitiator = "human",
   ) {
     const request = this.current;
     if (!request || request.id !== requestId || phase === currentPhase)
       return false;
     const response = request.phases[phase];
-    return response !== undefined && this.submit(request, response);
+    return response !== undefined && this.submit(request, response, initiator);
   }
 
   reset() {
@@ -150,14 +158,19 @@ export class ActiveActionProcess<T> {
     return this.submit(request, response);
   }
 
-  private submit(request: CurrentRequest<T>, response: number) {
+  private submit(
+    request: CurrentRequest<T>,
+    response: number,
+    initiator: DuelActionInitiator = "human",
+  ) {
     if (!this.isCurrent(request)) return false;
     // 先占用提交资格，发送过程中的同步回调也不能重复提交。
     request.submitted = true;
     let sent = false;
     try {
-      sent = request.adapter.send(request.source, response);
+      sent = request.adapter.send(request.source, response, initiator);
       if (sent && this.current === request) this.reset();
+      if (sent) notifyDuelAction(request.source, initiator);
       return sent;
     } finally {
       if (!sent && this.current === request) request.submitted = false;

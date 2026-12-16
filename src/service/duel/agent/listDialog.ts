@@ -1,10 +1,13 @@
+import type { DuelActionInitiator } from "@/stores/duelAction";
+
 import type { Dialog } from "./bridge";
 import type { Choice } from "./session";
 
 interface ListRequest {
   current(): boolean;
   result: Promise<unknown>;
-  submit(values: number[]): boolean;
+  edited(initiator: DuelActionInitiator): void;
+  submit(values: number[], initiator: DuelActionInitiator): boolean;
 }
 
 // Both sorting and option selection take a sequence of unique choices.
@@ -40,10 +43,11 @@ export function listDialog(
               ? "OPTION "
               : "ORDER ") + label(i),
           local: count !== 1,
-          submit: () => {
-            if (count === 1) return request.submit([response]);
+          submit: (initiator) => {
+            if (count === 1) return request.submit([response], initiator);
             if (index >= 0) selected.splice(index, 1);
             else selected.push(i);
+            request.edited(initiator);
             return true;
           },
         });
@@ -51,13 +55,16 @@ export function listDialog(
       if (selected.length === count)
         result.push({
           description: "SUBMIT " + kind,
-          submit: () =>
-            request.submit(selected.map((i) => options[i].response)),
+          submit: (initiator) =>
+            request.submit(
+              selected.map((i) => options[i].response),
+              initiator,
+            ),
         });
       if (kind === "sort")
         result.push({
           description: "KEEP order",
-          submit: () => request.submit([]),
+          submit: (initiator) => request.submit([], initiator),
         });
       return result;
     },

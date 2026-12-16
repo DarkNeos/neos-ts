@@ -14,6 +14,7 @@ import { isDeclarable, isToken } from "@/common";
 import { getUIContainer } from "@/container/compat";
 import { emptySearchConditions } from "@/middleware/sqlite/fts";
 import type { Offer } from "@/service/duel/agent/bridge";
+import type { Choice } from "@/service/duel/agent/session";
 import { DuelChoice } from "@/stores/duelChoice";
 import { Button, Checkbox, Input, Pagination } from "@/ui/controls";
 import { ScrollableArea, YgoCard } from "@/ui/Shared";
@@ -214,6 +215,7 @@ export const displayAnnounceModal = async (
 ) => {
   const conn = getUIContainer().conn;
   const request = choice.open({
+    kind: "announce",
     eligible: () => getUIContainer().conn === conn,
     validate: (code) => Number.isInteger(code) && code > 0,
     respond: (code) => sendSelectOptionResponse(conn, code),
@@ -223,7 +225,7 @@ export const displayAnnounceModal = async (
   store.requestId = request.id;
   store.isOpen = true;
   if (offer) {
-    const search = (query: string | number, page: number) => {
+    const search = (query: string | number, page: number): Choice[] => {
       const text = String(query).trim();
       const numeric = /^\d+$/.test(text);
       const code = Number(text);
@@ -247,7 +249,7 @@ export const displayAnnounceModal = async (
         .slice(page * 24, page * 24 + 24)
         .map(({ id, text }) => ({
           description: "DECLARE " + id + " " + text.name,
-          submit: () => request.submit(id),
+          submit: (initiator) => request.submit(id, initiator),
         }));
     };
     let first: ReturnType<typeof search> | undefined;

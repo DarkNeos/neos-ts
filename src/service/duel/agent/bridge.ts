@@ -9,6 +9,7 @@ import {
 import { receivedDuelEnd, receivedWinner } from "@/middleware/socket";
 import { replayStore, RoomStage } from "@/stores";
 import { connectionStore } from "@/stores/connectionStore";
+import type { DialogKind, DuelAction } from "@/stores/duelAction";
 import { registerDuelDialogReset } from "@/stores/duelDialogs";
 import { fieldInteraction } from "@/stores/fieldCards";
 
@@ -16,7 +17,6 @@ import { createProjection } from "./projection";
 import {
   type Choice,
   createSession,
-  type DialogKind,
   type DuelAgent,
   type Permission,
   type StopReason,
@@ -79,7 +79,7 @@ export function wantsChain(container: Container) {
     eligible(container)
   );
 }
-type Kind = "idle" | "battle" | "place" | DialogKind;
+type Kind = DuelAction["kind"];
 let epoch = 0;
 let outcome: { generation: number; winner: number } | undefined;
 export function duelResult() {
@@ -356,10 +356,10 @@ function startSession(permission: Permission): DuelAgent | null {
       }
       for (const choice of view.choices) {
         const send = choice.submit;
-        choice.submit = () => {
+        choice.submit = (initiator) => {
           if (pending !== current || !current.current()) return false;
           if (!choice.local) clearPending();
-          const ok = send();
+          const ok = send(initiator);
           if (ok && choice.local && pending === current && current.current()) {
             current.id = ++serial;
             session?.publish();

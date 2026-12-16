@@ -527,6 +527,9 @@ test("a local confirmation allows Agent acknowledgement without a network respon
   await setup(page);
   await page.evaluate(prepareMainPhase);
   const submission = await page.evaluate(async () => {
+    const { onDuelAction } = await import("/src/stores/duelAction.ts");
+    window.__actions = [];
+    onDuelAction((event) => window.__actions.push(event));
     await window.__place("SZONE", 1);
     const api = window.neosDuelAgent.attach("play");
     window.__api = api;
@@ -542,6 +545,10 @@ test("a local confirmation allows Agent acknowledgement without a network respon
     const s = window.__api.observe();
     return [s.prompt, s.actions[0].description, window.__api.act({...s,actionId:s.actions[0].id})];
   })).toEqual(["confirm","CONFIRM","submitted"]);
+  expect(await page.evaluate(() => window.__actions)).toEqual([
+    { kind: "place", initiator: "agent", stage: "submit" },
+    { kind: "confirm", initiator: "agent", stage: "submit" },
+  ]);
   await expect.poll(() => done(page)).toBe(true);
   expect(await page.evaluate(() => window.__sent)).toHaveLength(1);
 });

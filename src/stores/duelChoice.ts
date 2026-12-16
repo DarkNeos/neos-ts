@@ -1,7 +1,14 @@
+import {
+  type ChoiceKind,
+  type DuelActionInitiator,
+  notifyDuelAction,
+} from "./duelAction.ts";
 import { createDuelDialog } from "./duelDialogs.ts";
 
 interface ChoiceRequest<T> {
-  respond(value: T): boolean;
+  /** Omit for a nested UI chooser whose parent submits the actual command. */
+  kind?: ChoiceKind;
+  respond(value: T, initiator: DuelActionInitiator): boolean;
   eligible?(): boolean;
   validate?(value: T): boolean;
   signal?: AbortSignal;
@@ -44,11 +51,24 @@ export class DuelChoice<T> {
       id: request.id,
       result,
       current: () => this.current === request,
-      submit: (value: T) => this.submit(value, request.id),
+      edited: (initiator: DuelActionInitiator) =>
+        this.edited(request.id, initiator),
+      submit: (value: T, initiator: DuelActionInitiator) =>
+        this.submit(value, request.id, initiator),
     };
   }
 
-  submit(value: T, id: number): boolean {
+  edited(id: number, initiator: DuelActionInitiator = "human") {
+    const request = this.current;
+    if (request?.id === id && request.kind && !request.submitting)
+      notifyDuelAction(request.kind, initiator, "edit");
+  }
+
+  submit(
+    value: T,
+    id: number,
+    initiator: DuelActionInitiator = "human",
+  ): boolean {
     const request = this.current;
     if (
       !request ||
@@ -61,8 +81,10 @@ export class DuelChoice<T> {
       return false;
     request.submitting = true;
     try {
-      if (!request.respond(value) || this.current !== request) return false;
+      if (!request.respond(value, initiator) || this.current !== request)
+        return false;
       this.dialog.finish(value);
+      if (request.kind) notifyDuelAction(request.kind, initiator);
       return true;
     } finally {
       if (this.current === request) request.submitting = false;

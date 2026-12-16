@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
+import { type DuelAction, onDuelAction } from "../../src/stores/duelAction.ts";
 import { DuelChoice } from "../../src/stores/duelChoice.ts";
 import { resetDuelDialogs } from "../../src/stores/duelDialogs.ts";
 
@@ -120,4 +121,27 @@ test("a response that opens another request cannot finish the replacement", asyn
   assert.equal(await first.result, undefined);
   assert.equal(choice.submit(5, next!.id), true);
   assert.equal(await next!.result, 5);
+});
+
+test("a failed agent submission and stale replies never mask a human retry", async (t) => {
+  const accepted: DuelAction[] = [];
+  const attempts: string[] = [];
+  t.after(onDuelAction((event) => accepted.push(event)));
+  const choice = new DuelChoice<number>(() => {});
+  const request = choice.open({
+    kind: "option",
+    respond: (_value, initiator) => {
+      attempts.push(initiator);
+      return attempts.length === 2;
+    },
+  })!;
+  assert.equal(request.submit(1, "agent"), false);
+  assert.equal(accepted.length, 0);
+  assert.equal(choice.submit(1, request.id), true);
+  assert.equal(request.submit(1, "agent"), false);
+  assert.equal(await request.result, 1);
+  assert.deepEqual(attempts, ["agent", "human"]);
+  assert.deepEqual(accepted, [
+    { kind: "option", initiator: "human", stage: "submit" },
+  ]);
 });

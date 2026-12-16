@@ -3323,7 +3323,10 @@ bridgeTest("redact all paths to the model", async (page) => {
 
 // All prompts in a scenario must be answered on the original bridge.
 async function fullGame(page: Page) {
-  await page.evaluate(() => {
+  await page.evaluate(async () => {
+    const { onDuelAction } = await import("/src/stores/duelAction.ts");
+    const events = [];
+    onDuelAction((event) => events.push(event));
     const api = window.neosDuelAgent;
     const initial = api.observe();
     const issued = new Set([initial.requestId]);
@@ -3348,11 +3351,20 @@ async function fullGame(page: Page) {
       const action = actions.find((a) => a.description.startsWith(prefix));
       if (!action) throw Error(prefix + " missing: " + JSON.stringify(actions));
       const before = window.__sent.length;
-      const answer = { requestId, revision, actionId: action.id };
+      // An extra field from CDP must not override the actual initiator.
+      const answer = { requestId, revision, actionId: action.id, initiator: "human" };
       if (api.act(answer) !== "submitted" || api.act(answer) !== "rejected")
         throw Error("Bad receipt for " + prefix);
       if (window.__sent.length !== before + sends)
         throw Error("Wrong number of packets for " + prefix);
+      const [event, ...extra] = events.splice(0);
+      if (
+        event?.initiator !== "agent" ||
+        event.kind !== decision.prompt ||
+        event.stage !== (sends ? "submit" : "edit") ||
+        extra.length
+      )
+        throw Error("Wrong attribution for " + prefix + ": " + JSON.stringify([event, ...extra]));
       log.push([decision.prompt, prefix]);
     };
     window.__play = { ask, act, next, api, log };
@@ -3929,5 +3941,96 @@ bridgeTest(
       );
       await expect(page.getByTestId("duel-select-card-submit")).toBeHidden();
     }
+  },
+);
+
+bridgeTest(
+  "initiator follows the input across takeover and preserves the packet",
+  async (page) => {
+    const receipts = await page.evaluate(async () => {
+      const { onDuelAction } = await import("/src/stores/duelAction.ts");
+      const events = [];
+      window.__actions = events;
+      window.__unsubscribe = onDuelAction((event) => events.push(event));
+      const api = window.neosDuelAgent;
+      const { requestId, revision, actions } = api.observe();
+      const answer = {
+        requestId,
+        revision,
+        actionId: actions[0].id,
+        initiator: "human",
+      };
+      return [api.act(answer), api.act(answer)];
+    });
+    expect(receipts).toEqual(["submitted", "rejected"]);
+    await idle(page);
+    await page.keyboard.press("Escape");
+    await stopped(page);
+    await page.getByTestId("duel-phase-select").click();
+    await page.getByTestId("duel-phase-end").click();
+    const { events, packets } = await page.evaluate(async () => {
+      await window.__game("select_place", {
+        player: 0,
+        count: 1,
+        places: [
+          {
+            controller: 0,
+            zone: window.__protocol.CardZone.MZONE,
+            sequence: 0,
+          },
+        ],
+      });
+      window.__unsubscribe();
+      await window.__idle();
+      const { id } = window.__stores.matStore.phase.command;
+      window.__stores.matStore.activeActions.submitPhase(id, "end");
+      return { events: window.__actions, packets: window.__sent };
+    });
+    expect(events).toEqual([
+      { kind: "idle", initiator: "agent", stage: "submit" },
+      { kind: "idle", initiator: "human", stage: "submit" },
+    ]);
+    expect(packets).toHaveLength(4);
+    expect(packets[0]).toEqual(packets[1]);
+    expect(packets[0]).toEqual(packets[3]);
+  },
+);
+
+bridgeTest(
+  "initiator changes when a human submits the agent's picks",
+  async (page) => {
+    await fullGame(page);
+    await page.evaluate(async () => {
+      const { onDuelAction } = await import("/src/stores/duelAction.ts");
+      const events = [];
+      window.__actions = events;
+      onDuelAction((event) => events.push(event));
+      const { ask, act, next } = window.__play;
+      const { cardStore } = window.__stores;
+      const { MZONE } = window.__protocol.CardZone;
+      cardStore.inner = [0, 1, 2].map((i) => window.__card(MZONE, i, 1000001));
+      const cards = cardStore.inner.map(({ code, location }, response) => ({
+        code,
+        location,
+        response,
+      }));
+      const step = await ask("select_card", {
+        cards,
+        min: 2,
+        max: 2,
+        cancelable: true,
+      });
+      act(step, "PICK #1", 0);
+      act(await next(), "PICK #2", 0);
+    });
+    await stopButton(page).click();
+    await stopped(page);
+    await page.getByTestId("field-selection-submit").click();
+    expect(await page.evaluate(() => window.__actions)).toEqual([
+      { kind: "card", initiator: "agent", stage: "edit" },
+      { kind: "card", initiator: "agent", stage: "edit" },
+      { kind: "card", initiator: "human", stage: "submit" },
+    ]);
+    expect(await page.evaluate(() => window.__sent.length)).toBe(1);
   },
 );

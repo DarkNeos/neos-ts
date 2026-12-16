@@ -4,6 +4,10 @@ import { proxy, useSnapshot } from "valtio";
 import { fetchCard } from "@/api";
 import type { Offer } from "@/service/duel/agent/bridge";
 import type { CardType } from "@/stores";
+import {
+  type DuelActionInitiator,
+  notifyDuelAction,
+} from "@/stores/duelAction";
 import { createDuelDialog } from "@/stores/duelDialogs";
 import { Button } from "@/ui/controls";
 import { ScrollableArea, YgoCard } from "@/ui/Shared";
@@ -17,6 +21,13 @@ const dialog = createDuelDialog(() => {
   state.isOpen = false;
   state.cards = [];
 }, undefined);
+
+function confirmCards(initiator: DuelActionInitiator) {
+  if (!state.isOpen) return false;
+  dialog.finish();
+  notifyDuelAction("confirm", initiator);
+  return true;
+}
 
 export const ConfirmCardsModal = () => {
   const { isOpen, cards } = useSnapshot(state);
@@ -34,7 +45,7 @@ export const ConfirmCardsModal = () => {
         <Button
           type="primary"
           data-testid="duel-confirm-cards-finish"
-          onClick={() => dialog.finish()}
+          onClick={() => confirmCards("human")}
         >
           完成
         </Button>
@@ -85,10 +96,7 @@ export const displayConfirmCardsModal = (
     choices: () => [
       {
         description: "CONFIRM",
-        submit: () => {
-          dialog.finish();
-          return true;
-        },
+        submit: confirmCards,
       },
     ],
   });

@@ -143,6 +143,7 @@ export const displayPositionModal = async (
 ) => {
   const conn = getUIContainer().conn;
   const request = choice.open({
+    kind: "position",
     eligible: () => getUIContainer().conn === conn,
     validate: (position) => positions.includes(position),
     respond: (position) => sendSelectPositionResponse(conn, position),
@@ -159,7 +160,7 @@ export const displayPositionModal = async (
     choices: () =>
       positions.map((pos) => ({
         description: "POSITION " + ygopro.CardPosition[pos],
-        submit: () => request.submit(pos),
+        submit: (initiator) => request.submit(pos, initiator),
       })),
   });
   await request.result;

@@ -116,7 +116,7 @@ function placeChoices(container: Container, choices: Choice[]) {
   if (placeStore.cancelPlacePlayer !== null) {
     choices.push({
       description: "CANCEL placement",
-      submit: () => cancelPlace(container),
+      submit: (initiator) => cancelPlace(container, initiator),
     });
   }
   for (const zone of [MZONE, SZONE]) {
@@ -133,7 +133,8 @@ function placeChoices(container: Container, choices: Choice[]) {
         choices.push({
           description: `PLACE ${side} ${ygopro.CardZone[zone]}[${sequence}]`,
           local,
-          submit: () => choosePlace(container, interactivity),
+          submit: (initiator) =>
+            choosePlace(container, interactivity, initiator),
         });
       }
     }
@@ -308,7 +309,13 @@ export function createProjection(container: Container, signal?: AbortSignal) {
           choices.push({
             description:
               phase === "shuffle" ? "SHUFFLE hand" : `PHASE ${phase}`,
-            submit: () => mat.activeActions.submitPhase(command.id, phase),
+            submit: (initiator) =>
+              mat.activeActions.submitPhase(
+                command.id,
+                phase,
+                undefined,
+                initiator,
+              ),
           });
         }
       }

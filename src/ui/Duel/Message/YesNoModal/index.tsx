@@ -99,6 +99,7 @@ export const displayYesNoModal = async (
 ) => {
   const conn = getUIContainer().conn;
   const request = choice.open({
+    kind: confirmOnly ? "confirm" : "yesNo",
     eligible: () => getUIContainer().conn === conn,
     respond: (yes) => confirmOnly || sendSelectEffectYnResponse(conn, yes),
   });
@@ -117,10 +118,15 @@ export const displayYesNoModal = async (
     question: () => [title, code || ""].filter(Boolean).join(" "),
     choices: () =>
       confirmOnly
-        ? [{ description: "CONFIRM", submit: () => request.submit(true) }]
+        ? [
+            {
+              description: "CONFIRM",
+              submit: (initiator) => request.submit(true, initiator),
+            },
+          ]
         : [true, false].map((yes) => ({
             description: yes ? "YES" : "NO",
-            submit: () => request.submit(yes),
+            submit: (initiator) => request.submit(yes, initiator),
           })),
   });
   return (await request.result) ?? false;

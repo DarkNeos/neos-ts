@@ -12,6 +12,7 @@ import type { Offer } from "@/service/duel/agent/bridge";
 import { describeSlot } from "@/service/duel/agent/selection";
 import type { Choice } from "@/service/duel/agent/session";
 import { validCounterPayment } from "@/stores/counterPayment";
+import type { DuelActionInitiator } from "@/stores/duelAction";
 import { DuelChoice } from "@/stores/duelChoice";
 import {
   bindFieldCards,
@@ -49,9 +50,15 @@ const choice = new DuelChoice<number[]>(() => {
   state.request = undefined;
 });
 
-function setQuantity(index: number, value: number) {
+function setQuantity(
+  index: number,
+  value: number,
+  initiator: DuelActionInitiator = "human",
+) {
+  if (state.counts[index] === value) return;
   state.counts[index] = value;
   refresh?.();
+  choice.edited(state.id, initiator);
 }
 
 export const CheckCounterModal = () => {
@@ -138,6 +145,7 @@ export function displayCheckCounterModal(
   resetFieldPrompt();
   const controller = new AbortController();
   const pending = choice.open({
+    kind: "counter",
     signal: controller.signal,
     eligible: () => !container.conn.cancelled && !container.conn.isClosed(),
     validate: (values) => validCounterPayment(values, request),
@@ -161,6 +169,7 @@ export function displayCheckCounterModal(
         inspect(card);
         if (index < 0) return;
         state.focused = index;
+        const previous = [...state.counts];
         if (request.min === 1 && request.options[index].max > 0)
           state.counts = cards.map((_, i) => Number(i === index));
         else if (
@@ -170,6 +179,8 @@ export function displayCheckCounterModal(
         )
           state.counts[index] = 1;
         refresh?.();
+        if (previous.some((n, i) => state.counts[i] !== n))
+          choice.edited(pending.id);
       },
       () => controller.abort(),
     );
@@ -216,8 +227,8 @@ export function displayCheckCounterModal(
           result.push({
             description: (delta === 1 ? "TAKE " : "RETURN ") + label,
             local: true,
-            submit: () => {
-              setQuantity(i, state.counts[i] + delta);
+            submit: (initiator) => {
+              setQuantity(i, state.counts[i] + delta, initiator);
               return true;
             },
           });
@@ -226,7 +237,7 @@ export function displayCheckCounterModal(
       if (validCounterPayment(state.counts, request))
         result.push({
           description: "SUBMIT counters",
-          submit: () => pending.submit([...state.counts]),
+          submit: (initiator) => pending.submit([...state.counts], initiator),
         });
       return result;
     },

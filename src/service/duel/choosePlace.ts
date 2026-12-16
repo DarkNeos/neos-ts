@@ -1,9 +1,17 @@
 import { sendSelectPlaceResponse, ygopro } from "@/api";
 import type { Container } from "@/container";
 import type { PlaceInteractivity } from "@/stores";
+import {
+  type DuelActionInitiator,
+  notifyDuelAction,
+} from "@/stores/duelAction";
 
 /** The board and external controller commit through the same selection. */
-export function choosePlace(container: Container, choice: PlaceInteractivity) {
+export function choosePlace(
+  container: Container,
+  choice: PlaceInteractivity,
+  initiator: DuelActionInitiator = "human",
+) {
   if (!choice || container.conn.cancelled || container.conn.isClosed())
     return false;
   const { context } = container;
@@ -16,8 +24,10 @@ export function choosePlace(container: Container, choice: PlaceInteractivity) {
   if (responses.length === previous) return false;
   if (
     placeStore.selectPlaceResponses.length < placeStore.selectPlaceRequiredCount
-  )
+  ) {
+    notifyDuelAction("place", initiator, "edit");
     return true;
+  }
   let sent = false;
   try {
     sent = sendSelectPlaceResponse(container.conn, responses);
@@ -28,10 +38,14 @@ export function choosePlace(container: Container, choice: PlaceInteractivity) {
   cardStore.inner.forEach((card) => (card.idleInteractivities = []));
   placeStore.clearAllInteractivity();
   placeStore.startPlaceSelection(1);
+  notifyDuelAction("place", initiator);
   return true;
 }
 
-export function cancelPlace(container: Container) {
+export function cancelPlace(
+  container: Container,
+  initiator: DuelActionInitiator = "human",
+) {
   const { placeStore } = container.context;
   const controller = placeStore.cancelPlacePlayer;
   if (
@@ -45,5 +59,6 @@ export function cancelPlace(container: Container) {
     return false;
   placeStore.clearAllInteractivity();
   placeStore.startPlaceSelection(1);
+  notifyDuelAction("place", initiator);
   return true;
 }

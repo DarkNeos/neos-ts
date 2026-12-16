@@ -6,6 +6,7 @@ import { getUIContainer } from "@/container/compat";
 import type { Offer } from "@/service/duel/agent/bridge";
 import { listDialog } from "@/service/duel/agent/listDialog";
 import { matStore } from "@/stores";
+import type { DuelActionInitiator } from "@/stores/duelAction";
 import { DuelChoice } from "@/stores/duelChoice";
 import { Button } from "@/ui/controls";
 import { ScrollableArea, YgoCard } from "@/ui/Shared";
@@ -71,11 +72,12 @@ export const OptionModal = () => {
                 key={option.response}
                 className={styles["check-card"]}
                 aria-pressed={selecteds.includes(option.response)}
-                onClick={() =>
+                onClick={() => {
                   setSelecteds((previous) =>
                     toggleOption(previous, option.response, min),
-                  )
-                }
+                  );
+                  choice.edited(requestId);
+                }}
                 data-testid="duel-option-item"
                 data-option-response={option.response}
                 data-option-text={option.info}
@@ -123,14 +125,16 @@ function presentOptions(
   min: number,
   adapter: {
     offer?: Offer;
-    respond(response: number): boolean;
+    kind?: "option";
+    respond(response: number, initiator: DuelActionInitiator): boolean;
     eligible?(): boolean;
     signal?: AbortSignal;
   },
 ) {
   const request = choice.open({
     ...adapter,
-    respond: (values) => adapter.respond(responseOf(values)),
+    respond: (values, initiator) =>
+      adapter.respond(responseOf(values), initiator),
     validate: (values) =>
       values.length === min &&
       new Set(values).size === values.length &&
@@ -165,6 +169,7 @@ export const displayOptionModal = (
   const conn = getUIContainer().conn;
   return presentOptions(title, options, min, {
     offer,
+    kind: "option",
     eligible: () => getUIContainer().conn === conn,
     respond: (response) => sendSelectOptionResponse(conn, response),
   });

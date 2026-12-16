@@ -209,3 +209,36 @@ test("direct choices require a single effect and cannot outlive their request", 
   assert.equal(process.options(["A"])[0].submitDirect, undefined);
   assert.deepEqual(sent, []);
 });
+
+test("command source and initiator are independent across direct and menu choices", async () => {
+  const process = new ActiveActionProcess<string>();
+  const submitted: [ActionSource, number, string][] = [];
+  const open = () =>
+    process.open(
+      {
+        source: "battle",
+        actions: [action("A", 3), action("A", 4)],
+        phases: {},
+      },
+      {
+        eligible: () => true,
+        send: (source, value, initiator) => {
+          submitted.push([source, value, initiator]);
+          return true;
+        },
+        chooseCard: async () => "A",
+        chooseEffect: async () => 4,
+        clear: () => {},
+      },
+    );
+  open();
+  const late = process.choices()[0];
+  assert.equal(late.submit("agent"), true);
+  open();
+  assert.equal(late.submit("agent"), false);
+  assert.equal(await process.options(["A"])[0].choose(), true);
+  assert.deepEqual(submitted, [
+    ["battle", 3, "agent"],
+    ["battle", 4, "human"],
+  ]);
+});

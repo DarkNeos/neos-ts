@@ -42,6 +42,24 @@ ActiveActionProcess and placement helpers own validation and submission.
 Preserve manual prompt ownership on takeover. Exclude replay and spectator
 flows. Filter nested fields again in the CLI and drain work before detach.
 
+## Identifying the initiator
+
+Attribute each accepted input at the shared business operation. The UI
+defaults to `human`. A validated `act()` supplies `agent` internally.
+Ignore extra answer properties. Keep the existing command source
+(`idle` or `battle`) separate. Never infer the initiator from the active
+session, the turn player or the previous input.
+
+Client features can subscribe to `onDuelAction` in `src/stores/duelAction.ts`.
+Each notification contains only the initiator, prompt kind and stage.
+An `edit` changes a pending choice. A `submit` completes one decision,
+including local confirmations. For example, an agent can pick a material
+and a human can submit it after takeover. Ignore stale answers, failed
+sends, automatic responses, initial preselection and dialog cleanup.
+Keep the metadata out of packets, persisted data and the public API.
+This identifies the input path. Automation clicking UI controls counts
+as human input. It provides no authentication guarantee.
+
 ## Verification
 
 Test legal choices, exact packet counts, multi-step validation, private

@@ -1,3 +1,8 @@
+import type {
+  DuelAction,
+  DuelActionInitiator,
+} from "../../../stores/duelAction.ts";
+
 export type Permission = "observe" | "play";
 export type Side = "self" | "opponent";
 export interface CardView {
@@ -45,23 +50,10 @@ export interface Candidate {
 export interface Decision extends Board {
   requestId: number;
   revision: number;
-  prompt: "idle" | "battle" | "place" | "waiting" | DialogKind;
+  prompt: DuelAction["kind"] | "waiting";
   question?: string;
   actions: Candidate[];
 }
-export type DialogKind =
-  | "chain"
-  | "card"
-  | "tribute"
-  | "sum"
-  | "toggle"
-  | "yesNo"
-  | "option"
-  | "position"
-  | "counter"
-  | "sort"
-  | "announce"
-  | "confirm";
 export interface Answer {
   requestId: number;
   revision: number;
@@ -78,7 +70,7 @@ export interface DuelAgent {
 
 export interface Choice {
   description: string;
-  submit: () => boolean;
+  submit: (initiator: DuelActionInitiator) => boolean;
   /** A local edit leaves the same server prompt open. */
   local?: boolean;
 }
@@ -242,7 +234,7 @@ export function createSession(
       if (!active) return "rejected";
       submitted = snapshot.requestId;
       try {
-        if (choices[index].submit()) {
+        if (choices[index].submit("agent")) {
           arm();
           return "submitted";
         }

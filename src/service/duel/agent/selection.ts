@@ -1,6 +1,7 @@
 import { ygopro } from "@/api";
 import { isGraveInspectionBlocked } from "@/api/duelHints";
 import type { Container } from "@/container";
+import { selectionPrompt } from "@/stores/cardSelectionProcess";
 import type { CardSelectionOption } from "@/stores/cardSelectionTypes";
 import { duelSelection } from "@/stores/duelSelection";
 import { chooseFieldCandidate } from "@/stores/fieldSelection";
@@ -70,17 +71,8 @@ export function offerSelection(
     overflow,
     selectables,
     mustSelects,
-    selectionKind,
   } = request;
-  const kind = isChain
-    ? "chain"
-    : single
-    ? "toggle"
-    : selectionKind === "tribute"
-    ? "tribute"
-    : selectionKind === "sum"
-    ? "sum"
-    : "card";
+  const kind = selectionPrompt(request);
   // A modal's preselection is a visual aid for immediate answers. It is
   // neither a local edit nor a server selection the agent can undo.
   const direct =
@@ -130,9 +122,9 @@ export function offerSelection(
         choices.push({
           description: verb + " " + label(i),
           local: !direct,
-          submit: () => {
-            if (direct) return duelSelection.quickSubmit(i) === true;
-            chooseFieldCandidate(i);
+          submit: (initiator) => {
+            if (direct) return duelSelection.quickSubmit(i, initiator) === true;
+            chooseFieldCandidate(i, initiator);
             return state.selected.includes(i) !== selected;
           },
         });
@@ -140,17 +132,18 @@ export function offerSelection(
       if (state.valid && !direct)
         choices.push({
           description: "SUBMIT selection",
-          submit: () => duelSelection.submit() === true,
+          submit: (initiator) => duelSelection.submit(initiator) === true,
         });
       if (request.finishable)
         choices.push({
           description: "FINISH selection",
-          submit: () => duelSelection.finishSelection() === true,
+          submit: (initiator) =>
+            duelSelection.finishSelection(initiator) === true,
         });
       if (request.cancelable)
         choices.push({
           description: isChain ? "PASS chain" : "CANCEL selection",
-          submit: () => duelSelection.cancel() === true,
+          submit: (initiator) => duelSelection.cancel(initiator) === true,
         });
       return choices;
     },

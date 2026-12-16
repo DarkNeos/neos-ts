@@ -60,7 +60,10 @@ export const SortCardModal = () => {
           <Button
             data-testid="duel-sort-card-reset"
             disabled={selecteds.length === 0}
-            onClick={() => setSelecteds([])}
+            onClick={() => {
+              setSelecteds([]);
+              choice.edited(requestId);
+            }}
           >
             重选
           </Button>
@@ -130,6 +133,7 @@ export const SortCardModal = () => {
                         )
                       : [...current, option.response],
                   );
+                  choice.edited(requestId);
                 }}
               >
                 <YgoCard code={option.meta.id} width="100%" />
@@ -161,6 +165,7 @@ export const displaySortCardModal = async (
 ) => {
   const { conn } = getUIContainer();
   const request = choice.open({
+    kind: "sort",
     eligible: () => getUIContainer().conn === conn,
     validate: (order) =>
       !order.length ||

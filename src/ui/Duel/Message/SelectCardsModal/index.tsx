@@ -38,7 +38,7 @@ export function openModalSelection(
     !options[0].selected &&
     process.canChoose(0)
   )
-    process.toggle(0);
+    process.toggle(0, null);
   return pending;
 }
 
