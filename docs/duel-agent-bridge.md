@@ -36,6 +36,9 @@ preselection before publication. A single immediate answer keeps the
 same label and revision while the UI renders. Never expose socket responses or infer hidden cards from caches.
 Recheck request, revision, choice and optional caller deadline before
 dispatch. A new request invalidates prior IDs even for identical prompts.
+Check the browser's online flag as well as the connection store before
+applying an answer. If the browser is offline before the store catches up,
+leave the original selection available for the player after reconnection.
 Local steps such as choosing materials publish another decision without
 sending an incomplete answer. Existing selection rules, DuelChoice,
 ActiveActionProcess and placement helpers own validation and submission.

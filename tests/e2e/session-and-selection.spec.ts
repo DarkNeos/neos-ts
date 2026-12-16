@@ -4074,3 +4074,104 @@ bridgeTest(
     await stopped(page);
   },
 );
+
+for (const kind of ["card", "chain", "toggle"]) {
+  bridgeTest(
+    "offline input leaves the original " + kind + " for a human",
+    async (page) => {
+      await fullGame(page);
+      const result = await page.evaluate(async (kind) => {
+        const { onDuelAction } = await import("/src/stores/duelAction.ts");
+        const { duelSelection } = await import("/src/stores/duelSelection.ts");
+        const { connectionStore } = await import(
+          "/src/stores/connectionStore.ts"
+        );
+        const { api, ask } = window.__play;
+        const { cardStore } = window.__stores;
+        const { HAND, MZONE } = window.__protocol.CardZone;
+        const events = [];
+        window.__actions = events;
+        onDuelAction((event) => events.push(event));
+        cardStore.inner = [0, 1].map((i) =>
+          window.__card(kind === "card" ? HAND : MZONE, i, 1000001),
+        );
+        const cards = cardStore.inner.map(({ code, location }, response) => ({
+          code,
+          location,
+          response,
+        }));
+        const prompt =
+          kind === "chain"
+            ? await ask("select_chain", { special_count: 1, chains: cards })
+            : kind === "toggle"
+            ? await ask("select_unselect_card", {
+                selectable_cards: cards,
+                selected_cards: [],
+                min: 1,
+                max: 2,
+                finishable: false,
+                cancelable: true,
+              })
+            : await ask("select_card", {
+                cards,
+                min: 1,
+                max: 1,
+                cancelable: true,
+              });
+        const prefix =
+          kind === "chain" ? "PASS" : kind === "toggle" ? "SELECT" : "PICK";
+        const { requestId, revision, actions } = prompt;
+        const answer = {
+          requestId,
+          revision,
+          actionId: actions.find((action) =>
+            action.description.startsWith(prefix),
+          ).id,
+        };
+        const original = duelSelection.state.request;
+        // The browser detects lost connectivity before the offline event reaches the store.
+        Object.defineProperty(navigator, "onLine", {
+          configurable: true,
+          value: false,
+        });
+        const first = api.act(answer);
+        Reflect.deleteProperty(navigator, "onLine");
+        connectionStore.offline = false;
+        return {
+          receipts: [first, api.act(answer)],
+          events,
+          packets: window.__sent.length,
+          preserved:
+            duelSelection.state.active &&
+            original === duelSelection.state.request,
+          selected: [...duelSelection.state.selected],
+        };
+      }, kind);
+      expect(result).toEqual({
+        receipts: ["rejected", "rejected"],
+        events: [],
+        packets: 0,
+        preserved: true,
+        selected: [],
+      });
+      await stopped(page);
+      if (kind === "card") {
+        await page.getByTestId("duel-select-card-option").nth(1).click();
+        await page.getByTestId("duel-select-card-submit").click();
+      } else {
+        await page
+          .locator('[data-testid="duel-card"][data-card-selectable="true"]')
+          .nth(1)
+          .click();
+        if (kind === "chain")
+          await page.getByTestId("field-selection-submit").click();
+      }
+      expect(await page.evaluate(() => window.__sent.length)).toBe(1);
+      expect(
+        await page.evaluate(() =>
+          window.__actions.filter((a) => a.stage === "submit"),
+        ),
+      ).toEqual([{ kind, initiator: "human", stage: "submit" }]);
+    },
+  );
+}

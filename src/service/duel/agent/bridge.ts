@@ -126,6 +126,9 @@ function eligible(container: Container) {
     getUIContainer() === container &&
     !receivedDuelEnd(container.conn) &&
     connectionStore.phase === "connected" &&
+    // Match sendSocketData before a choice can consume its prompt. The
+    // browser flag can change before the offline event updates the store.
+    navigator.onLine &&
     !connectionStore.offline &&
     !container.conn.cancelled &&
     container.conn.ws.readyState === WebSocket.OPEN &&
