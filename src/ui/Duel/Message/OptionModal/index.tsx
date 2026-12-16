@@ -12,6 +12,7 @@ export const OptionModal = () => {
   const { title, min, options, list } = useSnapshot(optionState);
   const hint = useSnapshot(matStore.hint);
   const selecteds = list?.selected ?? [];
+  const submit = list?.submit;
   return (
     <NeosModal
       movable
@@ -22,7 +23,7 @@ export const OptionModal = () => {
           type="primary"
           data-testid="duel-option-submit"
           disabled={selecteds.length !== min}
-          onClick={() => list?.submit()}
+          onClick={() => submit?.()}
         >
           确定
         </Button>

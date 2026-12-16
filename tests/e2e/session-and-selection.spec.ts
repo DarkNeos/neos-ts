@@ -3804,8 +3804,14 @@ bridgeTest(
   },
 );
 
-for (const packet of ["MSG_WIN", "STOC_DUEL_END"]) {
-  test(`direct main phase bridge a received result ${packet} preempts a blocking prompt on an open socket`, async ({
+for (const [packet, practice] of [
+  ["MSG_WIN", true],
+  ["STOC_DUEL_END", true],
+  ["MSG_WIN", false],
+  ["STOC_DUEL_END", false],
+] as const) {
+  const room = practice ? "direct main phase bridge" : "ordinary room";
+  test(`${room} a received result ${packet} preempts a blocking prompt on an open socket`, async ({
     page,
   }) => {
     await setup(page);
@@ -3843,7 +3849,8 @@ for (const packet of ["MSG_WIN", "STOC_DUEL_END"]) {
       }
     });
     await page.evaluate(prepareMainPhase);
-    await page.evaluate(async () => {
+    await page.evaluate(async (practice) => {
+      window.__duel.context.roomStore.requestedAI = practice;
       const { pollSocketLooper } = await import("/src/service/executor.ts");
       const { YgoProPacket } = await import(
         "/src/api/ocgcore/ocgAdapter/packet.ts"
@@ -3865,28 +3872,38 @@ for (const packet of ["MSG_WIN", "STOC_DUEL_END"]) {
           ? receive(STOC_GAME_MSG, MSG_WIN, 1, 1)
           : receive(STOC_DUEL_END);
       receive(STOC_GAME_MSG, 13, 0, 187, 4, 0, 0);
-    });
+    }, practice);
     await expect(page.getByTestId("duel-yesno-yes")).toBeVisible();
-    const result = await page.evaluate(async (packet) => {
-      const handle = window.neosDuelAgent.attach("play");
-      const { requestId, revision, actions } = handle.observe();
-      const waiting = handle.waitForDecision(requestId);
-      window.__finish(packet);
-      return {
-        status: window.neosAgent.status(),
-        receipt: handle.act({ requestId, revision, actionId: actions[0].id }),
-        sent: window.__sent.length,
-        next: await waiting,
-        reason: await handle.stopped,
-      };
-    }, packet);
-    expect(result).toMatchObject({
-      status: { result: packet === "MSG_WIN" ? "loss" : null, duel: false },
-      receipt: "rejected",
-      sent: 0,
-      next: null,
-      reason: "finished",
-    });
+    if (!practice) {
+      const sent = await page.evaluate((packet) => {
+        const button = document.querySelector('[data-testid="duel-yesno-yes"]');
+        window.__finish(packet);
+        button.click();
+        return window.__sent;
+      }, packet);
+      expect(sent).toEqual([]);
+    } else {
+      const result = await page.evaluate(async (packet) => {
+        const handle = window.neosDuelAgent.attach("play");
+        const { requestId, revision, actions } = handle.observe();
+        const waiting = handle.waitForDecision(requestId);
+        window.__finish(packet);
+        return {
+          status: window.neosAgent.status(),
+          receipt: handle.act({ requestId, revision, actionId: actions[0].id }),
+          sent: window.__sent.length,
+          next: await waiting,
+          reason: await handle.stopped,
+        };
+      }, packet);
+      expect(result).toMatchObject({
+        status: { result: packet === "MSG_WIN" ? "loss" : null, duel: false },
+        receipt: "rejected",
+        sent: 0,
+        next: null,
+        reason: "finished",
+      });
+    }
     if (packet === "MSG_WIN")
       await expect(page.getByTestId("duel-end-modal")).toBeVisible();
     else await expect(page).toHaveURL(/\/match\/?$/);
@@ -4057,14 +4074,17 @@ bridgeTest(
       const { matStore } = window.__stores;
       const clear = matStore.clearPhaseCommands;
       matStore.clearPhaseCommands = () => {
-        matStore.clearPhaseCommands = clear;
         throw new Error("interrupted cleanup");
       };
-      return {
-        receipts: [api.act(answer), api.act(answer)],
-        packets: window.__sent.length,
-        events,
-      };
+      try {
+        return {
+          receipts: [api.act(answer), api.act(answer)],
+          packets: window.__sent.length,
+          events,
+        };
+      } finally {
+        matStore.clearPhaseCommands = clear;
+      }
     });
     expect(result).toEqual({
       receipts: ["submitted", "rejected"],
@@ -4548,6 +4568,127 @@ bridgeTest(
         { kind: "card", stage: "edit", initiator: "human" },
         { kind: "card", stage: "submit", initiator: "human" },
       ],
+    ]);
+  },
+);
+
+bridgeTest(
+  "identical position replacements accept only the new button binding",
+  async (page) => {
+    await page.evaluate(async () => {
+      const { displayPositionModal, positionState } = await import(
+        "/src/service/duel/decisions.ts"
+      );
+      const { FACEUP_ATTACK, FACEUP_DEFENSE } = window.__protocol.CardPosition;
+      const open = () =>
+        displayPositionModal([FACEUP_ATTACK, FACEUP_DEFENSE], 1000001);
+      void open();
+      const first = positionState.request;
+      window.__replacePosition = () => {
+        void open();
+        return first.submit(FACEUP_ATTACK);
+      };
+    });
+    const button = page.getByTestId("duel-position-option").nth(1);
+    await expect(button).toBeVisible();
+    expect(await page.evaluate(() => window.__replacePosition())).toBe(false);
+    await button.click();
+    expect(await page.evaluate(() => window.__sent)).toEqual([
+      [5, 0, 1, 4, 0, 0, 0],
+    ]);
+    await expect(button).toBeHidden();
+  },
+);
+
+for (const kind of ["card", "chain"]) {
+  bridgeTest(
+    "a failed automatic response still allows manual " + kind,
+    async (page) => {
+      await page.evaluate(async (kind) => {
+        const { onDuelAction } = await import("/src/stores/duelAction.ts");
+        window.__actions = [];
+        onDuelAction((event) => window.__actions.push(event));
+        const { cardStore, matStore, ChainSetting } = window.__stores;
+        Object.defineProperty(navigator, "onLine", {
+          configurable: true,
+          value: false,
+        });
+        if (kind === "chain") {
+          matStore.chainSetting = ChainSetting.CHAIN_IGNORE;
+          void window.__game("select_chain", {
+            player: 0,
+            chains: [],
+            special_count: 0,
+          });
+        } else {
+          const card = window.__card(window.__protocol.CardZone.HAND, 0, 1000001);
+          cardStore.inner = [card];
+          void window.__game("select_card", {
+            player: 0,
+            cancelable: false,
+            min: 1,
+            max: 1,
+            cards: [{ code: card.code, location: card.location, response: 0 }],
+          });
+        }
+      }, kind);
+      const submit = page.getByTestId(
+        kind === "card" ? "duel-select-card-submit" : "duel-yesno-yes",
+      );
+      await expect(submit).toBeVisible();
+      expect(
+        await page.evaluate(async () => {
+          const { connectionStore } = await import(
+            "/src/stores/connectionStore.ts"
+          );
+          const offline = connectionStore.offline;
+          Reflect.deleteProperty(navigator, "onLine");
+          connectionStore.offline = false;
+          return [offline, window.__actions, window.__sent];
+        }),
+      ).toEqual([true, [], []]);
+      await submit.click();
+      expect(
+        await page.evaluate(() => [window.__actions, window.__sent]),
+      ).toEqual([
+        [
+          {
+            kind: kind === "card" ? "card" : "confirm",
+            initiator: "human",
+            stage: "submit",
+          },
+        ],
+        [kind === "card" ? [3, 0, 1, 1, 0] : [5, 0, 1, 255, 255, 255, 255]],
+      ]);
+    },
+  );
+}
+
+bridgeTest(
+  "cleanup failure after a sent response preserves the replacement",
+  async (page) => {
+    const result = await page.evaluate(async () => {
+      const { displayYesNoModal, yesNoState } = await import(
+        "/src/service/duel/decisions.ts"
+      );
+      const { matStore } = window.__stores;
+      const original = displayYesNoModal("original");
+      const first = yesNoState.request;
+      const clear = matStore.clearPhaseCommands;
+      matStore.clearPhaseCommands = () => {
+        matStore.clearPhaseCommands = clear;
+        void displayYesNoModal("replacement");
+        throw new Error("interrupted cleanup");
+      };
+      const sent = first.submit(true);
+      await original;
+      return [sent, first.submit(true), window.__sent];
+    });
+    expect(result).toEqual([true, false, [[5, 0, 1, 1, 0, 0, 0]]]);
+    await page.getByTestId("duel-yesno-no").click();
+    expect(await page.evaluate(() => window.__sent)).toEqual([
+      [5, 0, 1, 1, 0, 0, 0],
+      [5, 0, 1, 0, 0, 0, 0],
     ]);
   },
 );

@@ -12,6 +12,7 @@ import styles from "./index.module.scss";
 export const ConfirmCardsModal = () => {
   const { request, cards } = useSnapshot(revealState);
   useEffect(() => () => revealState.request?.cancel(), []);
+  const submit = request?.submit;
   return (
     <NeosModal
       movable
@@ -24,7 +25,7 @@ export const ConfirmCardsModal = () => {
         <Button
           type="primary"
           data-testid="duel-confirm-cards-finish"
-          onClick={() => request?.submit(true)}
+          onClick={() => submit?.(true)}
         >
           完成
         </Button>

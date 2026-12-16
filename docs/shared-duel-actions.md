@@ -54,3 +54,20 @@ replacement, failed sends, nested cleanup and terminal states. Run the
 Node and Agent suites, Chrome field, selection, confirmation and replay
 checks and controlled AI games from /for-agent, including both starting
 positions and a server result.
+
+## Failure and replacement boundaries
+
+An automatic pick or pass only consumes its prompt on successful transport.
+If the browser is offline before the connection store catches up, expose a
+player retry while the same request is live. A purely local reveal can still
+finish while the socket closes. A server result retires input immediately
+for both ordinary players and practice players, before queued presentation
+reaches the result. Spectators and replay keep their own presentation order.
+
+Keep the dispatch generation for asynchronous metadata separate from the
+prompt version used during synchronous transport cleanup. A nested or
+replacement dialog may open inside a response callback without a new
+network message. In that case, the original waiter gets its own result
+and a late cleanup failure cannot reset the new dialog. Rendered controls
+subscribe to the bound action itself so identical replacement data still
+installs a fresh callback.

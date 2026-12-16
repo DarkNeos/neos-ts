@@ -4,6 +4,7 @@ import { InteractType } from "@/stores";
 
 import { publishAgentPrompt } from "./agent/bridge";
 import { beginPlacement, resetPlacement } from "./choosePlace";
+import { captureRequest } from "./request";
 
 type MsgSelectPlace = ygopro.StocGameMessage.MsgSelectPlace;
 
@@ -16,13 +17,16 @@ export default async (container: Container, selectPlace: MsgSelectPlace) => {
     selectPlace.count === 1 &&
     selectPlace.places.length === 1
   ) {
+    const current = captureRequest(container);
     const place = selectPlace.places[0];
     if (
       sendSelectPlaceResponse(conn, {
         controller: place.controller,
         zone: place.zone,
         sequence: place.sequence,
-      })
+      }) ||
+      !current() ||
+      conn.isClosed()
     )
       return;
   }

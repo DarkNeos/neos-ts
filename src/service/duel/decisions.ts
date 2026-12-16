@@ -227,9 +227,9 @@ export async function displayConfirmCardsModal(
   offer?: Offer,
   codes: number[] = [],
 ) {
-  const { eligible } = connection();
+  const owner = getUIContainer();
   const request = openAnswers(revealChoice, "confirm", [true], {
-    eligible,
+    eligible: () => currentUIContainer() === owner,
     respond: () => true,
   });
   Object.assign(revealState, { cards, request });

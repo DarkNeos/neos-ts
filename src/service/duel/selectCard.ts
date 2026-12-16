@@ -29,14 +29,17 @@ export default async (container: Container, selectCard: MsgSelectCard) => {
         !card.location.is_overlay,
     );
   // 可取消的场上优先选择需要保留取消入口，取消后才会提供墓地等区域的候选。
-  if (!cancelable && (cards.length <= min || equivalentDeckCards)) {
-    // 自动响应也会结束本次选择，和手动提交一样清理提示，避免下一次选卡沿用旧标题。
-    context.matStore.hint.esHint = undefined;
-    context.matStore.hint.esSelectHint = undefined;
+  if (
+    !cancelable &&
+    (cards.length <= min || equivalentDeckCards) &&
     sendSelectMultiResponse(
       conn,
       cards.slice(0, min).map((card) => card.response),
-    );
+    )
+  ) {
+    // 自动响应也会结束本次选择，和手动提交一样清理提示，避免下一次选卡沿用旧标题。
+    context.matStore.hint.esHint = undefined;
+    context.matStore.hint.esSelectHint = undefined;
     return;
   }
 

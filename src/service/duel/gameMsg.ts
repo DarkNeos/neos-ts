@@ -158,7 +158,8 @@ export default async function handleGameMsg(
   // A result already received on this socket supersedes queued questions.
   if (
     (interactive || msg.gameMsg === "confirm_cards") &&
-    container.context.roomStore.requestedAI &&
+    !replayStore.isReplay &&
+    [1, 2].includes(mat.selfType) &&
     receivedDuelEnd(container.conn)
   )
     return;

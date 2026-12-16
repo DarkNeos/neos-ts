@@ -48,6 +48,7 @@ const translations: Record<Language, PositionTranslations> = {
 export const PositionModal = () => {
   const { request, code } = useSnapshot(positionState);
   const positions = request?.answers ?? [];
+  const submit = request?.submit;
   return (
     <NeosModal
       movable
@@ -66,7 +67,7 @@ export const PositionModal = () => {
             data-position-value={position}
             aria-label={cardPosition(position)}
             title={cardPosition(position)}
-            onClick={() => request?.submit(position)}
+            onClick={() => submit?.(position)}
           >
             <img
               src={getCardImgUrl(

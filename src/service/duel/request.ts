@@ -1,6 +1,9 @@
 import type { Container } from "@/container";
 import { currentUIContainer } from "@/container/compat";
-import { registerDuelDialogReset } from "@/stores/duelDialogs";
+import {
+  markDuelPromptChange,
+  registerDuelDialogReset,
+} from "@/stores/duelDialogs";
 import { duelSelection } from "@/stores/duelSelection";
 
 import { resetPlacement } from "./choosePlace";
@@ -26,6 +29,7 @@ export function captureRequest(container: Container) {
 export function retireRequest(container: Container) {
   if (currentUIContainer() !== container) return;
   generation++;
+  markDuelPromptChange();
   container.context.matStore.clearPhaseCommands();
   resetPlacement();
   resetCounters();

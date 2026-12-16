@@ -223,7 +223,7 @@ export class CardSelectionProcess<T extends Candidate> {
   reset() {
     if (!this.state.active) return;
     const complete = this.submitting ? undefined : this.complete;
-    this.close([]);
+    this.close();
     complete?.({ cards: [] });
   }
 
@@ -261,19 +261,25 @@ export class CardSelectionProcess<T extends Candidate> {
     )
       return false;
     const id = this.state.id;
+    // Keep ownership of this wait until the sender reports its outcome.
+    // It may synchronously retire this selection and open another one.
+    const resolve = this.resolve;
     this.submitting = true;
+    let sent = false;
     try {
-      if (this.complete?.(result) === false) return false;
-      if (this.state.id === id && this.state.active) this.close(result.cards);
+      sent = this.complete?.(result) !== false;
+      if (!sent) return false;
+      if (this.state.id === id && this.state.active) this.close();
       this.onAction?.(selectionPrompt(request), result.initiator);
       return true;
     } finally {
-      if (this.state.id === id) this.submitting = false;
+      if (this.state.id === id && this.state.active) this.submitting = false;
+      else resolve?.(sent ? result.cards : []);
     }
   }
 
-  private close(cards: readonly T[]) {
-    const resolve = this.resolve;
+  private close() {
+    const resolve = this.submitting ? undefined : this.resolve;
     const presentation = this.presentation;
     this.complete = this.resolve = this.presentation = undefined;
     this.submitting = false;
@@ -286,7 +292,7 @@ export class CardSelectionProcess<T extends Candidate> {
     } catch {
       console.warn("Could not clear the card selection");
     } finally {
-      resolve?.(cards);
+      resolve?.([]);
     }
   }
 }

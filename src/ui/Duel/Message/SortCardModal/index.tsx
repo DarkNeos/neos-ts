@@ -14,6 +14,7 @@ export const SortCardModal = () => {
   const selecteds = list?.selected ?? [];
   const complete = options.length > 0 && selecteds.length === options.length;
 
+  const submit = list?.submit;
   return (
     <NeosModal
       movable
@@ -43,7 +44,7 @@ export const SortCardModal = () => {
             data-testid="duel-sort-card-submit"
             type="primary"
             disabled={!complete}
-            onClick={() => list?.submit()}
+            onClick={() => submit?.()}
           >
             确认顺序
           </Button>

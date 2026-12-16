@@ -229,7 +229,7 @@ test("a failed selection keeps the original edits and a reentrant send only clos
   assert.deepEqual(events, []);
   online = true;
   assert.equal(old.submit(), true);
-  await result;
+  assert.deepEqual(await result, request.selectables);
   assert.equal(old.toggle(0), false);
   assert.equal(old.cancel("agent"), false);
   assert.deepEqual(sent, [{ kind: "multiple", values: [3] }]);
