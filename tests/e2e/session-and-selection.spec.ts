@@ -4965,3 +4965,38 @@ bridgeTest(
     expect(await page.evaluate(() => window.__sent.length)).toBe(2);
   },
 );
+
+bridgeTest(
+  "a pinned card leaves the mascot and selection accessible",
+  async (page) => {
+    await offerCardPair(page);
+    const pet = page.getByTestId("agent-mascot");
+    const detail = page.getByTestId("duel-card-detail");
+    await page
+      .locator('[data-testid="duel-card"][data-card-sequence="0"]')
+      .click();
+    await expect(detail).toBeVisible();
+    await expect(pet).toHaveCount(0);
+    const { requestId, revision, actions } = await observe(page);
+    const actionId = actions.find((a) =>
+      a.description.startsWith("PICK #2"),
+    ).id;
+    expect(
+      await page.evaluate((input) => window.neosDuelAgent.act(input), {
+        requestId,
+        revision,
+        actionId,
+        model: "Claude",
+      }),
+    ).toBe("submitted");
+    await expect(pet).toBeVisible();
+    const bounds = await detail.evaluate(
+      (node) =>
+        node.closest(".neos-drawer-content").getBoundingClientRect().bottom,
+    );
+    expect(bounds).toBeLessThan((await pet.boundingBox())!.y);
+    await page.getByTestId("field-selection-submit").click();
+    await expect(pet).toHaveCount(0);
+    expect(await page.evaluate(() => window.__sent.length)).toBe(1);
+  },
+);

@@ -1,13 +1,26 @@
+// A pinned card detail can remain open when the Agent resumes a selection.
+:global(body):has(> .companion) {
+  --duel-companion-size: clamp(
+    64px,
+    min(10vw, 16vh, 50vw - 425px * var(--neos-adaptive-scale) - 12px),
+    124px
+  );
+  --duel-companion-bottom: calc(
+    max(12px, env(safe-area-inset-bottom)) + var(--duel-me-height, 96px) + 6px
+  );
+  --duel-companion-space: calc(
+    var(--duel-companion-bottom) + var(--duel-companion-size) + 28px
+  );
+}
+
 .companion {
   --suit: #8295ca;
   --light: #9cedff;
   position: fixed;
   z-index: 90;
-  left: max(16px, env(safe-area-inset-left));
-  bottom: calc(
-    max(12px, env(safe-area-inset-bottom)) + var(--duel-me-height, 96px) + 6px
-  );
-  width: clamp(76px, min(10vw, 16vh), 124px);
+  left: max(12px, env(safe-area-inset-left));
+  bottom: var(--duel-companion-bottom);
+  width: var(--duel-companion-size);
   pointer-events: none;
   user-select: none;
   text-align: center;

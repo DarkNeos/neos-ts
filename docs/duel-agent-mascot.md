@@ -6,7 +6,9 @@ In a desktop Chrome training or controlled AI duel, the Stop button indicates
 control even while the harness is only reading. Show a small companion by the
 local player's life panel after the first accepted Agent input. An edit reaches
 for a card. A submission presses a key. Return to idle between actions. Keep
-the companion out of hit testing and below prompts. Respect reduced motion and
+the companion out of hit testing and below prompts. Reserve its height in
+the scrollable card inspector while it is visible so a pinned card does not
+hide the next Agent move. Respect reduced motion and
 the client's animation setting.
 
 ## Ownership and lifetime
