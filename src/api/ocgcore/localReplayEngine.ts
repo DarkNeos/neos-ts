@@ -256,14 +256,20 @@ async function renderWithScripts(
     try {
       assertScriptsReady();
       const records: LocalReplayPacket[] = [];
+      let attachedUpdateCount = 0;
       let outputSize = 0;
       const append = (raw: Uint8Array, shuffle?: LocalReplayPacket) => {
         if (!raw.length) return;
         outputSize += raw.length + 4;
-        if (records.length >= 200_000 || outputSize > 128 * 1024 * 1024)
+        if (
+          records.length + attachedUpdateCount >= 200_000 ||
+          outputSize > 128 * 1024 * 1024
+        )
           throw new Error("录像消息过多，无法在浏览器中加载");
-        if (shuffle) (shuffle.shuffleUpdates ??= []).push(raw);
-        else records.push({ type: raw[0], payload: raw.slice(1) });
+        if (shuffle) {
+          (shuffle.shuffleUpdates ??= []).push(raw);
+          attachedUpdateCount++;
+        } else records.push({ type: raw[0], payload: raw.slice(1) });
       };
       const start = new YGOProMsgStart();
       start.playerType = 0;

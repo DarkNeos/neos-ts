@@ -15,13 +15,14 @@ Invalidate the snapshots for the shuffled controllers and zones using the
 old locations. The core writes all sources before all destinations. Both the
 worker and the network adapter interleave these addresses for the codec
 without modifying the original replay packet. Query the field after all
-core messages in the batch. This
-covers repeated copies, unchanged order, new permutations and monsters
+core messages in the batch. This covers repeated copies, unchanged
+order, new permutations and monsters
 with materials. Use the full query for each slot. Never infer card identities
 from the old order or turn a set card face up.
 
 When a shuffle closes a batch, keep its refresh packets with that replay
-frame. Apply them in query order after the shared shuffle handler and before
+frame. Each attached packet still counts toward the 200,000-message
+and 128 MiB limits. Apply them in query order after the shared shuffle handler and before
 acknowledging the frame. This keeps the shuffle and its previews together
 for normal play, single steps and seeks. A batch with more events after
 the shuffle keeps its usual end-of-batch updates to avoid showing future
