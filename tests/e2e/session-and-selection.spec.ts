@@ -2761,7 +2761,7 @@ for (const kind of ["time limit", "reset time"]) {
 
 const stopButton = (page: Page) => page.getByTestId("agent-stop");
 const active = (page: Page) => expect(stopButton(page)).toBeVisible();
-const stopped = (page: Page) => expect(stopButton(page)).toHaveCount(0);
+const stopped = (page: Page) => expect(stopButton(page)).toHaveCount(0, {timeout: 6000});
 const exposed = (page: Page) => page.evaluate(() => !!window.neosDuelAgent);
 const observe = (page: Page) => page.evaluate(() => window.neosDuelAgent.observe());
 const idle = (page: Page) => page.evaluate(() => window.__idle());
@@ -2825,7 +2825,7 @@ bridgeTest("direct calls across evaluations", async (page) => {
 });
 
 bridgeTest("live names, stats and Link cards", async (page) => {
-  const { original, changed, renamed, unavailable } = await page.evaluate(async () => {
+  const [original, changed, renamed, unavailable] = await page.evaluate(async () => {
     const { cardStore } = window.__stores;
     const { TYPE_MONSTER, TYPE_LINK } = await import("/src/common.ts");
     const { default: update } = await import("/src/service/duel/updateData.ts");
@@ -2847,7 +2847,7 @@ bridgeTest("live names, stats and Link cards", async (page) => {
     await apply({alias: 1000001});
     const renamed = api.observe();
     await prompt(IdleType.SPSUMMON);
-    return {original, changed, renamed, unavailable: !window.neosDuelAgent};
+    return [original, changed, renamed, !window.neosDuelAgent];
   });
   expect(original.cards[1].attack).toBe(1000);
   expect(original.cards[1]).not.toHaveProperty("defense");
@@ -2931,16 +2931,11 @@ bridgeTest("exclusive access and stale prompts", async (page) => {
 
 bridgeTest("exclude mobile and non-Chrome", async (page) => {
   for (const userAgent of ["Chrome/150 Mobile", "Mozilla/5.0 Safari/605"]) {
-    expect(
-      await page.evaluate(async (value) => {
-        Object.defineProperty(navigator, "userAgent", {
-          configurable: true,
-          value,
-        });
-        await window.__idle();
-        return !!window.neosDuelAgent;
-      }, userAgent),
-    ).toBe(false);
+    await page.evaluate(value => {
+      Object.defineProperty(navigator, "userAgent", { configurable: true, value });
+    }, userAgent);
+    await idle(page);
+    expect(await exposed(page)).toBe(false);
   }
 });
 
@@ -2955,7 +2950,7 @@ bridgeTest("reject ineligible or busy players", async (page) => {
     }, reason);
     expect(await exposed(page)).toBe(false);
   }
-  const exposedTwice = await page.evaluate(async () => {
+  const duplicate = await page.evaluate(async () => {
     const { roomStore } = window.__stores;
     roomStore.requestedAI = true;
     roomStore.players.push({ name: "other", isMe: true, state: 1 });
@@ -2965,7 +2960,7 @@ bridgeTest("reject ineligible or busy players", async (page) => {
     await window.__idle();
     return duplicate;
   });
-  expect(exposedTwice).toBe(false);
+  expect(duplicate).toBe(false);
   await attach(page);
   expect(
     await page.evaluate(() => window.neosDuelAgent.attach("play")),
@@ -2977,17 +2972,11 @@ bridgeTest("freeze identity before attachment", async (page) => {
     await page.evaluate(async (change) => {
       const { roomStore, matStore } = window.__stores;
       if (change === "player")
-        roomStore.players[0] = {
-          ...roomStore.players[0],
-          name: "replacement",
-        };
-      if (change === "seat") {
-        roomStore.selfType = 2;
-        roomStore.selfType = 1;
-      }
-      if (change === "perspective") {
-        matStore.selfType = 2;
-        matStore.selfType = 1;
+        roomStore.players[0] = { ...roomStore.players[0], name: "replacement" };
+      else {
+        const store = change === "seat" ? roomStore : matStore;
+        store.selfType = 2;
+        store.selfType = 1;
       }
       window.neosDuelAgent?.attach("play");
     }, change);
@@ -3033,10 +3022,10 @@ bridgeTest("switching to a terminal keeps control", async (page) => {
   expect(await page.evaluate(() => window.__sent.length)).toBe(0);
 });
 
-async function rejected(page: Page) {
+async function rejected(page: Page, sent = 0) {
   await stopped(page);
   const late = await page.evaluate(() => [window.__late(), window.__sent.length]);
-  expect(late).toEqual(["rejected", 0]);
+  expect(late).toEqual(["rejected", sent]);
 }
 
 bridgeTest("late answers after takeover or reset", async (page) => {
@@ -3148,12 +3137,7 @@ bridgeTest("dialog ownership and clock updates", async (page) => {
   await active(page);
   // A server correction can restart a stopped clock.
   await setClock(page, 120, 0, 4);
-  await expect(stopButton(page)).toHaveCount(0, {
-    timeout: 6000,
-  });
-  expect(
-    await page.evaluate(() => [window.__late(), window.__sent.length]),
-  ).toEqual(["rejected", 1]);
+  await rejected(page, 1);
 });
 
 bridgeTest("cleanup errors never invite retries", async (page) => {
@@ -3182,31 +3166,20 @@ bridgeTest("roll back only the failed placement", async (page) => {
         container,
         placeStore.of(container.context, places[i])?.interactivity,
       );
-    const first = choose(0);
-    Object.defineProperty(navigator, "onLine", {
-      configurable: true,
-      value: false,
-    });
-    const failed = choose(1);
-    Reflect.deleteProperty(navigator, "onLine");
-    const retained = placeStore.selectPlaceResponses.map((p) => p.sequence);
-    const sentBeforeRetry = window.__sent.length;
-    const last = choose(2);
-    return [
-      first,
-      failed,
-      retained,
-      sentBeforeRetry,
-      last,
-      window.__sent.length,
-      placeStore.selectPlaceResponses.length,
+    const pick = (i) => [
+      choose(i), window.__sent.length, placeStore.selectPlaceResponses.map(p => p.sequence),
     ];
+    const first = pick(0);
+    Object.defineProperty(navigator, "onLine", { configurable: true, value: false });
+    const failed = pick(1);
+    Reflect.deleteProperty(navigator, "onLine");
+    return [first, failed, pick(2)];
   });
-  expect(result).toEqual([true, false, [0], 0, true, 1, 0]);
+  expect(result).toEqual([[true, 0, [0]], [false, 0, [0]], [true, 1, []]]);
 });
 
 for (const player of [0, 1]) {
-  bridgeTest("only disclosed opponent hand cards have an identity for seat " + player, async (page) => {
+  bridgeTest("hand disclosures for seat " + player, async (page) => {
     const { shown, hidden, returned } = await page.evaluate(async (player) => {
       const { cardStore, matStore } = window.__stores;
       const { default: confirm } = await import("/src/service/duel/confirmCards.ts");
@@ -3287,7 +3260,7 @@ for (const player of [0, 1]) {
     expect(moved.cards[1].id).not.toBe(visible.cards[1].id);
   });
 
-  bridgeTest("grave inspection respects player hints for seat " + player, async (page) => {
+  bridgeTest("grave restriction for seat " + player, async (page) => {
     const { visible, blocked, restored, late } = await page.evaluate(async (player) => {
       const { cardStore, matStore } = window.__stores;
       const { default: event } = await import("/src/service/duel/duelEvent.ts");

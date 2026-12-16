@@ -1,3 +1,5 @@
+import { type createBrowserRouter, matchRoutes } from "react-router-dom";
+
 import { useConfig } from "@/config";
 import { aiBots, getAIPassword } from "@/config/aiBots";
 import { hasUIConnection } from "@/container/compat";
@@ -60,10 +62,16 @@ function idlePage() {
   );
 }
 
-export function createAgent(
-  go: (path: string) => Promise<void>,
-  routeReady: () => boolean,
-) {
+export function createAgent(router: ReturnType<typeof createBrowserRouter>) {
+  function routeReady() {
+    const { initialized, navigation, errors, location: current } = router.state;
+    return (
+      initialized &&
+      navigation.state === "idle" &&
+      !errors &&
+      current.pathname === location.pathname
+    );
+  }
   const idle = () => routeReady() && idlePage();
   const lobby = () => idle() && lobbyPath() !== "/for-agent";
   let busy = false;
@@ -89,6 +97,9 @@ export function createAgent(
     const player = accountStore.user;
     onPlayerInput(signal, () => controller.abort());
     try {
+      // Recheck takeover after lazy loading, before navigation.
+      if (destination)
+        await matchRoutes(router.routes, destination)?.at(-1)?.route.lazy?.();
       if (!destination || destination === "/build") await initializeApp();
       if (
         signal.aborted ||
@@ -114,8 +125,8 @@ export function createAgent(
     async navigate(path: string) {
       if (!routes.includes(path) || !canSelect()) return null;
       return run(async () => {
-        if (lobbyPath() !== path) await go(path);
-        return idle() && lobbyPath() === path ? path : null;
+        if (location.pathname !== path) await router.navigate(path);
+        return idle() && location.pathname === path ? path : null;
       }, path);
     },
     status: () => ({
@@ -208,7 +219,7 @@ export function createAgent(
         });
         const { roomId } = room;
         // Match already navigates on JOIN_GAME.
-        if (!matchPage) await go("/waitroom");
+        if (!matchPage) await router.navigate("/waitroom");
         if (!room?.current()) return null;
         return roomId;
       });

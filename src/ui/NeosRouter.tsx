@@ -42,15 +42,6 @@ const router = createBrowserRouter([
   },
 ]);
 
-if (supportsAgent())
-  window.neosAgent = createAgent(
-    (path) => router.navigate(path),
-    // Match can reset the connection after card data loads.
-    () =>
-      router.state.initialized &&
-      router.state.navigation.state === "idle" &&
-      !router.state.errors &&
-      router.state.location.pathname === location.pathname,
-  );
+if (supportsAgent()) window.neosAgent = createAgent(router);
 
 export const NeosRouter = () => <RouterProvider router={router} />;
