@@ -26,20 +26,20 @@ const change = Date.parse("2026-11-28T03:33:24Z") / 1000;
 function recordedAt(time: number, yrp2 = true) {
   const bytes = replayFixture({ yrp2 });
   new DataView(bytes).setUint32(20, time, true);
-  return parseYrp(bytes).header;
+  return parseYrp(bytes);
 }
 
 test("only earlier dated YRP2 games consult the historical script", async () => {
   const unexpected = () => assert.fail("unexpected script read");
-  for (const header of [
-    null,
+  for (const yrp of [
+    Object.assign(recordedAt(change - 1), { header: null }),
     recordedAt(0),
     recordedAt(1),
     recordedAt(change - 1, false),
     recordedAt(change),
     recordedAt(change + 1),
   ]) {
-    assert.equal(await replayScriptReader(unexpected, header), unexpected);
+    assert.equal(await replayScriptReader(unexpected, yrp), unexpected);
   }
 });
 
@@ -51,15 +51,21 @@ test("missing and unfamiliar scripts pass through even with the same condition",
   assert.equal(await replayScriptReader(custom, old), custom);
 });
 
-function mockCallRevision(t: TestContext, current: Uint8Array) {
-  // Keep the upstream script out of the fixture. The lobby comparison checks
-  // the actual digest against the resource snapshot.
+// The lobby comparison checks the real digests. Keep upstream Lua out of the fixtures.
+function mockRevisions(t: TestContext, call: Uint8Array, tamayori?: string) {
   t.mock.method(
     crypto.subtle,
     "digest",
     async (algorithm: string, bytes: Uint8Array) => {
       assert.equal(algorithm, "SHA-256");
-      assert.deepEqual(bytes, current);
+      if (tamayori && new TextDecoder().decode(bytes) === tamayori)
+        return Uint8Array.from(
+          Buffer.from(
+            "380cfd176dab2b0d605e5eac1ddde39f5f758a244ef5e187b7967e271e8c1949",
+            "hex",
+          ),
+        ).buffer;
+      assert.deepEqual(bytes, call);
       return Uint8Array.from(
         Buffer.from(
           "996fc6f0ca55120575043dabbc4fbd605e908582e8379bede2cb2026ef36ee3c",
@@ -74,7 +80,7 @@ test("the matching revision loses only Call's Battle Phase check for this duel",
   const original = "before\n\te2:SetCondition(aux.bpcon)\nafter\n";
   const current = new TextEncoder().encode(original);
   const scripts = (name: string) => (name === path ? current : null);
-  mockCallRevision(t, current);
+  mockRevisions(t, current);
   const read = await replayScriptReader(scripts, recordedAt(change - 1));
   assert.equal(read(path), "before\nafter\n");
   assert.equal(read("./script/c123.lua"), null);
@@ -91,7 +97,7 @@ test("a valid activation index can send a card selection to the wrong chain prom
   // The mocked revision has LF endings even on a CRLF checkout.
   const source = await readFile(fixture, "utf8");
   const script = new TextEncoder().encode(source.replaceAll("\r\n", "\n"));
-  mockCallRevision(t, script);
+  mockRevisions(t, script);
   const resources = await localReplayResources();
   const base = await ZipScriptReader(...resources.scripts);
   const data = replayFixture({
@@ -109,7 +115,7 @@ test("a valid activation index can send a card selection to the wrong chain prom
     t.after(() => wrapper.finalize());
     const scripts = await replayScriptReader(
       (name) => (name === path ? script : base(name)),
-      parseYrp(data).header,
+      parseYrp(data),
     );
     wrapper.setScriptReader(scripts).setCardReader((code) => ({
       code,
@@ -149,4 +155,62 @@ test("a valid activation index can send a card selection to the wrong chain prom
     chain,
     YGOProMsgRetry.identifier,
   ]);
+});
+
+const tamayori = "./script/c31439641.lua";
+const helperAdded = Date.parse("2026-11-26T09:41:45Z") / 1000;
+const registration =
+  "\taux.RegisterSynchroMaterialRequire(c,tp,s.tlmfilter,RESET_PHASE+PHASE_END)\n";
+
+test("Tamayori keeps the current rule outside the prerelease window", async () => {
+  const unexpected = (file: string) => {
+    assert.equal(file, path);
+    return null;
+  };
+  for (const yrp of [
+    recordedAt(0),
+    recordedAt(helperAdded - 1, false),
+    recordedAt(helperAdded),
+    recordedAt(helperAdded + 1),
+  ]) {
+    yrp.clientDeck!.main.push(101307018);
+    assert.equal(await replayScriptReader(unexpected, yrp), unexpected);
+  }
+  const yrp = recordedAt(helperAdded - 1);
+  yrp.hostDeck!.main.push(31439641);
+  assert.equal(await replayScriptReader(unexpected, yrp), unexpected);
+  yrp.clientDeck!.main.push(101307018);
+  assert.equal(await replayScriptReader(unexpected, yrp), unexpected);
+  yrp.hostDeck!.main.pop();
+  for (const scripts of [() => null, () => registration]) {
+    assert.equal(await replayScriptReader(scripts, yrp), scripts);
+  }
+});
+
+test("early Tamayori skips the material restriction and composes with Amazoness Call", async (t) => {
+  const call = "\te2:SetCondition(aux.bpcon)\n";
+  const current = "before\n" + registration + "after\n";
+  const scripts = (file: string) =>
+    file === tamayori ? current : file === path ? call : null;
+  mockRevisions(t, new TextEncoder().encode(call), current);
+  for (const seat of [
+    "hostDeck",
+    "clientDeck",
+    "tagHostDeck",
+    "tagClientDeck",
+  ] as const) {
+    const yrp = parseYrp(replayFixture({ yrp2: true, tag: true }));
+    yrp.header!.hash = helperAdded - 1;
+    yrp[seat]!.main.push(101307018);
+    const read = await replayScriptReader(scripts, yrp);
+    assert.equal(read(tamayori), "before\nafter\n");
+    assert.equal(read(path), "");
+    assert.equal(read("./script/c38114652.lua"), null);
+    yrp.header!.hash = helperAdded;
+    const later = await replayScriptReader(scripts, yrp);
+    assert.equal(later(tamayori), current);
+    assert.equal(later(path), "");
+    assert.equal(read(tamayori), "before\nafter\n");
+    assert.equal(scripts(tamayori), current);
+  }
 });

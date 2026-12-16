@@ -147,7 +147,7 @@ export async function renderYrp(
         if (resolveCode(id) === id) preReleaseCardIds.add(id);
       }
     }
-    const initialScripts = await replayScriptReader(scripts, yrp.header);
+    const initialScripts = await replayScriptReader(scripts, yrp);
     let activeScripts = initialScripts;
     const reader = createPreReleaseScriptReader(
       createReleasedCardScriptReader(
