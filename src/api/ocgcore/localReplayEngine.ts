@@ -16,6 +16,7 @@ import {
   YGOProMsgChainSolved,
   YGOProMsgMove,
   type YGOProMsgReloadField,
+  YGOProMsgRetry,
   YGOProMsgShuffleDeck,
   YGOProMsgShuffleHand,
   YGOProMsgStart,
@@ -44,7 +45,7 @@ import {
   resolveYrpDecks,
   yrpHasPossibleReleasedCard,
 } from "./replayReleasedCards";
-import { replayScriptReader } from "./replayScriptHistory";
+import { replayScriptReader, retryWindaFusion } from "./replayScriptHistory";
 import { yrp1DuelSeed } from "./replaySeed";
 import type { ReplayResources } from "./replayWorker";
 import { yrpDecks } from "./yrp";
@@ -146,9 +147,11 @@ export async function renderYrp(
         if (resolveCode(id) === id) preReleaseCardIds.add(id);
       }
     }
+    const initialScripts = await replayScriptReader(scripts, yrp.header);
+    let activeScripts = initialScripts;
     const reader = createPreReleaseScriptReader(
       createReleasedCardScriptReader(
-        await replayScriptReader(scripts, yrp.header),
+        (path) => activeScripts(path),
         resolveCode,
       ),
       preReleaseCardIds,
@@ -172,7 +175,17 @@ export async function renderYrp(
           resolveAnnounceResponse,
           options.observeBatch,
         );
-        return { ...replay, decks };
+        if (!("rejected" in replay)) return { ...replay, decks };
+        if (activeScripts === initialScripts) {
+          activeScripts = await retryWindaFusion(
+            initialScripts,
+            yrp.header,
+            replay.rejected,
+            replay.responses,
+          );
+          if (activeScripts !== initialScripts) continue;
+        }
+        throw new Error("录像操作与当前内核或脚本不匹配，无法重演");
       } catch (error) {
         if (!(await reader.loadMissing())) throw error;
       }
@@ -322,8 +335,16 @@ async function renderWithScripts(
         const messages = splitCoreMessages(result.raw);
         let observeSources = false;
         for (const message of messages) {
-          if (message[0] === 1)
-            throw new Error("录像操作与当前内核或脚本不匹配，无法重演");
+          if (message[0] === YGOProMsgRetry.identifier)
+            return {
+              rejected: records
+                .filter(({ type }) => requiresCoreResponse(type))
+                .slice(-4),
+              responses: yrp.responses.slice(
+                Math.max(0, response - 4),
+                response,
+              ),
+            };
           append(message);
           const id = message[0];
           if (id === YGOProMsgChainNegated.identifier)
