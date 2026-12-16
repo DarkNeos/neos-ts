@@ -6,8 +6,7 @@ import type {
   CardSelectionOption,
   CardSelectionRequest,
 } from "./cardSelectionTypes";
-import type { DuelActionInitiator } from "./duelAction";
-import { duelSelection, respondToCardSelection } from "./duelSelection";
+import { duelSelection, openCardSelection } from "./duelSelection";
 import { bindFieldCards, resolveFieldCard } from "./fieldCards";
 
 export type FieldSelectionOptions = CardSelectionRequest<CardSelectionOption>;
@@ -17,19 +16,6 @@ export const fieldSelection = proxy({
   mandatory: [] as number[],
   effects: [] as number[],
 });
-
-let refreshCards: (() => void) | undefined;
-
-export function chooseFieldCandidate(
-  index: number,
-  initiator: DuelActionInitiator = "human",
-) {
-  if (!duelSelection.canChoose(index)) return;
-  const single = duelSelection.state.request?.single;
-  duelSelection.toggle(index, single ? null : initiator);
-  if (single) duelSelection.submit(initiator);
-  else refreshCards?.();
-}
 
 export function displayFieldSelection(
   container: Container,
@@ -49,12 +35,14 @@ export function displayFieldSelection(
     indicesByCard.set(card.uuid, indices);
   });
 
-  const waiting = duelSelection.open(options, (result) => {
-    release();
-    refreshCards = undefined;
-    fieldSelection.effects = [];
-    return respondToCardSelection(container, result);
+  const waiting = openCardSelection(container, options, {
+    refresh: refreshCards,
+    close() {
+      fieldSelection.effects = [];
+      release();
+    },
   });
+  const controls = duelSelection.controls(duelSelection.state.id);
   fieldSelection.hint = [
     container.context.matStore.hint.esHint,
     container.context.matStore.hint.esSelectHint ||
@@ -81,9 +69,9 @@ export function displayFieldSelection(
           ] ??
           card,
       );
-      if (!indices.length) return;
+      if (!controls.current() || !indices.length) return;
       fieldSelection.effects = indices.length > 1 ? indices : [];
-      if (indices.length === 1) chooseFieldCandidate(index);
+      if (indices.length === 1) controls.pick(index);
       else {
         const selected = duelSelection.state.selected[0];
         if (
@@ -91,12 +79,12 @@ export function displayFieldSelection(
           selected !== undefined &&
           !indices.includes(selected)
         )
-          chooseFieldCandidate(selected);
+          controls.pick(selected);
       }
     },
     () => duelSelection.reset(),
   );
-  refreshCards = () => {
+  function refreshCards() {
     for (const indices of indicesByCard.values()) {
       const card = cards[indices[0]]!;
       card.selectInfo = {
@@ -116,7 +104,7 @@ export function displayFieldSelection(
     }
     for (const card of mandatory)
       if (card) card.selectInfo = { selected: true, selectable: false };
-  };
+  }
   refreshCards();
   return waiting;
 }

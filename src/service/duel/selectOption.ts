@@ -7,9 +7,9 @@ import {
   type ygopro,
 } from "@/api";
 import { Container } from "@/container";
-import { displayOptionModal } from "@/ui/Duel/Message";
 
 import { offerFor } from "./agent/bridge";
+import { displayOptionModal } from "./decisions";
 
 export default async (
   _container: Container,

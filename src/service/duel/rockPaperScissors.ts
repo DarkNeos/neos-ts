@@ -1,7 +1,7 @@
 import { ygopro } from "@/api";
-import { displayOptionModal } from "@/ui/Duel/Message";
 
 import type { Offer } from "./agent/bridge";
+import { displayOptionModal } from "./decisions";
 
 export default async (
   mora: ygopro.StocGameMessage.MsgRockPaperScissors,

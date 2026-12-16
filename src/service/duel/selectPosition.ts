@@ -1,7 +1,7 @@
 import { ygopro } from "@/api";
-import { displayPositionModal } from "@/ui/Duel/Message";
 
 import type { Offer } from "./agent/bridge";
+import { displayPositionModal } from "./decisions";
 
 type MsgSelectPosition = ygopro.StocGameMessage.MsgSelectPosition;
 

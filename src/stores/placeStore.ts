@@ -4,15 +4,20 @@ import { proxy } from "valtio";
 import { ygopro } from "@/api";
 import { Context } from "@/container";
 
+import type { DuelActionInitiator } from "./duelAction";
 import type { Interactivity } from "./matStore/types";
 import { type NeosStore } from "./shared";
 
 export type PlaceInteractivity =
-  | Interactivity<{
+  | (Interactivity<{
       controller: number;
       zone: ygopro.CardZone;
       sequence: number;
-    }>
+    }> & {
+      available(): boolean;
+      local(): boolean;
+      pick(initiator?: DuelActionInitiator): boolean;
+    })
   | undefined;
 
 const { MZONE, SZONE, HAND, GRAVE, REMOVED, EXTRA } = ygopro.CardZone;
@@ -59,7 +64,7 @@ const initialState = {
 };
 
 export class PlaceStore implements NeosStore {
-  cancelPlacePlayer: number | null = null;
+  cancelPlacement?: (initiator?: DuelActionInitiator) => boolean;
   selectPlaceRequiredCount = 1;
   selectPlaceResponses: {
     controller: number;
@@ -95,32 +100,9 @@ export class PlaceStore implements NeosStore {
     });
   }
   startPlaceSelection(requiredCount: number) {
-    this.cancelPlacePlayer = null;
+    this.cancelPlacement = undefined;
     this.selectPlaceRequiredCount = Math.max(requiredCount, 1);
     this.selectPlaceResponses = [];
-  }
-  hasPlaceResponse(response: {
-    controller: number;
-    zone: ygopro.CardZone;
-    sequence: number;
-  }) {
-    return this.selectPlaceResponses.some(
-      (item) =>
-        (item.controller === response.controller &&
-          item.zone === response.zone &&
-          item.sequence === response.sequence) ||
-        (item.zone === MZONE &&
-          response.zone === MZONE &&
-          item.controller !== response.controller &&
-          item.sequence >= 5 &&
-          response.sequence >= 5 &&
-          item.sequence + response.sequence === 11),
-    );
-  }
-  pushPlaceResponse(response: (typeof this.selectPlaceResponses)[number]) {
-    if (!this.hasPlaceResponse(response)) {
-      this.selectPlaceResponses.push(response);
-    }
   }
   reset(): void {
     const resetObj = cloneDeep(initialState);

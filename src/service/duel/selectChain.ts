@@ -1,11 +1,11 @@
 import { sendSelectSingleResponse, ygopro } from "@/api";
 import { Container } from "@/container";
 import { ChainSetting, fetchSelectHintMeta } from "@/stores";
-import { displayYesNoModal } from "@/ui/Duel/Message/YesNoModal";
 
 import { fetchCheckCardMeta } from "../utils";
 import { offerFor, wantsChain } from "./agent/bridge";
 import { selectCards } from "./cardSelection";
+import { displayYesNoModal } from "./decisions";
 
 type MsgSelectChain = ygopro.StocGameMessage.MsgSelectChain;
 export default async (container: Container, selectChain: MsgSelectChain) => {
@@ -24,14 +24,9 @@ export default async (container: Container, selectChain: MsgSelectChain) => {
   const forceCount = chains.filter((chain) => chain.forced).length;
 
   if (chains.length === 0 && chainSetting === ChainSetting.CHAIN_ALL) {
-    const confirmed = await displayYesNoModal(
-      "没有卡片可以连锁。",
-      true,
-      0,
-      offer,
+    await displayYesNoModal("没有卡片可以连锁。", true, 0, offer, () =>
+      sendSelectSingleResponse(conn, -1),
     );
-    if (confirmed && !conn.cancelled && !conn.isClosed())
-      sendSelectSingleResponse(conn, -1);
     return;
   }
 

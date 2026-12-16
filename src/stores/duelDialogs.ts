@@ -28,8 +28,11 @@ export function createDuelDialog<T = void>(
     const pending = resolve;
     // 先清空等待句柄，重复关闭或同步触发 reset 时只完成一次。
     resolve = undefined;
-    close();
-    pending?.(value);
+    try {
+      close();
+    } finally {
+      pending?.(value);
+    }
   };
   registerDuelDialogReset(() => finish(cancelledValue), preserveOnDisconnect);
   return {

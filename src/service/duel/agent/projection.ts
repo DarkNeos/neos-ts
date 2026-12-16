@@ -6,7 +6,7 @@ import type { Container } from "@/container";
 import { type CardType, HistoryOp, InteractType } from "@/stores";
 import { remainingTime } from "@/stores/matStore/clock";
 
-import { cancelPlace, choosePlace } from "../choosePlace";
+import { choosePlace } from "../choosePlace";
 import { monsterStats } from "./card";
 import type {
   Board,
@@ -110,29 +110,22 @@ function commandChoices(
 
 function placeChoices(container: Container, choices: Choice[]) {
   const { matStore, placeStore } = container.context;
-  const local =
-    placeStore.selectPlaceResponses.length + 1 <
-    placeStore.selectPlaceRequiredCount;
-  if (placeStore.cancelPlacePlayer !== null) {
+  const { cancelPlacement } = placeStore;
+  if (cancelPlacement) {
     choices.push({
       description: "CANCEL placement",
-      submit: (initiator) => cancelPlace(container, initiator),
+      submit: cancelPlacement,
     });
   }
   for (const zone of [MZONE, SZONE]) {
     for (const who of ["me", "op"] as const) {
       for (const { interactivity } of placeStore.inner[zone][who]) {
-        if (
-          !interactivity ||
-          placeStore.hasPlaceResponse(interactivity.response) ||
-          interactivity.interactType !== InteractType.PLACE_SELECTABLE
-        )
-          continue;
+        if (!interactivity?.available()) continue;
         const { controller, sequence } = interactivity.response;
         const side = matStore.isMe(controller) ? "self" : "opponent";
         choices.push({
           description: `PLACE ${side} ${ygopro.CardZone[zone]}[${sequence}]`,
-          local,
+          local: interactivity.local(),
           submit: (initiator) =>
             choosePlace(container, interactivity, initiator),
         });

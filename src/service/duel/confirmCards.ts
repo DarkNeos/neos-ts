@@ -3,10 +3,11 @@ import { Container } from "@/container";
 import { AudioActionType, playEffect } from "@/infra/audio";
 import { type CardType, replayStore } from "@/stores";
 import { registerDuelDialogReset } from "@/stores/duelDialogs";
-import { displayConfirmCardsModal } from "@/ui/Duel/Message/ConfirmCardsModal";
 import { callCardConfirm } from "@/ui/Duel/PlayMat/Card";
 
 import { offerFor } from "./agent/bridge";
+import { displayConfirmCardsModal } from "./decisions";
+import { retireRequest } from "./request";
 
 export default async (
   container: Container,
@@ -73,6 +74,7 @@ export default async (
     ) {
       playEffect(AudioActionType.SOUND_REVEAL);
       // 只等待本地确认，不向服务器发送选卡响应。
+      retireRequest(container);
       await displayConfirmCardsModal(
         targets,
         offerFor(container),

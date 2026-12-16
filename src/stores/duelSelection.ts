@@ -1,11 +1,15 @@
 import { sendSelectMultiResponse, sendSelectSingleResponse } from "@/api";
 import type { Container } from "@/container";
+import { currentUIContainer } from "@/container/compat";
 
 import {
   CardSelectionProcess,
   type SelectionCompletion,
 } from "./cardSelectionProcess";
-import type { CardSelectionOption } from "./cardSelectionTypes";
+import type {
+  CardSelectionOption,
+  CardSelectionRequest,
+} from "./cardSelectionTypes";
 import { notifyDuelAction } from "./duelAction";
 import { registerDuelDialogReset } from "./duelDialogs";
 
@@ -15,12 +19,34 @@ export const duelSelection = new CardSelectionProcess<CardSelectionOption>(
 );
 registerDuelDialogReset(() => duelSelection.reset());
 
-export function respondToCardSelection(
+export function openCardSelection(
+  container: Container,
+  options: CardSelectionRequest<CardSelectionOption>,
+  field?: { refresh(): void; close(): void },
+) {
+  return duelSelection.open(
+    options,
+    (result) => respondToCardSelection(container, result),
+    {
+      preselect: !field,
+      eligible: () =>
+        currentUIContainer() === container &&
+        !container.conn.cancelled &&
+        !container.conn.isClosed(),
+      refresh: field?.refresh,
+      close() {
+        container.context.matStore.hint.esHint = undefined;
+        container.context.matStore.hint.esSelectHint = undefined;
+        field?.close();
+      },
+    },
+  );
+}
+
+function respondToCardSelection(
   container: Container,
   result: SelectionCompletion<CardSelectionOption>,
 ) {
-  container.context.matStore.hint.esHint = undefined;
-  container.context.matStore.hint.esSelectHint = undefined;
   // reset 没有协议响应；断线后的完成回调也只清理提示，不再发送数据。
   if (!result.response || container.conn.cancelled || container.conn.isClosed())
     return false;

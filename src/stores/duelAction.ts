@@ -35,3 +35,18 @@ export function notifyDuelAction(
   const detail: DuelAction = Object.freeze({ kind, initiator, stage });
   actions.dispatchEvent(new CustomEvent("action", { detail }));
 }
+
+/** A sent answer is final even if a presentation adapter fails while closing. */
+export function finishDuelAction(
+  kind: DuelAction["kind"],
+  initiator: DuelActionInitiator,
+  close: () => void,
+) {
+  try {
+    close();
+  } catch {
+    console.warn("Could not clear the completed duel prompt");
+  }
+  notifyDuelAction(kind, initiator);
+  return true;
+}

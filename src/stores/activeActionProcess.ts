@@ -1,4 +1,4 @@
-import { type DuelActionInitiator, notifyDuelAction } from "./duelAction.ts";
+import { type DuelActionInitiator, finishDuelAction } from "./duelAction.ts";
 
 export type ActionSource = "idle" | "battle";
 export interface ActiveAction<T> {
@@ -169,9 +169,12 @@ export class ActiveActionProcess<T> {
     let sent = false;
     try {
       sent = request.adapter.send(request.source, response, initiator);
-      if (sent && this.current === request) this.reset();
-      if (sent) notifyDuelAction(request.source, initiator);
-      return sent;
+      return (
+        sent &&
+        finishDuelAction(request.source, initiator, () => {
+          if (this.current === request) this.reset();
+        })
+      );
     } finally {
       if (!sent && this.current === request) request.submitted = false;
     }

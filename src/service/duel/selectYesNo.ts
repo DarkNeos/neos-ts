@@ -1,7 +1,7 @@
 import { getStrings, ygopro } from "@/api";
-import { displayYesNoModal } from "@/ui/Duel/Message";
 
 import type { Offer } from "./agent/bridge";
+import { displayYesNoModal } from "./decisions";
 
 type MsgSelectYesNo = ygopro.StocGameMessage.MsgSelectYesNo;
 

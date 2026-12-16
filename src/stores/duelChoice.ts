@@ -1,13 +1,14 @@
 import {
   type ChoiceKind,
   type DuelActionInitiator,
+  finishDuelAction,
   notifyDuelAction,
 } from "./duelAction.ts";
 import { createDuelDialog } from "./duelDialogs.ts";
 
 interface ChoiceRequest<T> {
   /** Omit for a nested UI chooser whose parent submits the actual command. */
-  kind?: ChoiceKind;
+  kind?: ChoiceKind | "place";
   respond(value: T, initiator: DuelActionInitiator): boolean;
   eligible?(): boolean;
   validate?(value: T): boolean;
@@ -33,9 +34,13 @@ export class DuelChoice<T> {
     }, undefined);
   }
 
+  reset() {
+    if (this.current) this.dialog.finish();
+  }
+
   open(options: ChoiceRequest<T>) {
     if (options.signal?.aborted) return;
-    this.dialog.finish();
+    this.reset();
     const request = {
       ...options,
       id: ++this.sequence,
@@ -51,9 +56,15 @@ export class DuelChoice<T> {
       id: request.id,
       result,
       current: () => this.current === request,
+      editable: () =>
+        this.current === request &&
+        !request.submitting &&
+        !request.signal?.aborted &&
+        request.eligible?.() !== false,
+      cancel: request.abort,
       edited: (initiator: DuelActionInitiator) =>
         this.edited(request.id, initiator),
-      submit: (value: T, initiator: DuelActionInitiator) =>
+      submit: (value: T, initiator: DuelActionInitiator = "human") =>
         this.submit(value, request.id, initiator),
     };
   }
@@ -84,9 +95,12 @@ export class DuelChoice<T> {
       if (!request.respond(value, initiator)) return false;
       // A successful send can synchronously reset dialogs during cleanup.
       // A nested picker still needs its original wait to deliver a value.
-      if (this.current === request) this.dialog.finish(value);
-      else if (!request.kind) return false;
-      if (request.kind) notifyDuelAction(request.kind, initiator);
+      if (request.kind)
+        return finishDuelAction(request.kind, initiator, () => {
+          if (this.current === request) this.dialog.finish(value);
+        });
+      if (this.current !== request) return false;
+      this.dialog.finish(value);
       return true;
     } finally {
       if (this.current === request) request.submitting = false;

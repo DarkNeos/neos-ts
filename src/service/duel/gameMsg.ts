@@ -25,6 +25,7 @@ import onMsgNewPhase from "./newPhase";
 import onMsgNewTurn from "./newTurn";
 import onMsgPosChange from "./posChange";
 import onMsgReloadField from "./reloadField";
+import { captureRequest, retireRequest } from "./request";
 import onMsgRockPaperScissors from "./rockPaperScissors";
 import onMsgSelectBattleCmd from "./selectBattleCmd";
 import onMsgSelectCard from "./selectCard";
@@ -106,12 +107,15 @@ export default async function handleGameMsg(
       "tag_swap",
       "reload_field",
     ].includes(msg.gameMsg);
-  if (replacesPrompt || msg.gameMsg === "retry")
+  if (replacesPrompt || msg.gameMsg === "retry") {
     beforeAgentMessage(
       container,
       msg.gameMsg,
       msg.gameMsg === "win" ? msg.win.win_player : undefined,
     );
+    retireRequest(container);
+  }
+  const current = captureRequest(container);
   if (msg.gameMsg === "retry") {
     const prompt = previousPrompt.get(container.conn);
     if (prompt && !container.conn.cancelled && !replayStore.isReplay)
@@ -134,7 +138,11 @@ export default async function handleGameMsg(
       msg.update_hp.type_ ===
         ygopro.StocGameMessage.MsgUpdateHp.ActionType.DAMAGE,
   );
-  if (container.conn.cancelled) return;
+  if (
+    container.conn.cancelled ||
+    ((interactive || msg.gameMsg === "confirm_cards") && !current())
+  )
+    return;
   if (
     ["new_phase", "select_battle_cmd", "select_idle_cmd"].includes(msg.gameMsg)
   )
@@ -143,7 +151,6 @@ export default async function handleGameMsg(
     await onDuelEvent(container, msg.duelEvent);
     return;
   }
-  if (replacesPrompt) mat.clearPhaseCommands();
   if (!interactive && !["hint", "retry", "wait"].includes(msg.gameMsg)) {
     container.context.matStore.stopClock();
   }
@@ -159,7 +166,13 @@ export default async function handleGameMsg(
   if (interactive) {
     mat.waitingForPlayer = false;
 
-    if (replayStore.isReplay || container.conn.isClosed()) return;
+    if (
+      replayStore.isReplay ||
+      ![1, 2].includes(mat.selfType) ||
+      mat.duelEnd ||
+      container.conn.isClosed()
+    )
+      return;
   }
 
   switch (msg.gameMsg) {

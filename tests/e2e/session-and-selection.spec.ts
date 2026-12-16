@@ -4290,78 +4290,264 @@ for (const kind of ["sort", "option"]) {
   );
 }
 
-bridgeTest("manual and CDP decisions keep the same packet sequence", async (page) => {
-  await page.evaluate(async () => {
-    const { onDuelAction } = await import("/src/stores/duelAction.ts");
-    window.__actions = [];
-    onDuelAction((event) => window.__actions.push(event));
-    window.__ask = (kind) => {
-      const code = 1000001;
-      const { CardPosition, StocGameMessage } = window.__protocol;
-      const prompts = {
-        select_yes_no: { effect_description: 1211 },
-        select_position: {
-          code,
-          positions: [CardPosition.FACEUP_ATTACK, CardPosition.FACEUP_DEFENSE].map(
-            (position) => ({ position }),
-          ),
-        },
-        sort_card: { options: [0, 1, 2].map((response) => ({ code, response })) },
-        announce: {
-          announce_type: StocGameMessage.MsgAnnounce.AnnounceType.Attribute,
-          min: 2,
-          options: [1, 2, 4].map((response, code) => ({ code, response })),
-        },
+bridgeTest(
+  "manual and CDP decisions keep the same packet sequence",
+  async (page) => {
+    await page.evaluate(async () => {
+      const { onDuelAction } = await import("/src/stores/duelAction.ts");
+      window.__actions = [];
+      onDuelAction((event) => window.__actions.push(event));
+      window.__ask = (kind) => {
+        const code = 1000001;
+        const { CardPosition, StocGameMessage } = window.__protocol;
+        const prompts = {
+          select_yes_no: { effect_description: 1211 },
+          select_position: {
+            code,
+            positions: [
+              CardPosition.FACEUP_ATTACK,
+              CardPosition.FACEUP_DEFENSE,
+            ].map((position) => ({ position })),
+          },
+          sort_card: {
+            options: [0, 1, 2].map((response) => ({ code, response })),
+          },
+          announce: {
+            announce_type: StocGameMessage.MsgAnnounce.AnnounceType.Attribute,
+            min: 2,
+            options: [1, 2, 4].map((response, code) => ({ code, response })),
+          },
+        };
+        void window.__game(kind, { player: 0, ...prompts[kind] });
       };
-      void window.__game(kind, { player: 0, ...prompts[kind] });
-    };
-  });
-  const traces = [];
-  for (const initiator of ["human", "agent"]) {
-    const step = async (prefix: string, input: () => Promise<void>) => {
-      const before = await observe(page);
-      expect(before.actions.some((a) => a.description.startsWith(prefix))).toBe(true);
-      if (initiator === "human") await input();
-      else {
-        const { requestId, revision, actions } = before;
-        const actionId = actions.find((a) => a.description.startsWith(prefix))!.id;
-        expect(await page.evaluate((answer) => window.neosDuelAgent.act(answer), {
-          requestId, revision, actionId,
-        })).toBe("submitted");
+    });
+    const traces = [];
+    for (const initiator of ["human", "agent"]) {
+      const step = async (prefix: string, input: () => Promise<void>) => {
+        const before = await observe(page);
+        expect(
+          before.actions.some((a) => a.description.startsWith(prefix)),
+        ).toBe(true);
+        if (initiator === "human") await input();
+        else {
+          const { requestId, revision, actions } = before;
+          const actionId = actions.find((a) =>
+            a.description.startsWith(prefix),
+          )!.id;
+          expect(
+            await page.evaluate((answer) => window.neosDuelAgent.act(answer), {
+              requestId,
+              revision,
+              actionId,
+            }),
+          ).toBe("submitted");
+        }
+        return [
+          before.prompt,
+          before.question,
+          before.actions.map((a) => a.description),
+        ];
+      };
+      const ask = async (kind: string, testId: string) => {
+        await page.evaluate((kind) => window.__ask(kind), kind);
+        await expect(page.getByTestId(testId).first()).toBeVisible();
+      };
+      const trace = [];
+      await ask("select_yes_no", "duel-yesno-yes");
+      trace.push(
+        await step("YES", () => page.getByTestId("duel-yesno-yes").click()),
+      );
+      await ask("select_position", "duel-position-option");
+      trace.push(
+        await step("POSITION FACEUP_DEFENSE", () =>
+          page.getByTestId("duel-position-option").nth(1).click(),
+        ),
+      );
+      await ask("sort_card", "duel-sort-card-option");
+      for (const i of [2, 0, 1])
+        trace.push(
+          await step("ORDER #" + (i + 1), () =>
+            page.getByTestId("duel-sort-card-option").nth(i).click(),
+          ),
+        );
+      trace.push(
+        await step("SUBMIT sort", () =>
+          page.getByTestId("duel-sort-card-submit").click(),
+        ),
+      );
+      await ask("announce", "duel-option-item");
+      for (const i of [0, 1])
+        trace.push(
+          await step("OPTION #" + (i + 1), () =>
+            page.getByTestId("duel-option-item").nth(i).click(),
+          ),
+        );
+      trace.push(
+        await step("SUBMIT option", () =>
+          page.getByTestId("duel-option-submit").click(),
+        ),
+      );
+      const { events, packets } = await page.evaluate(() => ({
+        events: window.__actions.splice(0),
+        packets: window.__sent.splice(0),
+      }));
+      expect(packets).toEqual([
+        [5, 0, 1, 1, 0, 0, 0],
+        [5, 0, 1, 4, 0, 0, 0],
+        [4, 0, 1, 1, 2, 0],
+        [5, 0, 1, 3, 0, 0, 0],
+      ]);
+      expect(events).toEqual(
+        trace.map(([kind], i) => ({
+          kind,
+          initiator,
+          stage: [0, 1, 5, 8].includes(i) ? "submit" : "edit",
+        })),
+      );
+      traces.push(trace);
+    }
+    expect(traces[1]).toEqual(traces[0]);
+  },
+);
+
+bridgeTest(
+  "replacement invalidates both rendered controls and agent IDs before the next input",
+  async (page) => {
+    const result = await page.evaluate(async () => {
+      const { onDuelAction } = await import("/src/stores/duelAction.ts");
+      const { choosePlace } = await import("/src/service/duel/choosePlace.ts");
+      const events = [];
+      onDuelAction((event) => events.push(event));
+      const api = window.neosDuelAgent;
+      api.observe();
+      const places = await window.__place("MZONE", 2);
+      const { context } = window.__duel;
+      const initial = api.observe();
+      const old = context.placeStore.of(context, places[0]).interactivity;
+      await window.__place("MZONE", 2);
+      const fresh = api.observe();
+      const stale = [
+        choosePlace(window.__duel, old),
+        api.act({
+          requestId: initial.requestId,
+          revision: initial.revision,
+          actionId: initial.actions[0].id,
+        }),
+      ];
+      const wait = api.waitForDecision(fresh.requestId);
+      const first = window.__game("select_yes_no", {
+        player: 0,
+        effect_description: 1211,
+      });
+      const question = await wait;
+      await window.__idle();
+      await first;
+      const late = api.act({
+        requestId: question.requestId,
+        revision: question.revision,
+        actionId: question.actions[0].id,
+      });
+      return {
+        stale,
+        late,
+        events,
+        sent: window.__sent,
+        next: api.observe().prompt,
+      };
+    });
+    expect(result).toEqual({
+      stale: [false, "rejected"],
+      late: "rejected",
+      events: [],
+      sent: [],
+      next: "idle",
+    });
+    await expect(page.getByTestId("duel-yesno-yes")).toBeHidden();
+    await expect(page.locator('[data-place-selectable="true"]')).toHaveCount(0);
+  },
+);
+
+bridgeTest(
+  "observer and replay skip both waiting and automatic responses",
+  async (page) => {
+    const result = await page.evaluate(async () => {
+      const { matStore, replayStore } = window.__stores;
+      const { onDuelAction } = await import("/src/stores/duelAction.ts");
+      const events = [];
+      onDuelAction((event) => events.push(event));
+      for (const replay of [false, true]) {
+        matStore.selfType = replay ? 1 : 100;
+        replayStore.isReplay = replay;
+        await window.__game("select_yes_no", {
+          player: 0,
+          effect_description: 1211,
+        });
+        await window.__game("select_chain", {
+          player: 0,
+          chains: [],
+          special_count: 0,
+        });
+        await window.__place("SZONE", 1);
+        if (window.neosDuelAgent) throw Error("Unexpected decision");
       }
-      return [before.prompt, before.question, before.actions.map((a) => a.description)];
-    };
-    const ask = async (kind: string, testId: string) => {
-      await page.evaluate((kind) => window.__ask(kind), kind);
-      await expect(page.getByTestId(testId).first()).toBeVisible();
-    };
-    const trace = [];
-    await ask("select_yes_no", "duel-yesno-yes");
-    trace.push(await step("YES", () => page.getByTestId("duel-yesno-yes").click()));
-    await ask("select_position", "duel-position-option");
-    trace.push(await step("POSITION FACEUP_DEFENSE", () => page.getByTestId("duel-position-option").nth(1).click()));
-    await ask("sort_card", "duel-sort-card-option");
-    for (const i of [2, 0, 1])
-      trace.push(await step("ORDER #" + (i + 1), () => page.getByTestId("duel-sort-card-option").nth(i).click()));
-    trace.push(await step("SUBMIT sort", () => page.getByTestId("duel-sort-card-submit").click()));
-    await ask("announce", "duel-option-item");
-    for (const i of [0, 1])
-      trace.push(await step("OPTION #" + (i + 1), () => page.getByTestId("duel-option-item").nth(i).click()));
-    trace.push(await step("SUBMIT option", () => page.getByTestId("duel-option-submit").click()));
-    const { events, packets } = await page.evaluate(() => ({
-      events: window.__actions.splice(0),
-      packets: window.__sent.splice(0),
-    }));
-    expect(packets).toEqual([
-      [5, 0, 1, 1, 0, 0, 0],
-      [5, 0, 1, 4, 0, 0, 0],
-      [4, 0, 1, 1, 2, 0],
-      [5, 0, 1, 3, 0, 0, 0],
+      return { events, sent: window.__sent };
+    });
+    expect(result).toEqual({ events: [], sent: [] });
+    await expect(page.getByTestId("duel-yesno-yes")).toBeHidden();
+  },
+);
+
+bridgeTest(
+  "a failed manual card send preserves the picks and the retry submits once",
+  async (page) => {
+    await page.evaluate(async () => {
+      const { onDuelAction } = await import("/src/stores/duelAction.ts");
+      window.__actions = [];
+      onDuelAction((event) => window.__actions.push(event));
+      const { cardStore } = window.__stores;
+      cardStore.inner = [0, 1].map((i) =>
+        window.__card(window.__protocol.CardZone.HAND, i, 1000001),
+      );
+      void window.__game("select_card", {
+        player: 0,
+        cancelable: true,
+        min: 1,
+        max: 1,
+        cards: cardStore.inner.map(({ code, location }, response) => ({
+          code,
+          location,
+          response,
+        })),
+      });
+    });
+    const pick = page.getByTestId("duel-select-card-option").nth(1);
+    const submit = page.getByTestId("duel-select-card-submit");
+    await pick.click();
+    await page.evaluate(() =>
+      Object.defineProperty(navigator, "onLine", {
+        configurable: true,
+        value: false,
+      }),
+    );
+    await submit.click();
+    await expect(pick).toHaveAttribute("aria-pressed", "true");
+    expect(await page.evaluate(() => window.__sent)).toEqual([]);
+    await page.evaluate(async () => {
+      Reflect.deleteProperty(navigator, "onLine");
+      const { connectionStore } = await import(
+        "/src/stores/connectionStore.ts"
+      );
+      connectionStore.offline = false;
+    });
+    await submit.click();
+    expect(
+      await page.evaluate(() => [window.__sent, window.__actions]),
+    ).toEqual([
+      [[3, 0, 1, 1, 1]],
+      [
+        { kind: "card", stage: "edit", initiator: "human" },
+        { kind: "card", stage: "submit", initiator: "human" },
+      ],
     ]);
-    expect(events).toEqual(trace.map(([kind], i) => ({
-      kind, initiator, stage: [0, 1, 5, 8].includes(i) ? "submit" : "edit",
-    })));
-    traces.push(trace);
-  }
-  expect(traces[1]).toEqual(traces[0]);
-});
+  },
+);

@@ -7,11 +7,14 @@ import {
   ygopro,
 } from "@/api";
 import type { Container } from "@/container";
+import { currentUIContainer } from "@/container/compat";
 import { type CardType, InteractType, replayStore } from "@/stores";
 import type { ActiveAction } from "@/stores/activeActionProcess";
 import { connectionStore } from "@/stores/connectionStore";
 import { fieldInteraction } from "@/stores/fieldCards";
-import { chooseOption, displaySimpleSelectCardsModal } from "@/ui/Duel/Message";
+
+import { chooseOption } from "./decisions";
+import { displaySimpleSelectCardsModal } from "./pickers";
 
 type Idle = ygopro.StocGameMessage.MsgSelectIdleCmd;
 type Battle = ygopro.StocGameMessage.MsgSelectBattleCmd;
@@ -101,6 +104,7 @@ export function openActiveActions(
     { source: input.source, actions, phases },
     {
       eligible: () =>
+        currentUIContainer() === container &&
         [1, 2].includes(matStore.selfType) &&
         matStore.isMe(player) &&
         matStore.isMe(matStore.currentPlayer) &&

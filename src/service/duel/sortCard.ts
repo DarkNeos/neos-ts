@@ -1,7 +1,7 @@
 import { fetchCard, ygopro } from "@/api";
-import { displaySortCardModal } from "@/ui/Duel/Message";
 
 import type { Offer } from "./agent/bridge";
+import { displaySortCardModal } from "./decisions";
 
 type MsgSortCard = ygopro.StocGameMessage.MsgSortCard;
 
