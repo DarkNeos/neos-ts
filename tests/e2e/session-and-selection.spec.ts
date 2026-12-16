@@ -13,6 +13,7 @@ import {
   YGOProStocTypeChange,
 } from "ygopro-msg-encode";
 
+import type { Decision } from "../../src/service/duel/agent/session";
 import { buildAttachedRequest } from "../../agent/src/duel/attachedRequest";
 import { expectCardFace } from "./helpers/card-geometry";
 import { serverReplayPayload } from "./helpers/serverReplay";
@@ -2757,733 +2758,699 @@ for (const kind of ["time limit", "reset time"]) {
   });
 }
 
-test.describe("direct main phase bridge", () => {
-  const stopButton = (page: Page) => page.getByTestId("agent-stop");
-  const active = (page: Page) => expect(stopButton(page)).toBeVisible();
-  const stopped = (page: Page) => expect(stopButton(page)).toHaveCount(0);
-  const exposed = (page: Page) => page.evaluate(() => !!window.neosDuelAgent);
-  const observe = (page: Page) => page.evaluate(() => window.neosDuelAgent.observe());
-  const idle = (page: Page) => page.evaluate(() => window.__idle());
+const stopButton = (page: Page) => page.getByTestId("agent-stop");
+const active = (page: Page) => expect(stopButton(page)).toBeVisible();
+const stopped = (page: Page) => expect(stopButton(page)).toHaveCount(0);
+const exposed = (page: Page) => page.evaluate(() => !!window.neosDuelAgent);
+const observe = (page: Page) => page.evaluate(() => window.neosDuelAgent.observe());
+const idle = (page: Page) => page.evaluate(() => window.__idle());
 
-  test.beforeEach(async ({ page }) => {
-    await setup(page);
-    await page.evaluate(async () => {
-      const { getUIContainer } = await import("/src/container/compat.ts");
-      const { ygopro } = await import("/src/api/index.ts");
-      const { connectionStore } = await import(
-        "/src/stores/connectionStore.ts"
-      );
-      window.__stores = await import("/src/stores/index.ts");
-      const { RoomStage } = window.__stores;
-      const { default: dispatch } = await import(
-        "/src/service/duel/gameMsg.ts"
-      );
-      const c = getUIContainer();
-      const { matStore, roomStore } = c.context;
-      connectionStore.set("connected");
-      Object.assign(roomStore, {
-        requestedAI: true,
-        mode: 0,
-        joined: true,
-        stage: RoomStage.DUEL_START,
-        selfType: 1,
-        players: [{ name: "local", isMe: true, state: 1 }],
-      });
-      matStore.phase.currentPhase =
-        ygopro.StocGameMessage.MsgNewPhase.PhaseType.MAIN1;
-      window.__game = (msg) =>
-        dispatch(c, { msg: "stoc_game_msg", stoc_game_msg: msg });
-      window.__duel = c;
-      window.__perspective = (player) => {
-        matStore.selfType = player + 1;
-        matStore.currentPlayer = player;
-      };
-      window.__protocol = ygopro;
-      window.__card = (zone, sequence, code, controller = 0) => ({
-        code,
-        uuid: [zone, sequence, controller].join("-"),
-        meta: { id: code, data: {}, text: {} },
-        location: new ygopro.CardLocation({
-          zone, sequence, controller, position: ygopro.CardPosition.FACEUP_ATTACK,
-        }),
-        counters: {},
-        idleInteractivities: [],
-        selectInfo: { selectable: false, selected: false },
-        status: 0,
-        isToken: false,
-        targeted: false,
-      });
-      window.__idle = (player = 0) =>
-        window.__game({
-          gameMsg: "select_idle_cmd",
-          select_idle_cmd: { player, idle_cmds: [], enable_ep: true },
-        });
-      await window.__idle();
+async function setupBridge(page: Page) {
+  await setup(page);
+  await page.evaluate(async () => {
+    const { getUIContainer } = await import("/src/container/compat.ts");
+    const { ygopro } = await import("/src/api/index.ts");
+    const { connectionStore } = await import(
+      "/src/stores/connectionStore.ts"
+    );
+    window.__stores = await import("/src/stores/index.ts");
+    const { RoomStage } = window.__stores;
+    const { default: dispatch } = await import(
+      "/src/service/duel/gameMsg.ts"
+    );
+    const c = getUIContainer();
+    const { matStore, roomStore } = c.context;
+    connectionStore.set("connected");
+    Object.assign(roomStore, {
+      requestedAI: true,
+      mode: 0,
+      joined: true,
+      stage: RoomStage.DUEL_START,
+      selfType: 1,
+      players: [{ name: "local", isMe: true, state: 1 }],
     });
-    expect(await exposed(page)).toBe(true);
-  });
-
-  async function attach(page: Page) {
-    await page.evaluate(async () => {
-      const api = window.neosDuelAgent.attach("play");
-      const { requestId, revision, actions } = await api.waitForDecision();
-      window.__late = () =>
-        api.act({ requestId, revision, actionId: actions[0].id });
-    });
-  }
-
-  test("direct calls across evaluations", async ({ page }) => {
-    await expect(page.getByTestId("agent-grant")).toHaveCount(0);
-    await stopped(page);
-    const first = await observe(page);
-    await active(page);
-    expect(
-      await page.evaluate(() => window.neosDuelAgent.attach("play")),
-    ).toBeNull();
-    const answer = {
-      requestId: first.requestId,
-      revision: first.revision,
-      actionId: first.actions[0].id,
+    matStore.phase.currentPhase =
+      ygopro.StocGameMessage.MsgNewPhase.PhaseType.MAIN1;
+    window.__game = (msg) =>
+      dispatch(c, { msg: "stoc_game_msg", stoc_game_msg: msg });
+    window.__duel = c;
+    window.__perspective = (player) => {
+      matStore.selfType = player + 1;
+      matStore.currentPlayer = player;
     };
-    expect(
-      await page.evaluate((a) => window.neosDuelAgent.act(a), answer),
-    ).toBe("submitted");
-    await page.evaluate((id) => {
-      window.__decision = window.neosDuelAgent.waitForDecision(id);
-    }, first.requestId);
-    await idle(page);
-    const next = await page.evaluate(() => window.__decision);
-    expect(next.requestId).not.toBe(first.requestId);
-    await page.evaluate(() => {
-      window.__oldBridge = window.neosDuelAgent;
-      window.neosDuelAgent.stop();
+    window.__protocol = ygopro;
+    window.__card = (zone, sequence, code, controller = 0) => ({
+      code,
+      uuid: [zone, sequence, controller].join("-"),
+      meta: { id: code, data: {}, text: {} },
+      location: new ygopro.CardLocation({
+        zone, sequence, controller, position: ygopro.CardPosition.FACEUP_ATTACK,
+      }),
+      counters: {},
+      idleInteractivities: [],
+      selectInfo: { selectable: false, selected: false },
+      status: 0,
+      isToken: false,
+      targeted: false,
     });
-    await stopped(page);
-    expect(
-      await page.evaluate(
-        async (a) => [
-          window.__oldBridge.observe(),
-          window.__oldBridge.attach("play"),
-          await window.neosDuelAgent.waitForDecision(a.requestId),
-          window.neosDuelAgent.act(a),
-          window.__sent.length,
-        ],
-        answer,
-      ),
-    ).toEqual([null, null, null, "rejected", 1]);
-    await stopped(page);
-  });
-
-  test("live names, stats and Link cards", async ({ page }) => {
-    const { original, changed, renamed, unavailable } = await page.evaluate(async () => {
-      const { cardStore } = window.__stores;
-      const { TYPE_MONSTER, TYPE_LINK } = await import("/src/common.ts");
-      const { default: update } = await import("/src/service/duel/updateData.ts");
-      const { MZONE } = window.__protocol.CardZone;
-      const { IdleType } = window.__protocol.StocGameMessage.MsgSelectIdleCmd.IdleCmd;
-      cardStore.inner = [TYPE_MONSTER, TYPE_MONSTER | TYPE_LINK].map((type, sequence) => ({
-        ...window.__card(MZONE, sequence, 1000002),
-        meta: { id: 1000002, data: { type, atk: 1000, def: 2, alias: 0 }, text: {name: "original"} },
+    window.__place = async (zone, count) => {
+      const places = Array.from({ length: count + 1 }, (_, sequence) => ({
+        controller: 0, zone: ygopro.CardZone[zone], sequence,
       }));
-      const prompt = (idle_type) => window.__game({
+      await window.__game({
+        gameMsg: "select_place", select_place: { player: 0, places, count },
+      });
+      return places;
+    };
+    window.__idle = (player = 0) =>
+      window.__game({
         gameMsg: "select_idle_cmd",
-        select_idle_cmd: {
-          player: 0,
-          idle_cmds: [{
-            idle_type,
-            idle_datas: [{card_info: {controller: 0, location: MZONE, sequence: 0}, response: 1}],
-          }],
-        },
+        select_idle_cmd: { player, idle_cmds: [], enable_ep: true },
       });
-      await prompt(IdleType.ACTIVATE);
-      const api = window.neosDuelAgent;
-      const original = api.observe();
-      const apply = (values) => update(window.__duel, {
-        player: 0, zone: MZONE, actions: [{location: {sequence: 0}, ...values}],
-      });
-      await apply({attack: 2400, defense: 1900});
-      const changed = api.observe();
-      await apply({alias: 1000001});
-      const renamed = api.observe();
-      await prompt(IdleType.SPSUMMON);
-      return {original, changed, renamed, unavailable: !window.neosDuelAgent};
-    });
-    expect(original.cards[1].attack).toBe(1000);
-    expect(original.cards[1]).not.toHaveProperty("defense");
-    expect(changed.cards[0]).toMatchObject({ attack: 2400, defense: 1900 });
-    expect(changed.revision).toBeGreaterThan(original.revision);
-    expect(renamed.cards[0].name).toBe("圣月之魔导士 恩底弥翁");
-    expect(renamed.actions[0].description).toContain(renamed.cards[0].name);
-    expect(renamed.revision).toBeGreaterThan(changed.revision);
-    expect(unavailable).toBe(true);
+    await window.__idle();
   });
+  expect(await exposed(page)).toBe(true);
+}
 
-  test("shuffle retires identical cards", async ({ page }) => {
-    const { before, after, moved } = await page.evaluate(async () => {
-      const { cardStore } = window.__stores;
-      const { settingStore } = await import("/src/stores/settingStore/index.ts");
-      const { HAND, MZONE } = window.__protocol.CardZone;
-      settingStore.animation.enabled = false;
-      cardStore.inner = [1000001, 1000002, 1000001].map((code, i) =>
-        window.__card(HAND, i, code),
+function bridgeTest(name: string, run: (page: Page) => Promise<void>) {
+  test("direct main phase bridge " + name, async ({ page }) => {
+    await setupBridge(page);
+    await run(page);
+  });
+}
+
+async function attach(page: Page) {
+  await page.evaluate(async () => {
+    const api = window.neosDuelAgent.attach("play");
+    const { requestId, revision, actions } = await api.waitForDecision();
+    window.__late = () =>
+      api.act({ requestId, revision, actionId: actions[0].id });
+  });
+}
+
+bridgeTest("direct calls across evaluations", async (page) => {
+  await expect(page.getByTestId("agent-grant")).toHaveCount(0);
+  await stopped(page);
+  const first = await observe(page);
+  await active(page);
+  expect(
+    await page.evaluate(() => window.neosDuelAgent.attach("play")),
+  ).toBeNull();
+  expect(await page.evaluate(submit, first)).toBe("submitted");
+  await page.evaluate((id) => {
+    window.__decision = window.neosDuelAgent.waitForDecision(id);
+  }, first.requestId);
+  await idle(page);
+  const next = await page.evaluate(() => window.__decision);
+  expect(next.requestId).not.toBe(first.requestId);
+  await page.evaluate(() => {
+    window.__oldBridge = window.neosDuelAgent;
+    window.neosDuelAgent.stop();
+  });
+  await stopped(page);
+  expect(
+    await page.evaluate(
+      async (a) => [
+        window.__oldBridge.observe(),
+        window.__oldBridge.attach("play"),
+        await window.neosDuelAgent.waitForDecision(a.requestId),
+        window.neosDuelAgent.act(a),
+        window.__sent.length,
+      ],
+      { requestId: first.requestId, revision: first.revision, actionId: first.actions[0].id },
+    ),
+  ).toEqual([null, null, null, "rejected", 1]);
+  await stopped(page);
+});
+
+bridgeTest("live names, stats and Link cards", async (page) => {
+  const { original, changed, renamed, unavailable } = await page.evaluate(async () => {
+    const { cardStore } = window.__stores;
+    const { TYPE_MONSTER, TYPE_LINK } = await import("/src/common.ts");
+    const { default: update } = await import("/src/service/duel/updateData.ts");
+    const { MZONE } = window.__protocol.CardZone;
+    const { IdleType } = window.__protocol.StocGameMessage.MsgSelectIdleCmd.IdleCmd;
+    cardStore.inner = [TYPE_MONSTER, TYPE_MONSTER | TYPE_LINK].map((type, sequence) => ({
+      ...window.__card(MZONE, sequence, 1000002),
+      meta: { id: 1000002, data: { type, atk: 1000, def: 2, alias: 0 }, text: {name: "original"} },
+    }));
+    const prompt = (idle_type) => window.__game({
+      gameMsg: "select_idle_cmd",
+      select_idle_cmd: {
+        player: 0,
+        idle_cmds: [{
+          idle_type,
+          idle_datas: [{card_info: {controller: 0, location: MZONE, sequence: 0}, response: 1}],
+        }],
+      },
+    });
+    await prompt(IdleType.ACTIVATE);
+    const api = window.neosDuelAgent;
+    const original = api.observe();
+    const apply = (values) => update(window.__duel, {
+      player: 0, zone: MZONE, actions: [{location: {sequence: 0}, ...values}],
+    });
+    await apply({attack: 2400, defense: 1900});
+    const changed = api.observe();
+    await apply({alias: 1000001});
+    const renamed = api.observe();
+    await prompt(IdleType.SPSUMMON);
+    return {original, changed, renamed, unavailable: !window.neosDuelAgent};
+  });
+  expect(original.cards[1].attack).toBe(1000);
+  expect(original.cards[1]).not.toHaveProperty("defense");
+  expect(changed.cards[0]).toMatchObject({ attack: 2400, defense: 1900 });
+  expect(changed.revision).toBeGreaterThan(original.revision);
+  expect(renamed.cards[0].name).toBe("圣月之魔导士 恩底弥翁");
+  expect(renamed.actions[0].description).toContain(renamed.cards[0].name);
+  expect(renamed.revision).toBeGreaterThan(changed.revision);
+  expect(unavailable).toBe(true);
+});
+
+bridgeTest("shuffle retires identical cards", async (page) => {
+  const { before, after, moved } = await page.evaluate(async () => {
+    const { cardStore } = window.__stores;
+    const { settingStore } = await import("/src/stores/settingStore/index.ts");
+    const { HAND, MZONE } = window.__protocol.CardZone;
+    settingStore.animation.enabled = false;
+    cardStore.inner = [1000001, 1000002, 1000001].map((code, i) =>
+      window.__card(HAND, i, code),
+    );
+    const read = () => window.neosDuelAgent.observe().cards;
+    const before = read();
+    await window.__game({
+      gameMsg: "shuffle_hand_extra",
+      shuffle_hand_extra: {
+        player: 0, zone: HAND, cards: [1000002, 1000001, 1000001],
+      },
+    });
+    const after = read();
+    Object.assign(cardStore.inner[2].location, {
+      zone: MZONE, position: window.__protocol.CardPosition.FACEUP_ATTACK,
+    });
+    return { before, after, moved: read() };
+  });
+  expect(after.map((card) => card.code)).toEqual([1000002, 1000001, 1000001]);
+  const ids = before.map((card) => card.id);
+  for (const card of after) expect(ids).not.toContain(card.id);
+  expect(moved.find((card) => card.zone === "MZONE").id).toBe(after[2].id);
+});
+
+const submit = ({ requestId, revision, actions }: Decision) =>
+  window.neosDuelAgent.act({ requestId, revision, actionId: actions[0].id });
+
+bridgeTest("old waits cannot follow a new session", async (page) => {
+  const first = await observe(page);
+  expect(await page.evaluate(submit, first)).toBe("submitted");
+  await page.keyboard.press("Escape");
+  await stopped(page);
+  await idle(page);
+  const second = await observe(page);
+  expect(second.requestId).not.toBe(first.requestId);
+  const after = (id: number) => window.neosDuelAgent.waitForDecision(id);
+  expect(await page.evaluate(after, first.requestId)).toBeNull();
+  expect(await page.evaluate(submit, first)).toBe("rejected");
+  expect(await page.evaluate(() => window.__sent.length)).toBe(1);
+  await active(page);
+  expect(await page.evaluate(submit, second)).toBe("submitted");
+  await idle(page);
+  const next = await page.evaluate(after, second.requestId);
+  expect(next.requestId).not.toBe(second.requestId);
+  await page.evaluate(() => window.neosDuelAgent.stop());
+});
+
+bridgeTest("exclusive access and stale prompts", async (page) => {
+  const first = await page.evaluate(() =>
+    window.neosDuelAgent.waitForDecision(),
+  );
+  await idle(page);
+  const current = await observe(page);
+  expect(first.requestId).not.toBe(current.requestId);
+  expect(await page.evaluate(submit, first)).toBe("rejected");
+  expect(await observe(page)).toEqual(current);
+  await page.evaluate(() => window.neosDuelAgent.stop());
+  await attach(page);
+  expect(
+    await page.evaluate(async () => [
+      window.neosDuelAgent.observe(),
+      await window.neosDuelAgent.waitForDecision(),
+      window.__sent.length,
+    ]),
+  ).toEqual([null, null, 0]);
+  await stopButton(page).click();
+});
+
+bridgeTest("exclude mobile and non-Chrome", async (page) => {
+  for (const userAgent of ["Chrome/150 Mobile", "Mozilla/5.0 Safari/605"]) {
+    expect(
+      await page.evaluate(async (value) => {
+        Object.defineProperty(navigator, "userAgent", {
+          configurable: true,
+          value,
+        });
+        await window.__idle();
+        return !!window.neosDuelAgent;
+      }, userAgent),
+    ).toBe(false);
+  }
+});
+
+bridgeTest("reject ineligible or busy players", async (page) => {
+  for (const reason of ["replay", "observer", "room"]) {
+    await page.evaluate(async (reason) => {
+      const { replayStore, roomStore, matStore } = window.__stores;
+      replayStore.isReplay = reason === "replay";
+      matStore.selfType = reason === "observer" ? 3 : 1;
+      roomStore.requestedAI = reason !== "room";
+      await window.__idle();
+    }, reason);
+    expect(await exposed(page)).toBe(false);
+  }
+  await page.evaluate(async () => {
+    const { roomStore } = window.__stores;
+    roomStore.requestedAI = true;
+    roomStore.players.push({ name: "other", isMe: true, state: 1 });
+    await window.__idle();
+  });
+  expect(await exposed(page)).toBe(false);
+  await page.evaluate(async () => {
+    const { roomStore } = window.__stores;
+    roomStore.players.pop();
+    await window.__idle();
+  });
+  await attach(page);
+  expect(
+    await page.evaluate(() => window.neosDuelAgent.attach("play")),
+  ).toBeNull();
+});
+
+bridgeTest("freeze identity before attachment", async (page) => {
+  for (const change of ["player", "seat", "perspective"]) {
+    await page.evaluate(async (change) => {
+      const { roomStore, matStore } = window.__stores;
+      if (change === "player")
+        roomStore.players[0] = {
+          ...roomStore.players[0],
+          name: "replacement",
+        };
+      if (change === "seat") {
+        roomStore.selfType = 2;
+        roomStore.selfType = 1;
+      }
+      if (change === "perspective") {
+        matStore.selfType = 2;
+        matStore.selfType = 1;
+      }
+      window.neosDuelAgent?.attach("play");
+    }, change);
+    expect(await exposed(page)).toBe(false);
+    await idle(page);
+    expect(await exposed(page)).toBe(true);
+  }
+  await attach(page);
+});
+
+bridgeTest("Stop and Escape cancel queued access", async (page) => {
+  await page.evaluate(() => {
+    for (const name of ["neosAgent", "neosDuelAgent"]) {
+      const captured = window.neosDuelAgent;
+      window[name].stop();
+      if (captured.attach("play")) throw Error("stale bridge");
+    }
+    window.__oldBridge = window.neosDuelAgent;
+  });
+  await page.keyboard.press("Escape");
+  expect(
+    await page.evaluate(() => [
+      window.__oldBridge === window.neosDuelAgent,
+      window.__oldBridge.attach("play"),
+      window.__oldBridge.observe(),
+      window.__sent.length,
+    ]),
+  ).toEqual([false, null, null, 0]);
+  await stopped(page);
+  await attach(page);
+  await active(page);
+});
+
+bridgeTest("switching to a terminal keeps control", async (page) => {
+  expect(
+    await page.evaluate(() => !!window.neosDuelAgent?.attach("play")),
+  ).toBe(true);
+  for (const key of ["Meta+Tab", "Alt+Tab", "Control", "Shift"])
+    await page.keyboard.press(key);
+  await active(page);
+  await page.keyboard.press("Escape");
+  await stopped(page);
+  expect(await page.evaluate(() => window.__sent.length)).toBe(0);
+});
+
+async function rejected(page: Page) {
+  await stopped(page);
+  const late = await page.evaluate(() => [window.__late(), window.__sent.length]);
+  expect(late).toEqual(["rejected", 0]);
+}
+
+bridgeTest("late answers after takeover or reset", async (page) => {
+  await attach(page);
+  await stopButton(page).click();
+  await rejected(page);
+  await attach(page);
+  await page.getByTestId("duel-phase-select").click();
+  await rejected(page);
+  await page.getByTestId("duel-phase-main1").click();
+  await attach(page);
+  await idle(page);
+  await rejected(page);
+  await attach(page);
+  await page.evaluate(async () => {
+    const { connectionStore } = await import(
+      "/src/stores/connectionStore.ts"
+    );
+    connectionStore.set("resuming");
+    connectionStore.generation++;
+    connectionStore.set("connected");
+  });
+  await rejected(page);
+  expect(await exposed(page)).toBe(false);
+  await idle(page);
+  await attach(page);
+  await page.evaluate(() =>
+    window.__game({
+      gameMsg: "select_battle_cmd",
+      select_battle_cmd: { player: 0, battle_cmds: [], enable_ep: true },
+    }),
+  );
+  await rejected(page);
+});
+
+bridgeTest("manual input retires pending choices", async (page) => {
+  await page.getByTestId("duel-phase-select").click();
+  await page.getByTestId("duel-phase-end").click();
+  expect(await exposed(page)).toBe(false);
+  expect(await page.evaluate(() => window.__sent.length)).toBe(1);
+  await page.evaluate(() => window.__place("SZONE", 1));
+  expect(await exposed(page)).toBe(true);
+  await page.locator('[data-place-selectable="true"]').first().click();
+  expect(await exposed(page)).toBe(false);
+  expect(await page.evaluate(() => window.__sent.length)).toBe(2);
+});
+
+function setClock(page: Page, limit: number, player = 0, seconds = limit) {
+  return page.evaluate(([limit, player, seconds]) => {
+    const { roomStore, matStore } = window.__stores;
+    roomStore.timeLimit = limit;
+    matStore.timeLimits.set(player, seconds);
+  }, [limit, player, seconds]);
+}
+
+bridgeTest("read once with no running clock", async (page) => {
+  for (const limit of [0, 180]) {
+    await setClock(page, limit);
+    const result = await page.evaluate(async () => {
+      const api = window.neosDuelAgent.attach("observe");
+      const decision = await api.waitForDecision();
+      return [
+        decision.seconds,
+        api.observe(),
+        await api.waitForDecision(),
+        !!window.neosDuelAgent,
+      ];
+    });
+    expect(result).toEqual([
+      { self: limit || null, opponent: limit || null },
+      null,
+      null,
+      true,
+    ]);
+  }
+});
+
+bridgeTest("only the active clock limits control", async (page) => {
+  await attach(page);
+  await setClock(page, 0);
+  await active(page);
+  await setClock(page, 120, 1, 1);
+  await active(page);
+  await setClock(page, 120, 0, 3);
+  await rejected(page);
+  await setClock(page, 120, 0, 30);
+  await idle(page);
+  await attach(page);
+  const late = await page.evaluate(async () => {
+    const { matStore } = window.__stores;
+    matStore.timeLimits.set(0, 0);
+    return [window.__late(), window.__sent.length];
+  });
+  expect(late).toEqual(["rejected", 0]);
+});
+
+bridgeTest("dialog ownership and clock updates", async (page) => {
+  await attach(page);
+  const receipt = await page.evaluate(async () => {
+    const { yieldToPlayer } = await import(
+      "/src/service/duel/agent/bridge.ts"
+    );
+    const current = window.__duel;
+    yieldToPlayer({ ...current });
+    current.context.roomStore.timeLimit = 120;
+    const clock = current.context.matStore.timeLimits;
+    clock.set(0, 30);
+    const result = window.__late();
+    return [result, clock.activePlayer];
+  });
+  expect(receipt).toEqual(["submitted", null]);
+  await active(page);
+  // A server correction can restart a stopped clock.
+  await setClock(page, 120, 0, 4);
+  await expect(stopButton(page)).toHaveCount(0, {
+    timeout: 6000,
+  });
+  expect(
+    await page.evaluate(() => [window.__late(), window.__sent.length]),
+  ).toEqual(["rejected", 1]);
+});
+
+bridgeTest("cleanup errors never invite retries", async (page) => {
+  await attach(page);
+  const events = await page.evaluate(async () => {
+    const { matStore } = window.__stores;
+    const clear = matStore.clearPhaseCommands;
+    matStore.clearPhaseCommands = () => {
+      matStore.clearPhaseCommands = clear;
+      throw new Error("interrupted cleanup");
+    };
+    return [window.__late(), window.__late(), window.__sent.length];
+  });
+  expect(events).toEqual(["submitted", "rejected", 1]);
+  await stopped(page);
+});
+
+bridgeTest("roll back only the failed placement", async (page) => {
+  const result = await page.evaluate(async () => {
+    const { choosePlace } = await import("/src/service/duel/choosePlace.ts");
+    const container = window.__duel;
+    const { placeStore } = container.context;
+    const places = await window.__place("MZONE", 2);
+    const choose = (i: number) =>
+      choosePlace(
+        container,
+        placeStore.of(container.context, places[i])?.interactivity,
       );
-      const read = () => window.neosDuelAgent.observe().cards;
-      const before = read();
+    const first = choose(0);
+    Object.defineProperty(navigator, "onLine", {
+      configurable: true,
+      value: false,
+    });
+    const failed = choose(1);
+    Reflect.deleteProperty(navigator, "onLine");
+    const retained = placeStore.selectPlaceResponses.map((p) => p.sequence);
+    const sentBeforeRetry = window.__sent.length;
+    const last = choose(2);
+    return [
+      first,
+      failed,
+      retained,
+      sentBeforeRetry,
+      last,
+      window.__sent.length,
+      placeStore.selectPlaceResponses.length,
+    ];
+  });
+  expect(result).toEqual([true, false, [0], 0, true, 1, 0]);
+});
+
+for (const player of [0, 1]) {
+  bridgeTest("only disclosed opponent hand cards have an identity for seat " + player, async (page) => {
+    const { shown, hidden, returned } = await page.evaluate(async (player) => {
+      const { cardStore, matStore } = window.__stores;
+      const { default: confirm } = await import("/src/service/duel/confirmCards.ts");
+      const { settingStore } = await import("/src/stores/settingStore/index.ts");
+      settingStore.animation.enabled = false;
+      window.__perspective(player);
+      const { HAND, DECK } = window.__protocol.CardZone;
+      const controller = 1 - player;
+      const { default: draw } = await import("/src/service/duel/draw.ts");
+      const { default: update } = await import("/src/service/duel/updateData.ts");
+      cardStore.inner = [window.__card(HAND, 0, 0, controller), window.__card(DECK, 0, 98765432, controller)];
+      const { replayPresentation } = await import("/src/infra/replayPresentation.ts");
+      matStore.deckReserved = true;
+      replayPresentation.seeking = true;
+      await draw(window.__duel, {player: controller, cards: [0]});
+      replayPresentation.seeking = false;
+      await window.__idle(player);
+      const api = window.neosDuelAgent;
+      const reveal = () => confirm(window.__duel, {
+        cards: [{ controller, location: HAND, sequence: 0, code: 1000001 }],
+      });
+      await reveal();
+      const card = cardStore.inner[0];
+      matStore.chainCards = [{ controller, cardUuid: card.uuid, solved: false }];
+      const clear = (clear) => update(window.__duel, {
+        player: controller, zone: HAND, actions: [{clear, code: 0, location: {sequence: 0}}],
+      });
+      await clear(true);
+      const shown = api.observe();
+      card.location.zone = DECK;
+      card.location.zone = HAND;
+      const returned = api.observe();
+      await clear(false);
+      if (api.observe().cards.length) throw Error("explicit hide ignored");
+      await reveal();
       await window.__game({
         gameMsg: "shuffle_hand_extra",
-        shuffle_hand_extra: {
-          player: 0, zone: HAND, cards: [1000002, 1000001, 1000001],
-        },
+        shuffle_hand_extra: { player: controller, zone: HAND, cards: [0, 0] },
       });
-      const after = read();
-      Object.assign(cardStore.inner[2].location, {
-        zone: MZONE, position: window.__protocol.CardPosition.FACEUP_ATTACK,
-      });
-      return { before, after, moved: read() };
-    });
-    expect(after.map((card) => card.code)).toEqual([1000002, 1000001, 1000001]);
-    const ids = before.map((card) => card.id);
-    for (const card of after) expect(ids).not.toContain(card.id);
-    expect(moved.find((card) => card.zone === "MZONE").id).toBe(after[2].id);
+      return {shown, hidden: api.observe(), returned};
+    }, player);
+    expect(shown.counts.opponent.hand).toBe(2);
+    expect(shown.cards).toHaveLength(1);
+    expect(shown.cards[0].code).toBe(1000001);
+    expect(shown.chains[0].cardId).toBe(shown.cards[0].id);
+    expect(returned.cards[0].id).not.toBe(shown.cards[0].id);
+    expect(hidden.cards).toEqual([]);
+    expect(JSON.stringify(buildAttachedRequest(hidden))).not.toMatch(/98765432|1000001/);
   });
 
-  const submit = (d: {
-    requestId: number;
-    revision: number;
-    actions: { id: string }[];
-  }) =>
-    window.neosDuelAgent.act({
-      requestId: d.requestId,
-      revision: d.revision,
-      actionId: d.actions[0].id,
-    });
-
-  test("old waits cannot follow a new session", async ({ page }) => {
-    const first = await observe(page);
-    expect(await page.evaluate(submit, first)).toBe("submitted");
-    await page.keyboard.press("Escape");
-    await stopped(page);
-    await idle(page);
-    const second = await observe(page);
-    expect(second.requestId).not.toBe(first.requestId);
-    const after = (id: number) => window.neosDuelAgent.waitForDecision(id);
-    expect(await page.evaluate(after, first.requestId)).toBeNull();
-    expect(await page.evaluate(submit, first)).toBe("rejected");
-    expect(await page.evaluate(() => window.__sent.length)).toBe(1);
-    await active(page);
-    expect(await page.evaluate(submit, second)).toBe("submitted");
-    await idle(page);
-    const next = await page.evaluate(after, second.requestId);
-    expect(next.requestId).not.toBe(second.requestId);
-    await page.evaluate(() => window.neosDuelAgent.stop());
-  });
-
-  test("exclusive access and stale prompts", async ({ page }) => {
-    const first = await page.evaluate(() =>
-      window.neosDuelAgent.waitForDecision(),
-    );
-    await idle(page);
-    const current = await observe(page);
-    expect(first.requestId).not.toBe(current.requestId);
-    expect(await page.evaluate(submit, first)).toBe("rejected");
-    expect(await observe(page)).toEqual(current);
-    await page.evaluate(() => window.neosDuelAgent.stop());
-    await attach(page);
-    expect(
-      await page.evaluate(async () => [
-        window.neosDuelAgent.observe(),
-        await window.neosDuelAgent.waitForDecision(),
-        window.__sent.length,
-      ]),
-    ).toEqual([null, null, 0]);
-    await stopButton(page).click();
-  });
-
-  test("exclude mobile and non-Chrome", async ({ page }) => {
-    for (const userAgent of ["Chrome/150 Mobile", "Mozilla/5.0 Safari/605"]) {
-      expect(
-        await page.evaluate(async (value) => {
-          Object.defineProperty(navigator, "userAgent", {
-            configurable: true,
-            value,
-          });
-          await window.__idle();
-          return !!window.neosDuelAgent;
-        }, userAgent),
-      ).toBe(false);
-    }
-  });
-
-  test("reject ineligible or busy players", async ({ page }) => {
-    for (const reason of ["replay", "observer", "room"]) {
-      await page.evaluate(async (reason) => {
-        const { replayStore, roomStore, matStore } = window.__stores;
-        replayStore.isReplay = reason === "replay";
-        matStore.selfType = reason === "observer" ? 3 : 1;
-        roomStore.requestedAI = reason !== "room";
-        await window.__idle();
-      }, reason);
-      expect(await exposed(page)).toBe(false);
-    }
-    await page.evaluate(async () => {
-      const { roomStore } = window.__stores;
-      roomStore.requestedAI = true;
-      roomStore.players.push({ name: "other", isMe: true, state: 1 });
-      await window.__idle();
-    });
-    expect(await exposed(page)).toBe(false);
-    await page.evaluate(async () => {
-      const { roomStore } = window.__stores;
-      roomStore.players.pop();
-      await window.__idle();
-    });
-    await attach(page);
-    expect(
-      await page.evaluate(() => window.neosDuelAgent.attach("play")),
-    ).toBeNull();
-  });
-
-  test("freeze identity before attachment", async ({ page }) => {
-    for (const change of ["player", "seat", "perspective"]) {
-      await page.evaluate(async (change) => {
-        const { roomStore, matStore } = window.__stores;
-        if (change === "player")
-          roomStore.players[0] = {
-            ...roomStore.players[0],
-            name: "replacement",
-          };
-        if (change === "seat") {
-          roomStore.selfType = 2;
-          roomStore.selfType = 1;
-        }
-        if (change === "perspective") {
-          matStore.selfType = 2;
-          matStore.selfType = 1;
-        }
-        window.neosDuelAgent?.attach("play");
-      }, change);
-      expect(await exposed(page)).toBe(false);
-      await idle(page);
-      expect(await exposed(page)).toBe(true);
-    }
-    await attach(page);
-  });
-
-  test("Stop and Escape cancel queued access", async ({ page }) => {
-    await page.evaluate(() => {
-      for (const name of ["neosAgent", "neosDuelAgent"]) {
-        const captured = window.neosDuelAgent;
-        window[name].stop();
-        if (captured.attach("play")) throw Error("stale bridge");
-      }
-      window.__oldBridge = window.neosDuelAgent;
-    });
-    await page.keyboard.press("Escape");
-    expect(
-      await page.evaluate(() => [
-        window.__oldBridge === window.neosDuelAgent,
-        window.__oldBridge.attach("play"),
-        window.__oldBridge.observe(),
-        window.__sent.length,
-      ]),
-    ).toEqual([false, null, null, 0]);
-    await stopped(page);
-    await attach(page);
-    await active(page);
-  });
-
-  test("switching to a terminal keeps control", async ({ page }) => {
-    expect(
-      await page.evaluate(() => !!window.neosDuelAgent?.attach("play")),
-    ).toBe(true);
-    await page.keyboard.press("Meta+Tab");
-    await page.keyboard.press("Alt+Tab");
-    await page.keyboard.press("Control");
-    await page.keyboard.press("Shift");
-    await active(page);
-    await page.keyboard.press("Escape");
-    await stopped(page);
-    expect(await page.evaluate(() => window.__sent.length)).toBe(0);
-  });
-
-  test("late answers after takeover or reset", async ({ page }) => {
-    const rejected = async () => {
-      await stopped(page);
-      expect(
-        await page.evaluate(() => [window.__late(), window.__sent.length]),
-      ).toEqual(["rejected", 0]);
-    };
-    await attach(page);
-    await stopButton(page).click();
-    await rejected();
-    await attach(page);
-    await page.getByTestId("duel-phase-select").click();
-    await rejected();
-    await page.getByTestId("duel-phase-main1").click();
-    await attach(page);
-    await idle(page);
-    await rejected();
-    await attach(page);
-    await page.evaluate(async () => {
-      const { connectionStore } = await import(
-        "/src/stores/connectionStore.ts"
-      );
-      connectionStore.set("resuming");
-      connectionStore.generation++;
-      connectionStore.set("connected");
-    });
-    await rejected();
-    expect(await exposed(page)).toBe(false);
-    await idle(page);
-    await attach(page);
-    await page.evaluate(() =>
-      window.__game({
-        gameMsg: "select_battle_cmd",
-        select_battle_cmd: { player: 0, battle_cmds: [], enable_ep: true },
-      }),
-    );
-    await rejected();
-  });
-
-  test("manual input retires pending choices", async ({ page }) => {
-    await page.getByTestId("duel-phase-select").click();
-    await page.getByTestId("duel-phase-end").click();
-    expect(await exposed(page)).toBe(false);
-    expect(await page.evaluate(() => window.__sent.length)).toBe(1);
-    await page.evaluate(async () => {
-      await window.__game({
-        gameMsg: "select_place",
-        select_place: {
-          player: 0,
-          count: 1,
-          places: [0, 1].map((sequence) => ({
-            controller: 0,
-            zone: window.__protocol.CardZone.SZONE,
-            sequence,
-          })),
-        },
-      });
-    });
-    expect(await exposed(page)).toBe(true);
-    await page.locator('[data-place-selectable="true"]').first().click();
-    expect(await exposed(page)).toBe(false);
-    expect(await page.evaluate(() => window.__sent.length)).toBe(2);
-  });
-
-  test("read once with no running clock", async ({ page }) => {
-    for (const limit of [0, 180]) {
-      await page.evaluate(async (limit) => {
-        const { roomStore, matStore } = window.__stores;
-        roomStore.timeLimit = limit;
-        matStore.timeLimits.set(0, limit);
-      }, limit);
-      const result = await page.evaluate(async () => {
-        const api = window.neosDuelAgent.attach("observe");
-        const decision = await api.waitForDecision();
-        return [
-          decision.seconds,
-          api.observe(),
-          await api.waitForDecision(),
-          !!window.neosDuelAgent,
-        ];
-      });
-      expect(result).toEqual([
-        { self: limit || null, opponent: limit || null },
-        null,
-        null,
-        true,
-      ]);
-    }
-  });
-
-  test("only the active clock limits control", async ({ page }) => {
-    await attach(page);
-    await page.evaluate(async () => {
-      const { matStore, roomStore } = window.__stores;
-      roomStore.timeLimit = 0;
-      matStore.timeLimits.set(0, 0);
-    });
-    await active(page);
-    await page.evaluate(async () => {
-      const { matStore, roomStore } = window.__stores;
-      roomStore.timeLimit = 120;
-      matStore.timeLimits.set(1, 1);
-    });
-    await active(page);
-    await page.evaluate(() => window.__stores.matStore.timeLimits.set(0, 3));
-    await stopped(page);
-    expect(
-      await page.evaluate(() => [window.__late(), window.__sent.length]),
-    ).toEqual(["rejected", 0]);
-    await page.evaluate(async () => {
-      const { matStore } = window.__stores;
-      matStore.timeLimits.set(0, 30);
-      await window.__idle();
-    });
-    await attach(page);
-    const late = await page.evaluate(async () => {
-      const { matStore } = window.__stores;
-      matStore.timeLimits.set(0, 0);
-      return [window.__late(), window.__sent.length];
-    });
-    expect(late).toEqual(["rejected", 0]);
-  });
-
-  test("dialog ownership and clock updates", async ({ page }) => {
-    await attach(page);
-    const receipt = await page.evaluate(async () => {
-      const { yieldToPlayer } = await import(
-        "/src/service/duel/agent/bridge.ts"
-      );
-      const current = window.__duel;
-      yieldToPlayer({ ...current });
-      current.context.roomStore.timeLimit = 120;
-      const clock = current.context.matStore.timeLimits;
-      clock.set(0, 30);
-      const result = window.__late();
-      return [result, clock.activePlayer];
-    });
-    expect(receipt).toEqual(["submitted", null]);
-    await active(page);
-    // A server correction can restart a stopped clock.
-    await page.evaluate(() => window.__stores.matStore.timeLimits.set(0, 4));
-    await expect(stopButton(page)).toHaveCount(0, {
-      timeout: 6000,
-    });
-    expect(
-      await page.evaluate(() => [window.__late(), window.__sent.length]),
-    ).toEqual(["rejected", 1]);
-  });
-
-  test("cleanup errors never invite retries", async ({ page }) => {
-    await attach(page);
-    const events = await page.evaluate(async () => {
-      const { matStore } = window.__stores;
-      const clear = matStore.clearPhaseCommands;
-      matStore.clearPhaseCommands = () => {
-        matStore.clearPhaseCommands = clear;
-        throw new Error("interrupted cleanup");
-      };
-      return [window.__late(), window.__late(), window.__sent.length];
-    });
-    expect(events).toEqual(["submitted", "rejected", 1]);
-    await stopped(page);
-  });
-
-  test("roll back only the failed placement", async ({ page }) => {
-    const result = await page.evaluate(async () => {
-      const { choosePlace } = await import("/src/service/duel/choosePlace.ts");
-      const container = window.__duel;
-      const { placeStore } = container.context;
-      const places = [0, 1, 2].map((sequence) => ({
-        controller: 0,
-        zone: window.__protocol.CardZone.MZONE,
-        sequence,
-      }));
-      await window.__game({
-        gameMsg: "select_place",
-        select_place: { player: 0, places, count: 2 },
-      });
-      const choose = (i: number) =>
-        choosePlace(
-          container,
-          placeStore.of(container.context, places[i])?.interactivity,
-        );
-      const first = choose(0);
-      Object.defineProperty(navigator, "onLine", {
-        configurable: true,
-        value: false,
-      });
-      const failed = choose(1);
-      Reflect.deleteProperty(navigator, "onLine");
-      const retained = placeStore.selectPlaceResponses.map((p) => p.sequence);
-      const sentBeforeRetry = window.__sent.length;
-      const last = choose(2);
-      return [
-        first,
-        failed,
-        retained,
-        sentBeforeRetry,
-        last,
-        window.__sent.length,
-        placeStore.selectPlaceResponses.length,
-      ];
-    });
-    expect(result).toEqual([true, false, [0], 0, true, 1, 0]);
-  });
-
-  for (const player of [0, 1]) {
-    test("only disclosed opponent hand cards have an identity for seat " + player, async ({ page }) => {
-      const { shown, hidden, returned } = await page.evaluate(async (player) => {
-        const { cardStore, matStore } = window.__stores;
-        const { default: confirm } = await import("/src/service/duel/confirmCards.ts");
-        const { settingStore } = await import("/src/stores/settingStore/index.ts");
-        settingStore.animation.enabled = false;
-        window.__perspective(player);
-        const { HAND, DECK } = window.__protocol.CardZone;
-        const controller = 1 - player;
-        const { default: draw } = await import("/src/service/duel/draw.ts");
-        const { default: update } = await import("/src/service/duel/updateData.ts");
-        cardStore.inner = [window.__card(HAND, 0, 0, controller), window.__card(DECK, 0, 98765432, controller)];
-        const { replayPresentation } = await import("/src/infra/replayPresentation.ts");
-        matStore.deckReserved = true;
-        replayPresentation.seeking = true;
-        await draw(window.__duel, {player: controller, cards: [0]});
-        replayPresentation.seeking = false;
-        await window.__idle(player);
-        const api = window.neosDuelAgent;
-        const reveal = () => confirm(window.__duel, {
-          cards: [{ controller, location: HAND, sequence: 0, code: 1000001 }],
-        });
-        await reveal();
-        const card = cardStore.inner[0];
-        matStore.chainCards = [{ controller, cardUuid: card.uuid, solved: false }];
-        const clear = (clear) => update(window.__duel, {
-          player: controller, zone: HAND, actions: [{clear, code: 0, location: {sequence: 0}}],
-        });
-        await clear(true);
-        const shown = api.observe();
-        card.location.zone = DECK;
-        card.location.zone = HAND;
-        const returned = api.observe();
-        await clear(false);
-        if (api.observe().cards.length) throw Error("explicit hide ignored");
-        await reveal();
-        await window.__game({
-          gameMsg: "shuffle_hand_extra",
-          shuffle_hand_extra: { player: controller, zone: HAND, cards: [0, 0] },
-        });
-        return {shown, hidden: api.observe(), returned};
-      }, player);
-      expect(shown.counts.opponent.hand).toBe(2);
-      expect(shown.cards).toHaveLength(1);
-      expect(shown.cards[0].code).toBe(1000001);
-      expect(shown.chains[0].cardId).toBe(shown.cards[0].id);
-      expect(returned.cards[0].id).not.toBe(shown.cards[0].id);
-      expect(hidden.cards).toEqual([]);
-      expect(JSON.stringify(buildAttachedRequest(hidden))).not.toMatch(/98765432|1000001/);
-    });
-
-    test("public Xyz materials for seat " + player, async ({ page }) => {
-      const [visible, hidden, moved] = await page.evaluate(async (player) => {
-        const { cardStore } = window.__stores;
-        const { CardZone, CardPosition } = window.__protocol;
-        window.__perspective(player);
-        cardStore.inner = [33, 55, 0].map((code, i) => {
-          const card = window.__card(CardZone.MZONE, 2, code, player);
-          card.uuid += i;
-          if (i) Object.assign(card.location, { is_overlay: true, overlay_sequence: i - 1 });
-          return card;
-        });
-        await window.__idle(player);
-        const read = () => window.neosDuelAgent.observe();
-        const visible = read();
-        const host = cardStore.inner[0].location;
-        host.position = CardPosition.FACEDOWN_DEFENSE;
-        const hidden = read();
-        host.position = CardPosition.FACEUP_ATTACK;
-        cardStore.inner.pop();
-        for (const card of cardStore.inner) card.location.controller = 1-player;
-        return [visible, hidden, read()];
-      }, player);
-      expect(buildAttachedRequest(visible).gameState.cards).toMatchObject([
-        { side: "self", code: 33, materialCount: 2 },
-        { side: "self", code: 55, sequence: 2, overlaySequence: 0 },
-      ]);
-      expect(hidden.cards).toHaveLength(1);
-      expect(hidden.cards[0].id).toBeUndefined();
-      expect(moved.cards[0].materialCount).toBe(1);
-      expect(moved.cards[1].side).toBe("opponent");
-      expect(moved.cards[1].id).not.toBe(visible.cards[1].id);
-    });
-
-    test("grave inspection respects player hints for seat " + player, async ({ page }) => {
-      const { visible, blocked, restored, late } = await page.evaluate(async (player) => {
-        const { cardStore, matStore } = window.__stores;
-        const { default: event } = await import("/src/service/duel/duelEvent.ts");
-        const hint = (type) => event(window.__duel, {
-          kind: "player-hint", player, type, value: 38723936,
-        });
-        window.__perspective(player);
-        const card = window.__card(window.__protocol.CardZone.GRAVE, 0, 98765432, player);
-        card.meta.text = { name: "secret name", desc: "secret text" };
-        cardStore.inner = [card];
-        matStore.chainCards = [{ controller: player, cardUuid: card.uuid, solved: false }];
-        await window.__idle(player);
-        const api = window.neosDuelAgent;
-        const visible = api.observe();
-        await hint(6);
-        const blocked = api.observe();
-        await hint(7);
-        const restored = api.observe();
-        const late = api.act({ ...visible, actionId: visible.actions[0].id });
-        return { visible, blocked, restored, late };
-      }, player);
-      expect(visible.cards[0].code).toBe(98765432);
-      expect(blocked.cards).toEqual([]);
-      expect(blocked.chains[0].cardId).toBeUndefined();
-      expect(JSON.stringify(buildAttachedRequest(blocked))).not.toMatch(/98765432|secret/);
-      expect(blocked.revision).toBeGreaterThan(visible.revision);
-      expect(restored.cards[0].id).not.toBe(visible.cards[0].id);
-      expect(late).toBe("rejected");
-    });
-  }
-
-  test("redact all paths to the model", async ({ page }) => {
-    await page.evaluate(async () => {
-      const { cardStore, historyStore, matStore } = window.__stores;
-      const { SZONE, HAND, DECK } = window.__protocol.CardZone;
-      cardStore.inner = [SZONE, SZONE, HAND, DECK].map((zone, i) => {
-        const card = window.__card(zone, 0, 98765432, i ? 1 : 0);
-        card.uuid = "secret-" + i;
-        card.location.position = window.__protocol.CardPosition.FACEDOWN_DEFENSE;
-        card.meta.text = { name: "secret name", desc: "secret text" };
+  bridgeTest("public Xyz materials for seat " + player, async (page) => {
+    const [visible, hidden, moved] = await page.evaluate(async (player) => {
+      const { cardStore } = window.__stores;
+      const { CardZone, CardPosition } = window.__protocol;
+      window.__perspective(player);
+      cardStore.inner = [33, 55, 0].map((code, i) => {
+        const card = window.__card(CardZone.MZONE, 2, code, player);
+        card.uuid += i;
+        if (i) Object.assign(card.location, { is_overlay: true, overlay_sequence: i - 1 });
         return card;
       });
-      matStore.chainCards = [
-        { code: 98765432, controller: 1, cardUuid: "secret-1", solved: false },
-      ];
-      historyStore.historys = [
-        {
-          card: 98765432,
-          opponent: true,
-          operation: 9,
-          text: "secret history",
-        },
-      ];
-      await window.__game({
-        gameMsg: "select_idle_cmd",
-        select_idle_cmd: {
-          player: 0,
-          idle_cmds: [
-            {
-              idle_type: 6,
-              idle_datas: [
-                {
-                  card_info: { controller: 0, location: SZONE, sequence: 0 },
-                  effect_description: 98765432,
-                  response: 123456789,
-                },
-              ],
-            },
-          ],
-          enable_ep: true,
-        },
-      });
-    });
-    const state = await page.evaluate(() => {
-      const api = window.neosDuelAgent.attach("play");
-      const state = api.observe();
-      api.stop();
-      return state;
-    });
-    expect(state.counts.opponent).toMatchObject({ hand: 1, deck: 1 });
-    expect(state.cards).toHaveLength(2);
-    expect(state.actions[0].description).toBe(
-      "ACTIVATE set card self SZONE[0]",
-    );
-    expect(
-      JSON.stringify([state, buildAttachedRequest(state), state.actions]),
-    ).not.toMatch(/secret|98765432|123456789|response|uuid|local|http/i);
+      await window.__idle(player);
+      const read = () => window.neosDuelAgent.observe();
+      const visible = read();
+      const host = cardStore.inner[0].location;
+      host.position = CardPosition.FACEDOWN_DEFENSE;
+      const hidden = read();
+      host.position = CardPosition.FACEUP_ATTACK;
+      cardStore.inner.pop();
+      for (const card of cardStore.inner) card.location.controller = 1-player;
+      return [visible, hidden, read()];
+    }, player);
+    expect(buildAttachedRequest(visible).gameState.cards).toMatchObject([
+      { side: "self", code: 33, materialCount: 2 },
+      { side: "self", code: 55, sequence: 2, overlaySequence: 0 },
+    ]);
+    expect(hidden.cards).toHaveLength(1);
+    expect(hidden.cards[0].id).toBeUndefined();
+    expect(moved.cards[0].materialCount).toBe(1);
+    expect(moved.cards[1].side).toBe("opponent");
+    expect(moved.cards[1].id).not.toBe(visible.cards[1].id);
   });
+
+  bridgeTest("grave inspection respects player hints for seat " + player, async (page) => {
+    const { visible, blocked, restored, late } = await page.evaluate(async (player) => {
+      const { cardStore, matStore } = window.__stores;
+      const { default: event } = await import("/src/service/duel/duelEvent.ts");
+      const hint = (type) => event(window.__duel, {
+        kind: "player-hint", player, type, value: 38723936,
+      });
+      window.__perspective(player);
+      const card = window.__card(window.__protocol.CardZone.GRAVE, 0, 98765432, player);
+      card.meta.text = { name: "secret name", desc: "secret text" };
+      cardStore.inner = [card];
+      matStore.chainCards = [{ controller: player, cardUuid: card.uuid, solved: false }];
+      await window.__idle(player);
+      const api = window.neosDuelAgent;
+      const visible = api.observe();
+      await hint(6);
+      const blocked = api.observe();
+      await hint(7);
+      const restored = api.observe();
+      const late = api.act({ ...visible, actionId: visible.actions[0].id });
+      return { visible, blocked, restored, late };
+    }, player);
+    expect(visible.cards[0].code).toBe(98765432);
+    expect(blocked.cards).toEqual([]);
+    expect(blocked.chains[0].cardId).toBeUndefined();
+    expect(JSON.stringify(buildAttachedRequest(blocked))).not.toMatch(/98765432|secret/);
+    expect(blocked.revision).toBeGreaterThan(visible.revision);
+    expect(restored.cards[0].id).not.toBe(visible.cards[0].id);
+    expect(late).toBe("rejected");
+  });
+}
+
+bridgeTest("redact all paths to the model", async (page) => {
+  await page.evaluate(async () => {
+    const { cardStore, historyStore, matStore } = window.__stores;
+    const { SZONE, HAND, DECK } = window.__protocol.CardZone;
+    cardStore.inner = [SZONE, SZONE, HAND, DECK].map((zone, i) => {
+      const card = window.__card(zone, 0, 98765432, i ? 1 : 0);
+      card.uuid = "secret-" + i;
+      card.location.position = window.__protocol.CardPosition.FACEDOWN_DEFENSE;
+      card.meta.text = { name: "secret name", desc: "secret text" };
+      return card;
+    });
+    matStore.chainCards = [
+      { code: 98765432, controller: 1, cardUuid: "secret-1", solved: false },
+    ];
+    historyStore.historys = [
+      {
+        card: 98765432,
+        opponent: true,
+        operation: 9,
+        text: "secret history",
+      },
+    ];
+    await window.__game({
+      gameMsg: "select_idle_cmd",
+      select_idle_cmd: {
+        player: 0,
+        idle_cmds: [
+          {
+            idle_type: 6,
+            idle_datas: [
+              {
+                card_info: { controller: 0, location: SZONE, sequence: 0 },
+                effect_description: 98765432,
+                response: 123456789,
+              },
+            ],
+          },
+        ],
+        enable_ep: true,
+      },
+    });
+  });
+  const state = await page.evaluate(() => {
+    const api = window.neosDuelAgent.attach("play");
+    const state = api.observe();
+    api.stop();
+    return state;
+  });
+  expect(state.counts.opponent).toMatchObject({ hand: 1, deck: 1 });
+  expect(state.cards).toHaveLength(2);
+  expect(state.actions[0].description).toBe(
+    "ACTIVATE set card self SZONE[0]",
+  );
+  expect(
+    JSON.stringify([state, buildAttachedRequest(state), state.actions]),
+  ).not.toMatch(/secret|98765432|123456789|response|uuid|local|http/i);
 });

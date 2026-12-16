@@ -12,50 +12,23 @@ On macOS with a local development server
 profile=$(mktemp -d)
 "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" \
   --user-data-dir="$profile" --remote-debugging-address=127.0.0.1 \
-  --remote-debugging-port=9222 http://127.0.0.1:5173/build &
+  --remote-debugging-port=9222 http://127.0.0.1:5173/for-agent &
 ```
 
-Substitute your port and origin below.
+Read the [API reference](../src/ui/Agent/guide.md) on `/for-agent` or ask your
+harness to read it directly. Substitute your endpoint, page and goal.
 
-### From the deck editor
-
-> Connect over CDP to http://127.0.0.1:9222. Use only the unique Neos tab at
-> http://127.0.0.1:5173/build and follow that same target through the waiting
-> room and duel. Read window.neosAgent.help() first. Create a new local deck
-> called CDP trial with main cards 55144522, 15025844, 83968380 and eight
+> Connect to http://127.0.0.1:9222 over CDP. Follow window.neosAgent.help()
+> in the unique http://127.0.0.1:5173/for-agent tab. Navigate to /build.
+> Create CDP trial with main cards 55144522, 15025844, 83968380 and eight
 > more copies of 15025844. Join practice, ready up, start if asked, choose
 > rock and go first. Summon Mystical Elf in monster slot 2, set Jar of Greed
-> in spell/trap slot 0 and end my Main Phase. Stop on manual input or
-> uncertainty. Never retry a submission. Leave the browser open.
+> in spell/trap slot 0 and end my Main Phase.
 
-Use main-world `Runtime.evaluate` with `awaitPromise` and `returnByValue`.
-Wait for `status().canEdit`. Use known codes directly in `buildDeck`.
-Optional `searchCards("15025844")` and `searchCards(15025844)` look up
-one code. An empty list means no matches. No Neos consent step or CLI.
-
-Use `practice` for the [fixture](../tests/e2e/fixtures/live/decks/select-idle-cmd-basic.ydk),
-`ai` with optional `bot` from `listBots()[i].deck`, or `training` for automatic
-setup. Pass the ID from `joinRoom` to `waitForAction` after joining and each
-submission. Use the returned requestId once. On `duel` follow the example
-below. `stop()` cancels automation. Pending local saves may finish.
-
-### From an existing duel
-
-> Connect over CDP to http://127.0.0.1:9222. Use only the unique page at
-> http://127.0.0.1:5173/duel. Play my Main Phase using window.neosDuelAgent.
-> Call observe(), choose from actions, and submit act({requestId, revision,
-> actionId}) using that snapshot. After each submitted result, await
-> waitForDecision(previousRequestId) before choosing again. Stop on null,
-> a missing bridge, manual input, refusal or uncertainty. Never resend an
-> action or reconnect automatically. When done, call stop() and disconnect
-> your debugger. Leave the tab and browser open.
-
-Training and controlled AI only. Slots start at zero. The synchronous
-`act` receipt confirms local submission. For one read call
-`window.neosDuelAgent?.attach("observe")?.observe()`. Toolbar **Stop**,
-Escape or manual play takes back control. Phase changes, disconnects,
-unsupported prompts and 60 seconds of inactivity end control. Two seconds
-of a running player clock are reserved for takeover.
+For an existing training or controlled AI duel, specify the exact `/duel`
+tab and Main Phase goal instead. No CLI or Neos consent step is needed.
+Control expires after 60 seconds of inactivity or two seconds before
+the player's clock runs out.
 
 ### Optional Neos CLI
 

@@ -7,6 +7,7 @@ import { Component, loader } from "./Layout";
 import { RouteError } from "./RouteError";
 
 const router = createBrowserRouter([
+  { path: "/for-agent", lazy: () => import("./Agent/Guide") },
   {
     path: "/",
     Component,
@@ -43,7 +44,7 @@ const router = createBrowserRouter([
 
 if (supportsAgent())
   window.neosAgent = createAgent(
-    () => router.navigate("/waitroom"),
+    (path) => router.navigate(path),
     // Match can reset the connection after card data loads.
     () =>
       router.state.initialized &&

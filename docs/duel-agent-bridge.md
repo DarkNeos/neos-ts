@@ -5,6 +5,13 @@ Upload once on Ready since upload can start play. Keep Ready and Start
 receipts through state changes. Renew repeated prompts. On takeover verify
 training actions already sent.
 
+Expose a standalone /for-agent page before card loading. Serve the same
+English API reference as help() in one text node. Use the app router for listed pages in
+the same document. Only idle pages with clean drafts can move. Initialize
+before entering the editor and check the committed path. Session routes
+follow room events. Test navigation, takeover and the complete CDP path
+from the guide to a live decision.
+
 Numbers and digit strings reuse deck validation for exact card lookup.
 Other text searches names and effects.
 

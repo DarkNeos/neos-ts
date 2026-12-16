@@ -27,6 +27,7 @@ import {
   selectedLocal,
   selectLocal,
 } from "./decks";
+import prompt from "./guide.md?raw";
 import { openRoomSession } from "./room";
 
 interface RoomOptions {
@@ -46,10 +47,12 @@ function lobbyPath() {
   return location.pathname.replace(/\/$/, "") || "/";
 }
 
-function inLobby() {
+const routes = ["/", "/build", "/match", "/for-agent"];
+
+function idlePage() {
   return (
     supportsAgent() &&
-    ["/", "/build", "/match"].includes(lobbyPath()) &&
+    routes.includes(lobbyPath()) &&
     !location.search &&
     !location.hash &&
     !hasUIConnection() &&
@@ -58,10 +61,11 @@ function inLobby() {
 }
 
 export function createAgent(
-  navigate: () => Promise<void>,
+  go: (path: string) => Promise<void>,
   routeReady: () => boolean,
 ) {
-  const lobby = () => routeReady() && inLobby();
+  const idle = () => routeReady() && idlePage();
+  const lobby = () => idle() && lobbyPath() !== "/for-agent";
   let busy = false;
   let room: ReturnType<typeof openRoomSession> | undefined;
   let pending: AbortController | undefined;
@@ -71,8 +75,12 @@ export function createAgent(
     stopAgent();
   }
 
-  async function edit<T>(fn: (signal: AbortSignal) => Promise<T>) {
-    if (busy || !lobby()) return null;
+  async function run<T>(
+    fn: (signal: AbortSignal) => Promise<T>,
+    destination?: string,
+  ) {
+    const available = destination ? idle : lobby;
+    if (busy || !available()) return null;
     busy = true;
     const url = location.href;
     const controller = new AbortController();
@@ -81,12 +89,12 @@ export function createAgent(
     const player = accountStore.user;
     onPlayerInput(signal, () => controller.abort());
     try {
-      await initializeApp();
+      if (!destination || destination === "/build") await initializeApp();
       if (
         signal.aborted ||
         player !== accountStore.user ||
         location.href !== url ||
-        !lobby() ||
+        !available() ||
         !canSelect()
       )
         return null;
@@ -101,19 +109,21 @@ export function createAgent(
   }
 
   return Object.freeze({
-    help: () => [
-      "Keep this tab. Await promises. Stop on null, rejection, uncertain sends or manual input. Never resend.",
-      "Wait for window.neosAgent.status().canEdit. Optional: listDecks(), getDeck(name), searchCards(text or code). Numbers and digit strings match exact codes. [] means no matches.",
-      "Skip search for known codes. Await buildDeck({deckName, main, extra, side}) with numeric codes to create and select a local deck, or selectDeck(name). No overwrites.",
-      "Await joinRoom({deckName, mode}) for roomId. practice: fixed AI, no shuffle or deck checks. ai: optional bot from listBots()[i].deck. training: auto-prepare, first defaults to true.",
-      "Await waitForAction(roomId) after joining and each submission. Use its requestId once with ready(id), start(id), chooseHand(id, 'rock'|'scissors'|'paper') or chooseTurn(id, 'first'|'second').",
-      "On duel or in a supported Main Phase call window.neosDuelAgent.observe(). Pick from actions. On that API call synchronous act({requestId, revision, actionId}). Only after submitted await waitForDecision(previousRequestId). stop() releases control.",
-    ],
+    help: () => prompt.trim().split(/\n(?=## )/),
+    listRoutes: () => [...routes],
+    async navigate(path: string) {
+      if (!routes.includes(path) || !canSelect()) return null;
+      return run(async () => {
+        if (lobbyPath() !== path) await go(path);
+        return idle() && lobbyPath() === path ? path : null;
+      }, path);
+    },
     status: () => ({
       page: location.pathname,
       loaded: routeReady() && initStore.ready,
       deckName: selectedLocal()?.deckName ?? null,
       connection: connectionStore.phase,
+      canNavigate: idle() && canSelect() && !busy,
       canEdit: initStore.ready && lobby() && canSelect() && !busy,
       duel: !!window.neosDuelAgent,
     }),
@@ -130,7 +140,7 @@ export function createAgent(
     searchCards: (query: string | number) =>
       lobby() && initStore.ready ? findCards(query) : [],
     buildDeck(input: IDeck) {
-      return edit(async (signal) => {
+      return run(async (signal) => {
         const deck = parseDeck(input);
         if (
           !deck ||
@@ -144,11 +154,11 @@ export function createAgent(
         return selectLocal(deck.deckName);
       });
     },
-    selectDeck: (name: string) => edit(() => selectLocal(name)),
+    selectDeck: (name: string) => run(() => selectLocal(name)),
     listBots: () =>
       aiBots.map(({ deck, name, label }) => ({ deck, name, label })),
     joinRoom(options: RoomOptions) {
-      return edit(async (signal) => {
+      return run(async (signal) => {
         const { mode, deckName, bot, first = true } = structuredClone(options);
         const deck = selectedLocal();
         if (
@@ -198,7 +208,7 @@ export function createAgent(
         });
         const { roomId } = room;
         // Match already navigates on JOIN_GAME.
-        if (!matchPage) await navigate();
+        if (!matchPage) await go("/waitroom");
         if (!room?.current()) return null;
         return roomId;
       });

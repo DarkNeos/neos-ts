@@ -116,44 +116,30 @@ async function play(tp: "first" | "second", baseURL: string, info: TestInfo) {
       expect(reply.exceptionDetails).toBeUndefined();
       return reply.result.value;
     }
+    const lobby = (method: string, ...args: unknown[]) =>
+      evaluate(`window.neosAgent.${method}(...${JSON.stringify(args)})`);
     const deck = await readYdkDeck(
       "tests/e2e/fixtures/live/decks/select-idle-cmd-basic.ydk",
       "Agent fixture",
     );
-    await page.goto("/build");
-    await expect(page.getByTestId("deck-start-training")).toBeVisible({
-      timeout: 60000,
-    });
+    await page.goto("/for-agent");
+    await expect(page.getByRole("main")).toContainText("Neos CDP API reference");
     const origin = await page.evaluate(() => {
       window.__agentClicks = 0;
       document.addEventListener("click", () => window.__agentClicks++, true);
       return performance.timeOrigin;
     });
     const before = loads;
-    await expect
-      .poll(
-        () =>
-          evaluate(
-            "window.neosAgent.status().canEdit && window.neosAgent.status().loaded",
-          ),
-        { timeout: 60000 },
-      )
-      .toBe(true);
-    expect(
-      await evaluate('window.neosAgent.searchCards("15025844")'),
-    ).toMatchObject([{ code: 15025844 }]);
-    expect(
-      await evaluate(
-        "window.neosAgent.buildDeck(" + JSON.stringify(deck) + ")",
-      ),
-    ).toEqual(deck);
+    expect(await lobby("navigate", "/build")).toBe("/build");
+    await expect(page.getByTestId("deck-start-training")).toBeVisible();
+    expect(await evaluate("window.neosAgent.status().canEdit")).toBe(true);
+    expect(await lobby("searchCards", "15025844")).toMatchObject([{ code: 15025844 }]);
+    expect(await lobby("buildDeck", deck)).toEqual(deck);
     await expect(page.getByPlaceholder("请输入卡组名字")).toHaveValue(
       deck.deckName,
     );
     await screenshot("deck");
-    const id = await evaluate(
-      'window.neosAgent.joinRoom({mode:"practice",deckName:"Agent fixture"})',
-    );
+    const id = await lobby("joinRoom", { mode: "practice", deckName: deck.deckName });
     expect(typeof id).toBe("string");
     const steps: string[] = [];
     const params = {
@@ -163,9 +149,7 @@ async function play(tp: "first" | "second", baseURL: string, info: TestInfo) {
       chooseTurn: [tp],
     };
     for (let i = 0; i < 5; i++) {
-      const step = await evaluate(
-        "window.neosAgent.waitForAction(" + JSON.stringify(id) + ")",
-      );
+      const step = await lobby("waitForAction", id);
       expect(step).toBeTruthy();
       steps.push(step.action);
       if (step.action === "duel") break;
@@ -175,10 +159,7 @@ async function play(tp: "first" | "second", baseURL: string, info: TestInfo) {
         await expect(page.getByTestId("waitroom-ready-toggle")).toBeVisible();
         await screenshot("room");
       }
-      const args = JSON.stringify([step.requestId, ...params[choice]]);
-      expect(
-        await evaluate("window.neosAgent." + choice + "(..." + args + ")"),
-      ).toBe("submitted");
+      expect(await lobby(choice, step.requestId, ...params[choice])).toBe("submitted");
     }
     expect(steps.filter((s) => s !== "start")).toEqual([
       "ready",
@@ -190,9 +171,11 @@ async function play(tp: "first" | "second", baseURL: string, info: TestInfo) {
     if (tp === "second") await cdp.detach();
     await expectMyTurn(page, 60000);
     const controller = tp === "first" ? 0 : 1;
-    await expect(
-      duelCard(page, { controller, zone: "HAND", code: 15025844 }).first(),
-    ).toBeVisible();
+    const stopButton = page.getByTestId("agent-stop");
+    const handCard = (code: number, sequence?: number) =>
+      duelCard(page, { controller, zone: "HAND", code, sequence });
+    const elf = handCard(15025844).first();
+    await expect(elf).toBeVisible();
     // Connecting to one page must leave other tabs alone.
     await other.emulateMedia({
       colorScheme: "dark",
@@ -213,7 +196,7 @@ async function play(tp: "first" | "second", baseURL: string, info: TestInfo) {
       reduced: true,
     });
     await expect(page.getByTestId("agent-grant")).toHaveCount(0);
-    await expect(page.getByTestId("agent-stop")).toHaveCount(0);
+    await expect(stopButton).toHaveCount(0);
     if (tp === "second") {
       // An unrelated page must stay untouched even if its URL becomes ambiguous.
       await other.route("**/duel", (route) =>
@@ -242,12 +225,7 @@ async function play(tp: "first" | "second", baseURL: string, info: TestInfo) {
     expect(hand).toHaveLength(tp === "first" ? 5 : 6);
     expect(new Set(hand.map((c) => c.id)).size).toEqual(hand.length);
     for (const card of hand) {
-      const ui = duelCard(page, {
-        controller,
-        zone: "HAND",
-        code: card.code,
-        sequence: card.sequence,
-      });
+      const ui = handCard(card.code, card.sequence);
       await expect(ui).toBeVisible();
       const offered = (await ui.getAttribute("data-card-idle-actions"))!
         .split(" ")
@@ -276,7 +254,7 @@ async function play(tp: "first" | "second", baseURL: string, info: TestInfo) {
     let log;
     let provider: string[] = [];
     if (tp === "first") {
-      await expect(page.getByTestId("agent-stop")).toBeVisible();
+      await expect(stopButton).toBeVisible();
       await screenshot("playing");
       log = [];
       let decision = state;
@@ -314,22 +292,12 @@ async function play(tp: "first" | "second", baseURL: string, info: TestInfo) {
         }
       }
       await cdp.detach();
-      await expect(
-        duelCard(page, {
-          controller,
-          zone: "MZONE",
-          code: 15025844,
-          sequence: 2,
-        }),
-      ).toBeVisible();
-      await expect(
-        duelCard(page, {
-          controller,
-          zone: "SZONE",
-          code: 83968380,
-          sequence: 0,
-        }),
-      ).toBeVisible();
+      for (const [zone, code, sequence] of [
+        ["MZONE", 15025844, 2],
+        ["SZONE", 83968380, 0],
+      ] as const) {
+        await expect(duelCard(page, { controller, zone, code, sequence })).toBeVisible();
+      }
       await expect(page.getByTestId("duel-phase-select")).not.toHaveAttribute(
         "data-current-phase",
         "main1",
@@ -371,7 +339,7 @@ async function play(tp: "first" | "second", baseURL: string, info: TestInfo) {
       0,
       "about:blank",
     ]);
-    await expect(page.getByTestId("agent-stop")).toHaveCount(0);
+    await expect(stopButton).toHaveCount(0);
     if (tp === "second") {
       scenario = "invalid";
       await expect(run("play", ...provider)).rejects.toThrow(/Agent stopped/);
@@ -391,22 +359,14 @@ async function play(tp: "first" | "second", baseURL: string, info: TestInfo) {
         ).rejects.toThrow(/Agent stopped/);
         const release = await pending;
         expect(await settings()).toEqual(unchanged);
-        await expect(page.getByTestId("agent-stop")).toBeVisible();
+        await expect(stopButton).toBeVisible();
         await screenshot("playing");
-        if (event === "stop") await page.getByTestId("agent-stop").click();
+        if (event === "stop") await stopButton.click();
         if (event === "manual")
-          await clickCardAction(
-            page,
-            duelCard(page, {
-              controller,
-              zone: "HAND",
-              code: 15025844,
-            }).first(),
-            "summon",
-          );
+          await clickCardAction(page, elf, "summon");
         await result;
         release();
-        await expect(page.getByTestId("agent-stop")).toHaveCount(0);
+        await expect(stopButton).toHaveCount(0);
         if (event !== "manual") await expectMyTurn(page);
       }
       expect(requests).toBe(6);
