@@ -150,6 +150,79 @@ const uint32 = (value: number) => [
   ...new Uint8Array(new Uint32Array([value]).buffer),
 ];
 
+test("a known Main Deck card keeps its query through an in-place move and top confirmation", async ({
+  page,
+}) => {
+  await setup(page);
+  const send = (payload: number[]) =>
+    page.evaluate((bytes) => window.__wire(bytes), payload);
+  const readSlot = (sequence: number) =>
+    page.evaluate(async (index) => {
+      const { cardStore } = await import("/src/stores/index.ts");
+      const { ygopro } = await import("/src/api/index.ts");
+      const target = cardStore.at(ygopro.CardZone.DECK, 0, index)!;
+      const { alias, rank, link, linkMarkers } = target.meta.data;
+      return {
+        uuid: target.uuid,
+        code: target.code,
+        alias,
+        rank,
+        link,
+        linkMarkers,
+      };
+    }, sequence);
+  const code = 1000001;
+  const slot = [0, 1, 2];
+  const down = [...slot, 10];
+  // UPDATE_CARD with position, effective alias, rank and both link fields.
+  const query = [
+    7,
+    ...slot,
+    ...uint32(28),
+    ...uint32(0x800026),
+    ...down,
+    ...uint32(code),
+    ...uint32(0),
+    ...uint32(0),
+    ...uint32(0),
+  ];
+  const expected = {
+    uuid: "deck-0-2",
+    code,
+    alias: code,
+    rank: 0,
+    link: 0,
+    linkMarkers: 0,
+  };
+  await send(query);
+  expect(await readSlot(2)).toEqual(expected);
+  await send([50, ...uint32(code), ...down, ...down, ...uint32(64)]);
+  expect(await readSlot(2)).toEqual(expected);
+  await send([30, 0, 1, ...uint32(code), ...slot]);
+  expect(await readSlot(2)).toEqual(expected);
+  await expectCardFace(card(page, "deck-0-2"), false);
+
+  // A move to the bottom still resets the moved card and shifts the others.
+  await send([50, ...uint32(code), ...down, 0, 1, 0, 10, ...uint32(64)]);
+  await expect(card(page, "deck-0-2")).toHaveAttribute(
+    "data-card-sequence",
+    "0",
+  );
+  expect(await readSlot(0)).toMatchObject({ uuid: "deck-0-2", alias: 0 });
+  expect((await readSlot(2)).uuid).toBe("deck-0-1");
+  // Setting a face-up card and hiding a code are not in-place confirmations.
+  const up = [...slot, 1];
+  await send([50, ...uint32(code), ...slot, 2, ...up, ...uint32(64)]);
+  await send([7, ...slot, ...uint32(12), ...uint32(4), ...uint32(code)]);
+  expect((await readSlot(2)).alias).toBe(code);
+  await send([50, ...uint32(code), ...up, ...down, ...uint32(64)]);
+  expect((await readSlot(2)).alias).toBe(0);
+  await send(query);
+  await send([50, ...uint32(0), ...down, ...down, ...uint32(64)]);
+  expect((await readSlot(2)).code).toBe(0);
+  expect((await readSlot(2)).rank).toBeUndefined();
+});
+
 test("deck searches sync stack heights without replaying hidden position updates", async ({
   page,
 }) => {

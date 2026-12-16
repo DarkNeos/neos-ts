@@ -190,10 +190,24 @@ export default async (container: Container, move: MsgMove) => {
     if (host) to.position = host.location.position;
   }
   target.handCode = to.zone === HAND ? code : undefined;
+  // 确认卡组顶前可能先把已知卡原地移回。它没有重新盖放，保留查询属性。
+  const sameDeckCard =
+    code !== 0 &&
+    target.code === code &&
+    from.zone === DECK &&
+    to.zone === DECK &&
+    !from.is_overlay &&
+    !to.is_overlay &&
+    from.controller === to.controller &&
+    from.sequence === to.sequence &&
+    from.position === to.position &&
+    target.location.position === to.position &&
+    from.revealed === to.revealed;
   target.code = code;
   // 区域变化、成为或脱离素材、盖放时重置旧状态；同区移位或换控制方保留。
   if (
     !fromEmpty &&
+    !sameDeckCard &&
     (from.zone !== to.zone ||
       from.is_overlay !== to.is_overlay ||
       [FACEDOWN, FACEDOWN_ATTACK, FACEDOWN_DEFENSE].includes(to.position))

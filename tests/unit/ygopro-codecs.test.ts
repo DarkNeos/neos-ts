@@ -794,6 +794,26 @@ test("same-slot deck moves keep the hidden code on the wire", () => {
   assert.equal(move.to.position, ygopro.CardPosition.FACEDOWN);
 });
 
+test("a deck-top confirmation follows a known same-slot move", () => {
+  const frames = splitCoreMessages(
+    Buffer.from(
+      "321e606b020001190a0001190a400000001e00011e606b02000119",
+      "hex",
+    ),
+  );
+  assert.equal(frames.length, 2);
+  const { move } = game(frames[0]);
+  const { confirm_cards } = game(frames[1]);
+  assert.equal(move.code, 40591390);
+  assert.deepEqual(move.from, move.to);
+  assert.equal(move.to.zone, ygopro.CardZone.DECK);
+  assert.equal(move.to.position, ygopro.CardPosition.FACEDOWN);
+  assert.equal(move.to.sequence, 25);
+  assert.equal(confirm_cards.is_decktop, true);
+  assert.equal(confirm_cards.cards[0].code, move.code);
+  assert.equal(confirm_cards.cards[0].sequence, move.to.sequence);
+});
+
 test("reads optional places, debug messages, tag counts, chain links and both extra monster zones", () => {
   const decode = (hex: string) =>
     game(Buffer.from(hex.replaceAll(" ", ""), "hex"));
