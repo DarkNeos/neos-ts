@@ -9,9 +9,25 @@
     var(--duel-companion-bottom) + var(--duel-companion-size) + 28px
   );
   // When the side margin narrows, sit above the tilted Extra Deck and its count.
-  @media (max-width: 1260px) and (max-aspect-ratio: 3/2) {
-    --duel-companion-size: clamp(48px, 8vw, 92px);
+  @media (max-width: 1260px) and (max-aspect-ratio: 3/2), (max-width: 700px) {
+    --duel-companion-size: min(8vw, 92px);
     --extra-clearance: calc(50dvh - 240px * var(--neos-adaptive-scale));
+  }
+
+  // Fit the gutter beside the Field Zone. Tall windows have room above the board.
+  @media (max-width: 700px) {
+    @media (max-aspect-ratio: 3/4) and (min-height: 500px) {
+      --duel-companion-size: 64px;
+      --duel-companion-space: 0px;
+      > .companion {
+        inset: 8px 12px auto auto;
+      }
+    }
+    @media (aspect-ratio > 3/4), (height < 500px) {
+      > .companion span {
+        display: none;
+      }
+    }
   }
 
   // Keep the inspector's full scroll area on short windows.
@@ -39,8 +55,8 @@
   text-align: center;
 
   &[data-model="GPT"] {
-    --suit: #23b698;
-    --light: #a3ffdc;
+    --suit: #bb92ff;
+    --light: #f3deff;
   }
   &[data-model="Claude"] {
     --suit: #f58250;
@@ -51,6 +67,7 @@
     --light: #90eaff;
   }
 
+  .sprite,
   svg {
     display: block;
     filter: drop-shadow(0 1px 1px #081023) drop-shadow(0 0 1px #fff);
@@ -68,9 +85,21 @@
   }
 }
 
-.head {
-  transform-origin: 45px 70px;
+// Columns are idle, lift and press. The last row is slightly taller.
+.sprite {
+  aspect-ratio: 1;
+  background-repeat: no-repeat;
+  background-size: 300% 302%;
+  background-position: 0 0;
 }
+[data-model="Claude"] .sprite {
+  background-position-y: 49.5%;
+}
+[data-model="DeepSeek"] .sprite {
+  background-size: 300% 296%;
+  background-position-y: 100%;
+}
+
 .arm {
   transform-origin: 60px 80px;
 }
@@ -92,6 +121,7 @@
 @media (prefers-reduced-motion: no-preference) {
   :global(html[data-neos-animation="enabled"]) .companion {
     &[data-stage="idle"] {
+      .sprite,
       .pilot {
         animation: breathe 2.8s ease-in-out infinite;
       }
@@ -100,8 +130,9 @@
       }
     }
     &[data-stage="edit"] {
-      .head {
-        animation: look 320ms ease-out;
+      .sprite {
+        background-position-x: 50%;
+        animation: pickCard 320ms ease-out;
       }
       .arm {
         animation: pick 320ms ease-out;
@@ -115,6 +146,10 @@
       }
     }
     &[data-stage="submit"] {
+      .sprite {
+        background-position-x: 100%;
+        animation: pressButton 320ms ease-out;
+      }
       .pilot {
         animation: nod 320ms ease-out;
       }
@@ -147,9 +182,23 @@
     transform: scaleY(0.08);
   }
 }
-@keyframes look {
-  40% {
-    transform: rotate(9deg);
+@keyframes pickCard {
+  30% {
+    transform: translateY(-6px);
+  }
+  65% {
+    transform: translateY(-3px);
+  }
+}
+@keyframes pressButton {
+  20% {
+    transform: translateY(-3px);
+  }
+  42% {
+    transform: translateY(4px);
+  }
+  75% {
+    transform: translateY(-1px);
   }
 }
 @keyframes pick {

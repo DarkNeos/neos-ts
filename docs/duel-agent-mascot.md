@@ -4,12 +4,14 @@
 
 In a desktop Chrome training or controlled AI duel, the Stop button indicates
 control even while the harness is only reading. Show a small companion by the
-local player's life panel after the first accepted Agent input. An edit reaches
-for a card. A submission presses a key. Return to idle between actions. Keep
+local player's life panel after the first accepted Agent input. An edit lifts a card.
+A submission presses a button. Return to idle between actions. Keep
 the companion out of hit testing and below prompts. Reserve its height in
 the scrollable card inspector while it is visible so a pinned card does not
 hide the next Agent move. In narrow windows move above the Extra Deck
-and its count. On short windows a pinned inspector keeps its full height.
+and its count. In very narrow desktop windows use the upper right if there
+is room above the board, or keep just the illustration beside the Field Zone.
+On short windows a pinned inspector keeps its full height.
 Move the companion to the upper right while reading, or hide it if that
 window is also narrow. With reduced motion or client animations disabled, display
 the static companion.
@@ -29,7 +31,14 @@ the static companion.
   after dispatch because closing a prompt can synchronously end the duel.
   Clear the companion on release, including takeover, Stop, result,
   disconnection and session replacement. No replay or spectator path changes.
-- Render original inline SVG art with CSS motion. Give quick consecutive
+- Use one transparent WebP sheet for three original chibi designs and
+  their idle, pick and press poses. Start loading the sheet when granted
+  control. Hold only the visual timer until the art is ready. Keep the
+  inline SVG robot for unknown models or a failed load.
+- The [AI-chan gallery](https://github.com/lmy414/ai-chan-sheets) informed
+  the dragon, flower and winter whale themes. The new sheet was generated
+  from text with OpenAI image generation. It contains no gallery assets.
+- Give quick consecutive
   inputs distinct beats with a bounded visual queue. Keep each appearance
   with its gesture, even when two models act in the same frame. Never wait for a frame
   or timer in the input or packet path. Discard excess intermediate beats

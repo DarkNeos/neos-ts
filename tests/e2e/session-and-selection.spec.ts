@@ -4921,6 +4921,14 @@ bridgeTest(
         ),
       ).toBe("submitted");
       await expect(pet).toHaveAttribute("data-model", appearance);
+      if (appearance === "Robot") {
+        await expect(pet.locator("svg")).toBeVisible();
+      } else {
+        await expect(pet.locator("div")).toHaveCSS(
+          "background-image",
+          /companions/,
+        );
+      }
       await expect(pet).toHaveCSS("pointer-events", "none");
       await expect(pet).toHaveAttribute("data-stage", "idle");
       await idle(page);
@@ -4934,6 +4942,37 @@ bridgeTest(
     await setupBridge(page);
     await observe(page);
     await active(page);
+    await expect(pet).toHaveCount(0);
+  },
+);
+
+bridgeTest(
+  "mascot artwork failure never delays a submission or takeover",
+  async (page) => {
+    const pet = page.getByTestId("agent-mascot");
+    const gate = Promise.withResolvers<void>();
+    await page.route(/companions[^/]*\.webp$/, async (route) => {
+      await gate.promise;
+      await route.abort();
+    });
+    const { requestId, revision, actions } = await observe(page);
+    const result = await page.evaluate(
+      (input) => window.neosDuelAgent.act(input),
+      {
+        requestId,
+        revision,
+        actionId: actions[0].id,
+        model: "GPT",
+      },
+    );
+    expect(result).toBe("submitted");
+    expect(await page.evaluate(() => window.__sent.length)).toBe(1);
+    await expect(pet).toHaveCount(0);
+    gate.resolve();
+    await expect(pet.locator("svg")).toBeVisible();
+    await expect(pet).toHaveText("GPT");
+    await page.keyboard.press("Escape");
+    await stopped(page);
     await expect(pet).toHaveCount(0);
   },
 );
@@ -5003,14 +5042,18 @@ bridgeTest(
     expect(bounds).toBeLessThan((await pet.boundingBox())!.y);
 
     await page.setViewportSize({ width: 1000, height: 280 });
-    const inspector = page.locator(".duel-inspection-detail .neos-drawer-content");
+    const inspector = page.locator(
+      ".duel-inspection-detail .neos-drawer-content",
+    );
     await expect(inspector).toBeVisible();
     const box = (await inspector.boundingBox())!;
     expect(box.height).toBeGreaterThanOrEqual(120);
     expect((await pet.boundingBox())!.x).toBeGreaterThan(box.x + box.width);
     await expect(stopButton(page)).toBeVisible();
     if (process.env.AGENT_EVIDENCE)
-      await page.screenshot({ path: process.env.AGENT_EVIDENCE + "/short.png" });
+      await page.screenshot({
+        path: process.env.AGENT_EVIDENCE + "/short.png",
+      });
     await page.getByTestId("field-selection-submit").click();
     await expect(pet).toHaveCount(0);
     expect(await page.evaluate(() => window.__sent.length)).toBe(1);
@@ -5026,8 +5069,11 @@ bridgeTest(
         "/src/stores/settingStore/index.ts"
       );
       settingStore.animation.enabled = false;
-      const { EXTRA } = window.__protocol.CardZone;
-      window.__stores.cardStore.inner = [window.__card(EXTRA, 0, 1000001)];
+      const { EXTRA, SZONE } = window.__protocol.CardZone;
+      window.__stores.cardStore.inner = [
+        window.__card(EXTRA, 0, 1000001),
+        window.__card(SZONE, 5, 47355498),
+      ];
     });
     const pet = page.getByTestId("agent-mascot");
     const stack = page.locator(
@@ -5038,10 +5084,20 @@ bridgeTest(
     );
     await expect(stack).toBeVisible();
     await expect(count).toHaveText("1");
-    expect(await page.evaluate(submit, await observe(page))).toBe("submitted");
+    const { requestId, revision, actions } = await observe(page);
+    expect(
+      await page.evaluate((input) => window.neosDuelAgent.act(input), {
+        requestId,
+        revision,
+        actionId: actions[0].id,
+        model: "DeepSeek",
+      }),
+    ).toBe("submitted");
     await expect(pet).toBeVisible();
     if (process.env.AGENT_EVIDENCE)
-      await page.screenshot({ path: process.env.AGENT_EVIDENCE + "/narrow.png" });
+      await page.screenshot({
+        path: process.env.AGENT_EVIDENCE + "/narrow.png",
+      });
     const animated = () =>
       pet.evaluate((el) => el.getAnimations({ subtree: true }).length);
     expect(await animated()).toBe(0);
@@ -5049,6 +5105,22 @@ bridgeTest(
     for (const target of [count, stack]) {
       const bounds = (await target.boundingBox())!;
       expect(box.y + box.height).toBeLessThan(bounds.y);
+    }
+    const field = page.locator(
+      '[data-testid="duel-card"][data-card-zone="SZONE"][data-card-sequence="5"]',
+    );
+    await expect(field).toBeVisible();
+    for (const height of [780, 370]) {
+      await page.setViewportSize({ width: 360, height });
+      await expect
+        .poll(async () => {
+          const card = (await field.boundingBox())!;
+          const icon = (await pet.boundingBox())!;
+          return height === 780
+            ? icon.y + icon.height < card.y
+            : icon.x + icon.width < card.x;
+        })
+        .toBe(true);
     }
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.evaluate(async () => {
