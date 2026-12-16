@@ -374,6 +374,25 @@ test("lobby reconstruction writes independently readable core and rendered board
     ),
   );
 
+  const extraShuffle = doc.checkpoints.findIndex((point) =>
+    point.events.some(
+      ({ id, bytes }) => id === 39 && bytes[0] === 0 && bytes[1] === 1,
+    ),
+  );
+  assert.ok(extraShuffle > 0);
+  for (const index of [extraShuffle - 1, extraShuffle, extraShuffle + 1]) {
+    const { coreState, neosState } = doc.checkpoints[index];
+    for (const side of [coreState, neosState]) {
+      const cards = side.players[0].zones.EXTRA;
+      assert.equal(cards.length, 1);
+      const { code, alias, level, rank, link, linkMarkers } = cards[0];
+      assert.deepEqual(
+        [code, alias, level, rank, link, linkMarkers],
+        [90000101, 90000101, 0, 4, 0, 0],
+      );
+    }
+  }
+
   const extraIndex = doc.checkpoints.findIndex((point) =>
     point.events.some(
       ({ from, to }) => from?.zone === "MZONE" && to?.zone === "EXTRA",

@@ -18,6 +18,7 @@ import {
   type YGOProMsgReloadField,
   YGOProMsgRetry,
   YGOProMsgShuffleDeck,
+  YGOProMsgShuffleExtra,
   YGOProMsgShuffleHand,
   YGOProMsgStart,
   YGOProMsgUpdateData,
@@ -325,6 +326,11 @@ async function renderWithScripts(
       });
       const { LOCATION_DECK, LOCATION_HAND, LOCATION_EXTRA } =
         OcgcoreCommonConstants;
+      const shuffleLocations = new Map<number, number>([
+        [YGOProMsgShuffleDeck.identifier, LOCATION_DECK],
+        [YGOProMsgShuffleHand.identifier, LOCATION_HAND],
+        [YGOProMsgShuffleExtra.identifier, LOCATION_EXTRA],
+      ]);
       const negatedActivations = new Set<number>();
       let response = 0;
       let complete = false;
@@ -354,15 +360,9 @@ async function renderWithScripts(
           if (id === YGOProMsgChainEnd.identifier) negatedActivations.clear();
 
           // Shuffling resets card data even when the order repeats.
-          if (
-            id === YGOProMsgShuffleDeck.identifier ||
-            id === YGOProMsgShuffleHand.identifier
-          ) {
-            const zone =
-              id === YGOProMsgShuffleDeck.identifier
-                ? LOCATION_DECK
-                : LOCATION_HAND;
-            snapshots.delete(`${message[1]}:${zone}`);
+          const shuffled = shuffleLocations.get(id);
+          if (shuffled !== undefined) {
+            snapshots.delete(`${message[1]}:${shuffled}`);
             observeSources = true;
           }
           if (id === YGOProMsgMove.identifier) {
