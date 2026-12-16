@@ -17,6 +17,7 @@ import { chromium } from "playwright";
 import { createServer } from "vite";
 import { parseYrp } from "../../src/api/ocgcore/yrp.ts";
 import { compareCheckpoint } from "./compare.mjs";
+import { shutdown } from "./shutdown.mjs";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const hash = (bytes) => createHash("sha256").update(bytes).digest("hex");
@@ -87,6 +88,18 @@ async function run({ input, output, resources, port }) {
     inspectionError,
     interruption;
   const pointFile = (i) => path.join(temp, String(i));
+  // The inspection timeout can fire while a binding is writing a checkpoint.
+  // Drain only file work, never a pending Playwright acknowledgement.
+  let collecting = true;
+  let pending = Promise.resolve();
+  function collect(write) {
+    if (!collecting) return;
+    const task = pending.then(write);
+    pending = task.catch((error) => {
+      inspectionError ??= error.message;
+    });
+    return task;
+  }
   async function append(checkpoint, neosState, error) {
     const { coreState, responses, ...where } = checkpoint;
     const point = {
@@ -217,6 +230,7 @@ async function run({ input, output, resources, port }) {
       const u = new URL(route.request().url());
       if (u.origin === origin) {
         if (u.pathname !== "/__yrp_checkpoint") return route.continue();
+        if (!collecting) return route.abort();
         try {
           const sample = route.request().postDataJSON();
           if (Object.hasOwn(sample, "inputResponses")) {
@@ -227,9 +241,11 @@ async function run({ input, output, resources, port }) {
             interruption = sample.interruption;
             return route.fulfill({ status: 200, body: "ok" });
           }
-          if (sample.batch === -1) spool.length = 0; // core restarted to load a missing script
-          await writeFile(pointFile(spool.length), JSON.stringify(sample));
-          spool.push(sample.record);
+          await collect(async () => {
+            if (sample.batch === -1) spool.length = 0; // core restarted to load a missing script
+            await writeFile(pointFile(spool.length), JSON.stringify(sample));
+            spool.push(sample.record);
+          });
           return await route.fulfill({ status: 200, body: "ok" });
         } catch (e) {
           inspectionError ??= e.message;
@@ -259,14 +275,19 @@ async function run({ input, output, resources, port }) {
         JSON.stringify({ animation: { enabled: false, speed: 0.7 } }),
       ),
     );
-    await page.exposeFunction("receiveNeos", async (record, neos) => {
-      if (spool[next] !== record)
-        throw Error("Out-of-order rendered record " + record);
-      while (next < spool.length && spool[next] === record) {
-        await append(JSON.parse(await readFile(pointFile(next), "utf8")), neos);
-        next++;
-      }
-    });
+    await page.exposeFunction("receiveNeos", (record, neos) =>
+      collect(async () => {
+        if (spool[next] !== record)
+          throw Error("Out-of-order rendered record " + record);
+        while (next < spool.length && spool[next] === record) {
+          await append(
+            JSON.parse(await readFile(pointFile(next), "utf8")),
+            neos,
+          );
+          next++;
+        }
+      }),
+    );
     await page.goto(origin + "/match");
     await page.evaluate(async () => {
       (await import("/scripts/yrp-comparison/neos.mjs")).install();
@@ -321,38 +342,55 @@ async function run({ input, output, resources, port }) {
     meta.termination = termination;
   } catch (e) {
     meta.error = e.message;
-  } finally {
-    await browser?.close();
-    server?.httpServer?.closeAllConnections();
-    await server?.close();
-    while (next < spool.length) {
-      const sample = JSON.parse(await readFile(pointFile(next++), "utf8"));
-      await append(
-        sample,
-        null,
-        meta.error ?? "Replay import did not produce this board",
-      );
-    }
-    meta.result = meta.error
-      ? "execution-error"
-      : meta.firstDifference
-      ? "different"
-      : "equal";
-    await report.writeFile("\n]," + JSON.stringify(meta).slice(1));
-    await report.close();
-    await rename(path.join(staging, "report"), output);
-    await rm(staging, { recursive: true, force: true });
-    await rm(temp, { recursive: true, force: true });
   }
-  console.log(
-    JSON.stringify({
-      output,
-      result: meta.result,
-      checkpoints: meta.checkpointCount,
-      error: meta.error,
-    }),
-  );
-  return meta.error ? 2 : meta.firstDifference ? 1 : 0;
+
+  collecting = false;
+  try {
+    try {
+      await pending;
+      while (next < spool.length) {
+        const sample = JSON.parse(await readFile(pointFile(next++), "utf8"));
+        await append(
+          sample,
+          null,
+          meta.error ?? "Replay import did not produce this board",
+        );
+      }
+      meta.result = meta.error
+        ? "execution-error"
+        : meta.firstDifference
+        ? "different"
+        : "equal";
+      await report.writeFile("\n]," + JSON.stringify(meta).slice(1));
+    } finally {
+      await report.close();
+    }
+    await rename(path.join(staging, "report"), output);
+    console.log(
+      JSON.stringify({
+        output,
+        result: meta.result,
+        checkpoints: meta.checkpointCount,
+        error: meta.error,
+      }),
+    );
+    return meta.error ? 2 : meta.firstDifference ? 1 : 0;
+  } finally {
+    await shutdown(browser, server);
+    const cleanup = await Promise.allSettled(
+      [staging, temp].map((dir) => rm(dir, { recursive: true, force: true })),
+    );
+    // A timed-out service may still own a socket or watcher. This timer never
+    // keeps a clean run alive or interrupts publication or file cleanup.
+    if (server) {
+      setTimeout(() => {
+        console.warn("Forcing replay comparison exit after shutdown");
+        process.exit();
+      }, 1000).unref();
+    }
+    for (const result of cleanup)
+      if (result.status === "rejected") throw result.reason;
+  }
 }
 
 async function recheck(input, output) {
