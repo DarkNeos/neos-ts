@@ -9,8 +9,10 @@ import type { CardType } from "./cardStore";
 type Inspect = (card: CardSelectionOption | CardType) => void;
 type FieldClick = (card: CardType, inspect: Inspect) => void;
 
-export const fieldInteraction = proxy({ active: false });
-let click: FieldClick | undefined;
+export const fieldInteraction = proxy({
+  active: false,
+  click: undefined as FieldClick | undefined,
+});
 let reset: (() => void) | undefined;
 
 export function resetFieldPrompt() {
@@ -40,21 +42,15 @@ export function bindFieldCards(
 ) {
   for (const card of container.context.cardStore.inner)
     card.idleInteractivities = [];
-  click = handle;
+  fieldInteraction.click = handle;
   reset = close;
   fieldInteraction.active = true;
   return () => {
-    if (click !== handle) return;
+    if (fieldInteraction.click !== handle) return;
     for (const card of cards)
       if (card) card.selectInfo = { selectable: false, selected: false };
-    click = undefined;
+    fieldInteraction.click = undefined;
     reset = undefined;
     fieldInteraction.active = false;
   };
-}
-
-export function handleFieldClick(card: CardType, inspect: Inspect) {
-  if (!click) return false;
-  click(card, inspect);
-  return true;
 }

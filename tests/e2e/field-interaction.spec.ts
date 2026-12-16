@@ -2837,3 +2837,68 @@ test.describe("small touch duels", () => {
     await page.getByTestId("duel-chain-card").tap();
   });
 });
+
+for (const prompt of ["toggle", "counter"]) {
+  test(`field clicks stay with the rendered ${prompt} request`, async ({ page }) => {
+    await setup(page);
+    await page.evaluate(async (prompt) => {
+      const { getUIContainer } = await import("/src/container/compat.ts");
+      const { onDuelAction } = await import("/src/stores/duelAction.ts");
+      const { selectCards } = await import("/src/service/duel/cardSelection.ts");
+      const { displayCheckCounterModal } = await import(
+        "/src/service/duel/counters.ts"
+      );
+      const owner = getUIContainer();
+      const { code, location, meta } = owner.context.cardStore.inner[0];
+      window.__actions = [];
+      onDuelAction((event) => window.__actions.push(event));
+      window.__openField = (response) => {
+        if (prompt === "counter") {
+          void displayCheckCounterModal({
+            min: 1,
+            counterType: 1,
+            options: [{ code, location, max: 1 }],
+          });
+        } else {
+          void selectCards(owner, {
+            min: 1,
+            max: 1,
+            single: true,
+            cancelable: false,
+            totalLevels: 0,
+            overflow: false,
+            mustSelects: [],
+            selectables: [{ location, meta, response }],
+          });
+        }
+      };
+      window.__openField(0);
+    }, prompt);
+    const target = card(page, "a");
+    await expect(target).toHaveAttribute("data-card-selectable", "true");
+    const stale = await target.evaluate((old) => {
+      window.__openField(1);
+      old.click();
+      return [window.__sent, window.__actions];
+    });
+    expect(stale).toEqual([[], []]);
+    await target.click();
+    if (prompt === "counter") {
+      await expect(page.getByTestId("field-counter")).toContainText("1 / 1");
+      await page
+        .getByTestId("field-counter")
+        .getByRole("button", { name: /确\s*认/ })
+        .click();
+    }
+    expect(await sent(page)).toEqual([
+      prompt === "counter" ? [3, 0, 1, 1, 0] : [3, 0, 1, 1, 1],
+    ]);
+    expect(await page.evaluate(() => window.__actions)).toEqual(
+      (prompt === "counter" ? ["edit", "submit"] : ["submit"]).map((stage) => ({
+        kind: prompt,
+        stage,
+        initiator: "human",
+      })),
+    );
+  });
+}

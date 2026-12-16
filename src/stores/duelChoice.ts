@@ -108,6 +108,9 @@ export class DuelChoice<T> {
       if (this.current !== request) return false;
       this.dialog.finish(value);
       return true;
+    } catch (error) {
+      if (this.current === request) this.reset();
+      throw error;
     } finally {
       if (this.current === request) request.submitting = false;
     }

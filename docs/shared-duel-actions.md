@@ -83,3 +83,9 @@ On reset, release only the retiring selection's unchanged hint fields
 before advancing the version. A newer hint may arrive before a question.
 Ignore focus events from obsolete counter requests. Reject phase commands
 once the socket has a result even if board cleanup encounters an error.
+
+The board binds its visible field click handler at render time. Discard a
+stale pointer or keyboard event even if the same card is selectable again.
+Only an explicit false result invites a retry. If a completion callback
+throws, release its own wait, preserve any replacement and propagate the
+exception without reporting a successful action.

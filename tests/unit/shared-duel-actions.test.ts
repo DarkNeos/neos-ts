@@ -406,3 +406,31 @@ test("position, yes/no and purely local confirmations validate and resolve even 
     "confirm submit agent",
   ]);
 });
+
+test("throwing completions release only their original card wait", async (t) => {
+  const events = observe(t);
+  const selection = new CardSelectionProcess<{ response: number }>(
+    notifyDuelAction,
+  );
+  const request = {
+    min: 1,
+    max: 1,
+    single: false,
+    cancelable: false,
+    mustSelects: [],
+    selectables: entries(3),
+    totalLevels: 0,
+    overflow: false,
+  };
+  for (const replace of [false, true]) {
+    const pending = selection.open(request, () => {
+      if (replace) selection.open(request);
+      throw new Error("interrupted completion");
+    });
+    assert.throws(() => selection.quickSubmit(0), /interrupted completion/);
+    assert.equal(selection.state.active, replace);
+    assert.deepEqual(await pending, []);
+    selection.reset();
+  }
+  assert.deepEqual(events, []);
+});

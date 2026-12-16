@@ -272,6 +272,10 @@ export class CardSelectionProcess<T extends Candidate> {
       if (this.state.id === id && this.state.active) this.close();
       this.onAction?.(selectionPrompt(request), result.initiator);
       return true;
+    } catch (error) {
+      // Only an explicit false is retryable. Release a failed handler's wait.
+      if (this.state.id === id && this.state.active) this.close();
+      throw error;
     } finally {
       if (this.state.id === id && this.state.active) this.submitting = false;
       else resolve?.(sent ? result.cards : []);
