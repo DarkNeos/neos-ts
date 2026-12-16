@@ -5,7 +5,7 @@
  *
  * */
 
-import initSqlJs from "sql.js";
+import initSqlJs, { type SqlJsStatic } from "sql.js";
 import sqlWasmUrl from "sql.js/dist/sql-wasm.wasm?url";
 
 import { isSuperReleaseCard } from "@/api";
@@ -80,6 +80,26 @@ const loadSql = () => {
   return sqlPromise;
 };
 
+// 整包没有可信的分段总长度。写入缓存前确认页数、完整性和正式卡片表。
+function validateRecoveredDatabase(SQL: SqlJsStatic, bytes: ArrayBuffer) {
+  const db = new SQL.Database(new Uint8Array(bytes));
+  try {
+    const [size, count] = db.exec("PRAGMA page_size; PRAGMA page_count;");
+    if (
+      Number(size.values[0][0]) * Number(count.values[0][0]) !==
+        bytes.byteLength ||
+      db.exec("PRAGMA quick_check(1)")[0]?.values[0][0] !== "ok" ||
+      !db.exec(
+        `SELECT datas.id, datas.type, datas.alias, datas.setcode, texts.name, texts.desc
+         FROM datas JOIN texts USING(id) LIMIT 1`,
+      ).length
+    )
+      throw new Error("卡片数据库内容无效，请重试");
+  } finally {
+    db.close();
+  }
+}
+
 export default function <T extends sqliteCmd>(
   action: sqliteAction<T>,
 ): T extends sqliteCmd.INIT ? Promise<void> : sqliteResult {
@@ -94,6 +114,7 @@ function helper<T extends sqliteCmd>(action: sqliteAction<T>) {
       if (info) {
         const locale = getCardResourceLocale();
 
+        const sql = loadSql();
         const download = (
           database: CardDatabase,
           url: string,
@@ -103,13 +124,15 @@ function helper<T extends sqliteCmd>(action: sqliteAction<T>) {
             database,
             version,
             progress: action.initInfo?.progressCallback,
-            validate: (bytes) => {
+            validate: async (bytes, source) => {
               if (
                 new TextDecoder().decode(
                   new Uint8Array(bytes, 0, Math.min(16, bytes.byteLength)),
                 ) !== "SQLite format 3\0"
               )
                 throw new Error("卡片数据库格式无效，请重试");
+              if (source === "recovery")
+                validateRecoveredDatabase(await sql, bytes);
             },
           });
         const releasePromise = download(
@@ -123,7 +146,7 @@ function helper<T extends sqliteCmd>(action: sqliteAction<T>) {
         );
 
         // 等 WASM 和两份数据库全部下载完成再替换，避免下载失败时只加载了其中一份。
-        const inputs = [loadSql(), releasePromise, preReleasePromise] as const;
+        const inputs = [sql, releasePromise, preReleasePromise] as const;
         return Promise.all(inputs).then(
           ([SQL, releaseBuffer, preReleaseBuffer]) => {
             const next = new CardSources(SQL, {

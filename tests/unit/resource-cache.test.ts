@@ -56,3 +56,113 @@ for (const [changed, field] of Object.entries({
     ]);
   });
 }
+
+const releaseUrl = "https://example.test/cards.cdb?locale=cn&retry=existing";
+
+function conflictingRanges(range: string) {
+  const first = range === "bytes=0-4999999";
+  return new Response(first ? "old!" : "data", {
+    status: 206,
+    headers: {
+      "Content-Range": `bytes ${first ? "0-3" : "4-7"}/8`,
+      ETag: first ? '"v1"' : '"v2"',
+    },
+  });
+}
+
+test("each release conflict starts one fresh GET with the original query", async (t) => {
+  const urls: string[] = [];
+  t.mock.method(globalThis, "fetch", async (url: string, init: RequestInit) => {
+    assert.equal(init.cache, "no-store");
+    const range = new Headers(init.headers).get("Range");
+    if (range) {
+      assert.equal(url, releaseUrl);
+      return conflictingRanges(range);
+    }
+    urls.push(url);
+    const fresh = new URL(url);
+    const retries = fresh.searchParams.getAll("retry");
+    assert.equal(retries.length, 2);
+    assert.equal(retries[0], "existing");
+    assert.ok(retries[1]);
+    assert.equal(fresh.href, `${releaseUrl}&retry=${retries[1]}`);
+    return new Response("new!data");
+  });
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const progress: number[] = [];
+    const bytes = await cachedBinary(releaseUrl, {
+      database: "release",
+      progress: (value) => progress.push(value),
+      validate: async (data, source) => {
+        assert.equal(source, "recovery");
+        assert.equal(new TextDecoder().decode(data), "new!data");
+        assert.ok(!progress.includes(1));
+      },
+    });
+    assert.equal(new TextDecoder().decode(bytes), "new!data");
+    assert.equal(progress.at(-1), 1);
+  }
+  assert.equal(urls.length, 2);
+  assert.notEqual(urls[0], urls[1]);
+});
+
+for (const failure of ["206", "content-range", "empty", "invalid", "cancel"]) {
+  test(`rejects a failed replacement (${failure}) without another attempt`, async (t) => {
+    const controller = new AbortController();
+    const progress: number[] = [];
+    let full = 0;
+    t.mock.method(
+      globalThis,
+      "fetch",
+      async (_url: string, init: RequestInit) => {
+        const range = new Headers(init.headers).get("Range");
+        if (range) return conflictingRanges(range);
+        full++;
+        if (failure === "cancel") {
+          controller.abort();
+          assert.ok(init.signal?.aborted);
+          throw new Error("cancelled");
+        }
+        return new Response(failure === "empty" ? "" : "data", {
+          status: failure === "206" ? 206 : 200,
+          headers:
+            failure === "content-range"
+              ? { "Content-Range": "bytes 0-3/8" }
+              : {},
+        });
+      },
+    );
+    await assert.rejects(
+      cachedBinary(releaseUrl, {
+        database: "release",
+        signal: controller.signal,
+        progress: (value) => progress.push(value),
+        validate: async () => {
+          if (failure === "invalid") throw new Error("invalid");
+        },
+      }),
+      failure === "cancel" ? /取消/ : { kind: "cdb_release_etag" },
+    );
+    assert.equal(full, 1);
+    assert.ok(!progress.includes(1));
+  });
+}
+
+test("keeps the version error when a release caller cannot validate a replacement", async (t) => {
+  const requests: (string | null)[] = [];
+  t.mock.method(
+    globalThis,
+    "fetch",
+    async (_url: string, init: RequestInit) => {
+      const range = new Headers(init.headers).get("Range");
+      requests.push(range);
+      return range
+        ? conflictingRanges(range)
+        : new Response("<html>maintenance</html>");
+    },
+  );
+  await assert.rejects(cachedBinary(releaseUrl, { database: "release" }), {
+    kind: "cdb_release_etag",
+  });
+  assert.deepEqual(requests, ["bytes=0-4999999", "bytes=4-7"]);
+});

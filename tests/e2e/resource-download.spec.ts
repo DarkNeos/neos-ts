@@ -207,7 +207,15 @@ test("times out reading a range body and stops retrying after cancellation", asy
 });
 
 async function databaseRoutes(page: Page) {
-  const state = { mismatch: false };
+  const state = {
+    mismatch: false as false | "length" | "etag" | "modified",
+    recovery: "http" as
+      | "http"
+      | "truncated"
+      | "emptyDatabase"
+      | "missingColumn"
+      | "ok",
+  };
   const SQL = await initSqlJs();
   const db = new SQL.Database();
   db.run(
@@ -215,29 +223,63 @@ async function databaseRoutes(page: Page) {
   );
   const preRelease = Buffer.from(db.export());
   db.run(
-    "INSERT INTO datas (id,type) VALUES (123, 1); INSERT INTO texts VALUES (123, '分段下载测试', '卡库初始化成功'); CREATE TABLE padding (data BLOB); INSERT INTO padding VALUES (zeroblob(5100000));",
+    "INSERT INTO datas (id,type) VALUES (123, 1); INSERT INTO texts VALUES (123, '分段下载测试', '卡库初始化成功'); ALTER TABLE datas DROP COLUMN setcode;",
+  );
+  const missingColumn = Buffer.from(db.export());
+  db.run(
+    "ALTER TABLE datas ADD COLUMN setcode INTEGER DEFAULT 0; CREATE TABLE padding (data BLOB); INSERT INTO padding VALUES (zeroblob(5100000));",
   );
   const release = Buffer.from(db.export());
+  db.run("UPDATE texts SET name = '旧版下载测试'");
+  const stale = Buffer.from(db.export());
+  db.run("INSERT INTO padding VALUES (zeroblob(8192))");
+  const longer = Buffer.from(db.export());
   db.close();
-  const requests: { file: string; range: string }[] = [];
+  const requests: { file: string; range?: string; url: string }[] = [];
   await page.route("**/ygopro-super-pre/data/version.txt", (route) =>
     route.fulfill({ body: "1792173550" }),
   );
   await page.route(/\.cdb(?:\?.*)?$/, (route) => {
-    const file = new URL(route.request().url()).pathname.split("/").pop()!;
-    const body = file === "cards.cdb" ? release : preRelease;
+    const url = route.request().url();
+    const file = new URL(url).pathname.split("/").pop()!;
     const range = route.request().headers().range;
-    requests.push({ file, range });
+    requests.push({ file, range, url });
+    if (!range) {
+      if (state.recovery === "http") return route.fulfill({ status: 503 });
+      const body = {
+        emptyDatabase: preRelease,
+        missingColumn,
+        ok: release,
+        truncated: release.subarray(0, -4096),
+      }[state.recovery];
+      return route.fulfill({
+        body,
+        headers: { "Access-Control-Allow-Origin": "*" },
+      });
+    }
     const [, startText, endText] = range.match(/^bytes=(\d+)-(\d+)$/)!;
     const start = Number(startText);
+    const outdated = file === "cards.cdb" && start === 0 && state.mismatch;
+    const body =
+      file !== "cards.cdb"
+        ? preRelease
+        : outdated === "length"
+        ? longer
+        : outdated
+        ? stale
+        : release;
     const end = Math.min(Number(endText), body.length - 1);
     return route.fulfill({
       status: 206,
       headers: {
         "Content-Range": `bytes ${start}-${end}/${body.length}`,
         "Access-Control-Allow-Origin": "*",
-        "Access-Control-Expose-Headers": "Content-Range, ETag",
-        ETag: state.mismatch && start > 0 ? '"v2"' : '"v1"',
+        "Access-Control-Expose-Headers": "Content-Range, ETag, Last-Modified",
+        ETag: outdated === "etag" ? '"v1"' : '"v2"',
+        "Last-Modified":
+          outdated === "modified"
+            ? "Sun, 01 Nov 2026 00:00:00 GMT"
+            : "Mon, 02 Nov 2026 00:00:00 GMT",
       },
       body: body.subarray(start, end + 1),
     });
@@ -311,6 +353,88 @@ async function initializationState(page: Page) {
   });
 }
 
+async function searchReleaseCard(page: Page) {
+  await page.getByRole("button", { name: "卡组编辑" }).click();
+  const search = page.getByTestId("deck-search-input");
+  await search.fill("分段下载测试");
+  await search.press("Enter");
+  const card = page.locator(
+    '[data-card-source="search"][data-card-code="123"]',
+  );
+  await card.scrollIntoViewIfNeeded();
+  await expect(card).toBeInViewport();
+}
+
+for (const field of ["length", "etag", "modified"] as const) {
+  test(`automatically replaces conflicting ${field} ranges with one complete database`, async ({
+    page,
+  }) => {
+    const { state, requests, release } = await databaseRoutes(page);
+    state.mismatch = field;
+    state.recovery = "ok";
+    await page.goto("/match");
+    await expect
+      .poll(() => initializationState(page))
+      .toEqual({
+        ready: true,
+        progress: 1,
+        cached: Array.from(createHash("sha256").update(release).digest()),
+      });
+    await expect(page.getByTestId("connection-status")).toHaveCount(0);
+    const calls = requests.filter(({ file }) => file === "cards.cdb");
+    expect(calls).toHaveLength(3);
+    expect(calls[0].range).toBe("bytes=0-4999999");
+    expect(calls[1].range).toMatch(/^bytes=5000000-/);
+    expect(calls[1].url).toBe(calls[0].url);
+    expect(calls[2].range).toBeUndefined();
+    expect(new URL(calls[2].url).searchParams.get("retry")).toBeTruthy();
+    await searchReleaseCard(page);
+  });
+}
+
+for (const invalid of ["emptyDatabase", "missingColumn"] as const) {
+  test(`rejects a complete SQLite response that cannot supply searchable cards (${invalid})`, async ({
+    page,
+  }) => {
+    const { state, requests } = await databaseRoutes(page);
+    state.mismatch = "modified";
+    state.recovery = invalid;
+    await page.goto("/match");
+    await expect(page.getByTestId("connection-status")).toContainText(
+      "下载期间资源已更新",
+    );
+    expect(await initializationState(page)).toEqual({
+      ready: false,
+      progress: 0,
+      cached: null,
+    });
+    expect(requests.filter(({ file }) => file === "cards.cdb")).toHaveLength(3);
+  });
+}
+
+test("keeps an expired complete database intact if the replacement is truncated", async ({
+  page,
+}) => {
+  const { state, requests } = await databaseRoutes(page);
+  await page.goto("/match");
+  await expect
+    .poll(async () => (await initializationState(page)).ready)
+    .toBe(true);
+  const before = await initializationState(page);
+  expect(before.cached).not.toBeNull();
+  await page.clock.setFixedTime(new Date(Date.now() + 25 * 60 * 60 * 1000));
+  state.mismatch = "etag";
+  state.recovery = "truncated";
+  for (const count of [1, 2]) {
+    await page.reload();
+    await expect.poll(() => initializationState(page)).toEqual(before);
+    expect(
+      requests.filter(({ file, range }) => file === "cards.cdb" && !range),
+    ).toHaveLength(count);
+  }
+  await searchReleaseCard(page);
+});
+
 for (const via of ["banner", "account menu"]) {
   test(`recovers from stale ranges via the ${via} without a refresh`, async ({
     page,
@@ -319,7 +443,8 @@ for (const via of ["banner", "account menu"]) {
     await context.grantPermissions(["clipboard-read", "clipboard-write"]);
     await page.setViewportSize({ width: 390, height: 844 });
     const { state, requests, release } = await databaseRoutes(page);
-    state.mismatch = true;
+    state.mismatch = "etag";
+    state.recovery = via === "banner" ? "http" : "truncated";
     await page.addInitScript(() => {
       const fetch = window.fetch;
       window.fetch = (input, init) => {
@@ -340,9 +465,13 @@ for (const via of ["banner", "account menu"]) {
       requests
         .filter(({ file }) => file === "cards.cdb")
         .map(({ range }) => range);
-    const attempt = ["bytes=0-4999999", `bytes=5000000-${release.length - 1}`];
+    const attempt = [
+      "bytes=0-4999999",
+      `bytes=5000000-${release.length - 1}`,
+      undefined,
+    ];
     const expectFailure = async (count: number) => {
-      await expect.poll(() => ranges().length).toBe(2 * count);
+      await expect.poll(() => ranges().length).toBe(3 * count);
       await expect(banner).toHaveCount(1);
       await expect(banner).toContainText("下载期间资源已更新");
       expect(await initializationState(page)).toEqual(failed);
@@ -376,7 +505,7 @@ for (const via of ["banner", "account menu"]) {
       await retryFromMenu();
       await expectFailure(4);
     }
-    state.mismatch = false;
+    state.recovery = "ok";
     if (via === "account menu") await retryFromMenu();
     else await retry.click();
     await expect
@@ -395,15 +524,7 @@ for (const via of ["banner", "account menu"]) {
     expect(
       requests.filter(({ file }) => file === "test-release.cdb"),
     ).toHaveLength(1);
-    await page.getByRole("button", { name: "卡组编辑" }).click();
-    const search = page.getByTestId("deck-search-input");
-    await search.fill("分段下载测试");
-    await search.press("Enter");
-    const card = page.locator(
-      '[data-card-source="search"][data-card-code="123"]',
-    );
-    await card.scrollIntoViewIfNeeded();
-    await expect(card).toBeInViewport();
+    await searchReleaseCard(page);
     expect(navigations).toBe(1);
     await page.screenshot({ path: info.outputPath("search.png") });
   });
@@ -443,7 +564,7 @@ test("a failed room initialization can be dismissed and retried without a second
   page,
 }) => {
   const { state } = await databaseRoutes(page);
-  state.mismatch = true;
+  state.mismatch = "etag";
   await page.goto("/match");
   const banner = page.getByTestId("connection-status");
   const dismiss = banner.getByRole("button", { name: "知道了" });
@@ -470,7 +591,7 @@ test("dismissing a resource failure keeps independent connection controls", asyn
   page,
 }) => {
   const { state } = await databaseRoutes(page);
-  state.mismatch = true;
+  state.mismatch = "etag";
   await page.goto("/match");
   const banner = page.getByTestId("connection-status");
   await expect(banner).toContainText("下载期间资源已更新");
@@ -490,7 +611,7 @@ test("offline notices cannot dismiss a pending resource failure", async ({
   context,
 }) => {
   const { state } = await databaseRoutes(page);
-  state.mismatch = true;
+  state.mismatch = "etag";
   await page.goto("/match");
   const banner = page.getByTestId("connection-status");
   await expect(banner).toContainText("下载期间资源已更新");

@@ -1,4 +1,5 @@
 import { get, set } from "idb-keyval";
+import { v4 as uuid } from "uuid";
 
 import { pfetch, ResourceHttpError, ResourceVersionError } from "./pfetch.ts";
 
@@ -25,7 +26,10 @@ interface CachedBinaryOptions {
   signal?: AbortSignal;
   database?: CardDatabase;
   progress?: (progress: number) => void;
-  validate?: (bytes: ArrayBuffer) => void;
+  validate?: (
+    bytes: ArrayBuffer,
+    source: "cache" | "download" | "recovery",
+  ) => void | Promise<void>;
   /** 版本变化时刷新，下载失败仍保留旧版本供下次重试。 */
   version?: string;
   /** 缓存可选脚本的 404；其他 HTTP 错误仍按失败处理。 */
@@ -50,7 +54,7 @@ export async function cachedBinary(
   try {
     cached = await get<CachedResource>(key);
     if (cached?.bytes === null && !options.allowNotFound) cached = undefined;
-    if (cached?.bytes) options.validate?.(cached.bytes);
+    if (cached?.bytes) await options.validate?.(cached.bytes, "cache");
   } catch {
     cached = undefined;
   }
@@ -77,21 +81,8 @@ export async function cachedBinary(
       versioned.searchParams.set("v", options.version);
       requestUrl = versioned.href;
     }
-    const response = await pfetch(requestUrl, {
-      chunkSize: 5_000_000,
-      init: {
-        signal: options.signal,
-        // WebKit 可分别缓存版本不一致的 206 响应。卡库只复用 IndexedDB 中的完整文件。
-        cache: options.database
-          ? "no-store"
-          : options.version === undefined
-          ? undefined
-          : "no-cache",
-      },
-      progressCallback: options.progress,
-    });
-    const bytes = await response.arrayBuffer();
-    options.validate?.(bytes);
+    const bytes = await downloadBinary(requestUrl, options);
+    if (options.signal?.aborted) throw new Error("资源加载已取消");
     await save(bytes);
     return bytes;
   } catch (error) {
@@ -110,4 +101,53 @@ export async function cachedBinary(
       throw new DatabaseVersionError(options.database, error);
     throw error;
   }
+}
+
+async function downloadBinary(url: string, options: CachedBinaryOptions) {
+  const init: RequestInit = {
+    signal: options.signal,
+    // WebKit 可分别缓存版本不一致的 206 响应。卡库只复用 IndexedDB 中的完整文件。
+    cache: options.database
+      ? "no-store"
+      : options.version === undefined
+      ? undefined
+      : "no-cache",
+  };
+  let response: Response;
+  try {
+    response = await pfetch(url, {
+      init,
+      chunkSize: 5_000_000,
+      progressCallback: options.progress,
+    });
+  } catch (error) {
+    if (
+      options.database !== "release" ||
+      !options.validate ||
+      !(error instanceof ResourceVersionError) ||
+      options.signal?.aborted
+    )
+      throw error;
+
+    // 原地址可能持续返回冲突的分段。只尝试一次新地址整包，不复用分段，不改变缓存键。
+    const fresh = new URL(url, globalThis.location?.href);
+    fresh.searchParams.append("retry", uuid());
+    try {
+      const full = await pfetch(fresh.href, { init });
+      if (full.status !== 200 || full.headers.has("content-range"))
+        throw new Error("卡片数据库下载不完整，请重试");
+      const bytes = await full.arrayBuffer();
+      if (!bytes.byteLength) throw new Error("卡片数据库内容为空，请重试");
+      await options.validate(bytes, "recovery");
+      if (!options.signal?.aborted) options.progress?.(1);
+      return bytes;
+    } catch (failure) {
+      if (options.signal?.aborted) throw failure;
+      // 保留最初冲突的字段，供初始化失败诊断使用。
+      throw error;
+    }
+  }
+  const bytes = await response.arrayBuffer();
+  await options.validate?.(bytes, "download");
+  return bytes;
 }
