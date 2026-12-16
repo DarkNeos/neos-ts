@@ -7,6 +7,7 @@ import path from "node:path";
 import { text } from "node:stream/consumers";
 import { test } from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
+import { waitForBoardWrite } from "../../../scripts/yrp-comparison/acknowledgement.mjs";
 import { differences } from "../../../scripts/yrp-comparison/compare.mjs";
 import { shutdown } from "../../../scripts/yrp-comparison/shutdown.mjs";
 import { generate } from "./generate.ts";
@@ -59,23 +60,38 @@ test("lobby reconstruction writes independently readable core and rendered board
         }
     }
   }
+  function withStall(kind, replay, output) {
+    return spawnSync(
+      process.execPath,
+      [
+        "--import",
+        new URL(`./stall-${kind}.mjs`, import.meta.url).href,
+        "scripts/yrp-comparison/run.mjs",
+        path.join(dir, replay + ".yrp"),
+        "--resources",
+        dir,
+        "--output",
+        output,
+      ],
+      { encoding: "utf8", timeout: 90000, killSignal: "SIGKILL" },
+    );
+  }
+
+  const resumedFile = path.join(dir, "resumed.json");
+  const resumed = withStall("reply", "finished", resumedFile);
+  assert.equal(resumed.status, 0, resumed.stderr);
+  assert.match(resumed.stderr, /Withheld reply for record/);
+  const recovered = JSON.parse(await readFile(resumedFile, "utf8"));
+  const ordinary = JSON.parse(
+    await readFile(path.join(dir, "finished.json"), "utf8"),
+  );
+  assert.ok(new Set(ordinary.checkpoints.map((c) => c.record)).size > 2);
+  assert.deepEqual(recovered, ordinary);
+
   // Keep a live Node handle after Chrome disconnects and withhold the close
   // acknowledgement. Even in this case publication must precede shutdown.
   const output = path.join(dir, "stalled.json");
-  const stalled = spawnSync(
-    process.execPath,
-    [
-      "--import",
-      new URL("./stall-close.mjs", import.meta.url).href,
-      "scripts/yrp-comparison/run.mjs",
-      path.join(dir, "zero.yrp"),
-      "--resources",
-      dir,
-      "--output",
-      output,
-    ],
-    { encoding: "utf8", timeout: 90000, killSignal: "SIGKILL" },
-  );
+  const stalled = withStall("close", "zero", output);
   assert.equal(stalled.status, 0, stalled.stderr);
   const published = JSON.parse(await readFile(output, "utf8"));
   assert.equal(published.result, "equal");
@@ -581,6 +597,37 @@ test("attack keeps its declared target through a move and clears at damage-step 
   assert.equal(boards[4].attack, null);
   assert.deepEqual(boards[5].attack, boards[1].attack);
   assert.equal(boards[6].attack, null);
+});
+
+test("a normal write cancels the progress probe and a rejected write stays failed", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const probe = t.mock.fn();
+  await waitForBoardWrite(136, Promise.resolve(), probe);
+  await assert.rejects(
+    waitForBoardWrite(138, Promise.reject(Error("write failed")), probe),
+    /write failed/,
+  );
+  t.mock.timers.runAll();
+  await Promise.resolve();
+  assert.equal(probe.mock.callCount(), 0);
+});
+
+test("a missing reply requires confirmation of the same written record", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const first = Promise.withResolvers();
+  const confirmed = waitForBoardWrite(136, first.promise, async () => 136);
+  t.mock.timers.runAll();
+  await confirmed;
+
+  const second = Promise.withResolvers();
+  const stale = t.mock.fn(async () => 136);
+  const pending = waitForBoardWrite(138, second.promise, stale);
+  first.resolve();
+  t.mock.timers.runAll();
+  await delay(0);
+  assert.equal(stale.mock.callCount(), 1);
+  second.reject(Error("record 138 failed"));
+  await assert.rejects(pending, /record 138 failed/);
 });
 
 test("a failed browser close cannot skip or indefinitely await Vite shutdown", async (t) => {

@@ -251,6 +251,8 @@ async function play(tp: "first" | "second", baseURL: string, info: TestInfo) {
         life: state.life,
       }),
     );
+    const pet = page.getByTestId("agent-mascot");
+    await expect(pet).toHaveCount(0);
     let log;
     let provider: string[] = [];
     if (tp === "first") {
@@ -263,11 +265,20 @@ async function play(tp: "first" | "second", baseURL: string, info: TestInfo) {
         const start = performance.now();
         const { actionId } = fixtureDecision(decision);
         const ms = Math.round(performance.now() - start);
-        const answer = JSON.stringify({ requestId, revision, actionId });
+        const [model, appearance] = [
+          ["GPT", "GPT"],
+          ["Claude", "Claude"],
+          ["DeepSeek", "DeepSeek"],
+          ["unknown", "Robot"],
+          [undefined, "Robot"],
+        ][i];
+        const answer = JSON.stringify({ requestId, revision, actionId, model });
         const result = await evaluate(
           "window.neosDuelAgent.act(" + answer + ")",
         );
         expect(result).toBe("submitted");
+        await expect(pet).toHaveAttribute("data-model", appearance);
+        await screenshot("step-" + i);
         log.push({
           requestId,
           revision,
@@ -340,6 +351,7 @@ async function play(tp: "first" | "second", baseURL: string, info: TestInfo) {
       "about:blank",
     ]);
     await expect(stopButton).toHaveCount(0);
+    await expect(pet).toHaveCount(0);
     if (tp === "second") {
       scenario = "invalid";
       await expect(run("play", ...provider)).rejects.toThrow(/Agent stopped/);

@@ -204,3 +204,17 @@ test("unknown dispatch outcome is final and redacted", async () => {
   assert.equal(api.act(answer), "rejected");
   assert.deepEqual(sent, ["end"]);
 });
+
+test("optional appearance never invokes an answer accessor", () => {
+  const { api, answer, sent } = setup();
+  const receipt = api.act({
+    ...answer,
+    get model(): string {
+      api.stop();
+      throw Error("cosmetic accessor");
+    },
+  });
+  assert.equal(receipt, "submitted");
+  assert.deepEqual(sent, ["end"]);
+  api.stop();
+});

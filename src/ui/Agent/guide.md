@@ -86,11 +86,15 @@ async waitForDecision(previousRequestId?: number) -> Decision | null
   Start with no argument. Wait for a playable decision. After each accepted
   step pass that decision's requestId. This also works for local edits.
   Keep only one wait outstanding. It can span animations and enemy turns.
-act({requestId, revision, actionId}, expiresAt?) -> "submitted" | "rejected"
+act({requestId, revision, actionId, model?}, expiresAt?) -> "submitted" | "rejected"
   Choose exactly one entry from actions. Optional expiresAt is a Unix
   deadline in milliseconds. A submitted step was accepted locally. It
   may edit a selection, dismiss a dialog or send a response. Its effect
   can still be negated or the server may ask the question again.
+  Optional model selects the companion for this step only. Use "GPT",
+  "Claude" or "DeepSeek" (case-insensitive, also accepts versioned names
+  like "gpt-5"). Omit it or use an unknown family for the robot.
+  This is a visual hint only. It does not select or verify a provider.
 declarations(requestId: number, query: string | number, page = 0) -> Decision | null
   During "announce", get up to 24 legal card declarations by exact code
   or card search text. Use "" for all and zero-based pages. A hit replaces
@@ -257,7 +261,7 @@ If s offers {id:"a41_2", description:"SUMMON c3 圣精灵 self HAND[1]"},
 c3 is the copy of Mystical Elf, HAND[1] its source, a41_2 the action ID.
 With chosen set to that entry, submit
 
-window.neosDuelAgent.act({requestId:s.requestId, revision:s.revision, actionId:chosen.id})
+window.neosDuelAgent.act({requestId:s.requestId, revision:s.revision, actionId:chosen.id, model:"GPT"})
 
 After "submitted", set s = await window.neosDuelAgent.waitForDecision(s.requestId).
 Repeat with fresh IDs, even for partial choices. Never reuse sample IDs.
