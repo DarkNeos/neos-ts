@@ -57,18 +57,20 @@
       min-height: 44px;
     }
   }
-}
 
-// A diagnostic ID plus the replay and exit actions can take the entire row.
-:global(html:is([data-duel-portrait], [data-duel-landscape])) .status {
+  // Keep long diagnostic IDs and wrapped actions below the message.
   :global(.neos-alert:has(code)) {
     grid-template-columns: auto minmax(0, 1fr);
     :global(.neos-alert-action) {
       grid-column: 1 / -1;
       min-width: 0;
     }
-    :global(.neos-space-item) { min-width: 0; }
-    code { color: #f6f8f2; }
+    :global(.neos-space-item) {
+      min-width: 0;
+    }
+    code {
+      color: #f6f8f2;
+    }
   }
 }
 

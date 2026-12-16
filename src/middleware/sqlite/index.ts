@@ -14,7 +14,7 @@ import { CardSources } from "@/api/ocgcore/cardSources";
 import { TYPE_LINK } from "@/common";
 import { pfetch } from "@/infra";
 import { getCardResourceLocale } from "@/infra/language";
-import { cachedBinary } from "@/infra/resourceCache";
+import { cachedBinary, type CardDatabase } from "@/infra/resourceCache";
 
 import { FtsParams, invokeFts } from "./fts";
 
@@ -94,8 +94,13 @@ function helper<T extends sqliteCmd>(action: sqliteAction<T>) {
       if (info) {
         const locale = getCardResourceLocale();
 
-        const download = (url: string, version?: string) =>
+        const download = (
+          database: CardDatabase,
+          url: string,
+          version?: string,
+        ) =>
           cachedBinary(url, {
+            database,
             version,
             progress: action.initInfo?.progressCallback,
             validate: (bytes) => {
@@ -108,15 +113,18 @@ function helper<T extends sqliteCmd>(action: sqliteAction<T>) {
             },
           });
         const releasePromise = download(
+          "release",
           info.releaseDbUrl.replace("zh-CN", locale),
         );
         const preReleasePromise = download(
+          "prerelease",
           info.preReleaseDbUrl.replace("zh-CN", locale),
           info.preReleaseDbVersion,
         );
 
         // 等 WASM 和两份数据库全部下载完成再替换，避免下载失败时只加载了其中一份。
-        return Promise.all([loadSql(), releasePromise, preReleasePromise]).then(
+        const inputs = [loadSql(), releasePromise, preReleasePromise] as const;
+        return Promise.all(inputs).then(
           ([SQL, releaseBuffer, preReleaseBuffer]) => {
             const next = new CardSources(SQL, {
               release: releaseBuffer,
@@ -127,6 +135,11 @@ function helper<T extends sqliteCmd>(action: sqliteAction<T>) {
             previous?.close();
 
             console.log("YGODB inited!");
+          },
+          async (error) => {
+            // 等待其余下载停止写入进度和缓存，再允许下一轮初始化。
+            await Promise.allSettled(inputs);
+            throw error;
           },
         );
       } else {

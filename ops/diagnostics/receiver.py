@@ -19,6 +19,8 @@ EVENTS = ERROR_EVENTS | {"attempt", "room_joined", "game_started", "turn_changed
                          "phase_changed", "status", "left", "game_ended"}
 KINDS = {"ws_timeout", "ws_closed", "ws_error", "dispatch_error", "other",
          "TypeError", "ReferenceError", "RangeError", "SyntaxError", "Error"}
+DATABASE_KINDS = {f"cdb_{source}_{field}" for source in ("release", "prerelease")
+                  for field in ("length", "etag", "last_modified")}
 PHASES = {"DRAW", "STANDBY", "MAIN1", "BATTLE_START", "BATTLE_STEP", "DAMAGE",
           "DAMAGE_GAL", "BATTLE", "MAIN2", "END"}
 FIELDS = {"seq", "event", "route", "game_no", "turn", "phase", "error_kind"}
@@ -78,7 +80,8 @@ def validate(raw, releases):
         if ("error_kind" in item) != (item["event"] in ERROR_EVENTS):
             raise ValueError
         if "error_kind" in item and item["error_kind"] not in KINDS:
-            raise ValueError
+            if item["event"] != "resource_error" or item["error_kind"] not in DATABASE_KINDS:
+                raise ValueError
     return case, release, events
 
 

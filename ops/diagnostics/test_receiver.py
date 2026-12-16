@@ -16,6 +16,18 @@ class ValidationTests(unittest.TestCase):
     def test_accepts_registered_batch(self):
         self.assertEqual(self.parse()[2], [self.event])
 
+    def test_database_mismatches_only_apply_to_resource_errors(self):
+        for source in ("release", "prerelease"):
+            for field in ("length", "etag", "last_modified"):
+                self.event.update(event="resource_error", error_kind=f"cdb_{source}_{field}")
+                self.assertEqual(self.parse()[2], [self.event])
+                self.event["event"] = "script_error"
+                with self.assertRaises(ValueError):
+                    self.parse()
+        self.event.update(event="resource_error", error_kind="cdb_release_arbitrary")
+        with self.assertRaises(ValueError):
+            self.parse()
+
     def test_rejects_unregistered_release(self):
         self.batch["release"] = "unknown"
         with self.assertRaises(UnknownRelease):

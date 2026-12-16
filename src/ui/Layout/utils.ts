@@ -87,6 +87,7 @@ export const initializeApp = (): Promise<void> => {
   if (initialization) return initialization;
   initStore.loading = true;
   initStore.error = "";
+  initStore.errorDismissed = false;
   initStore.diagnosticId = "";
   // 等所有任务结束再允许重试，防止旧任务仍写入状态时开始新一轮初始化。
   // 已成功的资源保留完成标记，下一轮只重试尚未完成的部分。

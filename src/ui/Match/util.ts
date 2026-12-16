@@ -352,7 +352,12 @@ export const connectSrvpro = async (params: {
     return token === attempt;
   } catch (error) {
     if (token !== attempt) return false;
-    if (!params.replay && initialized) failLive("ws_error");
+    if (!initialized) {
+      // 尚未建立连接，初始化提示已经记录这次失败，避免关闭后再次显示同一错误。
+      disconnectSession();
+      throw error;
+    }
+    if (!params.replay) failLive("ws_error");
     activeConnection?.close();
     matStore.stopClock();
     connectionStore.set(

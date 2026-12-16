@@ -1,5 +1,7 @@
 import { v4 as uuid } from "uuid";
 
+import type { DatabaseVersionError } from "../resourceCache.ts";
+
 const routes = [
   "home",
   "lobby",
@@ -49,6 +51,7 @@ export type DiagnosticEvent =
   | "resource_error"
   | "render_error";
 export type ErrorKind =
+  | DatabaseVersionError["kind"]
   | "TypeError"
   | "ReferenceError"
   | "SyntaxError"

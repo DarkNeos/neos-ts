@@ -1,3 +1,4 @@
+import { DatabaseVersionError } from "../resourceCache";
 import {
   type CaseEvent,
   createCase,
@@ -109,7 +110,9 @@ export function pageError(
     }
   }
   const kind =
-    error instanceof TypeError
+    event === "resource_error" && error instanceof DatabaseVersionError
+      ? error.kind
+      : error instanceof TypeError
       ? "TypeError"
       : error instanceof RangeError
       ? "RangeError"
