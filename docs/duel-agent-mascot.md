@@ -11,7 +11,8 @@ the scrollable card inspector while it is visible so a pinned card does not
 hide the next Agent move. In narrow windows move above the Extra Deck
 and its count. In very narrow desktop windows use the upper right if there
 is room above the board, or keep just the illustration beside the Field Zone.
-On short windows a pinned inspector keeps its full height.
+Follow the life panel when a full-width toolbar moves it up. On short
+windows a pinned inspector keeps its full height.
 Move the companion to the upper right while reading, or hide it if that
 window is also narrow. With reduced motion or client animations disabled, display
 the static companion.

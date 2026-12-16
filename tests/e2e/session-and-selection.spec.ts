@@ -5118,15 +5118,22 @@ bridgeTest(
       '[data-testid="duel-card"][data-card-zone="SZONE"][data-card-sequence="5"]',
     );
     await expect(field).toBeVisible();
+    const life = page.locator(
+      '[data-testid="duel-player-life"][data-player="me"]',
+    );
     for (const height of [780, 370]) {
       await page.setViewportSize({ width: 360, height });
       await expect
         .poll(async () => {
           const card = (await field.boundingBox())!;
           const icon = (await pet.boundingBox())!;
-          return height === 780
-            ? icon.y + icon.height < card.y
-            : icon.x + icon.width < card.x;
+          const panel = (await life.boundingBox())!;
+          return (
+            icon.y + icon.height < panel.y &&
+            (height === 780
+              ? icon.y + icon.height < card.y
+              : icon.x + icon.width < card.x)
+          );
         })
         .toBe(true);
     }

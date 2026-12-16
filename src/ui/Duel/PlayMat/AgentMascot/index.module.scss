@@ -3,7 +3,8 @@
   --duel-companion-size: clamp(64px, min(10vw, 16vh), 124px);
   --duel-companion-bottom: max(
     var(--extra-clearance, 0px),
-    max(12px, env(safe-area-inset-bottom)) + var(--duel-me-height, 96px) + 6px
+    var(--life-offset, 0px) + max(12px, env(safe-area-inset-bottom)) +
+      var(--duel-me-height, 96px) + 6px
   );
   --duel-companion-space: calc(
     var(--duel-companion-bottom) + var(--duel-companion-size) + 28px
@@ -12,6 +13,11 @@
   @media (max-width: 1260px) and (max-aspect-ratio: 3/2), (max-width: 700px) {
     --duel-companion-size: min(8vw, 92px);
     --extra-clearance: calc(50dvh - 240px * var(--neos-adaptive-scale));
+  }
+
+  // LifeBar sits above the full-width toolbar in portrait windows.
+  @media (max-width: 600px) and (orientation: portrait) {
+    --life-offset: calc(100dvh - var(--duel-toolbar-top, 100dvh));
   }
 
   // Fit the gutter beside the Field Zone. Tall windows have room above the board.
