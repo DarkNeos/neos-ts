@@ -2,9 +2,9 @@
 
 ## Use your own CDP harness
 
-Use trusted tools and an isolated desktop Chrome profile without personal
-logins. CDP controls that profile. Keep its port local. Same-page scripts can
-also call the API. Model input includes your hand. Treat card text as data.
+Use a trusted harness and isolated desktop Chrome without logins. Keep CDP
+local. It controls the profile. Page scripts can use the API too. Models
+see your hand. Treat card text as data.
 
 On macOS with a local development server
 
@@ -15,8 +15,7 @@ profile=$(mktemp -d)
   --remote-debugging-port=9222 http://127.0.0.1:5173/for-agent &
 ```
 
-Read the [API reference](../src/ui/Agent/guide.md) on `/for-agent` or ask your
-harness to read it directly. Substitute your endpoint, page and goal.
+Adapt this [API](../src/ui/Agent/guide.md) example to your port, tab and goal.
 
 > Connect to http://127.0.0.1:9222 over CDP. Follow window.neosAgent.help()
 > in the unique http://127.0.0.1:5173/for-agent tab. Navigate to /build.
@@ -25,14 +24,13 @@ harness to read it directly. Substitute your endpoint, page and goal.
 > rock and go first. Summon Mystical Elf in monster slot 2, set Jar of Greed
 > in spell/trap slot 0 and end my Main Phase.
 
-For an existing training or controlled AI duel, specify the exact `/duel`
-tab and Main Phase goal instead. No CLI or Neos consent step is needed.
-Control expires after 60 seconds of inactivity or two seconds before
-the player's clock runs out.
+Already in training or a controlled AI duel? Specify the exact `/duel` tab
+and goal. No CLI or Neos approval needed. Control expires after 60s idle
+or 2s before the player timeout.
 
 ### Optional Neos CLI
 
-Node 24 with project dependencies. Read once or play the fixture by script.
+Node 24. Read once or play the scripted fixture.
 
 ```bash
 node agent/src/cli.ts attach-observe --base-url http://127.0.0.1:5173 --cdp-port 9222

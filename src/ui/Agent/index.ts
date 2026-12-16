@@ -15,10 +15,12 @@ import {
   initStore,
   resetUniverse,
   roomStore,
+  trainingStore,
 } from "@/stores";
 import { connectionStore } from "@/stores/connectionStore";
+import { deckDraftStore } from "@/stores/deckDraftStore";
 import { initializeApp } from "@/ui/Layout/utils";
-import { connectSrvpro } from "@/ui/Match/util";
+import { connectSrvpro, disconnectSession } from "@/ui/Match/util";
 import { defaultTrainingOptions, startTraining } from "@/ui/Training/util";
 
 import {
@@ -45,8 +47,8 @@ declare global {
   }
 }
 
-function lobbyPath() {
-  return location.pathname.replace(/\/$/, "") || "/";
+function lobbyPath(path = location.pathname) {
+  return path.replace(/\/$/, "") || "/";
 }
 
 const routes = ["/", "/build", "/match", "/for-agent"];
@@ -63,6 +65,19 @@ function idlePage() {
 }
 
 export function createAgent(router: ReturnType<typeof createBrowserRouter>) {
+  // Leaving a room via history also ends the connection. Stop alone never does.
+  let path = router.state.location.pathname;
+  router.subscribe(({ location: next }) => {
+    if (path === next.pathname) return;
+    path = next.pathname;
+    if (!routes.includes(lobbyPath(path))) return;
+    if (trainingStore.session || roomStore.deferDeckUpload) {
+      disconnectSession();
+      resetUniverse();
+    }
+    deckDraftStore.resume();
+  });
+
   function routeReady() {
     const { initialized, navigation, errors, location: current } = router.state;
     return (
