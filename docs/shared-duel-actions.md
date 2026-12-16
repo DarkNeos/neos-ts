@@ -1,0 +1,56 @@
+# Shared duel decisions
+
+## Contract
+
+On main at 9623bc3b the player and a controller can take turns editing a
+prompt. A sort of three entries starting with entry three and completed in
+list order sends ranks [1, 2, 0]. Attribute responses 1 and 2 send mask 3.
+Preserve these responses, selection feedback and the public /for-agent
+vocabulary. A player click (including an automated one) is human. Only
+the validated session action supplies agent. The source of a card or phase
+command remains idle or battle.
+
+## Ownership and timing
+
+Game messages retire the previous request before awaiting presentation
+or metadata. A new request has fresh identity even when the message is
+identical. Connection reset and game end release outstanding waits. Stop
+and takeover revoke the controller while leaving the live request intact.
+Skip interactive messages for observers and replay. Keep the existing
+ordered dispatcher and the separate animation path for revealed cards.
+
+The rule modules in stores accept typed candidates and response callbacks.
+They can run under Node with no mounted UI, socket or browser globals.
+The duel service binds these callbacks to the owning connection and the
+existing protocol senders. The stores expose request-bound operations to
+both adapters.
+
+* ActiveActionProcess owns card, effect and phase legality. Nested pickers
+  only return a value to the parent. Placement uses the offered slots and
+  tracks shared extra monster zones and ordered picks.
+* CardSelectionProcess owns mandatory and incremental cards, preselection,
+  validity, quick answers, cancellation and finish. Board highlights derive
+  from the same selection as the modal. Initialize it before publication.
+* DuelChoice owns one submission and wait per dialog. DuelList owns ordered
+  choices, completion, masks and ranks. Counter payments and declarations
+  own their pending edits, legal candidates and final validation. Reveals
+  only acknowledge local state.
+
+React renders snapshots and binds events to the request it rendered. Search
+text, focus, paging and exit animations belong to presentation. The bridge
+projects public labels and maps opaque, revision-checked IDs to the same
+operations. Hidden identities never come from cached card metadata.
+A successful edit produces one edit event. A successful answer produces
+one submit event even if cleanup resets the owner synchronously. A rejected
+send keeps a still-live request editable. Automatic responses, initial
+defaults and reset are silent. No changes to rooms, routing, deck editing,
+replay fixtures or wire formats are needed.
+
+## Verification
+
+Compare recorded messages, candidate order, edits, packet bytes and
+notifications on both paths. Exercise takeover in both directions, undo,
+replacement, failed sends, nested cleanup and terminal states. Run the
+Node and Agent suites, Chrome field, selection, confirmation and replay
+checks and controlled AI games from /for-agent, including both starting
+positions and a server result.
