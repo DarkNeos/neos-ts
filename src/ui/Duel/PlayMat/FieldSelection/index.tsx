@@ -5,7 +5,7 @@ import { useSnapshot } from "valtio";
 import { ygopro } from "@/api";
 import { duelSelection } from "@/stores/duelSelection";
 import { fieldInteraction } from "@/stores/fieldCards";
-import { chooseFieldCandidate, fieldSelection } from "@/stores/fieldSelection";
+import { fieldSelection } from "@/stores/fieldSelection";
 import { tributeContribution } from "@/stores/selectionRules";
 import { Button } from "@/ui/controls";
 
@@ -24,6 +24,7 @@ export const FieldSelection = () => {
     : undefined;
   useDecisionPriority(options);
   if (!options) return null;
+  const controls = duelSelection.controls(state.id);
   const incremental = options.single;
   const cancelable = options.cancelable && !(incremental && options.finishable);
   const progress = incremental
@@ -48,7 +49,7 @@ export const FieldSelection = () => {
       data-select-single={!!incremental}
       data-select-is-chain={!!options.isChain}
       onContextMenu={cancelOnRightClick(
-        cancelable ? () => duelSelection.cancel() : undefined,
+        cancelable ? () => controls.cancel() : undefined,
       )}
       role="region"
       aria-label="场上选卡"
@@ -88,9 +89,10 @@ export const FieldSelection = () => {
                 type={selected ? "primary" : "default"}
                 disabled={!duelSelection.canChoose(index)}
                 onClick={() => {
+                  if (!controls.current()) return;
                   showCardModal(card);
                   if (!inSlot) fieldSelection.effects = [];
-                  chooseFieldCandidate(index);
+                  controls.pick(index);
                 }}
               >
                 {inSlot
@@ -119,7 +121,7 @@ export const FieldSelection = () => {
       {cancelable && (
         <Button
           data-testid="field-selection-cancel"
-          onClick={() => duelSelection.cancel()}
+          onClick={() => controls.cancel()}
         >
           取消
         </Button>
@@ -129,11 +131,7 @@ export const FieldSelection = () => {
           data-testid="field-selection-submit"
           type="primary"
           disabled={!incremental && !state.valid}
-          onClick={() =>
-            incremental
-              ? duelSelection.finishSelection()
-              : duelSelection.submit()
-          }
+          onClick={() => (incremental ? controls.finish() : controls.submit())}
         >
           {incremental ? i18n("SelectionComplete") : "确认"}
         </Button>

@@ -33,14 +33,14 @@ export function listDialog(
       const result: Choice[] = [];
       options.forEach(({ response }, i) => {
         const picked = count !== 1 && selected.includes(response);
-        if (count !== 1 && !picked && selected.length >= count) return;
+        if (!list.available(response)) return;
         result.push({
           description:
             (picked ? "REMOVE " : kind === "option" ? "OPTION " : "ORDER ") +
             label(i),
           local: count !== 1,
           submit: (initiator) => {
-            if (count === 1) return request.submit([response], initiator);
+            if (count === 1) return list.quick(response, initiator);
             return list.toggle(response, initiator);
           },
         });
@@ -48,12 +48,12 @@ export function listDialog(
       if (selected.length === count)
         result.push({
           description: "SUBMIT " + kind,
-          submit: (initiator) => request.submit([...selected], initiator),
+          submit: (initiator) => list.submit(initiator),
         });
       if (kind === "sort")
         result.push({
           description: "KEEP order",
-          submit: (initiator) => request.submit([], initiator),
+          submit: (initiator) => list.keep(initiator),
         });
       return result;
     },

@@ -13,6 +13,7 @@ import type { DialogKind, DuelAction } from "@/stores/duelAction";
 import { registerDuelDialogReset } from "@/stores/duelDialogs";
 import { fieldInteraction } from "@/stores/fieldCards";
 
+import { captureRequest } from "../request";
 import { createProjection } from "./projection";
 import {
   type Choice,
@@ -80,7 +81,7 @@ export function wantsChain(container: Container) {
   );
 }
 type Kind = DuelAction["kind"];
-let epoch = 0;
+
 let outcome: { generation: number; winner: number } | undefined;
 export function duelResult() {
   const container = currentUIContainer();
@@ -165,7 +166,6 @@ function clearPending() {
 }
 
 registerDuelDialogReset(() => {
-  ++epoch;
   clearPending();
   const ui = currentUIContainer();
   const finished = ui && receivedDuelEnd(ui.conn);
@@ -181,7 +181,6 @@ export function beforeAgentMessage(
   winner?: number,
 ) {
   if (!hasUIConnection() || getUIContainer() !== container) return;
-  ++epoch;
   clearPending();
   if (kind === "win") {
     if (eligible(container) && winner !== undefined)
@@ -197,10 +196,7 @@ export function beforeAgentMessage(
 
 // Capture the connection and message BEFORE any asynchronous card lookup.
 export function offerFor(container: Container, player?: number): Offer {
-  const ticket = epoch;
-  const ui = currentUIContainer() === container;
-  const current = () =>
-    !ui || (ticket === epoch && currentUIContainer() === container);
+  const current = captureRequest(container);
   return Object.assign(
     (dialog: Dialog) => {
       if (current()) publishAgentPrompt(container, dialog.kind, player, dialog);

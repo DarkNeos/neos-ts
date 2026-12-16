@@ -1,4 +1,4 @@
-import { proxy } from "valtio";
+import { proxy } from "valtio/vanilla";
 
 import type { CardSelectionRequest } from "./cardSelectionTypes";
 import type {
@@ -12,7 +12,11 @@ import {
   validSelection,
 } from "./selectionRules.ts";
 
-type Candidate = SelectionValue & { response?: number; selected?: boolean };
+type Candidate = SelectionValue & {
+  response?: number;
+  selected?: boolean;
+  disabled?: boolean;
+};
 export type SelectionResponse =
   | { kind: "single"; value: number }
   | { kind: "multiple"; values: number[] };
@@ -35,11 +39,19 @@ export function selectionPrompt<T>(
 export class CardSelectionProcess<T extends Candidate> {
   readonly state = proxy({
     active: false,
+    id: 0,
     request: undefined as CardSelectionRequest<T> | undefined,
     // 只记录本次勾选在 selectables 中的索引，不预填服务器累计已选的卡。
     selected: [] as number[],
     valid: false,
   });
+  private submitting = false;
+  private presentation?: {
+    preselect?: boolean;
+    eligible?(): boolean;
+    refresh?(): void;
+    close?(): void;
+  };
   private complete?: (result: SelectionCompletion<T>) => boolean | void;
   private resolve?: (cards: readonly T[]) => void;
 
@@ -53,29 +65,89 @@ export class CardSelectionProcess<T extends Candidate> {
   open(
     request: CardSelectionRequest<T>,
     complete?: (result: SelectionCompletion<T>) => boolean | void,
+    presentation?: CardSelectionProcess<T>["presentation"],
   ) {
     // 新请求替换旧请求时，先结束旧等待，避免消息处理一直停在上一轮选卡。
     this.reset();
+    this.state.id++;
+    this.presentation = presentation;
     this.state.request = request;
     this.state.selected = [];
     this.state.active = true;
     this.complete = complete;
     this.refreshValidity();
+    const [only] = request.selectables;
+    if (
+      presentation?.preselect &&
+      request.selectables.length === 1 &&
+      !only.disabled &&
+      !only.selected &&
+      this.canChoose(0)
+    )
+      this.toggle(0, null);
     return new Promise<readonly T[]>((resolve) => {
       this.resolve = resolve;
     });
   }
 
+  /** Bind every callback, including a late double-click, to its original question. */
+  controls(id: number) {
+    const current = () => this.state.active && this.state.id === id;
+    const request = this.state.request;
+    const direct =
+      !!request &&
+      (request.single ||
+        !!request.isChain ||
+        (request.max === 1 &&
+          !request.overflow &&
+          request.min === 1 &&
+          selectionPrompt(request) === "card"));
+    return {
+      current,
+      direct,
+      answer: (index: number, initiator: DuelActionInitiator) =>
+        current() &&
+        this.canChoose(index) &&
+        (direct
+          ? this.quickSubmit(index, initiator) === true
+          : this.toggle(index, initiator)),
+      toggle: (index: number, initiator: DuelActionInitiator = "human") =>
+        current() && this.toggle(index, initiator),
+      pick: (index: number, initiator: DuelActionInitiator = "human") =>
+        current() &&
+        this.canChoose(index) &&
+        (request?.single
+          ? this.quickSubmit(index, initiator)
+          : this.toggle(index, initiator)),
+      quick: (index: number, initiator: DuelActionInitiator = "human") =>
+        current() && this.quickSubmit(index, initiator),
+      submit: (initiator: DuelActionInitiator = "human") =>
+        current() && this.submit(initiator),
+      cancel: (initiator: DuelActionInitiator = "human") =>
+        current() && this.cancel(initiator),
+      finish: (initiator: DuelActionInitiator = "human") =>
+        current() && this.finishSelection(initiator),
+    };
+  }
+
   toggle(index: number, initiator: DuelActionInitiator | null = "human") {
     const request = this.state.request;
-    if (!this.state.active || !request?.selectables[index]) return;
+    if (
+      !this.state.active ||
+      !request?.selectables[index] ||
+      this.submitting ||
+      this.presentation?.eligible?.() === false
+    )
+      return false;
     const selected = this.state.selected;
     if (selected.includes(index))
       this.state.selected = selected.filter((value) => value !== index);
     else if (this.replacesSelection()) this.state.selected = [index];
     else selected.push(index);
     this.refreshValidity();
+    this.presentation?.refresh?.();
     if (initiator) this.onAction?.(selectionPrompt(request), initiator, "edit");
+    return true;
   }
 
   canChoose(index: number) {
@@ -97,8 +169,13 @@ export class CardSelectionProcess<T extends Candidate> {
   submit(initiator: DuelActionInitiator = "human") {
     const request = this.state.request;
     if (!this.state.active || !request || !this.state.valid) return;
+    return this.send(this.chosen(), initiator);
+  }
+
+  private send(chosen: T[], initiator: DuelActionInitiator) {
+    const request = this.state.request!;
     // 必选卡参与最终响应，但不加入可由玩家切换的本次勾选。
-    const cards = [...request.mustSelects, ...this.chosen()];
+    const cards = [...request.mustSelects, ...chosen];
     return this.finish({
       cards,
       initiator,
@@ -120,9 +197,7 @@ export class CardSelectionProcess<T extends Candidate> {
       !validSelection([option], request.mustSelects, request)
     )
       return;
-    this.state.selected = [index];
-    this.refreshValidity();
-    return this.submit(initiator);
+    return this.send([option], initiator);
   }
 
   cancel(initiator: DuelActionInitiator = "human") {
@@ -146,7 +221,10 @@ export class CardSelectionProcess<T extends Candidate> {
 
   /** 请求替换或离开对局时只释放等待，不向服务器发送取消响应。 */
   reset() {
-    return this.finish({ cards: [] });
+    if (!this.state.active) return;
+    const complete = this.submitting ? undefined : this.complete;
+    this.close();
+    complete?.({ cards: [] });
   }
 
   private chosen() {
@@ -175,23 +253,50 @@ export class CardSelectionProcess<T extends Candidate> {
 
   private finish(result: SelectionCompletion<T>) {
     const request = this.state.request;
-    const complete = this.complete;
+    if (
+      !request ||
+      !result.response ||
+      this.submitting ||
+      this.presentation?.eligible?.() === false
+    )
+      return false;
+    const id = this.state.id;
+    // Keep ownership of this wait until the sender reports its outcome.
+    // It may synchronously retire this selection and open another one.
     const resolve = this.resolve;
-    // 回调可能立即开启下一次选卡，先清理当前状态以免覆盖新请求。
-    this.complete = undefined;
-    this.resolve = undefined;
+    this.submitting = true;
+    let sent = false;
+    try {
+      sent = this.complete?.(result) !== false;
+      if (!sent) return false;
+      if (this.state.id === id && this.state.active) this.close();
+      this.onAction?.(selectionPrompt(request), result.initiator);
+      return true;
+    } catch (error) {
+      // Only an explicit false is retryable. Release a failed handler's wait.
+      if (this.state.id === id && this.state.active) this.close();
+      throw error;
+    } finally {
+      if (this.state.id === id && this.state.active) this.submitting = false;
+      else resolve?.(sent ? result.cards : []);
+    }
+  }
+
+  private close() {
+    const resolve = this.submitting ? undefined : this.resolve;
+    const presentation = this.presentation;
+    this.complete = this.resolve = this.presentation = undefined;
+    this.submitting = false;
     this.state.active = false;
     this.state.request = undefined;
     this.state.selected = [];
     this.state.valid = false;
     try {
-      if (complete?.(result) === false) return false;
-      if (request && result.response)
-        this.onAction?.(selectionPrompt(request), result.initiator);
-      return true;
+      presentation?.close?.();
+    } catch {
+      console.warn("Could not clear the card selection");
     } finally {
-      // 即使响应回调抛出异常，也要释放等待本次选卡的消息处理函数。
-      resolve?.(result.cards);
+      resolve?.([]);
     }
   }
 }

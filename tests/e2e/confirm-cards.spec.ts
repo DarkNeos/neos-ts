@@ -552,3 +552,17 @@ test("a local confirmation allows Agent acknowledgement without a network respon
   await expect.poll(() => done(page)).toBe(true);
   expect(await page.evaluate(() => window.__sent)).toHaveLength(1);
 });
+
+test("a local reveal can finish after the transport closes", async ({ page }) => {
+  await setup(page);
+  await page.evaluate(() => window.__startConfirm(4));
+  const finish = page.getByTestId("duel-confirm-cards-finish");
+  await expect(finish).toBeVisible();
+  await page.evaluate(() => {
+    window.__closed = true;
+  });
+  await finish.click();
+  await expect.poll(() => done(page)).toBe(true);
+  await expect(finish).toBeHidden();
+  expect(await page.evaluate(() => window.__sent)).toEqual([]);
+});

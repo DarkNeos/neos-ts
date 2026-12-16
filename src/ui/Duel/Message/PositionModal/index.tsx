@@ -1,26 +1,14 @@
 // 表示形式选择弹窗
 import React from "react";
-import { proxy, useSnapshot } from "valtio";
+import { useSnapshot } from "valtio";
 
-import { getCardImgUrl, sendSelectPositionResponse, ygopro } from "@/api";
-import { getUIContainer } from "@/container/compat";
+import { getCardImgUrl, ygopro } from "@/api";
 import { getLanguage, type Language } from "@/infra/language";
-import type { Offer } from "@/service/duel/agent/bridge";
-import { DuelChoice } from "@/stores/duelChoice";
+import { positionState } from "@/service/duel/decisions";
 import { Button } from "@/ui/controls";
 
 import { NeosModal } from "../NeosModal";
 import styles from "./index.module.scss";
-
-interface PositionModalProps {
-  isOpen: boolean;
-  code: number;
-  positions: ygopro.CardPosition[];
-  requestId: number;
-}
-const defaultProps = { isOpen: false, positions: [], code: 0, requestId: 0 };
-
-const localStore = proxy<PositionModalProps>({ ...defaultProps });
 
 interface PositionTranslations {
   Title: string;
@@ -58,18 +46,14 @@ const translations: Record<Language, PositionTranslations> = {
 };
 
 export const PositionModal = () => {
-  const { isOpen, positions, code, requestId } = useSnapshot(localStore);
-
-  const onSummit = (position: ygopro.CardPosition) => {
-    // eslint-disable-next-line valtio/state-snapshot-rule -- 旧事件必须携带原请求编号。
-    choice.submit(position, requestId);
-  };
-
+  const { request, code } = useSnapshot(positionState);
+  const positions = request?.answers ?? [];
+  const submit = request?.submit;
   return (
     <NeosModal
       movable
       title={translations[language].Title}
-      open={isOpen}
+      open={!!request}
       width="min(38.25rem, calc(100vw - 2rem))"
       centered
       footer={null}
@@ -83,7 +67,7 @@ export const PositionModal = () => {
             data-position-value={position}
             aria-label={cardPosition(position)}
             title={cardPosition(position)}
-            onClick={() => onSummit(position)}
+            onClick={() => submit?.(position)}
           >
             <img
               src={getCardImgUrl(
@@ -130,38 +114,4 @@ function cardPosition(position: ygopro.CardPosition): string {
   }
 }
 
-const choice = new DuelChoice<ygopro.CardPosition>(() => {
-  localStore.isOpen = false;
-  localStore.positions = [];
-  localStore.code = 0;
-});
-
-export const displayPositionModal = async (
-  positions: ygopro.CardPosition[],
-  code = 0,
-  offer?: Offer,
-) => {
-  const conn = getUIContainer().conn;
-  const request = choice.open({
-    kind: "position",
-    eligible: () => getUIContainer().conn === conn,
-    validate: (position) => positions.includes(position),
-    respond: (position) => sendSelectPositionResponse(conn, position),
-  });
-  if (!request) return;
-  localStore.code = code;
-  localStore.positions = positions;
-  localStore.requestId = request.id;
-  localStore.isOpen = true;
-  offer?.({
-    ...request,
-    kind: "position",
-    question: () => "Choose a position for " + code,
-    choices: () =>
-      positions.map((pos) => ({
-        description: "POSITION " + ygopro.CardPosition[pos],
-        submit: (initiator) => request.submit(pos, initiator),
-      })),
-  });
-  await request.result;
-};
+export { displayPositionModal } from "@/service/duel/decisions";

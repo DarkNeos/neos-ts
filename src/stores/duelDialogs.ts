@@ -12,10 +12,29 @@ export function registerDuelDialogReset(
   };
 }
 
+// Post-send cleanup must not touch a replacement, including local pickers
+// opened between game messages.
+export let duelPromptVersion = 0;
+export function markDuelPromptChange() {
+  duelPromptVersion++;
+}
+
+// A broken presentation must not block other prompts or their waiters.
+export function runDuelCleanup(reset: () => void) {
+  try {
+    reset();
+    return true;
+  } catch (error) {
+    console.warn("Could not reset a duel dialog", error);
+    return false;
+  }
+}
+
 export function resetDuelDialogs(preserveResult = false) {
   resets.forEach((preserve, reset) => {
-    if (!preserveResult || !preserve) reset();
+    if (!preserveResult || !preserve) runDuelCleanup(reset);
   });
+  markDuelPromptChange();
 }
 
 export function createDuelDialog<T = void>(
@@ -28,14 +47,18 @@ export function createDuelDialog<T = void>(
     const pending = resolve;
     // 先清空等待句柄，重复关闭或同步触发 reset 时只完成一次。
     resolve = undefined;
-    close();
-    pending?.(value);
+    try {
+      close();
+    } finally {
+      pending?.(value);
+    }
   };
   registerDuelDialogReset(() => finish(cancelledValue), preserveOnDisconnect);
   return {
     wait: () =>
       new Promise<T>((done) => {
         // 新弹窗替换旧弹窗时也必须结束旧等待，避免阻塞协议消息队列。
+        markDuelPromptChange();
         resolve?.(cancelledValue);
         resolve = done;
       }),

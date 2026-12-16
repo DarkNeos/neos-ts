@@ -160,6 +160,7 @@ test("a sent decision survives synchronous replacement without closing the next 
   })!;
   assert.equal(first.submit(4, "agent"), true);
   assert.equal(await first.result, undefined);
+  assert.equal(await first.answer, 4);
   assert.equal(first.submit(4, "agent"), false);
   assert.equal(next!.current(), true);
   assert.equal(choice.submit(5, next!.id), true);
@@ -168,4 +169,20 @@ test("a sent decision survives synchronous replacement without closing the next 
     { kind: "option", initiator: "agent", stage: "submit" },
     { kind: "option", initiator: "human", stage: "submit" },
   ]);
+});
+
+test("a throwing reply frees the original wait without recording a submission", async (t) => {
+  const events: DuelAction[] = [];
+  t.after(onDuelAction((event) => events.push(event)));
+  const choice = new DuelChoice<boolean>(() => {});
+  const request = choice.open({
+    kind: "yesNo",
+    respond() {
+      throw new Error("interrupted reply");
+    },
+  })!;
+  assert.throws(() => request.submit(true), /interrupted reply/);
+  assert.equal(request.current(), false);
+  assert.equal(await request.answer, undefined);
+  assert.deepEqual(events, []);
 });

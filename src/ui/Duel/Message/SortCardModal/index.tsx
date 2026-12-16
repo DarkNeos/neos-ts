@@ -1,12 +1,7 @@
 import classNames from "classnames";
-import { proxy, useSnapshot } from "valtio";
+import { useSnapshot } from "valtio";
 
-import { type CardMeta, sendSortCardResponse } from "@/api";
-import { getUIContainer } from "@/container/compat";
-import type { Offer } from "@/service/duel/agent/bridge";
-import { listDialog } from "@/service/duel/agent/listDialog";
-import { DuelChoice } from "@/stores/duelChoice";
-import { createDuelList, type DuelList } from "@/stores/duelList";
+import { sortState } from "@/service/duel/decisions";
 import { Button } from "@/ui/controls";
 import { ScrollableArea, YgoCard } from "@/ui/Shared";
 
@@ -14,46 +9,22 @@ import { showCardModal } from "../CardModal";
 import { NeosModal } from "../NeosModal";
 import styles from "./index.module.scss";
 
-interface SortOption {
-  meta: CardMeta;
-  response: number;
-}
-interface SortCardModalProps {
-  requestId: number;
-  isOpen: boolean;
-  options: SortOption[];
-  list?: DuelList;
-}
-
-const localStore = proxy<SortCardModalProps>({
-  requestId: 0,
-  isOpen: false,
-  options: [],
-});
-
 export const SortCardModal = () => {
-  const { isOpen, options, requestId, list } = useSnapshot(localStore);
+  const { options, list } = useSnapshot(sortState);
   const selecteds = list?.selected ?? [];
   const complete = options.length > 0 && selecteds.length === options.length;
 
-  const onFinish = (order = selecteds) => {
-    // Bind a late click to the dialog that rendered it.
-    // eslint-disable-next-line valtio/state-snapshot-rule
-    if (order.length) choice.submit([...order], requestId);
-  };
-
+  const submit = list?.submit;
   return (
     <NeosModal
       movable
       title="请为卡片排序"
       className={styles.sort}
       width="38.25rem"
-      open={isOpen}
+      open={!!list}
       footer={
         <>
-          <Button onClick={() => choice.submit([], requestId)}>
-            保持原顺序
-          </Button>
+          <Button onClick={() => list?.keep()}>保持原顺序</Button>
           <Button
             data-testid="duel-sort-card-reset"
             disabled={selecteds.length === 0}
@@ -65,14 +36,7 @@ export const SortCardModal = () => {
             data-testid="duel-sort-card-quick-select"
             disabled={options.length === 0}
             title="保留已选顺序，按列表顺序补齐并确认"
-            onClick={() =>
-              onFinish([
-                ...selecteds,
-                ...options
-                  .map((option) => option.response)
-                  .filter((response) => !selecteds.includes(response)),
-              ])
-            }
+            onClick={() => list?.fill()}
           >
             快速选择
           </Button>
@@ -80,7 +44,7 @@ export const SortCardModal = () => {
             data-testid="duel-sort-card-submit"
             type="primary"
             disabled={!complete}
-            onClick={() => onFinish()}
+            onClick={() => submit?.()}
           >
             确认顺序
           </Button>
@@ -141,50 +105,4 @@ export const SortCardModal = () => {
   );
 };
 
-const choice = new DuelChoice<number[]>(() => {
-  localStore.isOpen = false;
-  localStore.options = [];
-  localStore.list = undefined;
-});
-
-export const displaySortCardModal = async (
-  options: SortOption[],
-  offer?: Offer,
-) => {
-  const { conn } = getUIContainer();
-  const request = choice.open({
-    kind: "sort",
-    eligible: () => getUIContainer().conn === conn,
-    validate: (order) =>
-      !order.length ||
-      (order.length === options.length &&
-        new Set(order).size === order.length &&
-        order.every((n) => options.some((o) => o.response === n))),
-    respond: (order) => {
-      if (!order.length) return sendSortCardResponse(conn, [255]);
-      // The wire carries each original card's rank, not the click sequence.
-      const ranks = new Array<number>(order.length);
-      order.forEach((index, rank) => {
-        ranks[index] = rank;
-      });
-      return sendSortCardResponse(conn, ranks);
-    },
-  })!;
-  localStore.requestId = request.id;
-  localStore.list = createDuelList(request, options.length);
-  localStore.options = options;
-  localStore.isOpen = true;
-  offer?.(
-    listDialog(
-      request,
-      "sort",
-      () => "Choose order",
-      options.map(({ meta, response }) => ({
-        info: [meta.id, meta.text.name].join(" "),
-        response,
-      })),
-      localStore.list,
-    ),
-  );
-  await request.result;
-};
+export { displaySortCardModal } from "@/service/duel/decisions";

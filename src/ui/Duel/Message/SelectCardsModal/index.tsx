@@ -24,24 +24,6 @@ export interface SelectCardsModalProps {
   process: CardSelectionProcess<Option>;
 }
 
-// Finish the modal's default selection before any observer can receive the
-// question. Re-rendering or undoing a pick must never select it again.
-export function openModalSelection(
-  process: CardSelectionProcess<Option>,
-  ...args: Parameters<typeof process.open>
-) {
-  const pending = process.open(...args);
-  const options = args[0].selectables;
-  if (
-    options.length === 1 &&
-    !options[0].disabled &&
-    !options[0].selected &&
-    process.canChoose(0)
-  )
-    process.toggle(0, null);
-  return pending;
-}
-
 export const SelectCardsModal: React.FC<SelectCardsModalProps> = ({
   process,
 }) => {
@@ -63,6 +45,7 @@ export const SelectCardsModal: React.FC<SelectCardsModalProps> = ({
   } = state.request;
   // 分组只调整展示顺序；勾选仍取原候选索引，响应仍使用服务器序号。
   // card.selected 展示累计已选的边框，checked 只表示玩家本次勾选。
+  const controls = process.controls(state.id);
   const grouped = groupBy(selectables, (option) => option.location?.zone!);
   const multipleZones = grouped.length > 1;
   const preHintMsg = hint.esHint || "";
@@ -103,13 +86,13 @@ export const SelectCardsModal: React.FC<SelectCardsModalProps> = ({
         disabled: !state.valid,
       }}
       open={state.active}
-      onRightClickCancel={cancelable ? () => process.cancel() : undefined}
+      onRightClickCancel={cancelable ? () => controls.cancel() : undefined}
       footer={
         <>
           {cancelable && (
             <Button
               data-testid="duel-select-card-cancel"
-              onClick={() => process.cancel()}
+              onClick={() => controls.cancel()}
             >
               {cancelText}
             </Button>
@@ -118,7 +101,7 @@ export const SelectCardsModal: React.FC<SelectCardsModalProps> = ({
             <Button
               data-testid="duel-select-card-finish"
               type="primary"
-              onClick={() => process.finishSelection()}
+              onClick={() => controls.finish()}
             >
               {finishText}
             </Button>
@@ -127,7 +110,7 @@ export const SelectCardsModal: React.FC<SelectCardsModalProps> = ({
             data-testid="duel-select-card-submit"
             type="primary"
             disabled={!state.valid}
-            onClick={() => process.submit()}
+            onClick={() => controls.submit()}
           >
             {submitText}
           </Button>
@@ -244,10 +227,10 @@ export const SelectCardsModal: React.FC<SelectCardsModalProps> = ({
                         data-card-zone-value={card.location?.zone}
                         data-card-sequence={card.location?.sequence}
                         data-card-response={card.response}
-                        onDoubleClick={() => process.quickSubmit(index)}
+                        onDoubleClick={() => controls.quick(index)}
                         onClick={() => {
                           showCardModal(card);
-                          process.toggle(index);
+                          controls.toggle(index);
                         }}
                       >
                         <span

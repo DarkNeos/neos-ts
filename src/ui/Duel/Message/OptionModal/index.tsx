@@ -1,58 +1,29 @@
-import { proxy, useSnapshot } from "valtio";
+import { useSnapshot } from "valtio";
 
-import { type CardMeta, sendSelectOptionResponse } from "@/api";
-import { getUIContainer } from "@/container/compat";
-import type { Offer } from "@/service/duel/agent/bridge";
-import { listDialog } from "@/service/duel/agent/listDialog";
+import { optionState } from "@/service/duel/decisions";
 import { matStore } from "@/stores";
-import type { DuelActionInitiator } from "@/stores/duelAction";
-import { DuelChoice } from "@/stores/duelChoice";
-import { createDuelList, type DuelList } from "@/stores/duelList";
 import { Button } from "@/ui/controls";
 import { ScrollableArea, YgoCard } from "@/ui/Shared";
 
 import { NeosModal } from "../NeosModal";
 import styles from "./index.module.scss";
 
-type Options = { info: string; response: number; card?: CardMeta }[];
-
-const defaultStore = {
-  title: "",
-  isOpen: false,
-  requestId: 0,
-  list: undefined as DuelList | undefined,
-  min: 1,
-  options: [] satisfies Options as Options,
-};
-const store = proxy({ ...defaultStore });
-
 export const OptionModal = () => {
-  const snap = useSnapshot(store);
-  const { title, isOpen, min, options, requestId, list } = snap;
+  const { title, min, options, list } = useSnapshot(optionState);
   const hint = useSnapshot(matStore.hint);
   const selecteds = list?.selected ?? [];
-
-  const onSummit = () => {
-    // eslint-disable-next-line valtio/state-snapshot-rule -- 旧事件必须携带原请求编号。
-    choice.submit([...selecteds], requestId);
-  };
-
-  const onQuickSelect = (response: number) => {
-    // eslint-disable-next-line valtio/state-snapshot-rule -- 旧事件必须携带原请求编号。
-    if (store.min === 1) choice.submit([response], requestId);
-  };
-
+  const submit = list?.submit;
   return (
     <NeosModal
       movable
       title={title}
-      open={isOpen}
+      open={!!list}
       footer={
         <Button
           type="primary"
           data-testid="duel-option-submit"
           disabled={selecteds.length !== min}
-          onClick={onSummit}
+          onClick={() => submit?.()}
         >
           确定
         </Button>
@@ -72,7 +43,7 @@ export const OptionModal = () => {
                 data-testid="duel-option-item"
                 data-option-response={option.response}
                 data-option-text={option.info}
-                onDoubleClick={() => onQuickSelect(option.response)}
+                onDoubleClick={() => list?.quick(option.response)}
               >
                 <div className={styles.content}>
                   {option.card && (
@@ -101,75 +72,4 @@ export const OptionModal = () => {
   );
 };
 
-const choice = new DuelChoice<number[]>(() => {
-  store.isOpen = false;
-  store.title = "";
-  store.options = [];
-  store.list = undefined;
-});
-
-const responseOf = (values: number[]) =>
-  values.reduce((result, value) => result | value, 0);
-
-function presentOptions(
-  title: string,
-  options: Options,
-  min: number,
-  adapter: {
-    offer?: Offer;
-    kind?: "option";
-    respond(response: number, initiator: DuelActionInitiator): boolean;
-    eligible?(): boolean;
-    signal?: AbortSignal;
-  },
-) {
-  const request = choice.open({
-    ...adapter,
-    respond: (values, initiator) =>
-      adapter.respond(responseOf(values), initiator),
-    validate: (values) =>
-      values.length === min &&
-      new Set(values).size === values.length &&
-      values.every((value) =>
-        options.some((option) => option.response === value),
-      ),
-  });
-  if (!request) return Promise.resolve(undefined);
-  store.title = title;
-  store.options = options;
-  store.min = min;
-  store.requestId = request.id;
-  store.list = createDuelList(request, min);
-  store.isOpen = true;
-  adapter.offer?.(
-    listDialog(
-      request,
-      "option",
-      () => [matStore.hint.esHint, title].filter(Boolean).join(" "),
-      options,
-      store.list,
-    ),
-  );
-  return request.result.then((values) => values && responseOf(values));
-}
-
-export const displayOptionModal = (
-  title: string,
-  options: Options,
-  min: number,
-  offer?: Offer,
-) => {
-  const conn = getUIContainer().conn;
-  return presentOptions(title, options, min, {
-    offer,
-    kind: "option",
-    eligible: () => getUIContainer().conn === conn,
-    respond: (response) => sendSelectOptionResponse(conn, response),
-  });
-};
-
-export const chooseOption = (
-  title: string,
-  options: Options,
-  signal: AbortSignal,
-) => presentOptions(title, options, 1, { respond: () => true, signal });
+export { displayOptionModal } from "@/service/duel/decisions";

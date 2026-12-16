@@ -23,7 +23,7 @@ import {
   matStore,
 } from "@/stores";
 import { appearanceStore, sleeveUrl } from "@/stores/appearanceStore";
-import { fieldInteraction, handleFieldClick } from "@/stores/fieldCards";
+import { fieldInteraction } from "@/stores/fieldCards";
 import { fieldInspection } from "@/stores/fieldInspection";
 import { settingStore } from "@/stores/settingStore";
 import { Dropdown, type MenuProps } from "@/ui/controls";
@@ -88,7 +88,8 @@ export const Card: React.FC<CardProps> = React.memo((props) => {
   const backSrcRef = useRef(backSrc);
   backSrcRef.current = backSrc;
   const destruction = useDestructionEffect();
-  const selecting = useSnapshot(fieldInteraction).active;
+  const fieldClick = useSnapshot(fieldInteraction).click;
+  const selecting = !!fieldClick;
   const [presenting, setPresenting] = useState(false);
   const [attacking, setAttacking] = useState(false);
 
@@ -346,8 +347,10 @@ export const Card: React.FC<CardProps> = React.memo((props) => {
   };
 
   const onClick = () => {
+    // A new question may own this same slot before React renders it.
+    if (fieldClick !== fieldInteraction.click) return;
     fieldInspection.pinned = card.uuid;
-    if (handleFieldClick(card, displayCardModal)) return;
+    if (fieldClick) return fieldClick(card, displayCardModal);
     const onCardClick = (card: CardType) => {
       // 中央弹窗展示选中卡牌信息
       // TODO: 同一张卡片，是否重复点击会关闭CardModal？

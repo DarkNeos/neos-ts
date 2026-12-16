@@ -4,10 +4,7 @@ import { type INTERNAL_Snapshot as Snapshot, useSnapshot } from "valtio";
 
 import { ygopro } from "@/api";
 import { getUIContainer } from "@/container/compat";
-import {
-  cancelPlace,
-  choosePlace as onBlockClick,
-} from "@/service/duel/choosePlace";
+import { choosePlace as onBlockClick } from "@/service/duel/choosePlace";
 import type { CardType } from "@/stores";
 import {
   type BlockState,
@@ -236,17 +233,17 @@ export const Bg: React.FC = () => {
   const linked = linkedZoneKeys(
     inner.find((card) => card.uuid === inspected) as CardType | undefined,
   );
-  const { cancelPlacePlayer, inner: snap } = useSnapshot(placeStore);
+  const { cancelPlacement, inner: snap } = useSnapshot(placeStore);
   return (
     <HintedZones.Provider value={hinted}>
       <LinkedZones.Provider value={linked}>
         <div className={styles["mat-bg"]}>
           <FieldArtwork />
-          {cancelPlacePlayer !== null && (
+          {cancelPlacement && (
             <button
               type="button"
               style={{ position: "absolute", zIndex: 5 }}
-              onClick={() => cancelPlace(getUIContainer())}
+              onClick={() => cancelPlacement()}
             >
               取消选区
             </button>

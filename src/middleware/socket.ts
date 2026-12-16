@@ -31,7 +31,7 @@ import {
   roomStore,
 } from "@/stores";
 import { connectionStore } from "@/stores/connectionStore";
-import { resetDuelDialogs } from "@/stores/duelDialogs";
+import { duelPromptVersion, resetDuelDialogs } from "@/stores/duelDialogs";
 
 import handleSocketOpen from "../service/onSocketOpen";
 
@@ -135,7 +135,7 @@ export function initSocket(initInfo: {
           // Cancel that dialog without sending, then drain the queue in order.
           if (
             currentUIContainer()?.conn === conn &&
-            roomStore.requestedAI &&
+            [1, 2].includes(matStore.selfType) &&
             !replayStore.isReplay
           )
             resetDuelDialogs(true);
@@ -191,6 +191,7 @@ export function sendSocketData(
   };
   if (conn.ws.readyState !== WebSocket.OPEN)
     return fail("closed", "连接已断开，操作尚未发送");
+  const owner = duelPromptVersion;
   try {
     conn.ws.send(payload);
   } catch {
@@ -203,13 +204,19 @@ export function sendSocketData(
       roomStore.stage === RoomStage.WAITING
     )
       live.duel.deck = payload.slice();
-    if (payload[2] === CTOS_RESPONSE) {
+    if (payload[2] === CTOS_RESPONSE && owner === duelPromptVersion) {
       matStore.stopClock();
-      matStore.clearPhaseCommands();
+      if (owner === duelPromptVersion) matStore.clearPhaseCommands();
     }
   } catch {
     // WebSocket.send 已成功，后续清理失败不能让调用方再次提交同一响应。
-    fail("error", "已发送，但本地状态更新失败，请核对局面");
+    if (owner === duelPromptVersion) {
+      try {
+        fail("error", "已发送，但本地状态更新失败，请核对局面");
+      } catch (error) {
+        console.warn("Could not report post-send cleanup failure", error);
+      }
+    }
   }
   return true;
 }

@@ -4,6 +4,7 @@ import { offerFor } from "./agent/bridge";
 import MsgSelectCard = ygopro.StocGameMessage.MsgSelectCard;
 
 import { Container } from "@/container";
+import { selectionHintCleanup } from "@/stores/duelSelection";
 
 import { fetchCheckCardMeta } from "../utils";
 import { selectCards } from "./cardSelection";
@@ -15,6 +16,7 @@ export default async (container: Container, selectCard: MsgSelectCard) => {
   const context = container.context;
 
   if (conn.cancelled || conn.isClosed()) return;
+  const clearHints = selectionHintCleanup(context.matStore);
   const first = cards[0];
   // 卡组内的同名卡无需逐张区分；数量固定时可以直接响应，减少重复弹窗。
   // 自动响应仅用于不可取消的请求，保留需要玩家切换候选区域的取消入口。
@@ -29,14 +31,16 @@ export default async (container: Container, selectCard: MsgSelectCard) => {
         !card.location.is_overlay,
     );
   // 可取消的场上优先选择需要保留取消入口，取消后才会提供墓地等区域的候选。
-  if (!cancelable && (cards.length <= min || equivalentDeckCards)) {
-    // 自动响应也会结束本次选择，和手动提交一样清理提示，避免下一次选卡沿用旧标题。
-    context.matStore.hint.esHint = undefined;
-    context.matStore.hint.esSelectHint = undefined;
+  if (
+    !cancelable &&
+    (cards.length <= min || equivalentDeckCards) &&
     sendSelectMultiResponse(
       conn,
       cards.slice(0, min).map((card) => card.response),
-    );
+    )
+  ) {
+    // 自动响应也会结束本次选择，和手动提交一样清理提示，避免下一次选卡沿用旧标题。
+    clearHints();
     return;
   }
 

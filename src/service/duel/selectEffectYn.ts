@@ -1,9 +1,9 @@
 import { fetchStrings, Region, type ygopro } from "@/api";
 import { CardMeta, fetchCard } from "@/api/cards";
 import { formatCardName } from "@/api/cardText";
-import { displayYesNoModal } from "@/ui/Duel/Message";
 
 import type { Offer } from "./agent/bridge";
+import { displayYesNoModal } from "./decisions";
 
 type MsgSelectEffectYn = ygopro.StocGameMessage.MsgSelectEffectYn;
 

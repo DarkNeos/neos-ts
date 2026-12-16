@@ -1,9 +1,8 @@
 import { fetchStrings, Region, ygopro } from "@/api";
-import { displayOptionModal } from "@/ui/Duel/Message";
 
 import type { Offer } from "./agent/bridge";
+import { displayAnnounceModal, displayOptionModal } from "./decisions";
 import MsgAnnounce = ygopro.StocGameMessage.MsgAnnounce;
-import { displayAnnounceModal } from "@/ui/Duel/Message/AnnounceModal";
 
 export default async (announce: MsgAnnounce, offer?: Offer) => {
   const type_ = announce.announce_type;

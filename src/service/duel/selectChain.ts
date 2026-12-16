@@ -1,11 +1,11 @@
 import { sendSelectSingleResponse, ygopro } from "@/api";
 import { Container } from "@/container";
 import { ChainSetting, fetchSelectHintMeta } from "@/stores";
-import { displayYesNoModal } from "@/ui/Duel/Message/YesNoModal";
 
 import { fetchCheckCardMeta } from "../utils";
 import { offerFor, wantsChain } from "./agent/bridge";
 import { selectCards } from "./cardSelection";
+import { displayYesNoModal } from "./decisions";
 
 type MsgSelectChain = ygopro.StocGameMessage.MsgSelectChain;
 export default async (container: Container, selectChain: MsgSelectChain) => {
@@ -23,29 +23,23 @@ export default async (container: Container, selectChain: MsgSelectChain) => {
   // 计算强制发动的卡片数量
   const forceCount = chains.filter((chain) => chain.forced).length;
 
-  if (chains.length === 0 && chainSetting === ChainSetting.CHAIN_ALL) {
-    const confirmed = await displayYesNoModal(
-      "没有卡片可以连锁。",
-      true,
-      0,
-      offer,
-    );
-    if (confirmed && !conn.cancelled && !conn.isClosed())
-      sendSelectSingleResponse(conn, -1);
+  const pass = () => sendSelectSingleResponse(conn, -1);
+  if (!chains.length) {
+    if (chainSetting !== ChainSetting.CHAIN_ALL && pass()) return;
+    if (offer.current() && !conn.isClosed())
+      await displayYesNoModal("没有卡片可以连锁。", true, 0, offer, pass);
     return;
   }
 
   if (
     !forceCount &&
-    (!chains.length ||
-      chainSetting === ChainSetting.CHAIN_IGNORE ||
+    (chainSetting === ChainSetting.CHAIN_IGNORE ||
       (!spCount &&
         chainSetting !== ChainSetting.CHAIN_ALL &&
-        chainSetting !== ChainSetting.CHAIN_AVAILABLE))
-  ) {
-    sendSelectSingleResponse(conn, -1);
+        chainSetting !== ChainSetting.CHAIN_AVAILABLE)) &&
+    pass()
+  )
     return;
-  }
 
   fetchSelectHintMeta({ selectHintData: 203 });
   const { selectables } = await fetchCheckCardMeta(context, chains);
