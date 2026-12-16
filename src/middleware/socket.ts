@@ -17,6 +17,7 @@ import {
   STOC_GAME_MSG,
 } from "@/api/ocgcore/ocgAdapter/protoDecl";
 import type { ReplayPlaybackInput } from "@/api/ocgcore/replay";
+import { currentUIContainer } from "@/container/compat";
 import { LocalReplayStream, WebSocketStream } from "@/infra";
 import { failLive } from "@/infra/diagnostics";
 import type { SocketState } from "@/infra/stream";
@@ -35,6 +36,7 @@ import { resetDuelDialogs } from "@/stores/duelDialogs";
 import handleSocketOpen from "../service/onSocketOpen";
 
 export interface LiveDuel {
+  winner?: number;
   deck?: Uint8Array<ArrayBuffer>;
   game: "waiting" | "playing" | "finished";
   pendingChats: Set<YgoProPacket>;
@@ -52,6 +54,15 @@ const duels = new WeakMap<
     onState: (state: SocketState, message?: string) => void;
   }
 >();
+
+// A normal close can precede presentation of a queued MSG_WIN.
+export function receivedDuelEnd(conn: WebSocketStream) {
+  return duels.get(conn)?.duel.game === "finished";
+}
+
+export function receivedWinner(conn: WebSocketStream) {
+  return duels.get(conn)?.duel.winner;
+}
 
 export function initSocket(initInfo: {
   duel: LiveDuel;
@@ -105,6 +116,7 @@ export function initSocket(initInfo: {
         if (packet.proto === STOC_GAME_MSG) {
           if (packet.exData[0] === MSG_START) {
             duel.game = "playing";
+            duel.winner = undefined;
             // A match reuses its socket and opening deck across games.
             duel.turns = [];
             duel.background = false;
@@ -113,8 +125,21 @@ export function initSocket(initInfo: {
           }
           if (packet.exData[0] === MSG_NEW_TURN) duel.turns.push(packet);
           // A surrender request may be declined. Only a server result ends play.
-          if (packet.exData[0] === MSG_WIN) duel.game = "finished";
-        } else if (packet.proto === STOC_DUEL_END) duel.game = "finished";
+        }
+        const hasWinner =
+          packet.proto === STOC_GAME_MSG && packet.exData[0] === MSG_WIN;
+        if (hasWinner || packet.proto === STOC_DUEL_END) {
+          duel.game = "finished";
+          if (hasWinner) duel.winner = packet.exData[1];
+          // A result can arrive while the consumer awaits a player response.
+          // Cancel that dialog without sending, then drain the queue in order.
+          if (
+            currentUIContainer()?.conn === conn &&
+            roomStore.requestedAI &&
+            !replayStore.isReplay
+          )
+            resetDuelDialogs(true);
+        }
         if (!replayStore.isReplay) replayStore.record(packet);
         history?.received(packet);
       }
@@ -168,6 +193,10 @@ export function sendSocketData(
     return fail("closed", "连接已断开，操作尚未发送");
   try {
     conn.ws.send(payload);
+  } catch {
+    return fail("error", "发送失败，请检查连接状态");
+  }
+  try {
     if (
       live &&
       payload[2] === CTOS_UPDATE_DECK &&
@@ -178,10 +207,11 @@ export function sendSocketData(
       matStore.stopClock();
       matStore.clearPhaseCommands();
     }
-    return true;
   } catch {
-    return fail("error", "发送失败，请检查连接状态");
+    // WebSocket.send 已成功，后续清理失败不能让调用方再次提交同一响应。
+    fail("error", "已发送，但本地状态更新失败，请核对局面");
   }
+  return true;
 }
 
 export function closeSocket(conn: WebSocketStream) {

@@ -18,6 +18,7 @@ import { useSnapshot } from "valtio";
 
 import { sendSurrender, ygopro } from "@/api";
 import { getUIContainer } from "@/container/compat";
+import { agentStatus, stopAgent } from "@/service/duel/agent/bridge";
 import {
   ChainSetting,
   DEFAULT_REPLAY_ADVANCE_MASK,
@@ -178,6 +179,7 @@ export const Menu = () => {
       className={styles["menu-container"]}
     >
       <ReplayControl />
+      {!isReplay && !watching && room.requestedAI && <AgentControl />}
       <LiveCaseButton className={styles.caseButton} />
       {isReplay && <ReplayDecks rightClickCancelable />}
       {training && (
@@ -249,6 +251,19 @@ export const Menu = () => {
         </DropdownWithTitle>
       )}
     </div>
+  );
+};
+
+const AgentControl = () => {
+  const { permission } = useSnapshot(agentStatus);
+  const { t } = useTranslation("Menu");
+  useEffect(() => () => stopAgent(), []);
+  if (!permission) return null;
+  return (
+    <Button type="primary" data-testid="agent-stop" onClick={() => stopAgent()}>
+      {t(permission === "play" ? "AgentPlaying" : "AgentReading")} ·{" "}
+      {t("AgentStop")}
+    </Button>
   );
 };
 

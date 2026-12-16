@@ -1,7 +1,13 @@
 import { useEffect } from "react";
 import { proxy, useSnapshot } from "valtio";
 
+import { fetchCard } from "@/api";
+import type { Offer } from "@/service/duel/agent/bridge";
 import type { CardType } from "@/stores";
+import {
+  type DuelActionInitiator,
+  notifyDuelAction,
+} from "@/stores/duelAction";
 import { createDuelDialog } from "@/stores/duelDialogs";
 import { Button } from "@/ui/controls";
 import { ScrollableArea, YgoCard } from "@/ui/Shared";
@@ -15,6 +21,13 @@ const dialog = createDuelDialog(() => {
   state.isOpen = false;
   state.cards = [];
 }, undefined);
+
+function confirmCards(initiator: DuelActionInitiator) {
+  if (!state.isOpen) return false;
+  dialog.finish();
+  notifyDuelAction("confirm", initiator);
+  return true;
+}
 
 export const ConfirmCardsModal = () => {
   const { isOpen, cards } = useSnapshot(state);
@@ -32,7 +45,7 @@ export const ConfirmCardsModal = () => {
         <Button
           type="primary"
           data-testid="duel-confirm-cards-finish"
-          onClick={() => dialog.finish()}
+          onClick={() => confirmCards("human")}
         >
           完成
         </Button>
@@ -59,9 +72,33 @@ export const ConfirmCardsModal = () => {
   );
 };
 
-export const displayConfirmCardsModal = (cards: CardType[]) => {
+export const displayConfirmCardsModal = (
+  cards: CardType[],
+  offer?: Offer,
+  codes: number[] = [],
+) => {
   dialog.finish();
   state.cards = cards;
   state.isOpen = true;
-  return dialog.wait();
+  const result = dialog.wait();
+  const owner = state.cards;
+  offer?.({
+    kind: "confirm",
+    result,
+    current: () => state.isOpen && state.cards === owner,
+    question: () =>
+      "Revealed cards: " +
+      codes
+        .map((code) =>
+          code ? code + " " + (fetchCard(code).text.name ?? "") : "unknown",
+        )
+        .join(", "),
+    choices: () => [
+      {
+        description: "CONFIRM",
+        submit: confirmCards,
+      },
+    ],
+  });
+  return result;
 };

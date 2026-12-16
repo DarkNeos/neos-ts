@@ -10,6 +10,8 @@ export default function handResult(
   // 验证固定猜拳确实由服务器执行，否则后续无法保证玩家选择先后攻。
   if (
     context.trainingStore.session &&
+    (!context.trainingStore.manualSetup ||
+      context.trainingStore.autoHandSent) &&
     (msg.meResult !== ygopro.HandType.ROCK ||
       msg.opResult !== ygopro.HandType.SCISSORS)
   ) {

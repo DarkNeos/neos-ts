@@ -411,6 +411,9 @@
     "Second": "后手"
   },
   "Menu": {
+    "AgentPlaying": "托管中",
+    "AgentReading": "查看中",
+    "AgentStop": "停止",
     "LeaveSpectating": "退出观战",
     "LeaveReplay": "退出回放",
     "HistoryOwn": "我方",

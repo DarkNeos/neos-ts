@@ -93,3 +93,29 @@ test("loadAgentConfig rejects unsupported LLM providers", async () => {
     /Unsupported LLM provider/,
   );
 });
+
+test("attach is explicit, local and mutually exclusive with launch options", async () => {
+  const base = ["--base-url", "http://127.0.0.1:5173", "--cdp-port", "9222"];
+  for (const args of [
+    ["play", ...base],
+    ["attach-play", ...base],
+    ["attach-observe", ...base, "--storage", "state.json"],
+    ["attach-observe", ...base, "--cdp-port", "http://external.invalid"],
+    [
+      "attach-observe",
+      ...base,
+      "--base-url",
+      "http://user:password@example.org",
+    ],
+    ["attach-observe", ...base, "--base-url", "https://example.org/match"],
+  ])
+    await assert.rejects(loadAgentConfig(args));
+  const config = await loadAgentConfig([
+    "attach-play",
+    ...base,
+    "--llm-provider",
+    "stub",
+  ]);
+  assert.equal(config.cdpPort, 9222);
+  assert.equal(config.maxSteps, 8);
+});

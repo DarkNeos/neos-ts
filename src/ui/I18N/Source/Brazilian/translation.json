@@ -408,6 +408,9 @@
     "Second": "Segundo"
   },
   "Menu": {
+    "AgentPlaying": "Jogando",
+    "AgentReading": "Lendo",
+    "AgentStop": "Parar",
     "History": "Histórico de ações",
     "LeaveSpectating": "Sair do modo espectador",
     "LeaveReplay": "Sair do replay",

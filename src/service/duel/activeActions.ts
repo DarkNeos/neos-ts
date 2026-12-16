@@ -31,7 +31,12 @@ export function openActiveActions(
   const add = (
     interactType: InteractType | undefined,
     data: {
-      card_info: { controller: number; location: number; sequence: number };
+      card_info: {
+        controller: number;
+        location: number;
+        sequence: number;
+        code?: number;
+      };
       response: number;
       effect_description?: number;
       direct_attackable?: boolean;
@@ -49,6 +54,7 @@ export function openActiveActions(
       interactType,
       response: data.response,
       activateIndex: data.effect_description,
+      offeredCode: data.card_info.code,
       directAttackAble: data.direct_attackable,
     });
   };
@@ -157,6 +163,7 @@ export function openActiveActions(
         );
       },
       clear: () => {
+        if (matStore.phase.command?.id === id) matStore.phase.command = null;
         for (const card of cardStore.inner) card.idleInteractivities = [];
       },
     },

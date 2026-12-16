@@ -62,6 +62,11 @@ import {
 } from "./utils";
 
 export const loader: LoaderFunction = async () => {
+  // Clear old training before a new session can start during the transition.
+  if (trainingStore.session) {
+    disconnectSession();
+    resetUniverse();
+  }
   // 必须先加载卡组，不然页面会崩溃
   if (!initStore.decks) {
     await new Promise<void>((rs) => {
@@ -105,13 +110,6 @@ Component.displayName = "Build";
 
 const Workbench = () => {
   const dragDrop = useDragDropManager();
-  // 从浏览器历史返回编辑器时也结束训练，防止旧连接继续更新对局状态。
-  useEffect(() => {
-    if (trainingStore.session) {
-      disconnectSession();
-      resetUniverse();
-    }
-  }, []);
   const snapDecks = useSnapshot(deckStore);
   const { progress } = useSnapshot(initStore.sqlite);
   const {

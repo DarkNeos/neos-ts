@@ -67,11 +67,13 @@ class OpenAiResponsesClient {
 
   async decide(
     request: LlmDecisionRequest,
-    privateActions: AgentPrivateAction[],
+    _privateActions: AgentPrivateAction[],
+    signal?: AbortSignal,
   ): Promise<LlmDecisionResponse> {
     const credential = await resolveOpenAiCredential(this.config);
     const response = await fetch(`${this.config.llm.baseURL}/responses`, {
       method: "POST",
+      signal,
       headers: {
         "content-type": "application/json",
         authorization: `Bearer ${credential.token}`,
@@ -98,7 +100,7 @@ class OpenAiResponsesClient {
     }
 
     const body = await response.json();
-    return parseDecisionOutput(body, request, privateActions);
+    return parseDecisionOutput(body);
   }
 }
 
@@ -111,12 +113,14 @@ class CodexHarnessClient {
 
   async decide(
     request: LlmDecisionRequest,
-    privateActions: AgentPrivateAction[],
+    _privateActions: AgentPrivateAction[],
+    signal?: AbortSignal,
   ): Promise<LlmDecisionResponse> {
     // The harness owns Codex CLI/OAuth auth. The Agent sends only the semantic
     // duel request and never replays local Codex cached tokens as API keys.
     const response = await fetch(this.config.llm.codexHarnessUrl, {
       method: "POST",
+      signal,
       headers: {
         "content-type": "application/json",
       },
@@ -134,43 +138,16 @@ class CodexHarnessClient {
     }
 
     const body = await response.json();
-    return parseHarnessDecisionOutput(body, request, privateActions);
+    return parseHarnessDecisionOutput(body);
   }
 }
 
-function parseDecisionOutput(
-  body: unknown,
-  request: LlmDecisionRequest,
-  privateActions: AgentPrivateAction[],
-): LlmDecisionResponse {
-  const text = extractOutputText(body);
-
-  if (!text) {
-    return fallbackDecision(
-      request,
-      privateActions,
-      "LLM returned no output text.",
-    );
-  }
-
-  try {
-    return JSON.parse(text) as LlmDecisionResponse;
-  } catch (error) {
-    return fallbackDecision(
-      request,
-      privateActions,
-      `LLM returned invalid JSON: ${
-        error instanceof Error ? error.message : String(error)
-      }`,
-    );
-  }
+// Only the launch loop owns fallback policy. Attached callers fail closed.
+function parseDecisionOutput(body: unknown): LlmDecisionResponse {
+  return JSON.parse(extractOutputText(body)) as LlmDecisionResponse;
 }
 
-function parseHarnessDecisionOutput(
-  body: unknown,
-  request: LlmDecisionRequest,
-  privateActions: AgentPrivateAction[],
-): LlmDecisionResponse {
+function parseHarnessDecisionOutput(body: unknown): LlmDecisionResponse {
   const direct = maybeDecision(body);
   if (direct) return direct;
 
@@ -179,7 +156,7 @@ function parseHarnessDecisionOutput(
     if (wrapped) return wrapped;
   }
 
-  return parseDecisionOutput(body, request, privateActions);
+  return parseDecisionOutput(body);
 }
 
 function maybeDecision(value: unknown): LlmDecisionResponse | undefined {

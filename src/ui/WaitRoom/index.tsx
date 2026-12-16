@@ -40,6 +40,7 @@ import {
   trainingStore,
 } from "@/stores";
 import { deckLibraryStore } from "@/stores/deckLibraryStore";
+import { bindRoomControls } from "@/ui/Agent/room";
 import { Avatar, Button, Space, useFeedback } from "@/ui/controls";
 import { matchStore } from "@/ui/Match/MatchModal";
 import { disconnectSession } from "@/ui/Match/util";
@@ -101,9 +102,9 @@ const ActiveRoom: React.FC = () => {
   const { user } = useSnapshot(accountStore);
   const [collapsed, setCollapsed] = useState(false);
   const { selectedDeck, selectingId } = useSnapshot(deckLibraryStore);
-  const deck = selectedDeck as IDeck | undefined;
   const room = useSnapshot(roomStore);
-  const { session: training } = useSnapshot(trainingStore);
+  const { session: training, manualSetup } = useSnapshot(trainingStore);
+  const deck = (training?.deck ?? selectedDeck) as IDeck | undefined;
   const { errorMsg } = room;
   const players = room.players;
   const seat = room.localSeat;
@@ -157,10 +158,11 @@ const ActiveRoom: React.FC = () => {
 
   const uploaded = useRef<{ deck: IDeck; seat: number | undefined }>();
   const updateDeck = (deck: IDeck) => {
+    if (!sendUpdateDeck(container.conn, deck)) return false;
     uploaded.current = { deck, seat };
-    sendUpdateDeck(container.conn, deck);
     // 设置side里面的卡组
     sideStore.setSideDeck(deck);
+    return true;
   };
 
   const onDeckSelected = () => {
@@ -171,6 +173,15 @@ const ActiveRoom: React.FC = () => {
       sendHsNotReady(container.conn);
   };
 
+  const ready = () => {
+    if (!deck) {
+      message.error(i18n("SelectDeck"));
+      return false;
+    }
+    if (!updateDeck(deck)) return false;
+    // The room may already have accepted the deck as an implicit Ready.
+    return sendHsReady(container.conn) || "partial";
+  };
   const onReady = () => {
     if (
       deckLibraryStore.selectingId ||
@@ -178,22 +189,35 @@ const ActiveRoom: React.FC = () => {
       roomStore.stage !== RoomStage.WAITING
     )
       return;
-    if (me.state === PlayerState.NO_READY) {
-      if (deck) {
-        updateDeck(deck);
-        sendHsReady(container.conn);
-      } else {
-        message.error(i18n("SelectDeck"));
-      }
-    } else {
-      sendHsNotReady(container.conn);
-    }
+    if (me.state === PlayerState.NO_READY) ready();
+    else sendHsNotReady(container.conn);
+  };
+  const start = () => sendHsStart(container.conn);
+  const chooseHand = (mora: "rock" | "paper" | "scissors") => {
+    if (
+      roomStore.stage !== RoomStage.HAND_SELECTING ||
+      !sendHandResult(container.conn, mora)
+    )
+      return false;
+    roomStore.stage = RoomStage.HAND_SELECTED;
+    return true;
+  };
+  const chooseTurn = (first: boolean) => {
+    if (
+      roomStore.stage !== RoomStage.TP_SELECTING ||
+      !sendTpResult(container.conn, first)
+    )
+      return false;
+    roomStore.stage = RoomStage.TP_SELECTED;
+    return true;
   };
 
   useEffect(() => {
     if (seat === undefined) uploaded.current = undefined;
     if (
       training ||
+      // Deck upload alone can start a game, even after a takeover.
+      room.deferDeckUpload ||
       !deck ||
       seat === undefined ||
       room.stage !== RoomStage.WAITING ||
@@ -204,9 +228,19 @@ const ActiveRoom: React.FC = () => {
       return;
     // Some servers implicitly ready the seat on UPDATE_DECK. A passive library
     // sync must leave it unready, including after an explicit cancellation.
-    updateDeck(deck);
-    sendHsNotReady(container.conn);
-  }, [deck, seat, room.stage, me?.state, training]);
+    if (updateDeck(deck)) sendHsNotReady(container.conn);
+  }, [deck, seat, room.stage, room.deferDeckUpload, me?.state, training]);
+  useEffect(() =>
+    bindRoomControls({
+      container,
+      deck,
+      canStart: confirmedReady,
+      ready,
+      start,
+      chooseHand,
+      chooseTurn,
+    }),
+  );
   useEffect(() => {
     if (room.stage === RoomStage.DUEL_START) {
       // 决斗开始，跳转决斗页面
@@ -285,7 +319,7 @@ const ActiveRoom: React.FC = () => {
                   {own &&
                     player &&
                     room.stage === RoomStage.WAITING &&
-                    (training ? (
+                    (training && !manualSetup ? (
                       <LoadingOutlined />
                     ) : (
                       <Button
@@ -325,7 +359,7 @@ const ActiveRoom: React.FC = () => {
               </div>
             ) : (
               <>
-                {/* 训练自动准备和选择先后攻，这里只显示规则摘要与返回编辑器入口。 */}
+                {/* 保留训练摘要与返回编辑器入口，接管后显示手动准备和选择按钮。 */}
                 {training ? (
                   <Space
                     direction="vertical"
@@ -353,9 +387,11 @@ const ActiveRoom: React.FC = () => {
                     align="center"
                     className={styles.actions}
                   >
-                    <span data-testid="training-auto-start">
-                      <LoadingOutlined /> {trainingText("TrainingAutoStart")}
-                    </span>
+                    {!manualSetup && (
+                      <span data-testid="training-auto-start">
+                        <LoadingOutlined /> {trainingText("TrainingAutoStart")}
+                      </span>
+                    )}
                     <Button
                       data-testid="training-return-editor"
                       onClick={() => {
@@ -367,17 +403,14 @@ const ActiveRoom: React.FC = () => {
                       {trainingText("TrainingReturnToEditor")}
                     </Button>
                   </Space>
-                ) : (
+                ) : null}
+                {(!training ||
+                  (manualSetup && room.confirmedSingleSeat !== undefined)) && (
                   <ActionButton
                     ready={confirmedReady}
-                    onMoraSelect={(mora) => {
-                      sendHandResult(container.conn, mora);
-                      roomStore.stage = RoomStage.HAND_SELECTED;
-                    }}
-                    onTpSelect={(tp) => {
-                      sendTpResult(container.conn, tp === Tp.First);
-                      roomStore.stage = RoomStage.TP_SELECTED;
-                    }}
+                    onStart={start}
+                    onMoraSelect={chooseHand}
+                    onTpSelect={(tp) => chooseTurn(tp === Tp.First)}
                   />
                 )}
               </>
@@ -549,10 +582,10 @@ const SideButtons: React.FC<{
 
 const ActionButton: React.FC<{
   ready: boolean;
+  onStart: () => void;
   onMoraSelect: (mora: Mora) => void;
   onTpSelect: (tp: Tp) => void;
-}> = ({ ready, onMoraSelect, onTpSelect }) => {
-  const container = getUIContainer();
+}> = ({ ready, onStart, onMoraSelect, onTpSelect }) => {
   const room = useSnapshot(roomStore);
   const { stage, isHost } = room;
   const { t: i18n } = useTranslation("WaitRoom");
@@ -579,9 +612,7 @@ const ActionButton: React.FC<{
             aria-disabled={startDisabled}
             className={styles.actions}
             disabled={startDisabled}
-            onClick={() => {
-              sendHsStart(container.conn);
-            }}
+            onClick={onStart}
           >
             {stage === RoomStage.WAITING ? (
               <>

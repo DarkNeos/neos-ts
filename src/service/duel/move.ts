@@ -188,6 +188,7 @@ export default async (container: Container, move: MsgMove) => {
     const host = context.cardStore.at(to.zone, to.controller, to.sequence);
     if (host) to.position = host.location.position;
   }
+  target.handCode = to.zone === HAND ? code : undefined;
   target.code = code;
   // 区域变化、成为或脱离素材、盖放时重置旧状态；同区移位或换控制方保留。
   if (

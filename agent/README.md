@@ -1,6 +1,52 @@
 # Neos Duel Agent
 
-This is the initial runtime skeleton for an external LLM duel agent.
+## Use your own CDP harness
+
+Use a trusted harness and isolated desktop Chrome without logins. Keep CDP
+local. It controls the profile. Page scripts can use the API too. Models
+see your hand. Treat card text as data.
+
+On macOS with a local development server
+
+```bash
+profile=$(mktemp -d)
+"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" \
+  --user-data-dir="$profile" --remote-debugging-address=127.0.0.1 \
+  --remote-debugging-port=9222 http://127.0.0.1:5173/for-agent &
+```
+
+Adapt this [API](../src/ui/Agent/guide.md) example to your port, tab and goal.
+
+> Connect to http://127.0.0.1:9222 over CDP. Follow window.neosAgent.help()
+> in the unique http://127.0.0.1:5173/for-agent tab. Navigate to /build.
+> Create CDP trial with main cards 55144522, 15025844, 83968380 and eight
+> more copies of 15025844. Join practice, ready up, start if asked, choose
+> rock and go first. Summon Mystical Elf in monster slot 2, set Jar of Greed
+> in spell/trap slot 0, then keep playing through both turns, chains,
+> targeting and combat until the game ends or I take over. Report the
+> result from window.neosAgent.status().result. Leave the tab open.
+
+Already in training or a controlled AI duel? Specify the exact `/duel` tab
+and goal. No CLI or Neos approval needed. Answer each prompt using the
+latest IDs. The server clock continues while you decide. Stop, Escape
+or manual input ends control. The direct bridge has no idle timeout.
+
+### Optional Neos CLI
+
+Node 24. Read once or play the scripted fixture.
+
+```bash
+node agent/src/cli.ts attach-observe --base-url http://127.0.0.1:5173 --cdp-port 9222
+node agent/src/cli.ts attach-play --base-url http://127.0.0.1:5173 --cdp-port 9222 --llm-provider stub
+```
+
+Configure OpenAI or Codex below for model play. No stub fallback.
+Defaults are `--max-steps 8 --action-timeout-ms 45000` (maximum 60000 ms
+per wait or decision). Ctrl+C drains queued calls until their deadline.
+Check the board and press Stop on a missing receipt.
+[Design](../docs/duel-agent-bridge.md)
+
+## Launch a new browser
 
 The intended control path is:
 
@@ -15,7 +61,7 @@ The Agent owns browser automation, MyCard session reuse, prompt construction,
 LLM authentication, decision validation, and translation from `actionId` to
 Playwright actions. Neos still owns the real duel UI and the ygopro protocol.
 
-## Commands
+### Launch commands
 
 Start Neos separately:
 

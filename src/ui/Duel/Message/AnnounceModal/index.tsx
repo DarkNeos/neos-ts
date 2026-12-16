@@ -3,11 +3,18 @@ import React, { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { proxy, useSnapshot } from "valtio";
 
-import { CardMeta, searchCards, sendSelectOptionResponse } from "@/api";
+import {
+  CardMeta,
+  fetchCard,
+  searchCards,
+  sendSelectOptionResponse,
+} from "@/api";
 import { quoteCardName } from "@/api/cardText";
 import { isDeclarable, isToken } from "@/common";
 import { getUIContainer } from "@/container/compat";
 import { emptySearchConditions } from "@/middleware/sqlite/fts";
+import type { Offer } from "@/service/duel/agent/bridge";
+import type { Choice } from "@/service/duel/agent/session";
 import { DuelChoice } from "@/stores/duelChoice";
 import { Button, Checkbox, Input, Pagination } from "@/ui/controls";
 import { ScrollableArea, YgoCard } from "@/ui/Shared";
@@ -202,9 +209,13 @@ const choice = new DuelChoice<number>(() => {
   store.opcodes = [];
 });
 
-export const displayAnnounceModal = async (opcodes: number[]) => {
+export const displayAnnounceModal = async (
+  opcodes: number[],
+  offer?: Offer,
+) => {
   const conn = getUIContainer().conn;
   const request = choice.open({
+    kind: "announce",
     eligible: () => getUIContainer().conn === conn,
     validate: (code) => Number.isInteger(code) && code > 0,
     respond: (code) => sendSelectOptionResponse(conn, code),
@@ -213,5 +224,43 @@ export const displayAnnounceModal = async (opcodes: number[]) => {
   store.opcodes = opcodes;
   store.requestId = request.id;
   store.isOpen = true;
+  if (offer) {
+    const search = (query: string | number, page: number): Choice[] => {
+      const text = String(query).trim();
+      const numeric = /^\d+$/.test(text);
+      const code = Number(text);
+      if (
+        (typeof query === "number" && !numeric) ||
+        (numeric && (!Number.isSafeInteger(code) || code <= 0))
+      )
+        return [];
+      const cards = numeric
+        ? [fetchCard(code)]
+        : searchCards({ query: text, conditions: emptySearchConditions });
+      return cards
+        .filter(
+          (card) =>
+            card.id &&
+            (!numeric || card.id === code) &&
+            card.data.type &&
+            !isToken(card.data.type) &&
+            isDeclarable(card, opcodes),
+        )
+        .slice(page * 24, page * 24 + 24)
+        .map(({ id, text }) => ({
+          description: "DECLARE " + id + " " + text.name,
+          submit: (initiator) => request.submit(id, initiator),
+        }));
+    };
+    let first: ReturnType<typeof search> | undefined;
+    offer({
+      ...request,
+      kind: "announce",
+      question: () =>
+        "Declare one legal card. Use declarations(requestId, query, page) to filter.",
+      search,
+      choices: () => (first ??= search("", 0)),
+    });
+  }
   await request.result;
 };

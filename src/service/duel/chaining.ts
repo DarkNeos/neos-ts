@@ -45,6 +45,8 @@ export default async (
 
   if (target) {
     const meta = fetchCard(chaining.code);
+    if (target.location.zone === ygopro.CardZone.HAND)
+      target.handCode = chaining.code;
     // 发动消息公开卡片身份；之后的洗手牌消息会重新隐藏未知卡。
     if (chaining.code > 0 && target.code !== chaining.code) {
       target.code = chaining.code;

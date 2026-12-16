@@ -1,6 +1,11 @@
 import { proxy } from "valtio";
 
 import type { CardSelectionRequest } from "./cardSelectionTypes";
+import type {
+  DuelActionInitiator,
+  notifyDuelAction,
+  SelectionKind,
+} from "./duelAction.ts";
 import {
   canCompleteSelection,
   type SelectionValue,
@@ -11,9 +16,19 @@ type Candidate = SelectionValue & { response?: number; selected?: boolean };
 export type SelectionResponse =
   | { kind: "single"; value: number }
   | { kind: "multiple"; values: number[] };
-export interface SelectionCompletion<T> {
-  cards: readonly T[];
-  response?: SelectionResponse;
+export type SelectionCompletion<T> = { cards: readonly T[] } & (
+  | { response: SelectionResponse; initiator: DuelActionInitiator }
+  | { response?: undefined; initiator?: undefined }
+);
+
+export function selectionPrompt<T>(
+  request: CardSelectionRequest<T>,
+): SelectionKind {
+  if (request.isChain) return "chain";
+  if (request.single) return "toggle";
+  if (request.selectionKind === "tribute" || request.selectionKind === "sum")
+    return request.selectionKind;
+  return "card";
 }
 
 /** 选卡的状态、合法性、响应与等待；呈现方式不参与这些规则。 */
@@ -25,12 +40,19 @@ export class CardSelectionProcess<T extends Candidate> {
     selected: [] as number[],
     valid: false,
   });
-  private complete?: (result: SelectionCompletion<T>) => void;
+  private complete?: (result: SelectionCompletion<T>) => boolean | void;
   private resolve?: (cards: readonly T[]) => void;
+
+  private readonly onAction?: typeof notifyDuelAction;
+
+  // Nested card pickers return a value to their parent command without publishing it twice.
+  constructor(onAction?: typeof notifyDuelAction) {
+    this.onAction = onAction;
+  }
 
   open(
     request: CardSelectionRequest<T>,
-    complete?: (result: SelectionCompletion<T>) => void,
+    complete?: (result: SelectionCompletion<T>) => boolean | void,
   ) {
     // 新请求替换旧请求时，先结束旧等待，避免消息处理一直停在上一轮选卡。
     this.reset();
@@ -44,7 +66,7 @@ export class CardSelectionProcess<T extends Candidate> {
     });
   }
 
-  toggle(index: number) {
+  toggle(index: number, initiator: DuelActionInitiator | null = "human") {
     const request = this.state.request;
     if (!this.state.active || !request?.selectables[index]) return;
     const selected = this.state.selected;
@@ -53,6 +75,7 @@ export class CardSelectionProcess<T extends Candidate> {
     else if (this.replacesSelection()) this.state.selected = [index];
     else selected.push(index);
     this.refreshValidity();
+    if (initiator) this.onAction?.(selectionPrompt(request), initiator, "edit");
   }
 
   canChoose(index: number) {
@@ -71,13 +94,14 @@ export class CardSelectionProcess<T extends Candidate> {
     return canCompleteSelection(next, remaining, request.mustSelects, request);
   }
 
-  submit() {
+  submit(initiator: DuelActionInitiator = "human") {
     const request = this.state.request;
     if (!this.state.active || !request || !this.state.valid) return;
     // 必选卡参与最终响应，但不加入可由玩家切换的本次勾选。
     const cards = [...request.mustSelects, ...this.chosen()];
-    this.finish({
+    return this.finish({
       cards,
+      initiator,
       // 连锁使用单值响应；普通和逐张选卡使用候选序号数组。
       response: request.isChain
         ? { kind: "single", value: cards[0].response! }
@@ -85,7 +109,7 @@ export class CardSelectionProcess<T extends Candidate> {
     });
   }
 
-  quickSubmit(index: number) {
+  quickSubmit(index: number, initiator: DuelActionInitiator = "human") {
     const request = this.state.request;
     const option = request?.selectables[index];
     if (
@@ -98,23 +122,31 @@ export class CardSelectionProcess<T extends Candidate> {
       return;
     this.state.selected = [index];
     this.refreshValidity();
-    this.submit();
+    return this.submit(initiator);
   }
 
-  cancel() {
+  cancel(initiator: DuelActionInitiator = "human") {
     if (this.state.active && this.state.request?.cancelable)
-      this.finish({ cards: [], response: { kind: "single", value: -1 } });
+      return this.finish({
+        cards: [],
+        initiator,
+        response: { kind: "single", value: -1 },
+      });
   }
 
-  finishSelection() {
+  finishSelection(initiator: DuelActionInitiator = "human") {
     // 结束累计选择和取消都发送 -1，但是否允许由各自的协议标志决定。
     if (this.state.active && this.state.request?.finishable)
-      this.finish({ cards: [], response: { kind: "single", value: -1 } });
+      return this.finish({
+        cards: [],
+        initiator,
+        response: { kind: "single", value: -1 },
+      });
   }
 
   /** 请求替换或离开对局时只释放等待，不向服务器发送取消响应。 */
   reset() {
-    this.finish({ cards: [] });
+    return this.finish({ cards: [] });
   }
 
   private chosen() {
@@ -142,6 +174,7 @@ export class CardSelectionProcess<T extends Candidate> {
   }
 
   private finish(result: SelectionCompletion<T>) {
+    const request = this.state.request;
     const complete = this.complete;
     const resolve = this.resolve;
     // 回调可能立即开启下一次选卡，先清理当前状态以免覆盖新请求。
@@ -152,7 +185,10 @@ export class CardSelectionProcess<T extends Candidate> {
     this.state.selected = [];
     this.state.valid = false;
     try {
-      complete?.(result);
+      if (complete?.(result) === false) return false;
+      if (request && result.response)
+        this.onAction?.(selectionPrompt(request), result.initiator);
+      return true;
     } finally {
       // 即使响应回调抛出异常，也要释放等待本次选卡的消息处理函数。
       resolve?.(result.cards);

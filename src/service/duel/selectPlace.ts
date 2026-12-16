@@ -2,6 +2,8 @@ import { sendSelectPlaceResponse, ygopro } from "@/api";
 import { Container } from "@/container";
 import { InteractType } from "@/stores";
 
+import { publishAgentPrompt } from "./agent/bridge";
+
 type MsgSelectPlace = ygopro.StocGameMessage.MsgSelectPlace;
 
 export default async (container: Container, selectPlace: MsgSelectPlace) => {
@@ -46,4 +48,5 @@ export default async (container: Container, selectPlace: MsgSelectPlace) => {
         break;
     }
   }
+  publishAgentPrompt(container, "place", selectPlace.player);
 };

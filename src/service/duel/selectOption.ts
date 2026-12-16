@@ -9,6 +9,8 @@ import {
 import { Container } from "@/container";
 import { displayOptionModal } from "@/ui/Duel/Message";
 
+import { offerFor } from "./agent/bridge";
+
 export default async (
   _container: Container,
   selectOption: ygopro.StocGameMessage.MsgSelectOption,
@@ -26,5 +28,6 @@ export default async (
         }))
       : [{ info: fetchStrings(Region.System, 556), response: 0 }],
     1,
+    offerFor(_container, selectOption.player),
   );
 };

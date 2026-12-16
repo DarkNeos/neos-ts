@@ -20,6 +20,9 @@ import { type NeosStore } from "./shared";
 /** 对局卡片的实时状态，UUID 随位置和控制权变化保持身份。 */
 export interface CardType {
   uuid: string; // 一张卡的唯一标识
+  /** 洗牌可复用同一个渲染位置，原卡片的可见身份已失效。 */
+  shuffleGeneration?: number;
+  handCode?: number; // Identity disclosed by the server for this hand slot.
   /** 创建时记录的卡套归属，后续变更控制权时仍使用该归属。 */
   sleeveOwner?: number;
   sleeveType?: "main" | "extra";

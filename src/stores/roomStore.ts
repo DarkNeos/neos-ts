@@ -40,6 +40,10 @@ export class RoomStore implements NeosStore {
   mode: number | null = null; // 服务器确认的模式：单局、比赛或组队
   joined: boolean = false; // 是否已经加入房间
   isSinglePlayer: boolean = false; // 从单人模式入口建立的 AI 对局
+  requestedAI = false;
+  deferDeckUpload = false;
+  // Repeated server prompts can have the same stage and options.
+  choiceGeneration = 0;
   enteredWithoutCode = false;
   localPlayerName = ""; // Nickname sent in PLAYER_INFO for this connection.
   players: (Player | undefined)[] = Array.from({ length: 4 }).map(
@@ -51,11 +55,31 @@ export class RoomStore implements NeosStore {
   stage: RoomStage = RoomStage.WAITING;
   errorMsg?: string = undefined; // 错误信息
 
+  // Synchronous subscribers must never see a new id on the previous action.
+  requestChoice(stage: RoomStage.HAND_SELECTING | RoomStage.TP_SELECTING) {
+    if (this.stage === stage) this.choiceGeneration++;
+    else this.stage = stage;
+  }
+
   get localSeat(): number | undefined {
     return this.selfType >= SelfType.PLAYER1 &&
       this.selfType <= SelfType.PLAYER6
       ? this.selfType - 1
       : undefined;
+  }
+
+  /** 自动操作仅适用于已确认入房、且本地身份唯一的单局玩家。 */
+  get confirmedSingleSeat() {
+    const seat = this.localSeat;
+    if (
+      this.joined &&
+      this.mode === 0 &&
+      (seat === 0 || seat === 1) &&
+      this.players[seat]?.isMe &&
+      this.players.filter((player) => player?.isMe).length === 1
+    )
+      return seat;
+    return undefined;
   }
 
   // Active room seats indexed by engine side. Only live tag duels set this pair.
@@ -109,6 +133,9 @@ export class RoomStore implements NeosStore {
     this.isSinglePlayer = false;
     this.players = [];
     this.localPlayerName = "";
+    this.requestedAI = false;
+    this.deferDeckUpload = false;
+    this.choiceGeneration = 0;
     this.enteredWithoutCode = false;
     this.observerCount = 0;
     this.isHost = false;

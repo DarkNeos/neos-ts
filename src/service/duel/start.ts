@@ -26,7 +26,10 @@ export default async (
   context.matStore.chainSetting = settingStore.duel.initialChain;
   // MSG_START 是最终先后攻结果；与请求不符时终止训练，避免误以为设置生效。
   const training = context.trainingStore.session;
-  if (training) {
+  if (
+    training &&
+    (!context.trainingStore.manualSetup || context.trainingStore.autoTurnSent)
+  ) {
     const expected = training.first
       ? ygopro.StocGameMessage.MsgStart.PlayerType.FirstStrike
       : ygopro.StocGameMessage.MsgStart.PlayerType.SecondStrike;

@@ -411,6 +411,9 @@
     "Second": "Second"
   },
   "Menu": {
+    "AgentPlaying": "Playing",
+    "AgentReading": "Reading",
+    "AgentStop": "Stop",
     "History": "Action history",
     "LeaveSpectating": "Stop spectating",
     "LeaveReplay": "Exit replay",

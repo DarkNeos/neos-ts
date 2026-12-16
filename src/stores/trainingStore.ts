@@ -21,6 +21,11 @@ export class TrainingStore implements NeosStore {
   session?: TrainingSession;
   /** 防止服务端重复发送身份消息时重复提交卡组和准备。 */
   readySent = false;
+  /** 接管时保留训练快照和返回编辑器的入口，停止自动响应。 */
+  manualSetup = false;
+  /** 停止后仍需校验已自动提交的步骤，直到收到对应的服务端结果。 */
+  autoHandSent = false;
+  autoTurnSent = false;
   /** 保存退出时等待服务器录像，结算消息暂不触发页面跳转。 */
   savingReplay = false;
   /** 保留规则校验错误，让断线提示显示具体的训练失败原因。 */
@@ -44,6 +49,9 @@ export class TrainingStore implements NeosStore {
   reset() {
     this.session = undefined;
     this.readySent = false;
+    this.manualSetup = false;
+    this.autoHandSent = false;
+    this.autoTurnSent = false;
     this.savingReplay = false;
     this.error = "";
   }

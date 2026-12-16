@@ -3,7 +3,7 @@ import { CardSelectionProcess } from "@/stores/cardSelectionProcess";
 import type { CardSelectionOption } from "@/stores/cardSelectionTypes";
 import { registerDuelDialogReset } from "@/stores/duelDialogs";
 
-import { SelectCardsModal } from "../SelectCardsModal";
+import { openModalSelection, SelectCardsModal } from "../SelectCardsModal";
 
 // 这类弹窗只返回卡片给调用方，不发送协议响应，因此使用独立的选卡实例。
 const selection = new CardSelectionProcess<CardSelectionOption>();
@@ -20,7 +20,8 @@ export const displaySimpleSelectCardsModal = async (args: {
 }) => {
   if (args.signal?.aborted) return [];
   const id = ++generation;
-  const pending = selection.open(
+  const pending = openModalSelection(
+    selection,
     {
       selectionKind: "count",
       min: 1,

@@ -99,12 +99,12 @@ export class PlaceStore implements NeosStore {
     this.selectPlaceRequiredCount = Math.max(requiredCount, 1);
     this.selectPlaceResponses = [];
   }
-  pushPlaceResponse(response: {
+  hasPlaceResponse(response: {
     controller: number;
     zone: ygopro.CardZone;
     sequence: number;
   }) {
-    const exists = this.selectPlaceResponses.some(
+    return this.selectPlaceResponses.some(
       (item) =>
         (item.controller === response.controller &&
           item.zone === response.zone &&
@@ -116,7 +116,9 @@ export class PlaceStore implements NeosStore {
           response.sequence >= 5 &&
           item.sequence + response.sequence === 11),
     );
-    if (!exists) {
+  }
+  pushPlaceResponse(response: (typeof this.selectPlaceResponses)[number]) {
+    if (!this.hasPlaceResponse(response)) {
       this.selectPlaceResponses.push(response);
     }
   }

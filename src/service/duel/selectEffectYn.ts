@@ -3,10 +3,12 @@ import { CardMeta, fetchCard } from "@/api/cards";
 import { formatCardName } from "@/api/cardText";
 import { displayYesNoModal } from "@/ui/Duel/Message";
 
+import type { Offer } from "./agent/bridge";
+
 type MsgSelectEffectYn = ygopro.StocGameMessage.MsgSelectEffectYn;
 
 // 这里改成了 async 不知道有没有影响
-export default async (selectEffectYn: MsgSelectEffectYn) => {
+export default async (selectEffectYn: MsgSelectEffectYn, offer?: Offer) => {
   const code = selectEffectYn.code;
   const location = selectEffectYn.location;
   const effect_description = selectEffectYn.effect_description;
@@ -45,5 +47,10 @@ export default async (selectEffectYn: MsgSelectEffectYn) => {
     effect_description === 0 ? 200 : effect_description,
   );
   const meta = fetchCard(code);
-  await displayYesNoModal(textGenerator(desc, meta, location), false, code);
+  await displayYesNoModal(
+    textGenerator(desc, meta, location),
+    false,
+    code,
+    offer,
+  );
 };

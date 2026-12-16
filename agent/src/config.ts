@@ -57,6 +57,32 @@ export async function loadAgentConfig(
   argv = process.argv.slice(2),
 ): Promise<AgentConfig> {
   const cli = parseCli(argv);
+  const attach = ["attach-observe", "attach-play"].includes(cli.command);
+  const cdpPort = Number(cli.options["cdp-port"]);
+  if (attach) {
+    if (
+      typeof cli.options["cdp-port"] !== "string" ||
+      !/^\d+$/.test(cli.options["cdp-port"]) ||
+      !Number.isInteger(cdpPort) ||
+      cdpPort < 1 ||
+      cdpPort > 65535 ||
+      typeof cli.options["base-url"] !== "string" ||
+      cli.positional.length ||
+      ["storage", "mode", "path", "duel-url", "slow-mo", "dry-run"].some(
+        (key) => key in cli.options,
+      )
+    )
+      throw new Error(
+        "Attach requires a local --cdp-port, an explicit --base-url and no launch options.",
+      );
+    if (
+      cli.command === "attach-play" &&
+      typeof cli.options["llm-provider"] !== "string"
+    )
+      throw new Error("Choose an explicit --llm-provider for attachment.");
+  } else if ("cdp-port" in cli.options) {
+    throw new Error("Use attach-observe or attach-play with --cdp-port.");
+  }
   const currentDir = path.dirname(fileURLToPath(import.meta.url));
   const rootDir = path.resolve(currentDir, "../..");
   const modeInput = stringOption(
@@ -97,6 +123,7 @@ export async function loadAgentConfig(
   const config = {
     rootDir,
     command: cli.command,
+    cdpPort: attach ? cdpPort : undefined,
     positional: cli.positional,
     baseURL: normalizeBaseUrl(
       stringOption(
@@ -124,7 +151,7 @@ export async function loadAgentConfig(
     maxSteps: numberOption(
       cli.options["max-steps"],
       process.env.NEOS_AGENT_MAX_STEPS,
-      1,
+      attach ? 8 : 1,
     ),
     stepDelayMs: numberOption(
       cli.options["step-delay-ms"],
@@ -134,7 +161,7 @@ export async function loadAgentConfig(
     actionTimeoutMs: numberOption(
       cli.options["action-timeout-ms"],
       process.env.NEOS_AGENT_ACTION_TIMEOUT_MS,
-      10_000,
+      attach ? 45_000 : 10_000,
     ),
     dryRun: booleanOption(
       cli.options["dry-run"],
@@ -221,6 +248,23 @@ export async function loadAgentConfig(
     },
   };
 
+  if (attach) {
+    const origin = new URL(config.baseURL);
+    if (
+      config.dryRun ||
+      origin.origin !== config.baseURL ||
+      !["http:", "https:"].includes(origin.protocol) ||
+      !Number.isSafeInteger(config.maxSteps) ||
+      config.maxSteps < 1 ||
+      !Number.isInteger(config.actionTimeoutMs) ||
+      config.actionTimeoutMs < 1 ||
+      config.actionTimeoutMs > 60000
+    )
+      throw new Error(
+        "Expected a Neos origin, positive step count and timeout of 1–60000 ms.",
+      );
+    return config;
+  }
   await mkdir(config.logDir, { recursive: true });
   await mkdir(path.dirname(config.storageState), { recursive: true });
 
@@ -230,6 +274,8 @@ export async function loadAgentConfig(
 export function commandUsage(): string {
   return `Usage:
   npm run agent -- help
+  npm run agent -- attach-observe --base-url http://127.0.0.1:5173 --cdp-port 9222
+  npm run agent -- attach-play --base-url http://127.0.0.1:5173 --cdp-port 9222 --llm-provider stub
   npm run agent -- auth-status
   npm run agent -- codex-auth-check
   npm run agent -- codex-harness

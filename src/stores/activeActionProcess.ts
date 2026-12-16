@@ -1,9 +1,12 @@
+import { type DuelActionInitiator, notifyDuelAction } from "./duelAction.ts";
+
 export type ActionSource = "idle" | "battle";
 export interface ActiveAction<T> {
   card: T;
   interactType: number;
   response: number;
   activateIndex?: number;
+  offeredCode?: number;
   directAttackAble?: boolean;
 }
 interface ActionRequest<T> {
@@ -13,7 +16,11 @@ interface ActionRequest<T> {
 }
 interface ActionAdapter<T> {
   eligible: () => boolean;
-  send: (source: ActionSource, response: number) => boolean;
+  send: (
+    source: ActionSource,
+    response: number,
+    initiator: DuelActionInitiator,
+  ) => boolean;
   chooseCard: (cards: T[], signal: AbortSignal) => Promise<T | undefined>;
   chooseEffect: (
     actions: ActiveAction<T>[],
@@ -68,9 +75,26 @@ export class ActiveActionProcess<T> {
         cards,
         responseSource: request.source,
         response: actions.length === 1 ? actions[0].response : undefined,
+        // Direct callers must never open a chooser on the player's behalf.
+        submitDirect:
+          actions.length === 1 &&
+          !request.adapter.confirmSingleAction?.(actions[0])
+            ? () => this.submit(request, actions[0].response)
+            : undefined,
         choose: () => this.choose(request, actions, cards),
       };
     });
+  }
+
+  // An external player picks one exact card and effect in a single decision.
+  choices() {
+    const request = this.current;
+    if (!request || !this.isCurrent(request)) return [];
+    return request.actions.map((action) => ({
+      ...action,
+      submit: (initiator: DuelActionInitiator) =>
+        this.submit(request, action.response, initiator),
+    }));
   }
 
   phases(currentPhase?: string) {
@@ -83,12 +107,13 @@ export class ActiveActionProcess<T> {
     requestId: number | undefined,
     phase: string,
     currentPhase?: string,
+    initiator: DuelActionInitiator = "human",
   ) {
     const request = this.current;
     if (!request || request.id !== requestId || phase === currentPhase)
       return false;
     const response = request.phases[phase];
-    return response !== undefined && this.submit(request, response);
+    return response !== undefined && this.submit(request, response, initiator);
   }
 
   reset() {
@@ -133,14 +158,19 @@ export class ActiveActionProcess<T> {
     return this.submit(request, response);
   }
 
-  private submit(request: CurrentRequest<T>, response: number) {
+  private submit(
+    request: CurrentRequest<T>,
+    response: number,
+    initiator: DuelActionInitiator = "human",
+  ) {
     if (!this.isCurrent(request)) return false;
     // 先占用提交资格，发送过程中的同步回调也不能重复提交。
     request.submitted = true;
     let sent = false;
     try {
-      sent = request.adapter.send(request.source, response);
+      sent = request.adapter.send(request.source, response, initiator);
       if (sent && this.current === request) this.reset();
+      if (sent) notifyDuelAction(request.source, initiator);
       return sent;
     } finally {
       if (!sent && this.current === request) request.submitted = false;

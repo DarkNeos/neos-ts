@@ -6,6 +6,7 @@ import type {
   CardSelectionOption,
   CardSelectionRequest,
 } from "./cardSelectionTypes";
+import type { DuelActionInitiator } from "./duelAction";
 import { duelSelection, respondToCardSelection } from "./duelSelection";
 import { bindFieldCards, resolveFieldCard } from "./fieldCards";
 
@@ -19,10 +20,14 @@ export const fieldSelection = proxy({
 
 let refreshCards: (() => void) | undefined;
 
-export function chooseFieldCandidate(index: number) {
+export function chooseFieldCandidate(
+  index: number,
+  initiator: DuelActionInitiator = "human",
+) {
   if (!duelSelection.canChoose(index)) return;
-  duelSelection.toggle(index);
-  if (duelSelection.state.request?.single) duelSelection.submit();
+  const single = duelSelection.state.request?.single;
+  duelSelection.toggle(index, single ? null : initiator);
+  if (single) duelSelection.submit(initiator);
   else refreshCards?.();
 }
 
@@ -48,7 +53,7 @@ export function displayFieldSelection(
     release();
     refreshCards = undefined;
     fieldSelection.effects = [];
-    respondToCardSelection(container, result);
+    return respondToCardSelection(container, result);
   });
   fieldSelection.hint = [
     container.context.matStore.hint.esHint,

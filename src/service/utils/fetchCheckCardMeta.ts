@@ -48,6 +48,7 @@ const helper = async (
     ? getStrings(effect_description)
     : undefined;
   const newOption: Option = {
+    offeredCode: code,
     meta,
     location,
     tributeValue,

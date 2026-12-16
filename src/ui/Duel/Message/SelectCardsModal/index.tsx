@@ -1,6 +1,5 @@
 import { CheckOutlined, LockOutlined } from "@ant-design/icons";
 import classnames from "classnames";
-import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { useSnapshot } from "valtio";
 
@@ -25,6 +24,24 @@ export interface SelectCardsModalProps {
   process: CardSelectionProcess<Option>;
 }
 
+// Finish the modal's default selection before any observer can receive the
+// question. Re-rendering or undoing a pick must never select it again.
+export function openModalSelection(
+  process: CardSelectionProcess<Option>,
+  ...args: Parameters<typeof process.open>
+) {
+  const pending = process.open(...args);
+  const options = args[0].selectables;
+  if (
+    options.length === 1 &&
+    !options[0].disabled &&
+    !options[0].selected &&
+    process.canChoose(0)
+  )
+    process.toggle(0, null);
+  return pending;
+}
+
 export const SelectCardsModal: React.FC<SelectCardsModalProps> = ({
   process,
 }) => {
@@ -32,20 +49,6 @@ export const SelectCardsModal: React.FC<SelectCardsModalProps> = ({
   useDecisionPriority(state.request);
   const hint = useSnapshot(matStore.hint);
   const { t: i18n } = useTranslation("SelectCardModal");
-  useEffect(() => {
-    const { request, selected } = process.state;
-    const option = request?.selectables[0];
-    // 每次打开请求只预选一次，保留手动取消勾选；累计已选卡可能代表撤销操作。
-    if (
-      request?.selectables.length === 1 &&
-      option &&
-      !option.disabled &&
-      !option.selected &&
-      selected.length === 0 &&
-      process.canChoose(0)
-    )
-      process.toggle(0);
-  }, [process, state.request]);
   if (!state.active || !state.request) return null;
   const {
     min,

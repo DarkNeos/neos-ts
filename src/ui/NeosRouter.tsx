@@ -1,9 +1,13 @@
 import { createBrowserRouter, RouterProvider } from "react-router-dom";
 
+import { supportsAgent } from "@/service/duel/agent/bridge";
+
+import { createAgent } from "./Agent";
 import { Component, loader } from "./Layout";
 import { RouteError } from "./RouteError";
 
 const router = createBrowserRouter([
+  { path: "/for-agent", lazy: () => import("./Agent/Guide") },
   {
     path: "/",
     Component,
@@ -37,5 +41,7 @@ const router = createBrowserRouter([
     ],
   },
 ]);
+
+if (supportsAgent()) window.neosAgent = createAgent(router);
 
 export const NeosRouter = () => <RouterProvider router={router} />;

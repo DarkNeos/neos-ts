@@ -1,7 +1,9 @@
 import { ygopro } from "@/api";
 import { Container } from "@/container";
+import { receivedDuelEnd } from "@/middleware/socket";
 import { replayStore } from "@/stores";
 
+import { beforeAgentMessage, offerFor } from "./agent/bridge";
 import onAnnounce from "./announce";
 import onMsgAttack from "./attack";
 import onMsgAttackDisable from "./attackDisable";
@@ -90,14 +92,33 @@ export default async function handleGameMsg(
   message: Extract<ygopro.YgoStocMsg, { msg: "stoc_game_msg" }>,
 ): Promise<void> {
   const msg = message.stoc_game_msg;
+  const interactive = ActiveList.includes(msg.gameMsg);
+  const replacesPrompt =
+    interactive ||
+    [
+      "start",
+      "new_turn",
+      "new_phase",
+      "move",
+      "chaining",
+      "win",
+      "wait",
+      "tag_swap",
+      "reload_field",
+    ].includes(msg.gameMsg);
+  if (replacesPrompt || msg.gameMsg === "retry")
+    beforeAgentMessage(
+      container,
+      msg.gameMsg,
+      msg.gameMsg === "win" ? msg.win.win_player : undefined,
+    );
   if (msg.gameMsg === "retry") {
     const prompt = previousPrompt.get(container.conn);
     if (prompt && !container.conn.cancelled && !replayStore.isReplay)
       await handleGameMsg(container, prompt);
     return;
   }
-  if (ActiveList.includes(msg.gameMsg))
-    previousPrompt.set(container.conn, message);
+  if (interactive) previousPrompt.set(container.conn, message);
   else previousPrompt.delete(container.conn);
   const mat = container.context.matStore;
   if (
@@ -122,29 +143,20 @@ export default async function handleGameMsg(
     await onDuelEvent(container, msg.duelEvent);
     return;
   }
-  if (
-    ActiveList.includes(msg.gameMsg) ||
-    [
-      "start",
-      "new_turn",
-      "new_phase",
-      "move",
-      "chaining",
-      "win",
-      "wait",
-      "tag_swap",
-      "reload_field",
-    ].includes(msg.gameMsg)
-  )
-    container.context.matStore.clearPhaseCommands();
-  if (
-    !ActiveList.includes(msg.gameMsg) &&
-    !["hint", "retry", "wait"].includes(msg.gameMsg)
-  ) {
+  if (replacesPrompt) mat.clearPhaseCommands();
+  if (!interactive && !["hint", "retry", "wait"].includes(msg.gameMsg)) {
     container.context.matStore.stopClock();
   }
 
-  if (ActiveList.includes(msg.gameMsg)) {
+  // A result already received on this socket supersedes queued questions.
+  if (
+    (interactive || msg.gameMsg === "confirm_cards") &&
+    container.context.roomStore.requestedAI &&
+    receivedDuelEnd(container.conn)
+  )
+    return;
+
+  if (interactive) {
     mat.waitingForPlayer = false;
 
     if (replayStore.isReplay || container.conn.isClosed()) return;
@@ -236,12 +248,18 @@ export default async function handleGameMsg(
       break;
     }
     case "select_effect_yn": {
-      await onMsgSelectEffectYn(msg.select_effect_yn);
+      await onMsgSelectEffectYn(
+        msg.select_effect_yn,
+        offerFor(container, msg.select_effect_yn.player),
+      );
 
       break;
     }
     case "select_position": {
-      await onMsgSelectPosition(msg.select_position);
+      await onMsgSelectPosition(
+        msg.select_position,
+        offerFor(container, msg.select_position.player),
+      );
 
       break;
     }
@@ -271,7 +289,10 @@ export default async function handleGameMsg(
       break;
     }
     case "select_yes_no": {
-      await onMsgSelectYesNo(msg.select_yes_no);
+      await onMsgSelectYesNo(
+        msg.select_yes_no,
+        offerFor(container, msg.select_yes_no.player),
+      );
 
       break;
     }
@@ -330,7 +351,10 @@ export default async function handleGameMsg(
       break;
     }
     case "sort_card": {
-      await onMsgSortCard(msg.sort_card);
+      await onMsgSortCard(
+        msg.sort_card,
+        offerFor(container, msg.sort_card.player),
+      );
 
       break;
     }
@@ -399,7 +423,7 @@ export default async function handleGameMsg(
       break;
     }
     case "announce": {
-      await onAnnounce(msg.announce);
+      await onAnnounce(msg.announce, offerFor(container, msg.announce.player));
 
       break;
     }
@@ -438,7 +462,10 @@ export default async function handleGameMsg(
       break;
     }
     case "rock_paper_scissors": {
-      await onMsgRockPaperScissors(msg.rock_paper_scissors);
+      await onMsgRockPaperScissors(
+        msg.rock_paper_scissors,
+        offerFor(container, msg.rock_paper_scissors.player),
+      );
 
       break;
     }

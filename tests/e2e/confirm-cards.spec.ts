@@ -1,6 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
 import initSqlJs from "sql.js";
 
+import { prepareMainPhase } from "./helpers/duel-agent";
 import { expectCardFace } from "./helpers/card-geometry";
 
 let database: Buffer;
@@ -518,4 +519,36 @@ test("replay seeking skips all sequential confirmations", async ({ page }) => {
   await expect.poll(() => done(page)).toBe(true);
   expect(await page.evaluate(() => window.__confirmElapsed)).toBeLessThan(500);
   await expect(page.locator('[data-card-confirming="true"]')).toHaveCount(0);
+});
+
+test("a local confirmation allows Agent acknowledgement without a network response", async ({
+  page,
+}) => {
+  await setup(page);
+  await page.evaluate(prepareMainPhase);
+  const submission = await page.evaluate(async () => {
+    const { onDuelAction } = await import("/src/stores/duelAction.ts");
+    window.__actions = [];
+    onDuelAction((event) => window.__actions.push(event));
+    await window.__place("SZONE", 1);
+    const api = window.neosDuelAgent.attach("play");
+    window.__api = api;
+    const { requestId, revision, actions } = api.observe();
+    return api.act({ requestId, revision, actionId: actions[0].id });
+  });
+  expect(submission).toEqual("submitted");
+  await page.evaluate(() => window.__startConfirm(4));
+  await expect(page.getByTestId("duel-confirm-cards-modal")).toBeVisible();
+  await expect(page.getByTestId("agent-stop")).toBeVisible();
+  expect(await done(page)).toBe(false);
+  expect(await page.evaluate(() => {
+    const s = window.__api.observe();
+    return [s.prompt, s.actions[0].description, window.__api.act({...s,actionId:s.actions[0].id})];
+  })).toEqual(["confirm","CONFIRM","submitted"]);
+  expect(await page.evaluate(() => window.__actions)).toEqual([
+    { kind: "place", initiator: "agent", stage: "submit" },
+    { kind: "confirm", initiator: "agent", stage: "submit" },
+  ]);
+  await expect.poll(() => done(page)).toBe(true);
+  expect(await page.evaluate(() => window.__sent)).toHaveLength(1);
 });

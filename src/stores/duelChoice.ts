@@ -1,7 +1,14 @@
+import {
+  type ChoiceKind,
+  type DuelActionInitiator,
+  notifyDuelAction,
+} from "./duelAction.ts";
 import { createDuelDialog } from "./duelDialogs.ts";
 
 interface ChoiceRequest<T> {
-  respond(value: T): boolean;
+  /** Omit for a nested UI chooser whose parent submits the actual command. */
+  kind?: ChoiceKind;
+  respond(value: T, initiator: DuelActionInitiator): boolean;
   eligible?(): boolean;
   validate?(value: T): boolean;
   signal?: AbortSignal;
@@ -40,10 +47,28 @@ export class DuelChoice<T> {
     this.current = request;
     const result = this.dialog.wait();
     request.signal?.addEventListener("abort", request.abort, { once: true });
-    return { id: request.id, result };
+    return {
+      id: request.id,
+      result,
+      current: () => this.current === request,
+      edited: (initiator: DuelActionInitiator) =>
+        this.edited(request.id, initiator),
+      submit: (value: T, initiator: DuelActionInitiator) =>
+        this.submit(value, request.id, initiator),
+    };
   }
 
-  submit(value: T, id: number): boolean {
+  edited(id: number, initiator: DuelActionInitiator = "human") {
+    const request = this.current;
+    if (request?.id === id && request.kind && !request.submitting)
+      notifyDuelAction(request.kind, initiator, "edit");
+  }
+
+  submit(
+    value: T,
+    id: number,
+    initiator: DuelActionInitiator = "human",
+  ): boolean {
     const request = this.current;
     if (
       !request ||
@@ -56,8 +81,12 @@ export class DuelChoice<T> {
       return false;
     request.submitting = true;
     try {
-      if (!request.respond(value) || this.current !== request) return false;
-      this.dialog.finish(value);
+      if (!request.respond(value, initiator)) return false;
+      // A successful send can synchronously reset dialogs during cleanup.
+      // A nested picker still needs its original wait to deliver a value.
+      if (this.current === request) this.dialog.finish(value);
+      else if (!request.kind) return false;
+      if (request.kind) notifyDuelAction(request.kind, initiator);
       return true;
     } finally {
       if (this.current === request) request.submitting = false;

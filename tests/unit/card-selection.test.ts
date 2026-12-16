@@ -175,3 +175,31 @@ test("chain selection preserves the single-value protocol response", async () =>
   await completed;
   assert.deepEqual(sent, { kind: "single", value: 1 });
 });
+
+test("selection initiator belongs to the individual input, including chain cancellation", async () => {
+  const inputs: string[] = [];
+  const selection = new CardSelectionProcess<Card>(
+    (kind, initiator, stage = "submit") => {
+      inputs.push([kind, stage, initiator].join(" "));
+    },
+  );
+  const pending = selection.open(
+    request({ max: 1, isChain: true }),
+    (result) => {
+      assert.equal(result.initiator, "agent");
+      assert.deepEqual(result.response, { kind: "single", value: -1 });
+    },
+  );
+  selection.toggle(0, null);
+  selection.toggle(1);
+  selection.cancel("agent");
+  await pending;
+  const stale = selection.open(request(), (result) => {
+    assert.equal(result.initiator, undefined);
+  });
+  selection.reset();
+  await stale;
+  selection.open(request({ max: 1 }), () => false);
+  assert.equal(selection.quickSubmit(0, "agent"), false);
+  assert.deepEqual(inputs, ["chain edit human", "chain submit agent"]);
+});
