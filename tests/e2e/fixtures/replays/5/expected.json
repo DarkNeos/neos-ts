@@ -180961,7 +180961,7 @@
         },
         {
           "player": "me",
-          "life": 0
+          "life": -800
         }
       ],
       "chainMarkers": []

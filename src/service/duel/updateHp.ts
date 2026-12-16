@@ -21,13 +21,12 @@ export default async (
       fetchEsHintMeta({ context, originMsg: "玩家收到伤害时" }); // TODO: i18n
     }
     amount = -msgUpdateHp.value;
-    player.life = Math.max(0, player.life + amount);
   } else if (msgUpdateHp.type_ === MsgUpdateHp.ActionType.RECOVER) {
     playEffect(AudioActionType.SOUND_RECOVER);
     fetchEsHintMeta({ context, originMsg: "玩家生命值回复时" }); // TODO: i18n
     amount = msgUpdateHp.value;
-    player.life += amount;
   }
+  player.life += amount;
   if (
     context.matStore.initInfo.me.life >
     context.matStore.initInfo.op.life * 2

@@ -431,7 +431,7 @@ test("lobby reconstruction writes independently readable core and rendered board
   assert.equal((await compare("bad", 2)).result, "execution-error");
 });
 
-test("lethal damage floors only the expected store and rendered life", () => {
+test("store and rendered life must each match the signed core query", () => {
   const core = { players: [{ life: -100, zones: {} }] };
   const compare = (life, uiLife) =>
     differences(core, {
@@ -439,27 +439,13 @@ test("lethal damage floors only the expected store and rendered life", () => {
     });
   const store = "/players/0/life";
   const bar = "/players/0/observations/uiLife";
-  assert.deepEqual(compare(0, 0), []);
-  assert.equal(core.players[0].life, -100);
-  for (const wrong of [1900, -100]) {
-    assert.deepEqual(compare(wrong, 0), [
-      { path: store, core: -100, neos: wrong },
-    ]);
-    assert.deepEqual(compare(0, wrong), [
-      { path: bar, core: -100, neos: wrong },
-    ]);
-  }
-  assert.deepEqual(compare(0, null), [{ path: bar, core: -100, neos: null }]);
-
-  core.players[0].life = 1900;
-  assert.deepEqual(compare(0, 0), [
-    { path: store, core: 1900, neos: 0 },
-    { path: bar, core: 1900, neos: 0 },
+  assert.deepEqual(compare(-100, -100), []);
+  assert.deepEqual(compare(0, -100), [{ path: store, core: -100, neos: 0 }]);
+  assert.deepEqual(compare(-100, 0), [{ path: bar, core: -100, neos: 0 }]);
+  assert.deepEqual(compare(-99, null), [
+    { path: store, core: -100, neos: -99 },
+    { path: bar, core: -100, neos: null },
   ]);
-  assert.deepEqual(
-    differences({ players: [], attack: -100 }, { players: [], attack: 0 }),
-    [{ path: "/attack", core: -100, neos: 0 }],
-  );
 });
 
 test("only card identities use release redirects at their own addresses", () => {
