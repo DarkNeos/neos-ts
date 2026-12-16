@@ -45,7 +45,11 @@ import {
   resolveYrpDecks,
   yrpHasPossibleReleasedCard,
 } from "./replayReleasedCards";
-import { replayScriptReader, retryWindaFusion } from "./replayScriptHistory";
+import {
+  replayScriptReader,
+  retryRaBattle,
+  retryWindaFusion,
+} from "./replayScriptHistory";
 import { yrp1DuelSeed } from "./replaySeed";
 import type { ReplayResources } from "./replayWorker";
 import { yrpDecks } from "./yrp";
@@ -183,6 +187,13 @@ export async function renderYrp(
             replay.rejected,
             replay.responses,
           );
+          if (activeScripts === initialScripts)
+            activeScripts = await retryRaBattle(
+              initialScripts,
+              yrp.header,
+              replay.records,
+              replay.responses.at(-1),
+            );
           if (activeScripts !== initialScripts) continue;
         }
         throw new Error("录像操作与当前内核或脚本不匹配，无法重演");
@@ -337,6 +348,7 @@ async function renderWithScripts(
         for (const message of messages) {
           if (message[0] === YGOProMsgRetry.identifier)
             return {
+              records,
               rejected: records
                 .filter(({ type }) => requiresCoreResponse(type))
                 .slice(-4),
