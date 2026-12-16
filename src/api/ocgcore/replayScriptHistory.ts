@@ -1,13 +1,19 @@
 import type { ScriptReaderFn } from "koishipro-core.js";
 import {
+  IdleCmdType,
   OcgcoreCommonConstants,
+  YGOProMsgChaining,
+  YGOProMsgNewTurn,
   YGOProMsgSelectCard,
+  YGOProMsgSelectIdleCmd,
   YGOProMsgSelectPlace,
   YGOProMsgSelectPosition,
   YGOProMsgSortCard,
 } from "ygopro-msg-encode";
 import { REPLAY_ID_YRP2, type ReplayHeader } from "ygopro-yrp-encode";
 import type { YGOProYrp3dRawPacket } from "ygopro-yrp3d-encode";
+
+import { requiresCoreResponse } from "./coreMessages.ts";
 
 // Fluorohydride/ygopro@b3482765e introduced YRP2.
 const YRP2_INTRODUCED = Date.parse("2025-06-18T07:47:55Z") / 1000;
@@ -17,6 +23,13 @@ const BP_CHECK_ADDED = Date.parse("2026-11-28T03:33:24Z") / 1000;
 const CALL_SCRIPT = "./script/c57312333.lua";
 const CALL_SHA256 =
   "996fc6f0ca55120575043dabbc4fbd605e908582e8379bede2cb2026ef36ee3c";
+
+// MyCard added the guard in dc69d17c. The helper is present by fe5acc93.
+const TAMAYORI_GUARDED = Date.parse("2026-10-24T08:27:17Z") / 1000;
+const SYNCHRO_HELPER_AVAILABLE = Date.parse("2026-11-06T05:44:08Z") / 1000;
+const TAMAYORI_SCRIPT = "./script/c31439641.lua";
+const TAMAYORI_SHA256 =
+  "380cfd176dab2b0d605e5eac1ddde39f5f758a244ef5e187b7967e271e8c1949";
 
 const WINDA_SCRIPT = "./script/c94977269.lua";
 const WINDA_SHA256 =
@@ -43,16 +56,34 @@ export async function replayScriptReader(
   );
 }
 
-// MyCard/ygopro-scripts@977058e5 uses the mixed-material procedure for
-// Winda. It asks for the fixed material before asking for its partner.
-export async function retryWindaFusion(
+export async function retryReplayScripts(
   scripts: ScriptReaderFn,
   header: ReplayHeader | null,
-  prompts: YGOProYrp3dRawPacket[],
+  records: YGOProYrp3dRawPacket[],
   responses: Uint8Array[],
 ): Promise<ScriptReaderFn> {
-  if (header?.id !== REPLAY_ID_YRP2 || !hasWindaSelection(prompts, responses))
-    return scripts;
+  if (header?.id !== REPLAY_ID_YRP2) return scripts;
+  const prompts = records
+    .filter(({ type }) => requiresCoreResponse(type))
+    .slice(-4);
+  if (
+    header.hash >= TAMAYORI_GUARDED &&
+    header.hash < SYNCHRO_HELPER_AVAILABLE &&
+    hasMissingSummonAfterTamayori(records, prompts.at(-1), responses.at(-1))
+  ) {
+    // The prerelease script skipped this restriction without the helper.
+    return replaceScript(
+      scripts,
+      TAMAYORI_SCRIPT,
+      TAMAYORI_SHA256,
+      "\taux.RegisterSynchroMaterialRequire(c,tp,s.tlmfilter,RESET_PHASE+PHASE_END)\n",
+      "",
+    );
+  }
+
+  // MyCard/ygopro-scripts@977058e5 uses the mixed-material procedure for
+  // Winda. It asks for the fixed material before asking for its partner.
+  if (!hasWindaSelection(prompts, responses)) return scripts;
   return replaceScript(
     scripts,
     WINDA_SCRIPT,
@@ -61,6 +92,48 @@ export async function retryWindaFusion(
     "aux.AddFusionProcFun2(c,function(mc) return mc:IsFusionSetCard(0x9d) end," +
       "function(mc) return aux.FShaddollFilter2(mc,ATTRIBUTE_DARK) end,true)",
   );
+}
+
+function hasMissingSummonAfterTamayori(
+  records: YGOProYrp3dRawPacket[],
+  prompt: YGOProYrp3dRawPacket | undefined,
+  response: Uint8Array | undefined,
+) {
+  if (
+    prompt?.type !== YGOProMsgSelectIdleCmd.identifier ||
+    response?.length !== 4
+  )
+    return false;
+  const command = new DataView(
+    response.buffer,
+    response.byteOffset,
+    response.byteLength,
+  );
+  if (command.getUint16(0, true) !== IdleCmdType.SPSUMMON) return false;
+  const idle = new YGOProMsgSelectIdleCmd().fromPayload(
+    Uint8Array.of(prompt.type, ...prompt.payload),
+  );
+  if (command.getUint16(2, true) !== idle.spSummonableCards.length)
+    return false;
+
+  // The alias bridge preserves the prerelease code on the field but the
+  // effect description comes from the released script. Its lock ends this turn.
+  for (let i = records.length - 1; i >= 0; i--) {
+    const { type, payload } = records[i];
+    if (type === YGOProMsgNewTurn.identifier) break;
+    if (type !== YGOProMsgChaining.identifier) continue;
+    const effect = new YGOProMsgChaining().fromPayload(
+      Uint8Array.of(type, ...payload),
+    );
+    if (
+      effect.code === 101307018 &&
+      effect.desc === 31439641 * 16 &&
+      effect.controller === idle.player &&
+      effect.location === OcgcoreCommonConstants.LOCATION_MZONE
+    )
+      return true;
+  }
+  return false;
 }
 
 function hasWindaSelection(
