@@ -783,6 +783,17 @@ for (const family of ["CTOS", "STOC", "MSG"]) {
   );
 }
 
+test("same-slot deck moves keep the hidden code on the wire", () => {
+  const { move } = game(
+    Buffer.from("32000000000001140a0001140a40000000", "hex"),
+  );
+  assert.equal(move.code, 0);
+  assert.deepEqual(move.from, move.to);
+  assert.equal(move.to.zone, ygopro.CardZone.DECK);
+  assert.equal(move.to.sequence, 20);
+  assert.equal(move.to.position, ygopro.CardPosition.FACEDOWN);
+});
+
 test("reads optional places, debug messages, tag counts, chain links and both extra monster zones", () => {
   const decode = (hex: string) =>
     game(Buffer.from(hex.replaceAll(" ", ""), "hex"));

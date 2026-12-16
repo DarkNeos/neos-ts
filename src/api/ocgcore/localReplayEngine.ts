@@ -345,7 +345,10 @@ async function renderWithScripts(
             observeSources = true;
           }
           if (id === YGOProMsgMove.identifier) {
-            const { current } = new YGOProMsgMove().fromPayload(message);
+            const { code, current } = new YGOProMsgMove().fromPayload(message);
+            // Sorting in place clears hidden card data even if the deck query is unchanged.
+            if (code === 0 && current.location === LOCATION_DECK)
+              snapshots.delete(`${current.controller}:${LOCATION_DECK}`);
             // Materials include their host's zone alongside LOCATION_OVERLAY.
             if (current.location & (LOCATION_DECK | LOCATION_EXTRA))
               observeSources = true;

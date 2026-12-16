@@ -126,6 +126,45 @@ test("lobby reconstruction writes independently readable core and rendered board
     }
   }
 
+  const sort = await compare(
+    "deck-sort",
+    0,
+    path.join(dir, "deck-sort-resources"),
+  );
+  const prompt = sort.checkpoints.findIndex((point) =>
+    point.events.some((event) => event.id === 25),
+  );
+  assert.ok(prompt > 0);
+  const [beforeSort, sorted, bottom] = sort.checkpoints.slice(
+    prompt,
+    prompt + 3,
+  );
+  assert.deepEqual(
+    sorted.events.map(({ id, code, from, to }) => [
+      id,
+      code,
+      from.slot,
+      to.slot,
+    ]),
+    [
+      [50, 0, 3, 3],
+      [50, 0, 2, 2],
+      [50, 0, 1, 1],
+    ],
+  );
+  const order = [46986414, 90000102, 89631139];
+  for (const point of [beforeSort, sorted, bottom]) {
+    const deck = point.neosState.players[0].zones.DECK;
+    const cards = point === bottom ? deck.slice(0, 3) : deck.slice(1);
+    assert.deepEqual(
+      cards.map((card) => card.code),
+      order,
+    );
+    assert.equal(cards[1].alias, 46986414);
+    assert.equal(cards[1].rank, 0);
+    assert.equal(deck.at(-1).observations.ui.visibleIdentity, "unknown");
+  }
+
   const released = await compare("released", 0);
   assert.deepEqual(released.releasedCardCodes, {
     101000001: 89631139,
