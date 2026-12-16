@@ -42,6 +42,9 @@ leave the original selection available for the player after reconnection.
 Local steps such as choosing materials publish another decision without
 sending an incomplete answer. Existing selection rules, DuelChoice,
 ActiveActionProcess and placement helpers own validation and submission.
+Keep option picks and sort order in a single list owned by the request.
+Both input paths see the same response values in pick order. Takeover
+retains pending edits. A new prompt starts empty without an edit event.
 Preserve manual prompt ownership on takeover. Exclude replay and spectator
 flows. Filter nested fields again in the CLI and drain work before detach.
 

@@ -1,4 +1,3 @@
-import { useEffect, useState } from "react";
 import { proxy, useSnapshot } from "valtio";
 
 import { type CardMeta, sendSelectOptionResponse } from "@/api";
@@ -8,12 +7,12 @@ import { listDialog } from "@/service/duel/agent/listDialog";
 import { matStore } from "@/stores";
 import type { DuelActionInitiator } from "@/stores/duelAction";
 import { DuelChoice } from "@/stores/duelChoice";
+import { createDuelList, type DuelList } from "@/stores/duelList";
 import { Button } from "@/ui/controls";
 import { ScrollableArea, YgoCard } from "@/ui/Shared";
 
 import { NeosModal } from "../NeosModal";
 import styles from "./index.module.scss";
-import { toggleOption } from "./toggleOption";
 
 type Options = { info: string; response: number; card?: CardMeta }[];
 
@@ -21,6 +20,7 @@ const defaultStore = {
   title: "",
   isOpen: false,
   requestId: 0,
+  list: undefined as DuelList | undefined,
   min: 1,
   options: [] satisfies Options as Options,
 };
@@ -28,18 +28,14 @@ const store = proxy({ ...defaultStore });
 
 export const OptionModal = () => {
   const snap = useSnapshot(store);
-  const { title, isOpen, min, options, requestId } = snap;
+  const { title, isOpen, min, options, requestId, list } = snap;
   const hint = useSnapshot(matStore.hint);
-  const [selecteds, setSelecteds] = useState<number[]>([]);
+  const selecteds = list?.selected ?? [];
 
   const onSummit = () => {
     // eslint-disable-next-line valtio/state-snapshot-rule -- 旧事件必须携带原请求编号。
-    choice.submit(selecteds, requestId);
+    choice.submit([...selecteds], requestId);
   };
-
-  useEffect(() => {
-    setSelecteds([]);
-  }, [requestId]);
 
   const onQuickSelect = (response: number) => {
     // eslint-disable-next-line valtio/state-snapshot-rule -- 旧事件必须携带原请求编号。
@@ -72,12 +68,7 @@ export const OptionModal = () => {
                 key={option.response}
                 className={styles["check-card"]}
                 aria-pressed={selecteds.includes(option.response)}
-                onClick={() => {
-                  setSelecteds((previous) =>
-                    toggleOption(previous, option.response, min),
-                  );
-                  choice.edited(requestId);
-                }}
+                onClick={() => list?.toggle(option.response)}
                 data-testid="duel-option-item"
                 data-option-response={option.response}
                 data-option-text={option.info}
@@ -114,6 +105,7 @@ const choice = new DuelChoice<number[]>(() => {
   store.isOpen = false;
   store.title = "";
   store.options = [];
+  store.list = undefined;
 });
 
 const responseOf = (values: number[]) =>
@@ -147,6 +139,7 @@ function presentOptions(
   store.options = options;
   store.min = min;
   store.requestId = request.id;
+  store.list = createDuelList(request, min);
   store.isOpen = true;
   adapter.offer?.(
     listDialog(
@@ -154,7 +147,7 @@ function presentOptions(
       "option",
       () => [matStore.hint.esHint, title].filter(Boolean).join(" "),
       options,
-      min,
+      store.list,
     ),
   );
   return request.result.then((values) => values && responseOf(values));

@@ -1,5 +1,4 @@
 import classNames from "classnames";
-import { useEffect, useState } from "react";
 import { proxy, useSnapshot } from "valtio";
 
 import { type CardMeta, sendSortCardResponse } from "@/api";
@@ -7,6 +6,7 @@ import { getUIContainer } from "@/container/compat";
 import type { Offer } from "@/service/duel/agent/bridge";
 import { listDialog } from "@/service/duel/agent/listDialog";
 import { DuelChoice } from "@/stores/duelChoice";
+import { createDuelList, type DuelList } from "@/stores/duelList";
 import { Button } from "@/ui/controls";
 import { ScrollableArea, YgoCard } from "@/ui/Shared";
 
@@ -22,6 +22,7 @@ interface SortCardModalProps {
   requestId: number;
   isOpen: boolean;
   options: SortOption[];
+  list?: DuelList;
 }
 
 const localStore = proxy<SortCardModalProps>({
@@ -31,18 +32,14 @@ const localStore = proxy<SortCardModalProps>({
 });
 
 export const SortCardModal = () => {
-  const { isOpen, options, requestId } = useSnapshot(localStore);
-  const [selecteds, setSelecteds] = useState<number[]>([]);
+  const { isOpen, options, requestId, list } = useSnapshot(localStore);
+  const selecteds = list?.selected ?? [];
   const complete = options.length > 0 && selecteds.length === options.length;
-
-  useEffect(() => {
-    setSelecteds([]);
-  }, [options, isOpen]);
 
   const onFinish = (order = selecteds) => {
     // Bind a late click to the dialog that rendered it.
     // eslint-disable-next-line valtio/state-snapshot-rule
-    if (order.length) choice.submit(order, requestId);
+    if (order.length) choice.submit([...order], requestId);
   };
 
   return (
@@ -60,10 +57,7 @@ export const SortCardModal = () => {
           <Button
             data-testid="duel-sort-card-reset"
             disabled={selecteds.length === 0}
-            onClick={() => {
-              setSelecteds([]);
-              choice.edited(requestId);
-            }}
+            onClick={() => list?.clear()}
           >
             重选
           </Button>
@@ -126,14 +120,7 @@ export const SortCardModal = () => {
                 aria-pressed={order > 0}
                 onClick={() => {
                   showCardModal(option);
-                  setSelecteds((current) =>
-                    current.includes(option.response)
-                      ? current.filter(
-                          (response) => response !== option.response,
-                        )
-                      : [...current, option.response],
-                  );
-                  choice.edited(requestId);
+                  list?.toggle(option.response);
                 }}
               >
                 <YgoCard code={option.meta.id} width="100%" />
@@ -157,6 +144,7 @@ export const SortCardModal = () => {
 const choice = new DuelChoice<number[]>(() => {
   localStore.isOpen = false;
   localStore.options = [];
+  localStore.list = undefined;
 });
 
 export const displaySortCardModal = async (
@@ -183,6 +171,7 @@ export const displaySortCardModal = async (
     },
   })!;
   localStore.requestId = request.id;
+  localStore.list = createDuelList(request, options.length);
   localStore.options = options;
   localStore.isOpen = true;
   offer?.(
@@ -194,7 +183,7 @@ export const displaySortCardModal = async (
         info: [meta.id, meta.text.name].join(" "),
         response,
       })),
-      options.length,
+      localStore.list,
     ),
   );
   await request.result;

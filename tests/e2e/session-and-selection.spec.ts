@@ -4175,3 +4175,117 @@ for (const kind of ["card", "chain", "toggle"]) {
     },
   );
 }
+
+for (const kind of ["sort", "option"]) {
+  bridgeTest(
+    "list edits survive both directions of takeover for " + kind,
+    async (page) => {
+      const sort = kind === "sort";
+      const items = page
+        .getByTestId(sort ? "duel-sort-card-option" : "duel-option-item")
+        .filter({ visible: true });
+      await page.evaluate(async (sort) => {
+        const { onDuelAction } = await import("/src/stores/duelAction.ts");
+        window.__actions = [];
+        onDuelAction((event) => window.__actions.push(event));
+        const { AnnounceType } = window.__protocol.StocGameMessage.MsgAnnounce;
+        window.__openList = () => {
+          if (sort)
+            void window.__game("sort_card", {
+              player: 0,
+              options: [0, 1, 2].map((response) => ({
+                code: 1000001,
+                response,
+              })),
+            });
+          else
+            void window.__game("announce", {
+              player: 0,
+              announce_type: AnnounceType.Attribute,
+              min: 2,
+              options: [1, 2, 4].map((response, code) => ({ code, response })),
+            });
+        };
+        window.__openList();
+      }, sort);
+      await expect(items).toHaveCount(3);
+      await page.evaluate(
+        (prefix) => {
+          const api = window.neosDuelAgent;
+          const { requestId, revision, actions } = api.observe();
+          const actionId = actions.find((a) =>
+            a.description.startsWith(prefix),
+          ).id;
+          if (api.act({ requestId, revision, actionId }) !== "submitted")
+            throw Error("Edit rejected");
+          api.stop();
+        },
+        sort ? "ORDER #3" : "OPTION #1",
+      );
+      await expect(items.nth(sort ? 2 : 0)).toHaveAttribute(
+        "aria-pressed",
+        "true",
+      );
+      if (sort) await page.getByTestId("duel-sort-card-quick-select").click();
+      else {
+        await items.nth(1).click();
+        await page.getByTestId("duel-option-submit").click();
+      }
+      await expect(items).toHaveCount(0);
+      const packets = () =>
+        page.evaluate(() => window.__sent.map((p) => p.slice(3)));
+      expect(await packets()).toEqual([sort ? [1, 2, 0] : [3, 0, 0, 0]]);
+      await page.evaluate(() => window.__openList());
+      await expect(items).toHaveCount(3);
+      expect(
+        await items.evaluateAll((nodes) =>
+          nodes.map((n) => n.getAttribute("aria-pressed")),
+        ),
+      ).toEqual(["false", "false", "false"]);
+      await items.nth(1).click();
+      const picked = await page.evaluate((sort) => {
+        const api = window.neosDuelAgent;
+        const first = api.observe();
+        for (const prefix of sort
+          ? ["ORDER #3", "ORDER #1", "SUBMIT"]
+          : ["OPTION #3", "SUBMIT"]) {
+          const { requestId, revision, actions } = api.observe();
+          const actionId = actions.find((a) =>
+            a.description.startsWith(prefix),
+          ).id;
+          if (api.act({ requestId, revision, actionId }) !== "submitted")
+            throw Error("Missing edit");
+        }
+        return first.question;
+      }, sort);
+      expect(picked).toContain("Picked: #2");
+      expect(await packets()).toEqual(
+        sort
+          ? [
+              [1, 2, 0],
+              [2, 0, 1],
+            ]
+          : [
+              [3, 0, 0, 0],
+              [6, 0, 0, 0],
+            ],
+      );
+      const edits = await page.evaluate(() =>
+        window.__actions.map(({ kind, stage, initiator }) => [
+          kind,
+          stage,
+          initiator,
+        ]),
+      );
+      expect(edits).toEqual([
+        [kind, "edit", "agent"],
+        ...(!sort ? [[kind, "edit", "human"]] : []),
+        [kind, "submit", "human"],
+        [kind, "edit", "human"],
+        [kind, "edit", "agent"],
+        ...(sort ? [[kind, "edit", "agent"]] : []),
+        [kind, "submit", "agent"],
+      ]);
+    },
+  );
+}

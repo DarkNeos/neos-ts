@@ -1,14 +1,7 @@
-import type { DuelActionInitiator } from "@/stores/duelAction";
+import type { DuelList, ListRequest } from "@/stores/duelList";
 
 import type { Dialog } from "./bridge";
 import type { Choice } from "./session";
-
-interface ListRequest {
-  current(): boolean;
-  result: Promise<unknown>;
-  edited(initiator: DuelActionInitiator): void;
-  submit(values: number[], initiator: DuelActionInitiator): boolean;
-}
 
 // Both sorting and option selection take a sequence of unique choices.
 // The same owner validates and encodes the completed sequence for the UI.
@@ -17,9 +10,9 @@ export function listDialog(
   kind: "sort" | "option",
   title: () => string,
   options: { info: string; response: number }[],
-  count: number,
+  list: DuelList,
 ): Dialog {
-  const selected: number[] = [];
+  const { count } = list;
   const label = (i: number) => "#" + (i + 1) + " " + options[i].info;
   return {
     ...request,
@@ -28,38 +21,34 @@ export function listDialog(
       [
         title(),
         "Choose " + count,
-        "Picked: " + selected.map(label).join(", "),
+        "Picked: " +
+          list.selected
+            .map((response) =>
+              label(options.findIndex((o) => o.response === response)),
+            )
+            .join(", "),
       ].join(" · "),
     choices: () => {
+      const { selected } = list;
       const result: Choice[] = [];
       options.forEach(({ response }, i) => {
-        const index = selected.indexOf(i);
-        if (index < 0 && selected.length === count) return;
+        const picked = count !== 1 && selected.includes(response);
+        if (count !== 1 && !picked && selected.length >= count) return;
         result.push({
           description:
-            (index >= 0
-              ? "REMOVE "
-              : kind === "option"
-              ? "OPTION "
-              : "ORDER ") + label(i),
+            (picked ? "REMOVE " : kind === "option" ? "OPTION " : "ORDER ") +
+            label(i),
           local: count !== 1,
           submit: (initiator) => {
             if (count === 1) return request.submit([response], initiator);
-            if (index >= 0) selected.splice(index, 1);
-            else selected.push(i);
-            request.edited(initiator);
-            return true;
+            return list.toggle(response, initiator);
           },
         });
       });
       if (selected.length === count)
         result.push({
           description: "SUBMIT " + kind,
-          submit: (initiator) =>
-            request.submit(
-              selected.map((i) => options[i].response),
-              initiator,
-            ),
+          submit: (initiator) => request.submit([...selected], initiator),
         });
       if (kind === "sort")
         result.push({
