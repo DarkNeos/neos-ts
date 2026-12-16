@@ -4946,36 +4946,44 @@ bridgeTest(
   },
 );
 
-bridgeTest(
-  "mascot artwork failure never delays a submission or takeover",
-  async (page) => {
-    const pet = page.getByTestId("agent-mascot");
-    const gate = Promise.withResolvers<void>();
-    await page.route(/companions[^/]*\.webp$/, async (route) => {
-      await gate.promise;
-      await route.abort();
-    });
-    const { requestId, revision, actions } = await observe(page);
-    const result = await page.evaluate(
-      (input) => window.neosDuelAgent.act(input),
-      {
-        requestId,
-        revision,
-        actionId: actions[0].id,
-        model: "GPT",
-      },
-    );
-    expect(result).toBe("submitted");
-    expect(await page.evaluate(() => window.__sent.length)).toBe(1);
-    await expect(pet).toHaveCount(0);
-    gate.resolve();
-    await expect(pet.locator("svg")).toBeVisible();
-    await expect(pet).toHaveText("GPT");
-    await page.keyboard.press("Escape");
-    await stopped(page);
-    await expect(pet).toHaveCount(0);
-  },
-);
+for (const failure of ["error", "stall"]) {
+  bridgeTest(
+    `mascot artwork ${failure} never blocks play or later robot gestures`,
+    async (page) => {
+      const pet = page.getByTestId("agent-mascot");
+      const gate = Promise.withResolvers<void>();
+      await page.route(/companions[^/]*\.webp$/, async (route) => {
+        await gate.promise;
+        await route.abort();
+      });
+      try {
+        const { requestId, revision, actions } = await observe(page);
+        const result = await page.evaluate(
+          (input) => window.neosDuelAgent.act(input),
+          { requestId, revision, actionId: actions[0].id, model: "GPT" },
+        );
+        expect(result).toBe("submitted");
+        expect(await page.evaluate(() => window.__sent.length)).toBe(1);
+        if (failure === "error") gate.resolve();
+        await expect(pet.locator("svg")).toBeVisible();
+        await expect(pet).toHaveText("GPT");
+        await expect(pet).toHaveAttribute("data-stage", "idle");
+
+        await idle(page);
+        expect(await page.evaluate(submit, await observe(page))).toBe(
+          "submitted",
+        );
+        await expect(pet).toHaveAttribute("data-model", "Robot");
+        await expect(pet).toHaveAttribute("data-stage", "idle");
+        await page.keyboard.press("Escape");
+        await stopped(page);
+        await expect(pet).toHaveCount(0);
+      } finally {
+        gate.resolve();
+      }
+    },
+  );
+}
 
 bridgeTest(
   "mascot animates a burst of edits and submit in order",

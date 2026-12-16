@@ -8,6 +8,8 @@ import type { DuelAction } from "@/stores/duelAction";
 import sheet from "./companions.webp";
 import styles from "./index.module.scss";
 
+const ART_TIMEOUT_MS = 2000;
+
 export function AgentMascot() {
   const { idleModel, gestures } = useSnapshot(agentMascot);
   const beat = gestures[0];
@@ -17,12 +19,21 @@ export function AgentMascot() {
   // Load only for a granted controller. A cold cache must not eat the first pose.
   useEffect(() => {
     const image = new Image();
-    image.onload = () => setArt("ready");
-    image.onerror = () => setArt("failed");
-    image.src = sheet;
-    return () => {
+    // A stalled request must also release later robot gestures. Keep the
+    // fallback for this grant so a late load cannot restart a pose.
+    const timeout = window.setTimeout(() => finish("failed"), ART_TIMEOUT_MS);
+    function cleanup() {
+      window.clearTimeout(timeout);
       image.onload = image.onerror = null;
-    };
+    }
+    function finish(result: "ready" | "failed") {
+      cleanup();
+      setArt(result);
+    }
+    image.onload = () => finish("ready");
+    image.onerror = () => finish("failed");
+    image.src = sheet;
+    return cleanup;
   }, []);
 
   const waiting = model !== "Robot" && art === "loading";

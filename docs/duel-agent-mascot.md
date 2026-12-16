@@ -33,8 +33,10 @@ the static companion.
   disconnection and session replacement. No replay or spectator path changes.
 - Use one transparent WebP sheet for three original chibi designs and
   their idle, pick and press poses. Start loading the sheet when granted
-  control. Hold only the visual timer until the art is ready. Keep the
-  inline SVG robot for unknown models or a failed load.
+  control. Hold only the visual timer until the art is ready, for at most
+  two seconds. On failure or timeout use the inline SVG robot for this
+  grant and ignore late loads. The next grant can retry. Unknown models
+  always use the robot without waiting for artwork.
 - The [AI-chan gallery](https://github.com/lmy414/ai-chan-sheets) informed
   the dragon, flower and winter whale themes. The new sheet was generated
   from text with OpenAI image generation. It contains no gallery assets.
