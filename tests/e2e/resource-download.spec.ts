@@ -438,3 +438,49 @@ test("waits for the pending database before offering a retry after a WASM failur
     .toBe(true);
   expect(requests).toHaveLength(3);
 });
+
+test("a failed room initialization can be dismissed and retried without a second connection error", async ({
+  page,
+}) => {
+  const { state } = await databaseRoutes(page);
+  state.mismatch = true;
+  await page.goto("/match");
+  const banner = page.getByTestId("connection-status");
+  const dismiss = banner.getByRole("button", { name: "知道了" });
+  await dismiss.click();
+  await page.getByTestId("match-mode-custom-room").click();
+  await page.getByTestId("match-modal-join").click();
+  await expect(banner).toContainText("下载期间资源已更新");
+  await expect(banner).toHaveAttribute("data-phase", "idle");
+  await dismiss.click();
+  await expect(banner).toHaveCount(0);
+  await page.getByRole("dialog").getByRole("button", { name: "Close" }).click();
+  await expect(page.getByTestId("match-modal-join")).toBeHidden();
+  state.mismatch = false;
+  await page.getByRole("button", { name: "账号菜单" }).hover();
+  await page.getByRole("menuitem", { name: "重新加载资源" }).click();
+  await expect
+    .poll(async () => (await initializationState(page)).ready)
+    .toBe(true);
+  await expect(banner).toHaveCount(0);
+  await expect(page).toHaveURL(/\/match$/);
+});
+
+test("dismissing a resource failure keeps independent connection controls", async ({
+  page,
+}) => {
+  const { state } = await databaseRoutes(page);
+  state.mismatch = true;
+  await page.goto("/match");
+  const banner = page.getByTestId("connection-status");
+  await expect(banner).toContainText("下载期间资源已更新");
+  await page.evaluate(async () => {
+    const { connectionStore } = await import("/src/stores/connectionStore.ts");
+    connectionStore.set("error", "连接失败");
+  });
+  await banner.getByRole("button", { name: "知道了" }).click();
+  await expect(banner).toHaveText(/连接失败/);
+  await expect(banner.getByRole("button", { name: "返回重试" })).toBeVisible();
+  await expect(banner.getByRole("button", { name: "知道了" })).toHaveCount(0);
+  expect((await initializationState(page)).ready).toBe(false);
+});

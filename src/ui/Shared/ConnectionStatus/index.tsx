@@ -150,18 +150,7 @@ export const ConnectionStatus = () => {
               {resourceError && (
                 <Button
                   loading={init.loading}
-                  onClick={() =>
-                    void initializeApp()
-                      .then(() => {
-                        if (
-                          !inSession &&
-                          failed &&
-                          connectionStore.phase === state.phase
-                        )
-                          connectionStore.set("idle");
-                      })
-                      .catch(() => undefined)
-                  }
+                  onClick={() => void initializeApp().catch(() => undefined)}
                 >
                   {t("Match:ReloadResources")}
                 </Button>
@@ -177,7 +166,7 @@ export const ConnectionStatus = () => {
                     : t("Match:BackToRetry")}
                 </Button>
               )}
-              {!busy && !failed && !state.offline && (
+              {(resourceError || (!busy && !failed && !state.offline)) && (
                 <Button
                   type="primary"
                   onClick={() => {

@@ -37,7 +37,10 @@ The prerelease version promise only pins the separate prerelease pair.
   hides this failure and exposes Reload resources in the account menu, also
   available without signing in. Starting another attempt clears dismissal.
   A new failure can therefore be shown even with the same message and case
-  ID. Connection notices retain their own controls and visibility.
+  ID. A room join that fails during initialization ends before opening a
+  socket. Clear the pending connection so that the same resource error
+  does not reappear as a transport failure. Independent connection notices
+  retain their own controls and visibility across dismissal and retry.
 
 ## Diagnostics
 
