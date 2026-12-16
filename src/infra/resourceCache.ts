@@ -123,6 +123,7 @@ async function downloadBinary(url: string, options: CachedBinaryOptions) {
   } catch (error) {
     if (
       options.database !== "release" ||
+      !options.validate ||
       !(error instanceof ResourceVersionError) ||
       options.signal?.aborted
     )
@@ -137,7 +138,7 @@ async function downloadBinary(url: string, options: CachedBinaryOptions) {
         throw new Error("卡片数据库下载不完整，请重试");
       const bytes = await full.arrayBuffer();
       if (!bytes.byteLength) throw new Error("卡片数据库内容为空，请重试");
-      await options.validate?.(bytes, "recovery");
+      await options.validate(bytes, "recovery");
       if (!options.signal?.aborted) options.progress?.(1);
       return bytes;
     } catch (failure) {

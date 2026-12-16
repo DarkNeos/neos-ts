@@ -11,7 +11,8 @@ leave a player without a usable database on every manual retry.
   and cancellation. A changed total, ETag or Last-Modified rejects the entire
   assembly. No bytes from that attempt can enter the replacement.
 - In `cachedBinary`, only a release database version conflict triggers one
-  additional GET per initialization attempt. Use a fresh query parameter, keep
+  additional GET per initialization attempt. Callers without a validator keep
+  the version error and skip this GET. Use a fresh query parameter, keep
   existing parameters, omit Range and retain the signal and `no-store`. Keep
   the canonical IndexedDB key and expiry policy. Normal ranges, prerelease
   versioning and unrelated downloads need no extra request.

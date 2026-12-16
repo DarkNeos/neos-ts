@@ -147,3 +147,22 @@ for (const failure of ["206", "content-range", "empty", "invalid", "cancel"]) {
     assert.ok(!progress.includes(1));
   });
 }
+
+test("keeps the version error when a release caller cannot validate a replacement", async (t) => {
+  const requests: (string | null)[] = [];
+  t.mock.method(
+    globalThis,
+    "fetch",
+    async (_url: string, init: RequestInit) => {
+      const range = new Headers(init.headers).get("Range");
+      requests.push(range);
+      return range
+        ? conflictingRanges(range)
+        : new Response("<html>maintenance</html>");
+    },
+  );
+  await assert.rejects(cachedBinary(releaseUrl, { database: "release" }), {
+    kind: "cdb_release_etag",
+  });
+  assert.deepEqual(requests, ["bytes=0-4999999", "bytes=4-7"]);
+});
