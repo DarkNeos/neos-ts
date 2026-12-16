@@ -90,7 +90,8 @@ function validateRecoveredDatabase(SQL: SqlJsStatic, bytes: ArrayBuffer) {
         bytes.byteLength ||
       db.exec("PRAGMA quick_check(1)")[0]?.values[0][0] !== "ok" ||
       !db.exec(
-        "SELECT datas.id, texts.name FROM datas JOIN texts USING(id) LIMIT 1",
+        `SELECT datas.id, datas.type, datas.alias, datas.setcode, texts.name, texts.desc
+         FROM datas JOIN texts USING(id) LIMIT 1`,
       ).length
     )
       throw new Error("卡片数据库内容无效，请重试");

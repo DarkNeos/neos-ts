@@ -209,7 +209,12 @@ test("times out reading a range body and stops retrying after cancellation", asy
 async function databaseRoutes(page: Page) {
   const state = {
     mismatch: false as false | "length" | "etag" | "modified",
-    recovery: "http" as "http" | "truncated" | "emptyDatabase" | "ok",
+    recovery: "http" as
+      | "http"
+      | "truncated"
+      | "emptyDatabase"
+      | "missingColumn"
+      | "ok",
   };
   const SQL = await initSqlJs();
   const db = new SQL.Database();
@@ -218,7 +223,11 @@ async function databaseRoutes(page: Page) {
   );
   const preRelease = Buffer.from(db.export());
   db.run(
-    "INSERT INTO datas (id,type) VALUES (123, 1); INSERT INTO texts VALUES (123, '分段下载测试', '卡库初始化成功'); CREATE TABLE padding (data BLOB); INSERT INTO padding VALUES (zeroblob(5100000));",
+    "INSERT INTO datas (id,type) VALUES (123, 1); INSERT INTO texts VALUES (123, '分段下载测试', '卡库初始化成功'); ALTER TABLE datas DROP COLUMN setcode;",
+  );
+  const missingColumn = Buffer.from(db.export());
+  db.run(
+    "ALTER TABLE datas ADD COLUMN setcode INTEGER DEFAULT 0; CREATE TABLE padding (data BLOB); INSERT INTO padding VALUES (zeroblob(5100000));",
   );
   const release = Buffer.from(db.export());
   db.run("UPDATE texts SET name = '旧版下载测试'");
@@ -237,12 +246,12 @@ async function databaseRoutes(page: Page) {
     requests.push({ file, range, url });
     if (!range) {
       if (state.recovery === "http") return route.fulfill({ status: 503 });
-      const body =
-        state.recovery === "emptyDatabase"
-          ? preRelease
-          : state.recovery === "ok"
-          ? release
-          : release.subarray(0, -4096);
+      const body = {
+        emptyDatabase: preRelease,
+        missingColumn,
+        ok: release,
+        truncated: release.subarray(0, -4096),
+      }[state.recovery];
       return route.fulfill({
         body,
         headers: { "Access-Control-Allow-Origin": "*" },
@@ -383,23 +392,25 @@ for (const field of ["length", "etag", "modified"] as const) {
   });
 }
 
-test("rejects a complete SQLite response without released cards", async ({
-  page,
-}) => {
-  const { state, requests } = await databaseRoutes(page);
-  state.mismatch = "modified";
-  state.recovery = "emptyDatabase";
-  await page.goto("/match");
-  await expect(page.getByTestId("connection-status")).toContainText(
-    "下载期间资源已更新",
-  );
-  expect(await initializationState(page)).toEqual({
-    ready: false,
-    progress: 0,
-    cached: null,
+for (const invalid of ["emptyDatabase", "missingColumn"] as const) {
+  test(`rejects a complete SQLite response that cannot supply searchable cards (${invalid})`, async ({
+    page,
+  }) => {
+    const { state, requests } = await databaseRoutes(page);
+    state.mismatch = "modified";
+    state.recovery = invalid;
+    await page.goto("/match");
+    await expect(page.getByTestId("connection-status")).toContainText(
+      "下载期间资源已更新",
+    );
+    expect(await initializationState(page)).toEqual({
+      ready: false,
+      progress: 0,
+      cached: null,
+    });
+    expect(requests.filter(({ file }) => file === "cards.cdb")).toHaveLength(3);
   });
-  expect(requests.filter(({ file }) => file === "cards.cdb")).toHaveLength(3);
-});
+}
 
 test("keeps an expired complete database intact if the replacement is truncated", async ({
   page,

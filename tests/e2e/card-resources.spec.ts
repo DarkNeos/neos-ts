@@ -20,7 +20,7 @@ test.beforeAll(async () => {
   const make = (preRelease: boolean) => {
     const db = new SQL.Database();
     db.run(
-      "CREATE TABLE datas (id INTEGER, type INTEGER, alias INTEGER DEFAULT 0, atk INTEGER DEFAULT 1800, def INTEGER DEFAULT 1000, level INTEGER DEFAULT 4, race INTEGER DEFAULT 1, attribute INTEGER DEFAULT 1); CREATE TABLE texts (id INTEGER, name TEXT, desc TEXT);",
+      "CREATE TABLE datas (id INTEGER, type INTEGER, alias INTEGER DEFAULT 0, setcode INTEGER DEFAULT 0, atk INTEGER DEFAULT 1800, def INTEGER DEFAULT 1000, level INTEGER DEFAULT 4, race INTEGER DEFAULT 1, attribute INTEGER DEFAULT 1); CREATE TABLE texts (id INTEGER, name TEXT, desc TEXT);",
     );
     for (const record of records.filter(
       (card) => (card.id === 1000004) === preRelease,

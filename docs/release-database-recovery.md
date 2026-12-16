@@ -19,7 +19,8 @@ leave a player without a usable database on every manual retry.
   A valid signature alone cannot rule out a truncated file. For this extra GET,
   require HTTP 200 without Content-Range. Use the same SQL.js promise as
   initialization to open a temporary database, check that page size times page
-  count matches the body, run SQLite quick_check and read a joined card row.
+  count matches the body, run SQLite quick_check and read a joined card row
+  using the fields required by the deck editor’s default search.
   Close the temporary handle even if validation fails. This work only runs on
   recovery. It does not trust either of the conflicting totals or depend on a
   compressed response's Content-Length.
