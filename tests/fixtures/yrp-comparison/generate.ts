@@ -109,6 +109,16 @@ Duel.RegisterEffect(setup,0)
     yrp2: true,
     responses: Array.from({ length: 2400 }, () => new Uint8Array(4)),
   });
+  zip.file(
+    "script/special.lua",
+    await readFile(new URL("deck-sort.lua", import.meta.url)),
+  );
+  await resourceDirectory("deck-sort-resources", await archive());
+  files["deck-sort.yrp"] = replayFixture({
+    yrp2: true,
+    host: [89631139, 46986414, 90000102, 89631139],
+    responses: [Uint8Array.of(0, 1, 2)],
+  });
   zip.file("script/c90000163.lua", "function c90000163.initial_effect(c) end");
   zip.file(
     "script/special.lua",
