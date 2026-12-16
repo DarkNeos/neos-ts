@@ -25,7 +25,8 @@ offline recheck and live duel paths unchanged.
    publication must still run cleanup and return an error.
 3. Start Chrome and Vite shutdown independently. Give each a bounded grace
    period and report cleanup failures on stderr. Remove the private spool and
-   staging directory. Flush stdout and stderr before starting the final
+   staging directory. Log removal failures without overriding a published
+   result or masking a publication error. Flush stdout and stderr before the
    one-second grace period. If a handle still keeps the CLI alive, flush the
    warning and exit with the established status. The shutdown deadline
    applies only after replay reconstruction and report writing.
