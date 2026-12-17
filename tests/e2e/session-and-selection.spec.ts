@@ -1517,6 +1517,33 @@ test("field cards show live stats, levels and counters with MDPro3 change colors
   await page.screenshot({ path: info.outputPath("field-stats-defense.png") });
 });
 
+test("late close after a handled WIN keeps the ended session quiet", async ({
+  page,
+}) => {
+  await setup(page);
+  await connectFakeSession(page);
+  const phase = await page.evaluate(async () => {
+    const { trainingStore } = await import("/src/stores/index.ts");
+    const { connectionStore } = await import("/src/stores/connectionStore.ts");
+    // Saving on training exit consumes WIN without waiting on a result modal.
+    trainingStore.savingReplay = true;
+    const socket = window.__socket;
+    socket.readyState = 3;
+    socket.onmessage(
+      new MessageEvent("message", {
+        data: new Uint8Array([4, 0, 1, 5, 0, 0]).buffer,
+      }),
+    );
+    socket.onerror(new Event("error"));
+    await new Promise(requestAnimationFrame);
+    socket.onclose(new Event("close"));
+    trainingStore.savingReplay = false;
+    return connectionStore.phase;
+  });
+  expect(phase).toBe("ended");
+  await expect(page.getByTestId("connection-status")).toHaveCount(0);
+});
+
 test("a buffered clock update followed by WIN still reaches replay and result when the server closes immediately", async ({
   page,
 }) => {

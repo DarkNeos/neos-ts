@@ -101,17 +101,16 @@ function transportFailure(
   clearTimeout(resumeTimer);
   // Receipt runs ahead of animation and the result modal. Keep draining the
   // stream, including on an error followed by close or a focus check.
+  if (!kind && connectionStore.phase === "ended") return;
   if (
     !kind &&
     live?.terminalPacket &&
     !trainingStore.error &&
-    ["connected", "resuming", "ended"].includes(connectionStore.phase)
+    ["connected", "resuming"].includes(connectionStore.phase)
   ) {
-    if (connectionStore.phase !== "ended") {
-      replayStore.archive();
-      matStore.stopClock();
-      connectionStore.set("ended");
-    }
+    replayStore.archive();
+    matStore.stopClock();
+    connectionStore.set("ended");
     return;
   }
   if (!kind && live && connectionStore.phase === "connected") {
