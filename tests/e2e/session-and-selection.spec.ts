@@ -1,6 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
 import initSqlJs from "sql.js";
 import {
+  YGOProCtosChat,
   YGOProMsgNewPhase,
   YGOProMsgNewTurn,
   YGOProMsgReloadField,
@@ -75,6 +76,54 @@ async function setup(page: Page) {
   await expect(page.getByTestId("duel-toolbar")).toBeVisible();
   await page.waitForTimeout(1100);
 }
+
+test("duel chat keeps the field centered and shrinks after sending wrapped text", async ({
+  page,
+}) => {
+  await setup(page);
+  await page.getByRole("button", { name: "聊天室", exact: true }).click();
+  const field = page.locator(".duel-chat textarea");
+  const row = field.locator("..");
+  const send = row.getByRole("button");
+  await field.fill("he");
+  await expect(field).toBeFocused();
+  await expect(field).toHaveCSS("padding-left", "8px");
+  const height = () => field.evaluate((el) => el.clientHeight);
+  const single = await height();
+  const center = async (target: typeof field) =>
+    target.evaluate((el) => {
+      const rect = el.getBoundingClientRect();
+      return rect.top + rect.height / 2;
+    });
+  await expect
+    .poll(async () => Math.abs((await center(field)) - (await center(row))))
+    .toBeLessThan(1);
+  await expect
+    .poll(async () =>
+      Math.abs((await center(field)) - (await center(send.locator("svg")))),
+    )
+    .toBeLessThan(2);
+  const message = "he" + " hello".repeat(23);
+  await field.fill(message);
+  await expect.poll(height).toBeGreaterThan(single);
+  expect(
+    await field.evaluate((el) => el.scrollHeight <= el.clientHeight + 1),
+  ).toBe(true);
+  expect(
+    await field.evaluate(
+      (el) =>
+        el.getBoundingClientRect().right <=
+        el.parentElement!.querySelector("button")!.getBoundingClientRect().left,
+    ),
+  ).toBe(true);
+  await send.click();
+  await expect(field).toHaveValue("");
+  await expect.poll(height).toBe(single);
+  const sent = await page.evaluate(() => window.__sent.at(-1));
+  expect(sent).toEqual([
+    ...new YGOProCtosChat().fromPartial({ msg: message }).toFullPayload(),
+  ]);
+});
 
 async function openSelection(page: Page, max = 1) {
   await page.evaluate(async (max) => {
