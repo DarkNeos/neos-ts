@@ -31,6 +31,8 @@ export const DeckCard: React.FC<{
   value: CardMeta;
   source: Type | "search";
   index?: number;
+  canDrag?: boolean;
+  selected?: boolean;
   onReorder?: (from: number, before: number) => void;
   onMouseUp?: (event: DeckCardMouseUpEvent) => void;
   onClick?: (card: CardMeta) => void;
@@ -42,6 +44,8 @@ export const DeckCard: React.FC<{
     value,
     source,
     index,
+    canDrag = true,
+    selected: isSelected,
     onReorder,
     onMouseUp,
     onClick,
@@ -79,6 +83,7 @@ export const DeckCard: React.FC<{
       { isDragging: boolean }
     >({
       type: "Card",
+      canDrag,
       item: () => {
         dragged.current = true;
         return { value, source, index };
@@ -133,6 +138,8 @@ export const DeckCard: React.FC<{
         className={styles.card}
         ref={ref}
         data-testid="deck-card"
+        data-can-drag={canDrag ? undefined : false}
+        data-selected={isSelected || undefined}
         data-card-code={value.id}
         data-card-source={source}
         data-card-index={index}

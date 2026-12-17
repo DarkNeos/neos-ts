@@ -14,6 +14,8 @@ export type Type = "main" | "extra" | "side";
 export const DeckZone: React.FC<{
   type: Type;
   heading?: string;
+  canDrag?: boolean;
+  selectedIndex?: number;
   cards: CardMeta[];
   canAdd: (
     card: CardMeta,
@@ -35,6 +37,8 @@ export const DeckZone: React.FC<{
 }> = ({
   type,
   heading,
+  canDrag,
+  selectedIndex,
   cards,
   canAdd,
   onChange,
@@ -102,6 +106,8 @@ export const DeckZone: React.FC<{
             key={`${type}-${i}`}
             source={type}
             index={i}
+            canDrag={canDrag}
+            selected={selectedIndex === i}
             onReorder={onReorder}
             onMouseUp={onElementMouseUp}
             onDoubleClick={onDoubleClick}
