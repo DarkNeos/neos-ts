@@ -34,6 +34,7 @@ import { displayCardListModal } from "../../Message";
 import { interactTypeToIcon, interactTypeToString } from "../../utils";
 import { CardChainMarkers } from "../ChainCards";
 import { matConfig } from "../css";
+import { fieldPoint } from "../fieldGeometry";
 import { describeLocation } from "../FieldSelection/location";
 import { useDestructionEffect } from "./DestructionEffect";
 import { FieldCardInfo } from "./FieldCardInfo";
@@ -710,6 +711,16 @@ export const callCardShuffle = (uuid: string, options: ShuffleOptions = {}) => {
     return Promise.resolve();
   }
   return eventbus.callWithSignal(Task.Shuffle, options.signal, uuid, options);
+};
+export const callSetCardShuffle = (hosts: CardType[], signal: AbortSignal) => {
+  const slots = hosts.map(({ location }) => fieldPoint(location));
+  return Promise.all(
+    hosts.map(({ uuid }, index) =>
+      hosts.length < 2
+        ? callCardMove(uuid)
+        : callCardShuffle(uuid, { signal, setCard: { slots, index } }),
+    ),
+  );
 };
 export const callCardAttack = (uuid: string, options: AttackOptions) =>
   mountedCards.has(uuid)

@@ -20,6 +20,7 @@ import {
   YGOProMsgShuffleDeck,
   YGOProMsgShuffleExtra,
   YGOProMsgShuffleHand,
+  YGOProMsgShuffleSetCard,
   YGOProMsgStart,
   YGOProMsgUpdateData,
 } from "ygopro-msg-encode";
@@ -36,6 +37,7 @@ import {
 } from "../releasedCardCodeMap";
 import { CardSources } from "./cardSources";
 import { requiresCoreResponse, splitCoreMessages } from "./coreMessages";
+import { normalizeShuffleSetCard } from "./ocgAdapter/shuffleSetCard";
 import { createPreReleaseScriptReader } from "./preReleaseScripts";
 import type { ReplayDeck } from "./replayDecks";
 import { encodeReplayNames } from "./replayNames";
@@ -52,16 +54,20 @@ import { yrpDecks } from "./yrp";
 
 interface LocalReplayPacket extends YGOProYrp3dRawPacket {
   chainSources?: YGOProMsgReloadField["chains"];
+  shuffleUpdates?: Uint8Array[];
 }
 
 export function encodeLocalReplay(records: LocalReplayPacket[]) {
   const chainSources = new Map<number, YGOProMsgReloadField["chains"]>();
+  const shuffleUpdates = new Map<number, Uint8Array[]>();
   records.forEach((record, index) => {
+    if (record.shuffleUpdates) shuffleUpdates.set(index, record.shuffleUpdates);
     if (record.chainSources) chainSources.set(index, record.chainSources);
   });
   return {
     replay: writeYrp3dPackets(records).slice().buffer as ArrayBuffer,
     chainSources,
+    shuffleUpdates,
   };
 }
 
@@ -235,13 +241,20 @@ async function renderWithScripts(
     try {
       assertScriptsReady();
       const records: LocalReplayPacket[] = [];
+      let attachedUpdateCount = 0;
       let outputSize = 0;
-      const append = (raw: Uint8Array) => {
+      const append = (raw: Uint8Array, shuffle?: LocalReplayPacket) => {
         if (!raw.length) return;
         outputSize += raw.length + 4;
-        if (records.length >= 200_000 || outputSize > 128 * 1024 * 1024)
+        if (
+          records.length + attachedUpdateCount >= 200_000 ||
+          outputSize > 128 * 1024 * 1024
+        )
           throw new Error("录像消息过多，无法在浏览器中加载");
-        records.push({ type: raw[0], payload: raw.slice(1) });
+        if (shuffle) {
+          (shuffle.shuffleUpdates ??= []).push(raw);
+          attachedUpdateCount++;
+        } else records.push({ type: raw[0], payload: raw.slice(1) });
       };
       const start = new YGOProMsgStart();
       start.playerType = 0;
@@ -265,7 +278,7 @@ async function renderWithScripts(
       const activeTag = [false, true];
       records.push({ type: 235, payload: encodeReplayNames(teams, activeTag) });
       const snapshots = new Map<string, Uint8Array>();
-      const refresh = () => {
+      const refresh = (shuffle?: LocalReplayPacket) => {
         for (const player of [0, 1])
           for (const location of [1, 2, 4, 8, 16, 32, 64]) {
             const { cards } = duel.queryFieldCard({
@@ -293,7 +306,7 @@ async function renderWithScripts(
               raw.length !== previous.length ||
               raw.some((byte, i) => byte !== previous[i])
             ) {
-              append(raw);
+              append(raw, shuffle);
               snapshots.set(key, raw);
             }
           }
@@ -341,6 +354,17 @@ async function renderWithScripts(
             snapshots.delete(`${message[1]}:${shuffled}`);
             observeSources = true;
           }
+          if (id === YGOProMsgShuffleSetCard.identifier) {
+            // Destinations are omitted for hosts without materials.
+            const { cards } = new YGOProMsgShuffleSetCard().fromPayload(
+              normalizeShuffleSetCard(message),
+            );
+            for (const { oldLocation } of cards)
+              snapshots.delete(
+                `${oldLocation.controller}:${oldLocation.location}`,
+              );
+            observeSources = true;
+          }
           if (id === YGOProMsgMove.identifier) {
             const { code, current } = new YGOProMsgMove().fromPayload(message);
             // Sorting in place clears hidden card data even if the deck query is unchanged.
@@ -365,7 +389,12 @@ async function renderWithScripts(
           });
           snapshots.clear();
         }
-        refresh();
+        // Only a final shuffle can show the batch query before the player steps again.
+        const tail =
+          records.length > previousCount ? records.at(-1) : undefined;
+        refresh(
+          tail?.type === YGOProMsgShuffleSetCard.identifier ? tail : undefined,
+        );
         if (
           records.length !== previousCount &&
           (observeSources || negatedActivations.size)

@@ -7,12 +7,14 @@ import { settingStore } from "@/stores/settingStore";
 import { deckShuffleProgress } from "./deckShuffle";
 import { handShufflePath } from "./handShuffle";
 import { handPosition } from "./moveToHand";
+import { setShufflePath, type SetShuffleSlot } from "./setShuffle";
 import type { SpringApi } from "./types";
 import { asyncStart, setImmediate } from "./utils";
 
 export interface ShuffleOptions {
   signal?: AbortSignal;
   deckSize?: number;
+  setCard?: SetShuffleSlot;
   /** 手牌翻到背面后换牌，跳过演出时立即执行。 */
   onCovered?: () => void;
 }
@@ -28,7 +30,10 @@ export const shuffle = async ({
 }) => {
   const signal = options?.signal;
   if (signal?.aborted) return;
+  const setCard = options?.setCard;
+  const target = setCard?.slots[setCard.index];
   if (document.hidden || !settingStore.animation.enabled) {
+    if (target) setImmediate(api, target);
     if (options?.onCovered) {
       options.onCovered();
       setImmediate(api, handPosition(card));
@@ -36,7 +41,7 @@ export const shuffle = async ({
     return;
   }
   const current = { ...api.current[0].get() };
-  let resting = current;
+  let resting = target ? { ...current, ...target } : current;
   const configs = Object.fromEntries(
     Object.entries(api.current[0].springs).map(([key, spring]) => [
       key,
@@ -49,35 +54,47 @@ export const shuffle = async ({
   };
   signal?.addEventListener("abort", cancel, { once: true });
   try {
+    const start = asyncStart(api);
+    const stepConfig = (duration: number) => ({
+      duration: duelDuration(duration),
+      easing: easings.easeInOutSine,
+      clamp: true,
+    });
+    if (setCard) {
+      const path = setShufflePath(setCard, current);
+      const timing = duelAnimation.setShuffle;
+      setImmediate(api, { ry: 180, zIndex: 50 + setCard.index });
+      for (const leg of ["gather", "split", "cross", "square"] as const) {
+        if (signal?.aborted) return;
+        await start({ ...path[leg], config: stepConfig(timing[leg]) });
+      }
+      if (!signal?.aborted)
+        await start({ ...resting, config: stepConfig(timing.spread) });
+      return;
+    }
     if (options?.onCovered) {
       const path = handShufflePath(current, card.location.sequence);
       const timing = duelAnimation.handShuffle;
-      const start = asyncStart(api);
-      const config = (duration: number) => ({
-        duration: duelDuration(duration),
-        easing: easings.easeInOutSine,
-        clamp: true,
-      });
       // 手牌的静止朝向由已知卡号决定，可能刚被查询消息更新。
       current.ry = card.code > 0 ? 0 : 180;
       setImmediate(api, { ry: current.ry });
-      await start({ ...path.gather, config: config(timing.gather) });
+      await start({ ...path.gather, config: stepConfig(timing.gather) });
       if (signal?.aborted) return;
       options.onCovered();
       // 手牌转移后，原坐标可能对应旧的手牌数量和层级。
       resting = { ...current, ...handPosition(card) };
-      await start({ ...path.split, config: config(timing.split) });
+      await start({ ...path.split, config: stepConfig(timing.split) });
       if (signal?.aborted) return;
-      await start({ ...path.cross, config: config(timing.cross) });
+      await start({ ...path.cross, config: stepConfig(timing.cross) });
       if (signal?.aborted) return;
-      await start({ ...resting, config: config(timing.spread) });
+      await start({ ...resting, config: stepConfig(timing.spread) });
       return;
     }
     const size = options?.deckSize;
     if (!size) return;
     const sequence = card.location.sequence;
     setImmediate(api, { ry: 180 });
-    await asyncStart(api)({
+    await start({
       deckCut: 1,
       config: {
         duration: duelDuration(duelAnimation.deckShuffle),

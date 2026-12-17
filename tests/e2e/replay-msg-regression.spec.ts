@@ -1,5 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 
+import { expectCardDepth, expectCardFace } from "./helpers/card-geometry";
 import {
   advanceReplayTo,
   buildReplayRecord,
@@ -260,6 +261,93 @@ function concatUint8Arrays(arrays: Uint8Array[]) {
   return data;
 }
 
+test("separated set cards cross under cover even when the slots stay put", async ({
+  page,
+}, info) => {
+  const slots = [0, 2].map((sequence) => cardLocation(1, 8, sequence, 10));
+  const records = [
+    buildReplayRecord(MSG_START, buildStartData()),
+    ...slots.map((to, i) =>
+      buildReplayRecord(
+        MSG_MOVE,
+        buildMoveData({
+          code: i ? MYSTICAL_ELF : DARK_MAGICIAN,
+          from: cardLocation(1, 0, 0, 0),
+          to,
+          reason: 0,
+        }),
+      ),
+    ),
+    buildReplayRecord(
+      36,
+      Uint8Array.of(8, 2, ...slots[0], ...slots[1], ...new Uint8Array(8)),
+    ),
+    buildReplayRecord(MSG_WIN, Uint8Array.of(0, 0)),
+  ];
+  await uploadReplay(
+    page,
+    await writeReplayFixture(
+      info,
+      "shuffle-set.yrp3d",
+      concatUint8Arrays(records),
+    ),
+  );
+  await pauseReplay(page);
+  const rewind = () =>
+    page.evaluate(async () => {
+      const { replayStore } = await import("/src/stores/index.ts");
+      return replayStore.seek(2);
+    });
+  expect(await rewind()).toBe(true);
+  const cards = page.locator(
+    '[data-testid="duel-card"][data-card-zone="SZONE"]',
+  );
+  const positions = () =>
+    cards.evaluateAll((els) => els.map((el) => el.style.transform));
+  const initial = await positions();
+  expect(initial).toHaveLength(2);
+  const sampling = cards.evaluateAll(async ([a, b]) => {
+    const x = (el: Element) => new DOMMatrix(getComputedStyle(el).transform).e;
+    const gaps: number[] = [];
+    const start = performance.now();
+    while (performance.now() - start < 5000) {
+      await new Promise(requestAnimationFrame);
+      if (![a, b].every((el) => el.dataset.cardShuffling === "true")) {
+        if (gaps.length) break;
+        continue;
+      }
+      for (const el of [a, b]) {
+        const surface = el.querySelector('[class*="img-wrap"]')!;
+        if (
+          new DOMMatrix(getComputedStyle(surface).transform).m33 > -0.99 ||
+          el.querySelector('[data-testid="duel-set-card-preview"]')
+        )
+          throw new Error("Exposed a face during the cut");
+      }
+      gaps.push(x(a) - x(b));
+    }
+    return gaps;
+  });
+  await advanceReplayTo(page, ReplayAdvanceFlag.SHUFFLE_SET_CARD);
+  const gaps = await sampling;
+  const gather = gaps.findIndex((dx) => Math.abs(dx) < 20);
+  expect(gather).toBeGreaterThanOrEqual(0);
+  expect(Math.min(...gaps.slice(gather))).toBeLessThan(-70);
+  expect(Math.max(...gaps.slice(gather))).toBeGreaterThan(70);
+  await expect(page.getByTestId("replay-advance")).toBeEnabled();
+  expect(await positions()).toEqual(initial);
+  await expect(
+    cards.locator('[data-testid="duel-set-card-preview"]'),
+  ).toHaveCount(0);
+
+  expect(await rewind()).toBe(true);
+  await advanceReplayTo(page, ReplayAdvanceFlag.SHUFFLE_SET_CARD);
+  await expect(cards.first()).toHaveAttribute("data-card-shuffling", "true");
+  expect(await rewind()).toBe(true);
+  expect(await positions()).toEqual(initial);
+  await expect(cards.getByTestId("duel-set-card-preview")).toHaveCount(2);
+});
+
 test("shuffle-set swaps hosts while keeping each material stack attached", async ({
   page,
 }, testInfo) => {
@@ -322,6 +410,7 @@ test("shuffle-set swaps hosts while keeping each material stack attached", async
   await pauseReplay(page);
   await advanceReplayTo(page, ReplayAdvanceFlag.UPDATE_DATA);
   await advanceReplayTo(page, ReplayAdvanceFlag.UPDATE_DATA);
+  await expect(page.getByTestId("replay-advance")).toBeEnabled();
   const hosts = page.locator(
     '[data-card-zone="MZONE"][data-card-is-overlay="false"]',
   );
@@ -331,7 +420,17 @@ test("shuffle-set swaps hosts while keeping each material stack attached", async
   const second = await hosts
     .locator('xpath=self::*[@data-card-sequence="1"]')
     .getAttribute("data-card-uuid");
+  // A new host can still be landing when its material query is acknowledged.
+  await expectCardFace(hosts.last(), false);
+  await expectCardDepth(hosts.last(), 0);
+  const positions = () =>
+    hosts.evaluateAll((cards) =>
+      cards.map((el) => new DOMMatrix(getComputedStyle(el).transform).e),
+    );
+  const original = await positions();
   await advanceReplayTo(page, ReplayAdvanceFlag.SHUFFLE_SET_CARD);
+  await expect(page.getByTestId("replay-advance")).toBeEnabled();
+  expect(await positions()).toEqual(original.reverse());
   for (const [id, material, pos] of [
     [first, DARK_MAGICIAN, 1],
     [second, MYSTICAL_ELF, 0],

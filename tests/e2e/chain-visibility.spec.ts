@@ -1507,6 +1507,43 @@ test("hand activation reveals the card without changing unknown neighboring card
   await expect(markers).toHaveCount(0);
 });
 
+test("live set shuffle keeps the faces hidden when animations are switched off mid-cut", async ({
+  page,
+}) => {
+  await setup(page);
+  const slots = [1, 2].map((i) => [0, 8, i, 10]);
+  for (const slot of slots)
+    await send(page, [50, ...u32(1000001), 0, 0, 0, 0, ...slot, ...u32(0)]);
+  const cards = page.locator(
+    '[data-testid="duel-card"][data-card-zone="SZONE"]',
+  );
+  const positions = () =>
+    cards.evaluateAll((els) => els.map((el) => el.style.transform));
+  const initial = await positions();
+  expect(initial).toHaveLength(2);
+  const animate = (enabled: boolean) =>
+    page.evaluate(async (enabled) => {
+      const { settingStore } = await import(
+        "/src/stores/settingStore/index.ts"
+      );
+      settingStore.saveAnimationConfig({ enabled });
+    }, enabled);
+  const shuffle = () =>
+    send(page, [36, 8, 2, ...slots.flat(), ...Array(8).fill(0)]);
+  await animate(true);
+  const moving = shuffle();
+  await expect(cards.first()).toHaveAttribute("data-card-shuffling", "true");
+  await animate(false);
+  await moving;
+  await shuffle();
+  for (const card of await cards.all()) {
+    await expect(card).toHaveAttribute("data-card-shuffling", "false");
+    await expect(card).toHaveAttribute("data-card-code", "0");
+    await expectFace(card, false);
+  }
+  expect(await positions()).toEqual(initial);
+});
+
 test("chain numbers follow the actual card and do not label a different card covering it", async ({
   page,
 }, info) => {
