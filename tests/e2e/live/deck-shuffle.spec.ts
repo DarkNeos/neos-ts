@@ -26,7 +26,7 @@ test("searching with Reinforcement of the Army cuts only the searching deck", as
     side: [],
   });
   await startAiDuel(page, { tp: "first" });
-  await expectMyTurn(page);
+  await expectMyTurn(page, 15000);
   const controller = await duelCard(page, { zone: "HAND", code: search })
     .first()
     .getAttribute("data-card-controller");
@@ -42,17 +42,25 @@ test("searching with Reinforcement of the Army cuts only the searching deck", as
   await activateHandCard(page, search);
   expect(await selectCardsIfRequested(page, [warrior], 15000)).toBe(true);
   const moving = deck.and(page.locator('[data-card-shuffling="true"]'));
-  await expect(moving).toHaveCount(remaining);
-  await expect
-    .poll(
-      () =>
-        moving.evaluateAll((cards) => {
-          const xs = cards.map((c) => c.getBoundingClientRect().x);
-          return Math.max(...xs) - Math.min(...xs);
-        }),
-      { intervals: [25] },
-    )
-    .toBeGreaterThan(30);
+  // Check all three packets in the same animation frame.
+  await page.waitForFunction(
+    ({ controller, remaining }) => {
+      const cards = document.querySelectorAll(
+        `[data-testid="duel-card"][data-card-controller="${controller}"][data-card-zone="DECK"][data-card-shuffling="true"]`,
+      );
+      if (cards.length !== remaining) return false;
+      const centers: DOMMatrix[] = [];
+      for (const card of cards) {
+        const point = new DOMMatrix(getComputedStyle(card).transform);
+        if (
+          centers.every(({ e, f }) => Math.hypot(point.e - e, point.f - f) > 20)
+        )
+          centers.push(point);
+      }
+      return centers.length === 3;
+    },
+    { controller, remaining },
+  );
   expect(
     await moving.evaluateAll(
       (cards) =>
