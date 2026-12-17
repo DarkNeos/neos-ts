@@ -145,7 +145,21 @@
   }
 }
 
-.move {
+.touch .move {
+  position: relative;
   max-width: 45%;
-  padding-inline: 8px;
+  min-height: 28px;
+  padding: 3px 6px;
+  font-size: 12px;
+  border-radius: 7px 4px;
+  box-shadow: none;
+
+  // Keep the full 44px row tappable above and below the compact label.
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 50% 0 auto;
+    height: 44px;
+    transform: translateY(-50%);
+  }
 }

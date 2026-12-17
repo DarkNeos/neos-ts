@@ -298,7 +298,10 @@ test.describe("portrait touch side decking", () => {
     await first.tap();
     await expect(first).toHaveAttribute("data-selected", "true");
     await expect(detail).toHaveText("原始生命态 尼比鲁");
-    await move("副卡组").tap();
+    const action = (await move("副卡组").boundingBox())!;
+    expect(action.height).toBeLessThanOrEqual(30);
+    // The space above the compact label still belongs to the touch target.
+    await page.touchscreen.tap(action.x + action.width / 2, action.y - 5);
     draft.side.push(draft.main.shift()!);
     await expectDeck(page, draft);
     await expect(counts).toHaveText(/主卡组 43.*额外卡组 15.*副卡组 16/);

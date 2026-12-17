@@ -15,6 +15,10 @@ zones fitting in one viewport.
   card reader with a named move action. Reserve space for the reader so
   the last row stays reachable. Reading, scrolling and closing do not edit
   the deck.
+- Keep the move button compact beside the name. Its single-line label
+  occupies 28 CSS pixels vertically. Extend its hit area into the header
+  padding so a finger can still tap a 44-pixel target without reaching
+  the close button.
 - Offer the same destination as right click. Main and Extra cards go to
   Side. A Side card returns to Main or Extra according to
   `isExtraDeckCard`. Transfer one copy at a time so the player can choose
