@@ -23,7 +23,7 @@ const root = fileURLToPath(new URL("../../", import.meta.url));
 const hash = (bytes) => createHash("sha256").update(bytes).digest("hex");
 const inventory = {
   "rule, players.life, chains":
-    "WASM queryFieldInfo (unresolved links by MSG_CHAIN_SOLVED index) / matStore, roomStore and rendered LP. Neos does not retain the numeric rule or effect description.",
+    "WASM queryFieldInfo (unresolved links by MSG_CHAIN_SOLVED index, cleared at MSG_WIN) / matStore, roomStore and rendered LP. Neos does not retain the numeric rule or effect description.",
   "players.zones":
     "Uncached queryFieldCard(0xefffff) / cardStore and duel-card DOM at each controller, zone and slot. Materials are ordered by overlay sequence.",
   "card owner, reason, reasonCard":
