@@ -1052,7 +1052,9 @@ test("returns to the editor after finishing or losing the connection", async ({
   await expect(page.getByTestId("training-restart")).toBeVisible();
   // Zero LP alone is not a server result.
   sessions[2].socket.send(packet(STOC_GAME_MSG, [MSG_DAMAGE, 1, 64, 31, 0, 0]));
-  await expect(page.getByTestId("duel-life-change")).toBeVisible();
+  await expect(
+    page.locator('[data-testid="duel-player-life"][data-player="op"]'),
+  ).toHaveAttribute("data-life", "0");
   await sessions[2].socket.close();
   await expect(page.getByTestId("connection-status")).toHaveAttribute(
     "data-phase",
