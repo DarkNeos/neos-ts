@@ -40,7 +40,7 @@ export function presentationDelay(
     );
     document.addEventListener("visibilitychange", skip);
     const unsubscribe = subscribe(settingStore.animation, skip, true);
-    const unregister = registerDuelDialogReset(finish);
+    const unregister = registerDuelDialogReset(finish, "presentation");
     signal?.addEventListener("abort", finish, { once: true });
   });
 }

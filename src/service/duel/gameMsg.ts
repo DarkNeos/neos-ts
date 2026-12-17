@@ -126,7 +126,7 @@ export default async function handleGameMsg(
   else previousPrompt.delete(container.conn);
   const mat = container.context.matStore;
   if (
-    ["start", "reload_field", "win", "attack_disable", "new_turn"].includes(
+    ["start", "reload_field", "attack_disable", "new_turn"].includes(
       msg.gameMsg,
     )
   )
@@ -144,7 +144,9 @@ export default async function handleGameMsg(
   )
     return;
   if (
-    ["new_phase", "select_battle_cmd", "select_idle_cmd"].includes(msg.gameMsg)
+    ["win", "new_phase", "select_battle_cmd", "select_idle_cmd"].includes(
+      msg.gameMsg,
+    )
   )
     mat.clearAttack();
   if (msg.duelEvent) {

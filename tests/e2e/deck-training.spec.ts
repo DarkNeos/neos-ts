@@ -10,6 +10,7 @@ import {
   CTOS_SURRENDER,
   CTOS_TP_RESULT,
   CTOS_UPDATE_DECK,
+  MSG_DAMAGE,
   MSG_DRAW,
   MSG_MOVE,
   MSG_NEW_TURN,
@@ -934,6 +935,98 @@ test("cancels an unconfirmed connection without losing edits or entering the roo
   await assertEditorPreserved(page);
 });
 
+for (const damage of [8000, 9200]) {
+  test(`training final attack for ${damage} completes after server close`, async ({
+    page,
+  }, info) => {
+    const sessions = await mockServer(page);
+    await setupEditor(page);
+    await connectTraining(page);
+    const { socket } = sessions[0];
+    socket.send(packet(STOC_SELECT_HAND));
+    await expect(page.getByTestId("training-restart")).toBeVisible();
+    const observations = await page.evaluateHandle(async () => {
+      const { settingStore } = await import(
+        "/src/stores/settingStore/index.ts"
+      );
+      settingStore.animation.enabled = true;
+      settingStore.animation.speed = 0.5;
+      localStorage.setItem("!victory_0x0", "基本分变成0");
+      const log = { banners: 0, results: 0, start: 0, duration: 0 };
+      new MutationObserver((records) => {
+        for (const record of records) {
+          for (const node of record.addedNodes) {
+            if (!(node instanceof Element)) continue;
+            const contains = (id: string) => {
+              const selector = `[data-testid="${id}"]`;
+              return node.matches(selector) || node.querySelector(selector);
+            };
+            if (contains("connection-status")) log.banners++;
+            if (contains("duel-end-modal")) log.results++;
+            if (contains("duel-life-change")) log.start = performance.now();
+          }
+          for (const node of record.removedNodes) {
+            if (
+              node instanceof HTMLElement &&
+              node.dataset.testid === "duel-life-change"
+            )
+              log.duration = performance.now() - log.start;
+          }
+        }
+      }).observe(document.body, { childList: true, subtree: true });
+      return log;
+    });
+    const move = Buffer.alloc(17);
+    move[0] = MSG_MOVE;
+    move.writeUInt32LE(currentDeck.extra[0], 1);
+    move.set([0, 64, 0, 8, 0, 4, 2, 1], 5);
+    const battle = Buffer.alloc(27);
+    battle.set([111, 0, 4, 2, 1]); // MSG_BATTLE, empty defender
+    battle.writeUInt32LE(damage, 5);
+    const hit = Buffer.alloc(6);
+    hit.set([MSG_DAMAGE, 1]);
+    hit.writeUInt32LE(damage, 2);
+    socket.send(
+      Buffer.concat(
+        [move, battle, hit].map((msg) => packet(STOC_GAME_MSG, msg)),
+      ),
+    );
+    const attack = page.locator('[data-card-attacking="true"]');
+    const change = page.getByTestId("duel-life-change");
+    await expect(attack).toHaveCount(1);
+    if (damage === 9200) await expect(change).toBeVisible();
+    socket.send(packet(STOC_GAME_MSG, [MSG_WIN, 0, 0]));
+    if (damage === 9200) socket.send(packet(STOC_DUEL_END));
+    await socket.close();
+    await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+    await expect(change).toHaveAttribute("data-amount", String(-damage));
+    const result = page.getByTestId("duel-end-modal");
+    await expect(result).toHaveCount(0);
+    await page.screenshot({ path: info.outputPath("hit.png") });
+    await expect(result).toBeVisible();
+    await expect(result).toContainText("基本分变成0");
+    await expect(page.getByTestId("duel-end-result")).toHaveText("Win");
+    await expect(attack).toHaveCount(0);
+    await expect(change).toHaveCount(0);
+    await expect(
+      page.locator('[data-testid="duel-player-life-value"][data-player="op"]'),
+    ).toHaveText(String(8000 - damage));
+    await page.screenshot({ path: info.outputPath("result.png") });
+    const save = damage === 8000;
+    const download = save ? page.waitForEvent("download") : undefined;
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: save ? "保存录像" : "不保存", exact: true })
+      .click();
+    if (download)
+      expect((await download).suggestedFilename()).toMatch(/\.neos\.yrp3d$/);
+    await assertEditorPreserved(page);
+    const log = await observations.jsonValue();
+    expect(log).toMatchObject({ banners: 0, results: 1 });
+    expect(log.duration).toBeGreaterThan(900);
+  });
+}
+
 test("returns to the editor after finishing or losing the connection", async ({
   page,
 }) => {
@@ -957,11 +1050,17 @@ test("returns to the editor after finishing or losing the connection", async ({
   await connectTraining(page);
   sessions[2].socket.send(packet(STOC_SELECT_HAND));
   await expect(page.getByTestId("training-restart")).toBeVisible();
+  // Zero LP alone is not a server result.
+  sessions[2].socket.send(packet(STOC_GAME_MSG, [MSG_DAMAGE, 1, 64, 31, 0, 0]));
+  await expect(page.getByTestId("duel-life-change")).toBeVisible();
   await sessions[2].socket.close();
   await expect(page.getByTestId("connection-status")).toHaveAttribute(
     "data-phase",
     "disconnected",
   );
+  await expect(page.getByTestId("duel-end-modal")).toHaveCount(0);
+  await expect(page.getByTestId("duel-life-change")).toHaveCount(0);
+  await page.screenshot({ path: test.info().outputPath("disconnect.png") });
   await page
     .getByTestId("connection-status")
     .getByRole("button", { name: "返回编辑器" })

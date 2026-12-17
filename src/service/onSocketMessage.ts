@@ -11,6 +11,7 @@ import { resolveGameMessageCardCodes } from "@/api/ocgcore/replayReleasedCards";
 import { resolveReleasedCardCode } from "@/api/releasedCardCode";
 import { Container } from "@/container";
 import { ReplayGameEvent } from "@/infra/localReplayStream";
+import { resultHandled } from "@/middleware/socket";
 import { connectionStore } from "@/stores/connectionStore";
 import { replayPlayback, replayStore } from "@/stores/replayStore";
 import { advanceSpectatorResult } from "@/ui/Duel/Message/EndModal";
@@ -205,6 +206,8 @@ async function handlePacket(
     }
     case "stoc_game_msg": {
       await handleGameMsg(container, message);
+      if (message.stoc_game_msg.gameMsg === "win")
+        resultHandled(container.conn, packet);
 
       break;
     }
