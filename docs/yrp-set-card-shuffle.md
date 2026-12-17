@@ -30,6 +30,22 @@ state. Only the local worker supplies the extra data. Live duels and
 imported YRP3D streams still clear unknown cards and follow their own
 packets.
 
+## Showing the cut
+
+Moving each host straight to its destination only lifts the cards when the
+order stays the same. For two or more hosts, use the shared shuffle task
+in live duels and replays. Bring the backs together between the affected
+slots, split them into two packets, cross them, square the stack and deal
+back to the field. Use the order within this group to divide the packets
+so nonadjacent slots can still cross. These paths carry no identity.
+
+The handler still clears identities and moves material stacks according
+to the protocol before starting the springs. The UI uses the board's
+field coordinates for the current perspective and preserves each host's
+resting orientation. Wait for all backs to land before the local query
+can restore previews. Respect animation speed, skip presentation during
+reconstruction and cancel pending springs on session reset.
+
 ## Verification
 
 Compare all 1,142 boards from the lobby import. At checkpoint 955, batch
@@ -38,4 +54,6 @@ aliases and types. Both positions remain face down (10), with no reveal
 flag. Check the step from 1311 and the return from the next action in Chrome.
 Exercise a generated shuffle with unchanged and changed order, fresh
 decoding on seek, and the existing YRP3D material shuffle without local
-queries.
+queries. Sample the card backs during the cut, including separated slots
+and both perspectives. Check the crossing and final positions, disabled
+animations and a seek in the middle of a shuffle.
