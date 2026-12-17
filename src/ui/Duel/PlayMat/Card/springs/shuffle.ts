@@ -4,6 +4,7 @@ import { duelAnimation, duelDuration } from "@/infra/duelAnimation";
 import type { CardType } from "@/stores";
 import { settingStore } from "@/stores/settingStore";
 
+import { deckShufflePath } from "./deckShuffle";
 import { handShufflePath } from "./handShuffle";
 import { handPosition } from "./moveToHand";
 import type { SpringApi } from "./types";
@@ -11,6 +12,7 @@ import { asyncStart, setImmediate } from "./utils";
 
 export interface ShuffleOptions {
   signal?: AbortSignal;
+  deckSize?: number;
   /** 手牌翻到背面后换牌，跳过演出时立即执行。 */
   onCovered?: () => void;
 }
@@ -71,26 +73,35 @@ export const shuffle = async ({
       await start({ ...resting, config: config(timing.spread) });
       return;
     }
-    const config = {
-      duration: duelDuration(duelAnimation.shuffle) / 3,
-      easing: easings.easeInOutCubic,
-      clamp: true,
-    };
-    const distance = current.height * 0.3;
-    const direction = card.location.sequence % 2 === 0 ? 1 : -1;
-    await asyncStart(api)({
-      x: current.x + distance * direction,
-      rz: current.rz + 5 * direction,
-      config,
+    if (!options?.deckSize) return;
+    const path = deckShufflePath(
+      current,
+      card.location.sequence,
+      options.deckSize,
+    );
+    const timing = duelAnimation.deckShuffle;
+    const start = asyncStart(api);
+    setImmediate(api, { ry: 180 });
+    for (const phase of ["split", "pass", "cross"] as const) {
+      await start({
+        ...path[phase],
+        config: {
+          duration: duelDuration(timing[phase]),
+          easing: easings.easeInOutSine,
+        },
+      });
+      if (signal?.aborted) return;
+    }
+    await start({
+      x: current.x,
+      y: current.y,
+      rz: current.rz,
+      config: {
+        duration: duelDuration(timing.close),
+        easing: (t) =>
+          easings.easeInOutSine(Math.max(0, t - path.delay) / (1 - path.delay)),
+      },
     });
-    if (signal?.aborted) return;
-    await asyncStart(api)({
-      x: current.x - distance * direction,
-      rz: current.rz - 5 * direction,
-      config,
-    });
-    if (signal?.aborted) return;
-    await asyncStart(api)({ x: current.x, rz: current.rz, config });
   } finally {
     signal?.removeEventListener("abort", cancel);
     setImmediate(api, resting);
