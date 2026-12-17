@@ -6,7 +6,11 @@ import {
   YGOProMsgSelectPosition,
   YGOProMsgSortCard,
 } from "ygopro-msg-encode";
-import { REPLAY_ID_YRP2, type ReplayHeader } from "ygopro-yrp-encode";
+import {
+  REPLAY_ID_YRP2,
+  type ReplayHeader,
+  type YGOProYrp,
+} from "ygopro-yrp-encode";
 import type { YGOProYrp3dRawPacket } from "ygopro-yrp3d-encode";
 
 // Fluorohydride/ygopro@b3482765e introduced YRP2.
@@ -18,29 +22,61 @@ const CALL_SCRIPT = "./script/c57312333.lua";
 const CALL_SHA256 =
   "996fc6f0ca55120575043dabbc4fbd605e908582e8379bede2cb2026ef36ee3c";
 
+// MyCard pre-release-database-cdb@dc69d17c made Tamayori's restriction
+// conditional on a helper introduced in ygopro-scripts@af184727.
+const TAMAYORI_GUARDED = Date.parse("2026-10-24T08:27:17Z") / 1000;
+const SYNCHRO_REQUIRE_ADDED = Date.parse("2026-11-26T09:41:45Z") / 1000;
+const TAMAYORI_PRERELEASE = 101307018;
+const TAMAYORI = 31439641;
+const TAMAYORI_SHA256 =
+  "380cfd176dab2b0d605e5eac1ddde39f5f758a244ef5e187b7967e271e8c1949";
+
 const WINDA_SCRIPT = "./script/c94977269.lua";
 const WINDA_SHA256 =
   "0f7307ad238dcbcc5fc98e81a0e8d3bd2dc52c093af021fa2c77cc7ffa482a20";
 
 export async function replayScriptReader(
   scripts: ScriptReaderFn,
-  header: ReplayHeader | null,
+  yrp: YGOProYrp,
+  resolveCode: (code: number) => number,
 ): Promise<ScriptReaderFn> {
   // The codec calls the YRP2 start_time field at offset 20 "hash".
-  if (
-    header?.id !== REPLAY_ID_YRP2 ||
-    header.hash < YRP2_INTRODUCED ||
-    header.hash >= BP_CHECK_ADDED
-  )
+  const { header } = yrp;
+  if (header?.id !== REPLAY_ID_YRP2 || header.hash < YRP2_INTRODUCED)
     return scripts;
 
-  return replaceScript(
-    scripts,
-    CALL_SCRIPT,
-    CALL_SHA256,
-    "\te2:SetCondition(aux.bpcon)\n",
-    "",
-  );
+  let read = scripts;
+  if (header.hash < BP_CHECK_ADDED)
+    read = await replaceScript(
+      read,
+      CALL_SCRIPT,
+      CALL_SHA256,
+      "\te2:SetCondition(aux.bpcon)\n",
+      "",
+    );
+
+  // Both prints would load the same Lua table. Leave mixed decks alone.
+  const decks = [
+    yrp.hostDeck,
+    yrp.clientDeck,
+    yrp.tagHostDeck,
+    yrp.tagClientDeck,
+  ];
+  if (
+    header.hash >= TAMAYORI_GUARDED &&
+    header.hash < SYNCHRO_REQUIRE_ADDED &&
+    decks.some((deck) => deck?.main.includes(TAMAYORI_PRERELEASE)) &&
+    !decks.some((deck) => deck?.main.includes(TAMAYORI)) &&
+    resolveCode(TAMAYORI_PRERELEASE) === TAMAYORI
+  )
+    read = await replaceScript(
+      read,
+      `./script/c${TAMAYORI}.lua`,
+      TAMAYORI_SHA256,
+      "\taux.RegisterSynchroMaterialRequire(c,tp,s.tlmfilter,RESET_PHASE+PHASE_END)\n",
+      "",
+    );
+  return read;
 }
 
 // MyCard/ygopro-scripts@977058e5 uses the mixed-material procedure for
