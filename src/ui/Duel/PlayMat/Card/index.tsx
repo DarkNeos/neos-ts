@@ -53,7 +53,7 @@ import {
   shuffle,
   type ShuffleOptions,
 } from "./springs";
-import { deckShuffleOffset } from "./springs/deckShuffle";
+import { deckShuffleX } from "./springs/deckShuffle";
 import type { SpringApiProps } from "./springs/types";
 
 const { DECK, HAND, GRAVE, REMOVED, EXTRA, MZONE, SZONE, TZONE } =
@@ -522,15 +522,7 @@ export const Card: React.FC<CardProps> = React.memo((props) => {
               ],
               (x, y, rx, rz, height, hitX, hitY, cut) => {
                 if (cut > 0 && cut < 1) {
-                  const offset = deckShuffleOffset(
-                    cut,
-                    location.sequence,
-                    y,
-                    height,
-                  );
-                  x += offset.x;
-                  y += offset.y;
-                  rz += offset.rz;
+                  x += deckShuffleX(cut, location.sequence, y, height);
                 }
                 return `translate(${x + hitX}px, ${
                   y + hitY

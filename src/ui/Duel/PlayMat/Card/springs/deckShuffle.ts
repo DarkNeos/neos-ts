@@ -6,20 +6,18 @@ export function deckShuffleProgress(t: number, sequence: number, size: number) {
   return Math.min(1, t + 0.09 * (1 - depth) * close * close);
 }
 
-export function deckShuffleOffset(
+export function deckShuffleX(
   progress: number,
   sequence: number,
   y: number,
   height: number,
 ) {
   const unit = y > 0 ? height : -height;
-  // Open and close smoothly while the packets trade places on a small ellipse.
-  const spread = 1 - Math.cos(Math.PI * progress) ** 4;
-  const angle = Math.PI * (1.5 * (progress - 0.5) + ((sequence % 3) * 2) / 3);
-  const swing = Math.sin(angle);
-  return {
-    x: unit * spread * (0.3 * swing - 0.13),
-    y: unit * spread * (-0.2 * Math.cos(angle) - 0.13),
-    rz: 7 * spread * swing,
-  };
+  const phase = Math.PI * progress;
+  const envelope = Math.sin(phase) ** 2;
+  const packet = sequence % 3;
+  // The short stroke stays clear of the two longer strokes as they cross.
+  if (packet === 2) return -unit * 0.18 * envelope ** 3;
+  const direction = packet === 0 ? 1 : -1;
+  return unit * direction * 0.85 * envelope * Math.cos(phase);
 }

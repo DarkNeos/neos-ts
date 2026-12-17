@@ -7,9 +7,8 @@ a coordinated cut. Only this operation passes a deck size to the card spring.
 Leave top-card reveals, reversal, Extra Deck and hand behavior intact.
 
 Group sequence numbers modulo three so the visual packets interleave
-in the existing depth order. Mirror the path around the board center, moving
-inward to leave room at the edge. Separate the packets, cross at different
-vertical offsets, then bring their edges together and settle in sequence.
+in the existing depth order. Mirror the motion around the board center.
+Keep the resting height, vertical position and rotation for every card.
 Keep backs toward the viewer. Never write visual ordering into game state.
 Reuse speed scaling, seeking, abort and final pose restoration. Skip a lone card.
 
@@ -18,14 +17,13 @@ of the Army in a live AI room at default speed. Verify backs, stationary
 opposing deck, remaining count and subsequent summon. Run replay regression
 without changing checkpoint expectations.
 
-## Continuous motion
+## Straight cuts
 
-Animate one normalized
-progress value over 800 ms. Derive translation and angle together from a
-compact ellipse with zero endpoint velocity. Space three packets 120 degrees
-apart so each passes the others without all three covering one another.
-Two remaining cards use two of those paths. Limit translation to 43% of
-card height horizontally and 33% vertically, including the inward bias.
-Vary progress only on the final approach so the stack closes from bottom
-to top. This leaves the resting transform untouched. Check motion on both
-sides of the midpoint and compare frame samples from the same replay.
+Drive only horizontal translation with a single 800 ms progress value.
+The outer packets slide past one another at full speed while the third
+slides inward and back along the same line. Its shorter stroke peaks at
+the crossing so the packets do not all overlap there. With two cards,
+only the outer packets move. Ease into and out of the cut and stagger
+the final approach from bottom to top. Check both sides, opposite travel,
+three distinct positions, compact bounds and the unchanged vertical
+position and rotation over the entire replay animation.
