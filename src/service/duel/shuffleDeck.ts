@@ -72,12 +72,20 @@ export default async (
   const controller = new AbortController();
   const unregister = registerDuelDialogReset(() => controller.abort());
   try {
+    await Promise.all(deck.map((card) => callCardMove(card.uuid)));
+    if (
+      deck.length < 2 ||
+      controller.signal.aborted ||
+      container.conn.isClosed()
+    )
+      return;
     await Promise.all(
-      deck.map(async (card) => {
-        await callCardMove(card.uuid);
-        if (!controller.signal.aborted && !container.conn.isClosed())
-          await callCardShuffle(card.uuid, { signal: controller.signal });
-      }),
+      deck.map((card) =>
+        callCardShuffle(card.uuid, {
+          signal: controller.signal,
+          deckSize: deck.length,
+        }),
+      ),
     );
   } finally {
     unregister();

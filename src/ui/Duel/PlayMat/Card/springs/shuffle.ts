@@ -4,6 +4,7 @@ import { duelAnimation, duelDuration } from "@/infra/duelAnimation";
 import type { CardType } from "@/stores";
 import { settingStore } from "@/stores/settingStore";
 
+import { deckShuffleProgress } from "./deckShuffle";
 import { handShufflePath } from "./handShuffle";
 import { handPosition } from "./moveToHand";
 import { setShufflePath, type SetShuffleSlot } from "./setShuffle";
@@ -12,6 +13,7 @@ import { asyncStart, setImmediate } from "./utils";
 
 export interface ShuffleOptions {
   signal?: AbortSignal;
+  deckSize?: number;
   setCard?: SetShuffleSlot;
   /** 手牌翻到背面后换牌，跳过演出时立即执行。 */
   onCovered?: () => void;
@@ -88,26 +90,17 @@ export const shuffle = async ({
       await start({ ...resting, config: stepConfig(timing.spread) });
       return;
     }
-    const config = {
-      duration: duelDuration(duelAnimation.shuffle) / 3,
-      easing: easings.easeInOutCubic,
-      clamp: true,
-    };
-    const distance = current.height * 0.3;
-    const direction = card.location.sequence % 2 === 0 ? 1 : -1;
+    const size = options?.deckSize;
+    if (!size) return;
+    const sequence = card.location.sequence;
+    setImmediate(api, { ry: 180 });
     await start({
-      x: current.x + distance * direction,
-      rz: current.rz + 5 * direction,
-      config,
+      deckCut: 1,
+      config: {
+        duration: duelDuration(duelAnimation.deckShuffle),
+        easing: (t) => deckShuffleProgress(t, sequence, size),
+      },
     });
-    if (signal?.aborted) return;
-    await start({
-      x: current.x - distance * direction,
-      rz: current.rz - 5 * direction,
-      config,
-    });
-    if (signal?.aborted) return;
-    await start({ x: current.x, rz: current.rz, config });
   } finally {
     signal?.removeEventListener("abort", cancel);
     setImmediate(api, resting);

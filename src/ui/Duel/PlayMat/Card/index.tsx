@@ -54,6 +54,7 @@ import {
   shuffle,
   type ShuffleOptions,
 } from "./springs";
+import { deckShuffleX } from "./springs/deckShuffle";
 import type { SpringApiProps } from "./springs/types";
 
 const { DECK, HAND, GRAVE, REMOVED, EXTRA, MZONE, SZONE, TZONE } =
@@ -108,6 +109,7 @@ export const Card: React.FC<CardProps> = React.memo((props) => {
         focusScale: 1,
         focusDisplay: "none",
         focusOpacity: 1,
+        deckCut: 0,
         subZ: 0,
         opacity: 1,
       }) satisfies SpringApiProps,
@@ -517,13 +519,18 @@ export const Card: React.FC<CardProps> = React.memo((props) => {
                 spring.height,
                 hitSpring.x,
                 hitSpring.y,
+                spring.deckCut,
               ],
-              (x, y, rx, rz, height, hitX, hitY) =>
-                `translate(${x + hitX}px, ${
+              (x, y, rx, rz, height, hitX, hitY, cut) => {
+                if (cut > 0 && cut < 1) {
+                  x += deckShuffleX(cut, location.sequence, y, height);
+                }
+                return `translate(${x + hitX}px, ${
                   y + hitY
                 }px) rotateX(${rx}deg) rotateZ(${rz}deg) scale(${
                   height / CARD_HEIGHT
-                })`,
+                })`;
+              },
             ),
             zIndex: spring.zIndex,
             opacity: spring.opacity,
