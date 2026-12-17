@@ -63,6 +63,7 @@ setup:SetOperation(function(effect)
         Duel.ShuffleHand(0)
         Duel.ShuffleDeck(0)
         xyz:RemoveCounter(0,1,1,0x40)
+        Duel.ShuffleExtra(0) -- only the original Xyz copy remains in slot 0
         xyz:RemoveCounter(0,1,xyz:GetCounter(1),0x40)
         Duel.SendtoDeck(xyz,0,1,0x40) -- the resolving Xyz returns to Extra
         local host=Duel.CreateToken(0,90000101)
