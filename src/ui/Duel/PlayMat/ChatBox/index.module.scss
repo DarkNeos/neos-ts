@@ -23,11 +23,17 @@
 
 .input {
   display: flex;
+  align-items: center;
   width: 100%;
   margin-top: auto;
   background-color: hsla(0, 0%, 100%, 0.07);
   padding: 4px;
   border-radius: 4px;
+
+  textarea {
+    box-sizing: border-box;
+    padding: 4px 8px;
+  }
 }
 
 .dialogs {
@@ -63,7 +69,6 @@
   height: 100% !important;
   .input {
     padding: 0;
-    align-items: center;
     flex: none;
     button { width: 38px; height: 38px; }
     textarea { max-height: 64px; overflow-y: auto !important; }
