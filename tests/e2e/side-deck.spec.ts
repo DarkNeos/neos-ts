@@ -281,7 +281,7 @@ test.describe("portrait touch side decking", () => {
 
     await expect(first).toBeInViewport({ ratio: 1 });
     await expect(last).not.toBeInViewport();
-    await swipe(790, 135);
+    await swipe(716, 65);
     await expect(last).toBeInViewport({ ratio: 1 });
     await expect(cards(page, "extra").first()).toBeInViewport();
     await expect(detail).toHaveCount(0);
@@ -290,7 +290,7 @@ test.describe("portrait touch side decking", () => {
     await expect(move("主卡组")).toBeInViewport({ ratio: 1 });
     await expect(move("额外卡组")).toHaveCount(0);
     await page.getByRole("button", { name: "关闭卡片详情" }).tap();
-    await swipe(185, 825);
+    await swipe(185, 835);
     await expect(first).toBeInViewport({ ratio: 1 });
     await expectDeck(page, sky);
 
@@ -302,7 +302,7 @@ test.describe("portrait touch side decking", () => {
     draft.side.push(draft.main.shift()!);
     await expectDeck(page, draft);
     await expect(counts).toHaveText(/主卡组 43.*额外卡组 15.*副卡组 16/);
-    await swipe(790, 135);
+    await swipe(716, 65);
     const redReboot = cards(page, "side").nth(14);
     await expect(redReboot).toBeInViewport({ ratio: 1 });
     await redReboot.tap();
