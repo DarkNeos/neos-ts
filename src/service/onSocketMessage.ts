@@ -60,7 +60,7 @@ export default async function handleSocketMessage(
 async function _handle(container: Container, e: MessageEvent) {
   if (container.conn.cancelled) return;
   if (e instanceof ReplayGameEvent) {
-    await dispatchReplayGame(container, e.data, e.chainSources);
+    await dispatchReplayGame(container, e.data, e);
     return;
   }
   const packets =
@@ -107,7 +107,7 @@ async function _handle(container: Container, e: MessageEvent) {
 function dispatchReplayGame(
   container: Container,
   message: ygopro.StocGameMessage,
-  sources?: readonly ygopro.CardLocation[],
+  frame?: ReplayGameEvent,
 ) {
   return replayPlayback.handleMessage(
     duelMessageName(message),
@@ -116,6 +116,15 @@ function dispatchReplayGame(
         msg: "stoc_game_msg",
         stoc_game_msg: message,
       });
+      // Finish the local query before acknowledging a single step or seek.
+      for (const update of frame?.shuffleUpdates ?? []) {
+        if (container.conn.cancelled) return;
+        await handleGameMsg(container, {
+          msg: "stoc_game_msg",
+          stoc_game_msg: update,
+        });
+      }
+      const sources = frame?.chainSources;
       if (sources && !container.conn.cancelled) {
         finishNegatedLinks(container, sources.length);
         const { matStore, cardStore } = container.context;

@@ -34,6 +34,9 @@ export async function generate(directory: string) {
   db.run(
     "INSERT INTO datas VALUES (90000163,3,0,0,4,0,0,0,0,0,0); INSERT INTO texts VALUES (90000163,'Hand Trap','')",
   );
+  db.run(
+    "INSERT INTO datas VALUES (90000164,3,0,0,4,0,0,0,0,0,0); INSERT INTO texts VALUES (90000164,'Second Trap','')",
+  );
   resources.databases.release = db.export().slice().buffer as ArrayBuffer;
   db.close();
   const zip = await JSZip.loadAsync(resources.scripts[0]);
@@ -144,6 +147,16 @@ Duel.RegisterEffect(setup,0)
   files["set-turn-cost.yrp"] = replayFixture({
     yrp2: true,
     responses: [new Uint8Array(4)], // activate the first chain candidate
+  });
+  zip.file("script/c90000164.lua", "function c90000164.initial_effect(c) end");
+  zip.file(
+    "script/special.lua",
+    await readFile(new URL("shuffle-set.lua", import.meta.url)),
+  );
+  await resourceDirectory("shuffle-set-resources", await archive());
+  files["shuffle-set.yrp"] = replayFixture({
+    yrp2: true,
+    responses: Array.from({ length: 3 }, () => new Uint8Array(4)),
   });
   const wrapper = await createOcgcoreWrapper();
   const reader = SqljsCardReader(

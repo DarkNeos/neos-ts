@@ -13,6 +13,7 @@ export const duelAnimation = {
   overlay: { absorb: 290, fade: 60, stagger: 20 },
   shuffle: 140,
   handShuffle: { gather: 240, split: 150, cross: 190, spread: 270 },
+  setShuffle: { gather: 200, split: 160, cross: 230, square: 150, spread: 200 },
   tokenDisappear: 140,
   destroy: { break: 240, travel: 400, land: 140 },
   chain: { built: 140, solving: 220 },

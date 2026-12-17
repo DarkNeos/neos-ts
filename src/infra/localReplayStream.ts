@@ -20,6 +20,7 @@ export class ReplayGameEvent extends MessageEvent<ygopro.StocGameMessage> {
   constructor(
     data: ygopro.StocGameMessage,
     readonly chainSources?: ygopro.CardLocation[],
+    readonly shuffleUpdates?: ygopro.StocGameMessage[],
   ) {
     super("message", { data });
   }
@@ -42,17 +43,18 @@ export class LocalReplayStream {
   }
 
   execute(onMessage: (event: MessageEvent) => Promise<void>) {
-    return this.session.execute((index) =>
-      onMessage(
+    const resolve = (message: ygopro.StocGameMessage) =>
+      resolveGameMessageCardCodes(message, this.input.resolveCode);
+    return this.session.execute((index) => {
+      const frame = this.input.frames[index];
+      return onMessage(
         new ReplayGameEvent(
-          resolveGameMessageCardCodes(
-            this.input.frames[index].decode(),
-            this.input.resolveCode,
-          ),
-          this.input.frames[index].chainSources,
+          resolve(frame.decode()),
+          frame.chainSources,
+          frame.decodeShuffleUpdates()?.map(resolve),
         ),
-      ),
-    );
+      );
+    });
   }
 
   close() {

@@ -9,6 +9,7 @@ import * as wire from "ygopro-msg-encode";
 import { YGOProYrp } from "ygopro-yrp-encode";
 import { writeYrp3dPackets } from "ygopro-yrp3d-encode";
 
+import { normalizeShuffleSetCard } from "../../src/api/ocgcore/ocgAdapter/shuffleSetCard.ts";
 import {
   parseReleasedCardCodes,
   resolveReleasedCardCodeFromMap,
@@ -413,6 +414,51 @@ test("a local shuffle observation follows chain order at its batch boundary", ()
     prepareReplayTimeline(bytes, hintLookup).frames[1].chainSources,
     undefined,
   );
+});
+
+test("set shuffle refreshes decode afresh on seek and only accompany local frames", () => {
+  const packet = Buffer.from("2408020108010a0108020a0000000000000000", "hex");
+  const { cards } = new wire.YGOProMsgShuffleSetCard().fromPayload(
+    normalizeShuffleSetCard(packet),
+  );
+  assert.deepEqual(
+    cards.map(({ oldLocation: c }) => [c.controller, c.location, c.sequence]),
+    [
+      [1, 8, 1],
+      [1, 8, 2],
+    ],
+  );
+  assert.equal(
+    packet.toString("hex"),
+    "2408020108010a0108020a0000000000000000",
+  );
+  const bytes = writeYrp3dPackets([
+    { type: packet[0], payload: packet.subarray(1) },
+  ]).slice().buffer;
+  // QUERY_CODE is the only reference to the temporary ID.
+  const update = Buffer.alloc(15);
+  update.set([wire.YGOProMsgUpdateData.identifier, 1, 8, 12, 0, 0, 0, 1]);
+  update.writeUInt32LE(OLD_CODE, 11);
+  const timeline = prepareReplayTimeline(
+    bytes,
+    hintLookup,
+    undefined,
+    new Map([[0, [update]]]),
+  );
+  assert.deepEqual(timeline.names, ["shuffle_set_card"]);
+  assert.equal(timeline.hasPossibleReleasedCard, true);
+  const frame = timeline.frames[0];
+  const [first] = frame.decodeShuffleUpdates();
+  first.update_data.actions[0].code = 0;
+  const [again] = frame.decodeShuffleUpdates();
+  assert.equal(again.update_data.actions[0].code, OLD_CODE);
+  assert.equal(
+    resolveGameMessageCardCodes(again, resolveCode).update_data.actions[0].code,
+    OFFICIAL_CODE,
+  );
+  const recording = prepareReplayTimeline(bytes, hintLookup);
+  assert.equal(recording.frames[0].decodeShuffleUpdates(), undefined);
+  assert.equal(recording.hasPossibleReleasedCard, false);
 });
 
 test("an empty local chain query survives decoding without adding a solve frame", () => {
