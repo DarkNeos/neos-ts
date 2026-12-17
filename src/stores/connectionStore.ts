@@ -8,6 +8,7 @@ export type ConnectionPhase =
   | "joining"
   | "resuming"
   | "connected"
+  | "ended"
   | "disconnected"
   | "error";
 

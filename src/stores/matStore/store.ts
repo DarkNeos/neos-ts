@@ -212,10 +212,11 @@ export class MatStore implements MatState, NeosStore {
  * 具体介绍可以点进`MatState`去看
  */
 export const matStore = proxy<MatStore>(new MatStore());
+registerDuelDialogReset(() => matStore.clearAttack(), "presentation");
 registerDuelDialogReset(() => {
   if (!runDuelCleanup(() => matStore.clearPhaseCommands()))
     runDuelCleanup(() => matStore.activeActions.reset());
-  runDuelCleanup(() => matStore.clearAttack());
+
   matStore.chainCards = [];
   matStore.playerHints = {};
   matStore.waitingForPlayer = false;

@@ -20,10 +20,14 @@ const state = proxy<{ change: LifeChangeInfo | null }>({ change: null });
 let sequence = 0;
 let mounted = false;
 let timer: ReturnType<typeof setTimeout> | undefined;
-const dialog = createDuelDialog(() => {
-  clearTimeout(timer);
-  state.change = null;
-}, undefined);
+const dialog = createDuelDialog(
+  () => {
+    clearTimeout(timer);
+    state.change = null;
+  },
+  undefined,
+  "presentation",
+);
 
 export function displayLifeChange(
   isMe: boolean,

@@ -99,9 +99,22 @@ function transportFailure(
   kind?: "ws_timeout" | "dispatch_error",
 ) {
   clearTimeout(resumeTimer);
+  // Receipt runs ahead of animation and the result modal. Keep draining the
+  // stream, including on an error followed by close or a focus check.
+  if (!kind && connectionStore.phase === "ended") return;
+  if (
+    !kind &&
+    live?.terminalPacket &&
+    !trainingStore.error &&
+    ["connected", "resuming"].includes(connectionStore.phase)
+  ) {
+    replayStore.archive();
+    matStore.stopClock();
+    connectionStore.set("ended");
+    return;
+  }
   if (!kind && live && connectionStore.phase === "connected") {
     // WebKit can deliver the error just after visibilitychange or before focus.
-    // WIN or DUEL_END may already be queued. Let a normal close drain those packets.
     live.interrupted =
       canResume(live) &&
       (live.background ||
@@ -110,12 +123,10 @@ function transportFailure(
   }
   failLive(kind ?? (state === "closed" ? "ws_closed" : "ws_error"));
   replayStore.archive();
-  const pendingResult = live?.game === "finished" && !kind;
   if (
-    !pendingResult &&
-    (state !== "closed" ||
-      connectionStore.phase === "resuming" ||
-      live?.interrupted)
+    state !== "closed" ||
+    connectionStore.phase === "resuming" ||
+    live?.interrupted
   )
     activeConnection?.close();
   resetDuelDialogs(true);

@@ -37,6 +37,7 @@ import handleSocketOpen from "../service/onSocketOpen";
 
 export interface LiveDuel {
   winner?: number;
+  terminalPacket?: YgoProPacket;
   deck?: Uint8Array<ArrayBuffer>;
   game: "waiting" | "playing" | "finished";
   pendingChats: Set<YgoProPacket>;
@@ -58,6 +59,12 @@ const duels = new WeakMap<
 // A normal close can precede presentation of a queued MSG_WIN.
 export function receivedDuelEnd(conn: WebSocketStream) {
   return duels.get(conn)?.duel.game === "finished";
+}
+
+// A match may already have another result or DUEL_END queued behind this WIN.
+export function resultHandled(conn: WebSocketStream, packet: YgoProPacket) {
+  const duel = duels.get(conn)?.duel;
+  if (duel?.terminalPacket === packet) duel.terminalPacket = undefined;
 }
 
 export function receivedWinner(conn: WebSocketStream) {
@@ -116,6 +123,7 @@ export function initSocket(initInfo: {
         if (packet.proto === STOC_GAME_MSG) {
           if (packet.exData[0] === MSG_START) {
             duel.game = "playing";
+            duel.terminalPacket = undefined;
             duel.winner = undefined;
             // A match reuses its socket and opening deck across games.
             duel.turns = [];
@@ -130,6 +138,7 @@ export function initSocket(initInfo: {
           packet.proto === STOC_GAME_MSG && packet.exData[0] === MSG_WIN;
         if (hasWinner || packet.proto === STOC_DUEL_END) {
           duel.game = "finished";
+          duel.terminalPacket = packet;
           if (hasWinner) duel.winner = packet.exData[1];
           // A result can arrive while the consumer awaits a player response.
           // Cancel that dialog without sending, then drain the queue in order.
@@ -138,7 +147,7 @@ export function initSocket(initInfo: {
             [1, 2].includes(matStore.selfType) &&
             !replayStore.isReplay
           )
-            resetDuelDialogs(true);
+            resetDuelDialogs("result");
         }
         if (!replayStore.isReplay) replayStore.record(packet);
         history?.received(packet);
