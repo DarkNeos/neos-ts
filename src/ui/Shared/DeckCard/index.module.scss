@@ -10,6 +10,15 @@
   &:hover {
     filter: brightness(0.9);
   }
+  &[data-can-drag="false"] {
+    cursor: pointer;
+    -webkit-user-drag: none;
+  }
+  &[data-selected] {
+    outline: 3px solid var(--gold);
+    outline-offset: 1px;
+    filter: brightness(1.12);
+  }
   // 插入线覆盖在卡图边缘，不占布局宽度，也不拦截拖放事件。
   &[data-drop-position]::after {
     content: "";

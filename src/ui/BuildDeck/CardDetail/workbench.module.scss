@@ -161,3 +161,15 @@
     color: var(--muted);
   }
 }
+
+// Side decking keeps the last row of the list above the card reader.
+.detail.compact.inline {
+  position: static;
+  flex: none;
+  .sheet {
+    max-height: min(36dvh, 320px);
+  }
+  .sheetHeader > span {
+    flex: 1;
+  }
+}

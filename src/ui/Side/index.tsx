@@ -1,6 +1,7 @@
 import { CheckOutlined, UndoOutlined } from "@ant-design/icons";
+import classNames from "classnames";
 import { HTML5toTouch } from "rdndmb-html5-to-touch";
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useSyncExternalStore } from "react";
 import { DndProvider } from "react-dnd-multi-backend";
 import { useTranslation } from "react-i18next";
 import { LoaderFunction, useNavigate } from "react-router-dom";
@@ -14,6 +15,7 @@ import { IDeck, roomStore, SideStage, sideStore } from "@/stores";
 import { Button, Space, useFeedback } from "@/ui/controls";
 
 import { CardDetail } from "../BuildDeck/CardDetail";
+import { portraitDeckQuery } from "../BuildDeck/utils";
 import {
   DeckCardMouseUpEvent,
   DeckZone,
@@ -22,7 +24,29 @@ import {
 } from "../Shared";
 import { Chat } from "../WaitRoom/Chat";
 import styles from "./index.module.scss";
+import { moveSideCard } from "./moveSideCard";
 import { TpModal } from "./TpModal";
+
+const phone = window.matchMedia(
+  `${portraitDeckQuery} and (any-pointer: coarse)`,
+);
+const subscribe = (listener: () => void) => {
+  phone.addEventListener("change", listener);
+  return () => phone.removeEventListener("change", listener);
+};
+const zones = ["main", "extra", "side"] as const;
+const headings = { main: "MainZone", extra: "ExtraZone", side: "SideZone" };
+
+interface Selection {
+  source: Type;
+  card: CardMeta;
+  index: number;
+}
+
+function destinationFor(source: Type, card: CardMeta): Type {
+  if (source !== "side") return "side";
+  return isExtraDeckCard(card.data.type ?? 0) ? "extra" : "main";
+}
 
 export const loader: LoaderFunction = async () => {
   // 更新场景
@@ -38,7 +62,9 @@ export const Component: React.FC = () => {
   const { stage } = useSnapshot(sideStore);
   const { errorMsg, lflist } = useSnapshot(roomStore);
   const [deck, setDeck] = useState<IDeck>(initialDeck);
-  const [selectedCard, setSelectedCard] = useState(0);
+  const touch = useSyncExternalStore(subscribe, () => phone.matches);
+  const [detailCode, setDetailCode] = useState(0);
+  const [selected, setSelected] = useState<Selection>();
   const navigate = useNavigate();
   const canAdd = (card: CardMeta, type: Type, _source: Type | "search") => {
     const cardType = card.data.type ?? 0;
@@ -58,38 +84,30 @@ export const Component: React.FC = () => {
     sourceIndex?: number,
   ) => {
     if (source === "search" || source === destination) return;
-    setDeck((prev) => {
-      const removeIndex =
-        sourceIndex ?? prev[source].findIndex((id) => id === card.id);
-      if (prev[source][removeIndex] !== card.id) return prev;
-
-      return {
-        ...prev,
-        [source]: prev[source].filter((_, index) => index !== removeIndex),
-        [destination]: [...prev[destination], card.id],
-      };
-    });
+    setDeck((prev) =>
+      moveSideCard(prev, source, destination, card.id, sourceIndex),
+    );
+    setSelected(undefined);
   };
   const onCardMouseUp = (
     source: Type,
     { event, card, index }: DeckCardMouseUpEvent,
   ) => {
-    setSelectedCard(card.id);
-    if (event.button !== 2) return;
-    event.preventDefault();
-    const destination =
-      source === "side"
-        ? isExtraDeckCard(card.data.type ?? 0)
-          ? "extra"
-          : "main"
-        : "side";
-    onChange(card, source, destination, index);
+    setDetailCode(card.id);
+    if (index === undefined) return;
+    if (event.button === 2) {
+      event.preventDefault();
+      onChange(card, source, destinationFor(source, card), index);
+    } else {
+      setSelected({ source, card, index });
+    }
   };
   const onReset = () => {
     setDeck(initialDeck);
-    message.info("重置成功");
+    setSelected(undefined);
+    message.info(t("ResetSuccessful"));
   };
-  const onSummit = () => {
+  const onSubmit = () => {
     sendUpdateDeck(container.conn, deck);
     sideStore.setSideDeck(deck);
   };
@@ -110,9 +128,11 @@ export const Component: React.FC = () => {
     }
   }, [errorMsg]);
 
+  const destination =
+    selected && destinationFor(selected.source, selected.card);
   return (
     <DndProvider options={HTML5toTouch}>
-      <div className={styles.container}>
+      <div className={classNames(styles.container, touch && styles.touch)}>
         <div className={styles.sider}>
           <Chat />
         </div>
@@ -121,7 +141,7 @@ export const Component: React.FC = () => {
             <Space className={styles.title}>
               <div>
                 <h1>{t("SideZone")}</h1>
-                <p>拖动或右键卡片更换副卡组</p>
+                {!touch && <p>拖动或右键卡片更换副卡组</p>}
               </div>
               <Space style={{ marginRight: 6 }}>
                 <Button
@@ -130,27 +150,44 @@ export const Component: React.FC = () => {
                   icon={<UndoOutlined />}
                   onClick={onReset}
                 >
-                  重置
+                  {t("Reset")}
                 </Button>
                 <Button
                   type="primary"
                   size="small"
                   icon={<CheckOutlined />}
                   disabled={stage > SideStage.SIDE_CHANGING}
-                  onClick={onSummit}
+                  onClick={onSubmit}
                 >
-                  确定
+                  {t("Menu:Confirm")}
                 </Button>
               </Space>
             </Space>
+            {touch && (
+              <>
+                <p className={styles.hint}>{t("SideTouchHint")}</p>
+                <div className={styles.counts} role="status">
+                  {zones.map((type) => (
+                    <span
+                      key={type}
+                      aria-current={selected?.source === type || undefined}
+                    >
+                      {t(headings[type])} <b>{deck[type].length}</b>
+                    </span>
+                  ))}
+                </div>
+              </>
+            )}
             <ScrollableArea className={styles["deck-zone"]}>
-              {(["main", "extra", "side"] as const).map((type) => (
+              {zones.map((type) => (
                 <DeckZone
-                  heading={t(
-                    { main: "MainZone", extra: "ExtraZone", side: "SideZone" }[
-                      type
-                    ],
-                  )}
+                  heading={t(headings[type])}
+                  canDrag={!touch}
+                  selectedIndex={
+                    touch && selected?.source === type
+                      ? selected.index
+                      : undefined
+                  }
                   key={type}
                   type={type}
                   cards={[...deck[type]].map((id) => fetchCard(id))}
@@ -161,11 +198,37 @@ export const Component: React.FC = () => {
                 />
               ))}
             </ScrollableArea>
+            {touch && selected && destination && (
+              <CardDetail
+                code={selected.card.id}
+                open
+                onClose={() => setSelected(undefined)}
+                portraitAction={
+                  <Button
+                    className={styles.move}
+                    type="primary"
+                    disabled={stage > SideStage.SIDE_CHANGING}
+                    onClick={() =>
+                      onChange(
+                        selected.card,
+                        selected.source,
+                        destination,
+                        selected.index,
+                      )
+                    }
+                  >
+                    {t("MoveToZone", { zone: t(headings[destination]) })}
+                  </Button>
+                }
+              />
+            )}
           </div>
         </div>
-        <div className={styles["detail-container"]}>
-          <CardDetail code={selectedCard} open />
-        </div>
+        {!touch && (
+          <div className={styles["detail-container"]}>
+            <CardDetail code={detailCode} open />
+          </div>
+        )}
       </div>
       <TpModal />
     </DndProvider>

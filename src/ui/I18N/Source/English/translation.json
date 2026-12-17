@@ -150,6 +150,8 @@
     "MainZone": "Main Deck",
     "ExtraZone": "Extra Deck",
     "SideZone": "Side Deck",
+    "SideTouchHint": "Swipe to browse. Tap a card for details, then tap Move.",
+    "MoveToZone": "Move to {{zone}}",
     "Source": "Search source",
     "Search": "Search",
     "ResultCount": "Decks · {{count}}",

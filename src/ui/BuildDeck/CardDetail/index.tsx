@@ -32,7 +32,8 @@ export const CardDetail: React.FC<{
   code: number;
   open: boolean;
   onClose?: () => void;
-}> = ({ code, open, onClose }) => {
+  portraitAction?: React.ReactNode;
+}> = ({ code, open, onClose, portraitAction }) => {
   const portraitLayout = useSyncExternalStore(subscribe, isPortrait);
   const compact = portraitLayout && !!onClose;
   const styles = onClose ? editorStyles : matchStyles;
@@ -170,6 +171,7 @@ export const CardDetail: React.FC<{
       className={classNames(styles.detail, {
         [styles.open]: open,
         [editorStyles.compact]: compact,
+        [editorStyles.inline]: compact && !!portraitAction,
       })}
       data-testid="deck-card-detail"
       data-card-code={code}
@@ -180,7 +182,12 @@ export const CardDetail: React.FC<{
             key={code}
             artwork={artwork}
             title={title}
-            closeButton={closeButton}
+            actions={
+              <>
+                {portraitAction}
+                {closeButton}
+              </>
+            }
             fields={items}
             effects={effects}
             onClose={onClose}

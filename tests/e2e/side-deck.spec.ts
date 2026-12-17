@@ -1,6 +1,8 @@
 import { expect, type Page, test } from "@playwright/test";
 import initSqlJs from "sql.js";
 
+import { readYdkDeck } from "./helpers/live";
+
 type Zone = "main" | "extra" | "side";
 const initialDeck = {
   deckName: "换 side 测试卡组",
@@ -9,6 +11,7 @@ const initialDeck = {
   side: Array.from({ length: 10 }, (_, i) => 1000001 + i),
 };
 let database: Buffer;
+let sky: typeof initialDeck;
 
 test.beforeAll(async () => {
   const SQL = await initSqlJs();
@@ -26,11 +29,32 @@ test.beforeAll(async () => {
       `换 side 测试卡 ${i}`,
     ]);
   }
+  sky = await readYdkDeck(
+    "neos-assets/structure-decks/Sky Striker Ace.ydk",
+    "Sky Striker Ace",
+  );
+  const names = new Map([
+    [10045474, "无限泡影"],
+    [34267821, "古遗物-圣枪"],
+    [27204311, "原始生命态 尼比鲁"],
+    [23002292, "红色重启"],
+  ]);
+  for (const code of new Set([...sky.main, ...sky.extra, ...sky.side])) {
+    // Only the Main/Extra distinction matters to the fixture's move rules.
+    const type = sky.extra.includes(code) ? 0x4000001 : 1;
+    db.run("INSERT INTO datas (id, type) VALUES (?, ?)", [code, type]);
+    db.run("INSERT INTO texts VALUES (?, ?, '')", [
+      code,
+      names.get(code) ?? String(code),
+    ]);
+  }
   database = Buffer.from(db.export());
   db.close();
 });
 
-test.beforeEach(async ({ page }) => {
+test.beforeEach(async ({ page, hasTouch }) => {
+  const deck = hasTouch ? sky : initialDeck;
+  await page.route("**/ygopro-images-*/**", (route) => route.abort());
   await page.route("**/ygopro-super-pre/data/version.txt", (route) =>
     route.fulfill({ body: "1792173550" }),
   );
@@ -62,9 +86,11 @@ test.beforeEach(async ({ page }) => {
     sideStore.stage = SideStage.SIDE_CHANGING;
     history.pushState({}, "", "/side");
     dispatchEvent(new PopStateEvent("popstate"));
-  }, initialDeck);
-  await expect(page.getByText("拖动或右键卡片更换副卡组")).toBeVisible();
-  await expectDeck(page, initialDeck);
+  }, deck);
+  await expect(
+    page.getByText(hasTouch ? /滑动浏览/ : "拖动或右键卡片更换副卡组"),
+  ).toBeVisible();
+  await expectDeck(page, deck);
 });
 
 const zone = (page: Page, type: Zone) =>
@@ -141,12 +167,17 @@ test("dragging and right click can be mixed and confirmation submits the resulti
   await expectDeck(page, expected);
 
   await page.getByRole("button", { name: /确\s*定/ }).click();
+  await expectSubmission(page, expected);
+});
+
+async function expectSubmission(page: Page, expected: typeof initialDeck) {
   expect(
     await page.evaluate(() => JSON.parse(localStorage.getItem("side_deck")!)),
   ).toEqual(expected);
   const sent = await page.evaluate(() => window.__sent);
   expect(sent).toHaveLength(1);
   const payload = Uint8Array.from(sent[0]);
+  expect(payload[2]).toBe(0x02); // CTOS_UPDATE_DECK
   const view = new DataView(payload.buffer);
   const values = Array.from({ length: (payload.length - 3) / 4 }, (_, i) =>
     view.getUint32(3 + i * 4, true),
@@ -158,7 +189,7 @@ test("dragging and right click can be mixed and confirmation submits the resulti
     ...expected.extra,
     ...expected.side,
   ]);
-});
+}
 
 test("side decking keeps details beside the cards at a narrow viewport", async ({
   page,
@@ -202,4 +233,106 @@ test("phone side deck keeps every zone and the next-game turn choice reachable",
   await dialog.getByRole("button", { name: /后\s*手/ }).click();
   await expect(dialog).toBeHidden();
   await expect.poll(() => page.evaluate(() => window.__sent.length)).toBe(2);
+});
+
+test.describe("portrait touch side decking", () => {
+  test.use({
+    hasTouch: true,
+    isMobile: true,
+    viewport: { width: 390, height: 844 },
+  });
+
+  test("swipes browse without moving cards and named transfers work across screens", async ({
+    page,
+  }) => {
+    const touch = await page.context().newCDPSession(page);
+    const first = cards(page, "main").first();
+    const last = cards(page, "side").last();
+    const detail = page.getByTestId("deck-card-detail-name");
+    const counts = page.getByRole("status").filter({ hasText: "主卡组" });
+    const move = (zone: string) =>
+      page.getByRole("button", { name: "移至" + zone });
+    async function swipe(fromY: number, toY: number) {
+      const x = 44;
+      expect(
+        await page.evaluate(
+          ({ x, y }) =>
+            !!document
+              .elementFromPoint(x, y)
+              ?.closest('[data-testid="deck-card"]'),
+          { x, y: fromY },
+        ),
+      ).toBe(true);
+      await touch.send("Input.dispatchTouchEvent", {
+        type: "touchStart",
+        touchPoints: [{ x, y: fromY }],
+      });
+      for (let i = 1; i <= 12; i++) {
+        await touch.send("Input.dispatchTouchEvent", {
+          type: "touchMove",
+          touchPoints: [{ x, y: fromY + ((toY - fromY) * i) / 12 }],
+        });
+      }
+      await touch.send("Input.dispatchTouchEvent", {
+        type: "touchEnd",
+        touchPoints: [],
+      });
+    }
+
+    await expect(first).toBeInViewport({ ratio: 1 });
+    await expect(last).not.toBeInViewport();
+    await swipe(790, 135);
+    await expect(last).toBeInViewport({ ratio: 1 });
+    await expect(cards(page, "extra").first()).toBeInViewport();
+    await expect(detail).toHaveCount(0);
+    await last.tap();
+    await expect(detail).toHaveText("红色重启");
+    await expect(move("主卡组")).toBeInViewport({ ratio: 1 });
+    await expect(move("额外卡组")).toHaveCount(0);
+    await page.getByRole("button", { name: "关闭卡片详情" }).tap();
+    await swipe(185, 825);
+    await expect(first).toBeInViewport({ ratio: 1 });
+    await expectDeck(page, sky);
+
+    const draft = structuredClone(sky);
+    await first.tap();
+    await expect(first).toHaveAttribute("data-selected", "true");
+    await expect(detail).toHaveText("原始生命态 尼比鲁");
+    await move("副卡组").tap();
+    draft.side.push(draft.main.shift()!);
+    await expectDeck(page, draft);
+    await expect(counts).toHaveText(/主卡组 43.*额外卡组 15.*副卡组 16/);
+    await swipe(790, 135);
+    const redReboot = cards(page, "side").nth(14);
+    await expect(redReboot).toBeInViewport({ ratio: 1 });
+    await redReboot.tap();
+    await expect(detail).toHaveText("红色重启");
+    await move("主卡组").tap();
+    draft.main.push(draft.side.splice(14, 1)[0]);
+    await expectDeck(page, draft);
+    await page.getByRole("button", { name: /重\s*置/ }).tap();
+    await expectDeck(page, sky);
+    await expect(detail).toHaveCount(0);
+
+    const expected = structuredClone(sky);
+    const trap = cards(page, "main").last();
+    await expect(trap).toBeInViewport({ ratio: 1 });
+    await trap.tap();
+    await expect(detail).toHaveText("无限泡影");
+    await move("副卡组").tap();
+    expected.side.push(expected.main.pop()!);
+    await expectDeck(page, expected);
+    const lancea = cards(page, "side").nth(2);
+    await expect(lancea).toBeInViewport({ ratio: 1 });
+    await lancea.tap();
+    await expect(detail).toHaveText("古遗物-圣枪");
+    await expect(move("额外卡组")).toHaveCount(0);
+    await move("主卡组").tap();
+    expected.main.push(expected.side.splice(2, 1)[0]);
+    await expectDeck(page, expected);
+    await expect(counts).toHaveText(/主卡组 44.*额外卡组 15.*副卡组 15/);
+    expect(await page.evaluate(() => window.__sent)).toHaveLength(0);
+    await page.getByRole("button", { name: /确\s*定/ }).tap();
+    await expectSubmission(page, expected);
+  });
 });

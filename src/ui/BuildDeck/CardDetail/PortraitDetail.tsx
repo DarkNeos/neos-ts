@@ -8,7 +8,7 @@ import styles from "./workbench.module.scss";
 interface Props {
   artwork: React.ReactNode;
   title: React.ReactNode;
-  closeButton: React.ReactNode;
+  actions: React.ReactNode;
   fields: NonNullable<DescriptionsProps["items"]>;
   effects: NonNullable<DescriptionsProps["items"]>;
   onClose: () => void;
@@ -17,7 +17,7 @@ interface Props {
 export function PortraitDetail({
   artwork,
   title,
-  closeButton,
+  actions,
   fields,
   effects,
   onClose,
@@ -72,7 +72,7 @@ export function PortraitDetail({
     >
       <header className={styles.sheetHeader}>
         {title}
-        {closeButton}
+        {actions}
       </header>
       <div className={styles.sheetBody}>
         <div className={styles.summary}>

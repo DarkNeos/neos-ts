@@ -148,6 +148,8 @@
     "MainZone": "Deck Principal",
     "ExtraZone": "Deck Adicional",
     "SideZone": "Side Deck",
+    "SideTouchHint": "Deslize para navegar. Toque na carta e depois em Mover.",
+    "MoveToZone": "Mover para {{zone}}",
     "Source": "Fonte da busca",
     "Search": "Pesquisar",
     "ResultCount": "Decks · {{count}}",
