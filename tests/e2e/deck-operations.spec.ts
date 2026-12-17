@@ -560,7 +560,7 @@ test("deck presentation stops on disconnect and is skipped when animations are d
   await setup(page);
   const first = card(page, "deck-0-0");
   const initial = await first.getAttribute("style");
-  await wire(page, [34, 0]);
+  await wire(page, [32, 0]);
   await expect(first).toHaveAttribute("data-card-shuffling", "true");
   await page.evaluate(async () => {
     window.__closed = true;
@@ -575,7 +575,7 @@ test("deck presentation stops on disconnect and is skipped when animations are d
   await page.evaluate(() => {
     window.__closed = false;
   });
-  await wire(page, [34, 0]);
+  await wire(page, [32, 0]);
   await expect.poll(() => done(page)).toBe(true);
   await expect(first).toHaveAttribute("style", initial!);
 });

@@ -17,3 +17,13 @@ Check mirrored geometry and odd counts in Node, then search with Reinforcement
 of the Army in a live AI room at default speed. Verify backs, stationary
 opposing deck, remaining count and subsequent summon. Run replay regression
 without changing checkpoint expectations.
+
+## Continuous motion
+
+Borrow the hand shuffle's two-packet silhouette. Four separate eased moves
+made both packets stop at the crossing. Instead, animate one normalized
+progress value over 800 ms. Derive translation and angle together from a
+smooth arc with zero endpoint velocity and maximum lateral speed at center.
+Vary progress only on the final approach so the stack closes from bottom
+to top. This leaves the resting transform untouched. Check motion on both
+sides of the midpoint and compare frame samples from the same replay.

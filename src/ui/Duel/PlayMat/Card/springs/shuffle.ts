@@ -4,7 +4,7 @@ import { duelAnimation, duelDuration } from "@/infra/duelAnimation";
 import type { CardType } from "@/stores";
 import { settingStore } from "@/stores/settingStore";
 
-import { deckShufflePath } from "./deckShuffle";
+import { deckShuffleProgress } from "./deckShuffle";
 import { handShufflePath } from "./handShuffle";
 import { handPosition } from "./moveToHand";
 import type { SpringApi } from "./types";
@@ -73,33 +73,15 @@ export const shuffle = async ({
       await start({ ...resting, config: config(timing.spread) });
       return;
     }
-    if (!options?.deckSize) return;
-    const path = deckShufflePath(
-      current,
-      card.location.sequence,
-      options.deckSize,
-    );
-    const timing = duelAnimation.deckShuffle;
-    const start = asyncStart(api);
+    const size = options?.deckSize;
+    if (!size) return;
+    const sequence = card.location.sequence;
     setImmediate(api, { ry: 180 });
-    for (const phase of ["split", "pass", "cross"] as const) {
-      await start({
-        ...path[phase],
-        config: {
-          duration: duelDuration(timing[phase]),
-          easing: easings.easeInOutSine,
-        },
-      });
-      if (signal?.aborted) return;
-    }
-    await start({
-      x: current.x,
-      y: current.y,
-      rz: current.rz,
+    await asyncStart(api)({
+      deckCut: 1,
       config: {
-        duration: duelDuration(timing.close),
-        easing: (t) =>
-          easings.easeInOutSine(Math.max(0, t - path.delay) / (1 - path.delay)),
+        duration: duelDuration(duelAnimation.deckShuffle),
+        easing: (t) => deckShuffleProgress(t, sequence, size),
       },
     });
   } finally {
