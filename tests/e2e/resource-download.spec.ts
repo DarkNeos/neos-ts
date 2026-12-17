@@ -633,3 +633,35 @@ test("offline notices cannot dismiss a pending resource failure", async ({
   await expect(banner).toHaveCount(0);
   expect((await initializationState(page)).ready).toBe(false);
 });
+
+test("keeps only the current replay ZIP and never falls back across builds", async ({
+  page,
+}) => {
+  const load = (build: string) =>
+    page.evaluate(
+      async (path) => {
+        const modulePath = "/src/infra/resourceCache.ts";
+        const { cachedBinary } = await import(modulePath);
+        const bytes = await cachedBinary(path, { cacheSlot: "replay-scripts" });
+        return new TextDecoder().decode(bytes);
+      },
+      "/assets/" + build + "/script-zip/script.zip",
+    );
+  let online = true;
+  await page.route("**/script-zip/script.zip", (route) =>
+    online
+      ? route.fulfill({
+          body: new URL(route.request().url()).pathname.split("/")[2],
+        })
+      : route.fulfill({ status: 503 }),
+  );
+  expect(await load("first")).toBe("first");
+  online = false;
+  expect(await load("first")).toBe("first");
+  await expect(load("second")).rejects.toThrow();
+  online = true;
+  expect(await load("second")).toBe("second");
+  online = false;
+  expect(await load("second")).toBe("second");
+  await expect(load("first")).rejects.toThrow();
+});

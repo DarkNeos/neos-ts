@@ -11,33 +11,23 @@ export async function renderLocalReplay(
     onProgress?: (text: string) => void;
   } = {},
 ) {
-  const { localReplay, preReleaseResource } = useConfig();
-  let scripts: ArrayBuffer | undefined;
-  for (const url of localReplay.scripts) {
-    try {
-      scripts = await cachedBinary(url, {
-        signal: options.signal,
-        progress: (progress) =>
-          options.onProgress?.(
-            `正在加载录像脚本：${Math.round(progress * 100)}%`,
-          ),
-        validate: (bytes) => {
-          const view = new Uint8Array(bytes);
-          if (
-            view.length > 64 * 1024 * 1024 ||
-            view[0] !== 0x50 ||
-            view[1] !== 0x4b
-          )
-            throw new Error("录像脚本包格式无效");
-        },
-      });
-      break;
-    } catch (error) {
-      if (options.signal?.aborted || url === localReplay.scripts.at(-1))
-        throw error;
-    }
-  }
-  if (!scripts) throw new Error("未配置本地录像脚本资源");
+  const { preReleaseResource } = useConfig();
+  const url = import.meta.env.BASE_URL + import.meta.env.NEOS_REPLAY_SCRIPT;
+  const scripts = await cachedBinary(url, {
+    cacheSlot: "replay-scripts",
+    signal: options.signal,
+    progress: (progress) =>
+      options.onProgress?.(`正在加载录像脚本：${Math.round(progress * 100)}%`),
+    validate: (bytes) => {
+      const view = new Uint8Array(bytes);
+      if (
+        view.length > 64 * 1024 * 1024 ||
+        view[0] !== 0x50 ||
+        view[1] !== 0x4b
+      )
+        throw new Error("录像脚本包格式无效");
+    },
+  });
   options.onProgress?.("正在准备本地对局内核");
   return runReplayWorker(data, {
     ...options,

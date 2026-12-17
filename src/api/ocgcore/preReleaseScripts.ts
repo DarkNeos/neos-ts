@@ -34,13 +34,10 @@ export function createPreReleaseScriptReader(
       return fallback;
     if (loaded.has(filename)) return loaded.get(filename) ?? fallback;
     const preRelease = isPreRelease(filename);
-    // 正式录像只使用原脚本；超先行卡出现后才为缺失依赖查询远端。
-    if (
-      !preRelease &&
-      ((fallback !== null && fallback !== undefined) || !active)
-    )
+    // 竞技服已选定的脚本优先。先行卡还可能在执行时引用包外依赖。
+    if (preRelease) active = true;
+    if (!active || (fallback !== null && fallback !== undefined))
       return fallback;
-    active = true;
     pending.add(filename);
     return fallback;
   };

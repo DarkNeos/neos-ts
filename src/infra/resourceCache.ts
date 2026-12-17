@@ -6,6 +6,7 @@ import { pfetch, ResourceHttpError, ResourceVersionError } from "./pfetch.ts";
 interface CachedResource {
   bytes: ArrayBuffer | null;
   savedAt: number;
+  url?: string;
   version?: string;
 }
 const MAX_AGE = 24 * 60 * 60 * 1000;
@@ -23,6 +24,8 @@ export class DatabaseVersionError extends ResourceVersionError {
 }
 
 interface CachedBinaryOptions {
+  /** 所有构建共用一个脚本缓存位，只能用相同 URL 的内容。 */
+  cacheSlot?: "replay-scripts";
   signal?: AbortSignal;
   database?: CardDatabase;
   progress?: (progress: number) => void;
@@ -49,10 +52,11 @@ export async function cachedBinary(
   url: string,
   options: CachedBinaryOptions = {},
 ): Promise<ArrayBuffer | null> {
-  const key = `neos-replay-resource-v1:${url}`;
+  const key = `neos-replay-resource-v1:${options.cacheSlot ?? url}`;
   let cached: CachedResource | undefined;
   try {
     cached = await get<CachedResource>(key);
+    if (options.cacheSlot && cached?.url !== url) cached = undefined;
     if (cached?.bytes === null && !options.allowNotFound) cached = undefined;
     if (cached?.bytes) await options.validate?.(cached.bytes, "cache");
   } catch {
@@ -69,7 +73,12 @@ export async function cachedBinary(
   }
   const save = async (bytes: ArrayBuffer | null) => {
     try {
-      await set(key, { bytes, savedAt: Date.now(), version: options.version });
+      await set(key, {
+        bytes,
+        url,
+        savedAt: Date.now(),
+        version: options.version,
+      });
     } catch {
       /* 缓存失败不影响本次播放。 */
     }

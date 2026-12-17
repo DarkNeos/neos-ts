@@ -77,8 +77,12 @@ npm run replay:compare -- game.yrp --resources ./replay-resources --output ./rep
 ```
 
 The resource directory contains `cards.cdb`, `test-release.cdb`, `script.zip`,
-`strings.conf` and `lflist.conf`. Supply the same revisions used to record the
-game. For replays involving prerelease cards, also provide the lobby's
+`strings.conf` and `lflist.conf`. For a new comparison run, prepare the current
+databases and generate the [competitive bundle](mycard-replay-scripts.md)
+with `npm run replay:scripts -- ./replay-resources/script.zip`. Use a fresh
+directory for each batch. A recording may reject the current rules. Check
+`firstDifference` before excluding a rules mismatch from a board audit.
+For replays involving prerelease cards, also provide the lobby's
 `idChangelog.jsonp` (JSON object), `test-release-v2.json`, `version.txt` and
 any required Lua files in `pre-release/`. The runner serves these files to
 Chrome locally. Other external requests, including card artwork, are blocked.
