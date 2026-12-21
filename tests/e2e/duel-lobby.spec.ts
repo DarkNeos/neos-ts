@@ -1306,10 +1306,20 @@ test("MC rematch distinguishes room rejection, disconnect and HTTP conflicts", a
   };
   await match.click();
   await expect(banner).toContainText("主机密码不正确");
+  expect(
+    await page.evaluate(
+      async () => (await import("/src/stores/index.ts")).chatStore.message,
+    ),
+  ).toContain("Unauthorized");
   await expect(page.getByText(/主机密码不正确/)).toHaveCount(1);
   await capture("join");
   await retry.click();
   await expect(banner).toContainText("服务器拒绝入房");
+  expect(
+    await page.evaluate(
+      async () => (await import("/src/stores/index.ts")).chatStore.message,
+    ),
+  ).toBe("");
   await expect(banner).not.toContainText(/无法解析|Unauthorized/);
   await capture("no-reason");
   await retry.click();

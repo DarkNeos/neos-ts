@@ -15,6 +15,7 @@ import { DuelResume } from "@/service/duelResume";
 import { pollSocketLooper } from "@/service/executor";
 import {
   accountStore,
+  chatStore,
   matStore,
   placeStore,
   replayStore,
@@ -377,6 +378,7 @@ export const connectSrvpro = async (params: {
   };
   params.signal?.addEventListener("abort", abort, { once: true });
   roomStore.reset();
+  chatStore.reset();
   roomStore.localPlayerName = params.player;
   roomStore.enteredWithoutCode = !params.replay && !params.passWd;
   roomStore.isSinglePlayer = params.singlePlayer ?? false;
