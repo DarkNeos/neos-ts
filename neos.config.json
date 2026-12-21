@@ -31,7 +31,7 @@
   "assetsPath": "/neos-assets",
   "releaseResource": {
     "img": "https://cdn02.moecube.com:444/images/ygopro-images-zh-CN",
-    "cdb": "https://cdn02.moecube.com:444/ygopro-database/zh-CN/cards.cdb",
+    "cdb": "https://sapi.moecube.com:444/cdn/ygopro-database/zh-CN/cards.cdb",
     "lflist": "https://cdn02.moecube.com:444/ygopro-database/zh-CN/lflist.conf"
   },
   "preReleaseResource": {

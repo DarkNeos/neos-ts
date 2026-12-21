@@ -208,8 +208,7 @@ test("times out reading a range body and stops retrying after cancellation", asy
 
 async function databaseRoutes(page: Page) {
   const state = {
-    mismatch: false as false | "length" | "etag" | "modified",
-    recovery: "http" as
+    response: "ok" as
       | "http"
       | "truncated"
       | "emptyDatabase"
@@ -230,10 +229,6 @@ async function databaseRoutes(page: Page) {
     "ALTER TABLE datas ADD COLUMN setcode INTEGER DEFAULT 0; CREATE TABLE padding (data BLOB); INSERT INTO padding VALUES (zeroblob(5100000));",
   );
   const release = Buffer.from(db.export());
-  db.run("UPDATE texts SET name = '旧版下载测试'");
-  const stale = Buffer.from(db.export());
-  db.run("INSERT INTO padding VALUES (zeroblob(8192))");
-  const longer = Buffer.from(db.export());
   db.close();
   const requests: { file: string; range?: string; url: string }[] = [];
   await page.route("**/ygopro-super-pre/data/version.txt", (route) =>
@@ -245,13 +240,13 @@ async function databaseRoutes(page: Page) {
     const range = route.request().headers().range;
     requests.push({ file, range, url });
     if (!range) {
-      if (state.recovery === "http") return route.fulfill({ status: 503 });
+      if (state.response === "http") return route.fulfill({ status: 503 });
       const body = {
         emptyDatabase: preRelease,
         missingColumn,
         ok: release,
         truncated: release.subarray(0, -4096),
-      }[state.recovery];
+      }[state.response];
       return route.fulfill({
         body,
         headers: { "Access-Control-Allow-Origin": "*" },
@@ -259,15 +254,7 @@ async function databaseRoutes(page: Page) {
     }
     const [, startText, endText] = range.match(/^bytes=(\d+)-(\d+)$/)!;
     const start = Number(startText);
-    const outdated = file === "cards.cdb" && start === 0 && state.mismatch;
-    const body =
-      file !== "cards.cdb"
-        ? preRelease
-        : outdated === "length"
-        ? longer
-        : outdated
-        ? stale
-        : release;
+    const body = preRelease;
     const end = Math.min(Number(endText), body.length - 1);
     return route.fulfill({
       status: 206,
@@ -275,11 +262,6 @@ async function databaseRoutes(page: Page) {
         "Content-Range": `bytes ${start}-${end}/${body.length}`,
         "Access-Control-Allow-Origin": "*",
         "Access-Control-Expose-Headers": "Content-Range, ETag, Last-Modified",
-        ETag: outdated === "etag" ? '"v1"' : '"v2"',
-        "Last-Modified":
-          outdated === "modified"
-            ? "Sun, 01 Nov 2026 00:00:00 GMT"
-            : "Mon, 02 Nov 2026 00:00:00 GMT",
       },
       body: body.subarray(start, end + 1),
     });
@@ -297,10 +279,10 @@ async function databaseRoutes(page: Page) {
   return { state, requests, release };
 }
 
-test("initializes the app from card databases downloaded in 5 MB ranges", async ({
+test("uses a full release GET and keeps prerelease ranges", async ({
   page,
 }) => {
-  const { requests, release } = await databaseRoutes(page);
+  const { requests } = await databaseRoutes(page);
   await page.goto("/");
   await expect
     .poll(() =>
@@ -315,7 +297,7 @@ test("initializes the app from card databases downloaded in 5 MB ranges", async 
     requests
       .filter(({ file }) => file === "cards.cdb")
       .map(({ range }) => range),
-  ).toEqual(["bytes=0-4999999", `bytes=5000000-${release.length - 1}`]);
+  ).toEqual([undefined]);
   expect(
     requests
       .filter(({ file }) => file === "test-release.cdb")
@@ -365,50 +347,47 @@ async function searchReleaseCard(page: Page) {
   await expect(card).toBeInViewport();
 }
 
-for (const field of ["length", "etag", "modified"] as const) {
-  test(`automatically replaces conflicting ${field} ranges with one complete database`, async ({
-    page,
-  }) => {
-    const { state, requests, release } = await databaseRoutes(page);
-    state.mismatch = field;
-    state.recovery = "ok";
-    await page.goto("/match");
-    await expect
-      .poll(() => initializationState(page))
-      .toEqual({
-        ready: true,
-        progress: 1,
-        cached: Array.from(createHash("sha256").update(release).digest()),
-      });
-    await expect(page.getByTestId("connection-status")).toHaveCount(0);
-    const calls = requests.filter(({ file }) => file === "cards.cdb");
-    expect(calls).toHaveLength(3);
-    expect(calls[0].range).toBe("bytes=0-4999999");
-    expect(calls[1].range).toMatch(/^bytes=5000000-/);
-    expect(calls[1].url).toBe(calls[0].url);
-    expect(calls[2].range).toBeUndefined();
-    expect(new URL(calls[2].url).searchParams.get("retry")).toBeTruthy();
-    await searchReleaseCard(page);
-  });
-}
+test("downloads the release database once through sapi and reuses it", async ({
+  page,
+}) => {
+  const { requests, release } = await databaseRoutes(page);
+  await page.goto("/match");
+  await expect
+    .poll(() => initializationState(page))
+    .toEqual({
+      ready: true,
+      progress: 1,
+      cached: Array.from(createHash("sha256").update(release).digest()),
+    });
+  await expect(page.getByTestId("connection-status")).toHaveCount(0);
+  await page.reload();
+  await expect
+    .poll(async () => (await initializationState(page)).ready)
+    .toBe(true);
+  expect(requests.filter(({ file }) => file === "cards.cdb")).toEqual([
+    {
+      file: "cards.cdb",
+      range: undefined,
+      url: "https://sapi.moecube.com:444/cdn/ygopro-database/zh-CN/cards.cdb",
+    },
+  ]);
+  await searchReleaseCard(page);
+});
 
 for (const invalid of ["emptyDatabase", "missingColumn"] as const) {
   test(`rejects a complete SQLite response that cannot supply searchable cards (${invalid})`, async ({
     page,
   }) => {
     const { state, requests } = await databaseRoutes(page);
-    state.mismatch = "modified";
-    state.recovery = invalid;
+    state.response = invalid;
     await page.goto("/match");
-    await expect(page.getByTestId("connection-status")).toContainText(
-      "下载期间资源已更新",
-    );
+    await expect(page.getByTestId("connection-status")).toBeVisible();
     expect(await initializationState(page)).toEqual({
       ready: false,
       progress: 0,
       cached: null,
     });
-    expect(requests.filter(({ file }) => file === "cards.cdb")).toHaveLength(3);
+    expect(requests.filter(({ file }) => file === "cards.cdb")).toHaveLength(1);
   });
 }
 
@@ -423,9 +402,8 @@ test("keeps an expired complete database intact if the replacement is truncated"
   const before = await initializationState(page);
   expect(before.cached).not.toBeNull();
   await page.clock.setFixedTime(new Date(Date.now() + 25 * 60 * 60 * 1000));
-  state.mismatch = "etag";
-  state.recovery = "truncated";
-  for (const count of [1, 2]) {
+  state.response = "truncated";
+  for (const count of [2, 3]) {
     await page.reload();
     await expect.poll(() => initializationState(page)).toEqual(before);
     expect(
@@ -436,20 +414,19 @@ test("keeps an expired complete database intact if the replacement is truncated"
 });
 
 for (const via of ["banner", "account menu"]) {
-  test(`recovers from stale ranges via the ${via} without a refresh`, async ({
+  test(`retries a failed release GET via the ${via} without a refresh`, async ({
     page,
     context,
   }, info) => {
     await context.grantPermissions(["clipboard-read", "clipboard-write"]);
     await page.setViewportSize({ width: 390, height: 844 });
     const { state, requests, release } = await databaseRoutes(page);
-    state.mismatch = "etag";
-    state.recovery = via === "banner" ? "http" : "truncated";
+    state.response = via === "banner" ? "http" : "truncated";
     await page.addInitScript(() => {
       const fetch = window.fetch;
       window.fetch = (input, init) => {
         if (String(input).includes("/cards.cdb") && init?.cache !== "no-store")
-          throw new Error("Database range could reuse stale HTTP cache");
+          throw new Error("Database request could reuse stale HTTP cache");
         return fetch(input, init);
       };
     });
@@ -465,15 +442,11 @@ for (const via of ["banner", "account menu"]) {
       requests
         .filter(({ file }) => file === "cards.cdb")
         .map(({ range }) => range);
-    const attempt = [
-      "bytes=0-4999999",
-      `bytes=5000000-${release.length - 1}`,
-      undefined,
-    ];
+    const attempt = [undefined];
     const expectFailure = async (count: number) => {
-      await expect.poll(() => ranges().length).toBe(3 * count);
+      await expect.poll(() => ranges().length).toBe(count);
       await expect(banner).toHaveCount(1);
-      await expect(banner).toContainText("下载期间资源已更新");
+      if (via === "banner") await expect(banner).toContainText("HTTP 503");
       expect(await initializationState(page)).toEqual(failed);
     };
     await expectFailure(1);
@@ -505,7 +478,7 @@ for (const via of ["banner", "account menu"]) {
       await retryFromMenu();
       await expectFailure(4);
     }
-    state.recovery = "ok";
+    state.response = "ok";
     if (via === "account menu") await retryFromMenu();
     else await retry.click();
     await expect
@@ -543,10 +516,11 @@ test("waits for the pending database before offering a retry after a WASM failur
     await route.fallback();
   });
   await page.goto("/match");
-  // The release database has finished, but the prerelease request is still outstanding.
+  // The full release database cannot be validated without SQLite.
   await expect
-    .poll(async () => (await initializationState(page)).cached)
-    .not.toBeNull();
+    .poll(() => requests.some(({ file }) => file === "cards.cdb"))
+    .toBe(true);
+  expect((await initializationState(page)).cached).toBeNull();
   const banner = page.getByTestId("connection-status");
   await expect(banner).toHaveCount(0);
   pending.resolve();
@@ -564,20 +538,20 @@ test("a failed room initialization can be dismissed and retried without a second
   page,
 }) => {
   const { state } = await databaseRoutes(page);
-  state.mismatch = "etag";
+  state.response = "http";
   await page.goto("/match");
   const banner = page.getByTestId("connection-status");
   const dismiss = banner.getByRole("button", { name: "知道了" });
   await dismiss.click();
   await page.getByTestId("match-mode-custom-room").click();
   await page.getByTestId("match-modal-join").click();
-  await expect(banner).toContainText("下载期间资源已更新");
+  await expect(banner).toContainText("HTTP 503");
   await expect(banner).toHaveAttribute("data-phase", "idle");
   await dismiss.click();
   await expect(banner).toHaveCount(0);
   await page.getByRole("dialog").getByRole("button", { name: "Close" }).click();
   await expect(page.getByTestId("match-modal-join")).toBeHidden();
-  state.mismatch = false;
+  state.response = "ok";
   await page.getByRole("button", { name: "账号菜单" }).hover();
   await page.getByRole("menuitem", { name: "重新加载资源" }).click();
   await expect
@@ -591,10 +565,10 @@ test("dismissing a resource failure keeps independent connection controls", asyn
   page,
 }) => {
   const { state } = await databaseRoutes(page);
-  state.mismatch = "etag";
+  state.response = "http";
   await page.goto("/match");
   const banner = page.getByTestId("connection-status");
-  await expect(banner).toContainText("下载期间资源已更新");
+  await expect(banner).toContainText("HTTP 503");
   await page.evaluate(async () => {
     const { connectionStore } = await import("/src/stores/connectionStore.ts");
     connectionStore.set("error", "连接失败");
@@ -611,10 +585,10 @@ test("offline notices cannot dismiss a pending resource failure", async ({
   context,
 }) => {
   const { state } = await databaseRoutes(page);
-  state.mismatch = "etag";
+  state.response = "http";
   await page.goto("/match");
   const banner = page.getByTestId("connection-status");
-  await expect(banner).toContainText("下载期间资源已更新");
+  await expect(banner).toContainText("HTTP 503");
   const id = await banner.locator("code").innerText();
   await context.setOffline(true);
   await expect(banner).toContainText("网络不可用");
@@ -623,7 +597,7 @@ test("offline notices cannot dismiss a pending resource failure", async ({
     banner.getByRole("button", { name: /知道了|重新加载资源/ }),
   ).toHaveCount(0);
   await context.setOffline(false);
-  await expect(banner).toContainText("下载期间资源已更新");
+  await expect(banner).toContainText("HTTP 503");
   await expect(banner.locator("code")).toHaveText(id);
   await banner.getByRole("button", { name: "知道了" }).click();
   await expect(banner).toHaveCount(0);

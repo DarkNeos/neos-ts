@@ -1,5 +1,4 @@
 import { get, set } from "idb-keyval";
-import { v4 as uuid } from "uuid";
 
 import { pfetch, ResourceHttpError, ResourceVersionError } from "./pfetch.ts";
 
@@ -122,40 +121,22 @@ async function downloadBinary(url: string, options: CachedBinaryOptions) {
       ? undefined
       : "no-cache",
   };
-  let response: Response;
-  try {
-    response = await pfetch(url, {
-      init,
-      chunkSize: 5_000_000,
-      progressCallback: options.progress,
-    });
-  } catch (error) {
-    if (
-      options.database !== "release" ||
-      !options.validate ||
-      !(error instanceof ResourceVersionError) ||
-      options.signal?.aborted
-    )
-      throw error;
-
-    // 原地址可能持续返回冲突的分段。只尝试一次新地址整包，不复用分段，不改变缓存键。
-    const fresh = new URL(url, globalThis.location?.href);
-    fresh.searchParams.append("retry", uuid());
-    try {
-      const full = await pfetch(fresh.href, { init });
-      if (full.status !== 200 || full.headers.has("content-range"))
-        throw new Error("卡片数据库下载不完整，请重试");
-      const bytes = await full.arrayBuffer();
-      if (!bytes.byteLength) throw new Error("卡片数据库内容为空，请重试");
-      await options.validate(bytes, "recovery");
-      if (!options.signal?.aborted) options.progress?.(1);
-      return bytes;
-    } catch (failure) {
-      if (options.signal?.aborted) throw failure;
-      // 保留最初冲突的字段，供初始化失败诊断使用。
-      throw error;
-    }
+  // 正式卡库由 CDN 协商压缩。Range 会让浏览器要求 identity。
+  if (options.database === "release") {
+    const full = await pfetch(url, { init });
+    if (full.status !== 200 || full.headers.has("content-range"))
+      throw new Error("卡片数据库下载不完整，请重试");
+    const bytes = await full.arrayBuffer();
+    if (!bytes.byteLength) throw new Error("卡片数据库内容为空，请重试");
+    await options.validate?.(bytes, "recovery");
+    if (!options.signal?.aborted) options.progress?.(1);
+    return bytes;
   }
+  const response = await pfetch(url, {
+    init,
+    chunkSize: 5_000_000,
+    progressCallback: options.progress,
+  });
   const bytes = await response.arrayBuffer();
   await options.validate?.(bytes, "download");
   return bytes;
