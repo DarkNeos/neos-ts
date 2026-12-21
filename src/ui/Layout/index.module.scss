@@ -245,6 +245,12 @@
 .menuPopup :global(.neos-dropdown-menu) {
   min-width: 185px;
   font-weight: 650;
+  white-space: nowrap;
+  svg {
+    flex: none;
+    width: 20px;
+    height: 20px;
+  }
 }
 .main {
   flex: 1;
