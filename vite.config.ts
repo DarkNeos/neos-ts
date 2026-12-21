@@ -1,6 +1,4 @@
-import { gzipSync } from "node:zlib";
-import config from "./neos.config.prod.json";
-import { createHash, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 import svgr from "vite-plugin-svgr";
@@ -54,55 +52,6 @@ function replayScripts(): Plugin {
   };
 }
 
-async function packageDatabase() {
-  const url = config.releaseResource.cdb;
-  const response = await fetch(url, { signal: AbortSignal.timeout(90000) });
-  const etag = response.headers.get("etag");
-  if (response.status !== 200 || !etag || !/^"[^"]+"$/.test(etag))
-    throw Error("Expected a complete database with a strong ETag");
-  const bytes = Buffer.from(await response.arrayBuffer());
-  if (bytes.subarray(0, 16).toString() !== "SQLite format 3\0")
-    throw Error("Invalid card database");
-  const source = gzipSync(bytes, { level: 9 });
-  const hash = createHash("sha256").update(source).digest("hex");
-  const fileName = "assets/" + hash + "/cards.bin";
-  return {
-    source,
-    metadata: { url, etag, size: bytes.length, hash, fileName },
-  };
-}
-
-function releaseDatabase(): Plugin {
-  let bundle: Awaited<ReturnType<typeof packageDatabase>> | undefined;
-  return {
-    name: "release-database",
-    async config(_, { command }) {
-      if (command === "build") {
-        try {
-          bundle = await packageDatabase();
-        } catch (error) {
-          console.warn("Skipping optional compressed card database", error);
-        }
-      }
-      return {
-        define: {
-          "import.meta.env.NEOS_DATABASE": JSON.stringify(
-            bundle?.metadata ?? null,
-          ),
-        },
-      };
-    },
-    generateBundle() {
-      if (bundle)
-        this.emitFile({
-          type: "asset",
-          fileName: bundle.metadata.fileName,
-          source: bundle.source,
-        });
-    },
-  };
-}
-
 // https://vitejs.dev/config/
 export default defineConfig({
   // 开发服务器和构建使用同一份子模块资源，保持场地图 URL 与现有部署兼容。
@@ -115,7 +64,6 @@ export default defineConfig({
   optimizeDeps: { include: ["koishipro-core.js"] },
   plugins: [
     replayScripts(),
-    releaseDatabase(),
     {
       name: "home-screen-manifest",
       // The manifest's start URL and scope resolve against the player origin, even in CDN builds.

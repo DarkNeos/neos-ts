@@ -115,7 +115,6 @@ function helper<T extends sqliteCmd>(action: sqliteAction<T>) {
         const locale = getCardResourceLocale();
 
         const sql = loadSql();
-        const snapshot = import.meta.env.NEOS_DATABASE;
         const download = (
           database: CardDatabase,
           url: string,
@@ -123,11 +122,6 @@ function helper<T extends sqliteCmd>(action: sqliteAction<T>) {
         ) =>
           cachedBinary(url, {
             database,
-            validationReady: sql,
-            snapshot: snapshot && {
-              ...snapshot,
-              fileName: import.meta.env.BASE_URL + snapshot.fileName,
-            },
             version,
             progress: action.initInfo?.progressCallback,
             validate: async (bytes, source) => {
