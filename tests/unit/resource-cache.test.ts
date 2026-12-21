@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { gzipSync } from "node:zlib";
 import test from "node:test";
 
+import { downloadSnapshot } from "../../src/infra/compressedDatabase.ts";
 import { cachedBinary } from "../../src/infra/resourceCache.ts";
 
 for (const [changed, field] of Object.entries({
@@ -178,6 +179,8 @@ for (const scenario of [
   "invalid",
   "both invalid",
   "cancel validation",
+  "wasm",
+  "pre-aborted",
 ]) {
   test(`release snapshot: ${scenario}`, async (t) => {
     const compressed = gzipSync("database");
@@ -213,8 +216,23 @@ for (const scenario of [
         return new Response("fallback");
       },
     );
+    if (scenario === "pre-aborted") {
+      controller.abort();
+      await assert.rejects(downloadSnapshot(snapshot, controller.signal), {
+        name: "AbortError",
+      });
+      assert.deepEqual(calls, []);
+      return;
+    }
+    const validationReady =
+      scenario === "wasm"
+        ? Promise.reject(Error("WASM unavailable"))
+        : undefined;
+    // The application observes the SQL promise concurrently with both databases.
+    validationReady?.catch(() => undefined);
     const progress: number[] = [];
     const load = cachedBinary(releaseUrl, {
+      validationReady,
       database: "release",
       snapshot,
       signal: controller.signal,
@@ -238,6 +256,10 @@ for (const scenario of [
     if (scenario === "cancel") {
       await assert.rejects(load, /取消/);
       assert.deepEqual(calls, ["HEAD"]);
+    } else if (scenario === "wasm") {
+      await assert.rejects(load, /WASM unavailable/);
+      assert.deepEqual(calls, ["HEAD", snapshot.fileName]);
+      assert.deepEqual(progress, []);
     } else if (scenario === "cancel validation") {
       await assert.rejects(load, /取消/);
       assert.deepEqual(calls, ["HEAD", snapshot.fileName]);

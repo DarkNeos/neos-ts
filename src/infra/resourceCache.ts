@@ -33,6 +33,8 @@ interface CachedBinaryOptions {
   signal?: AbortSignal;
   database?: CardDatabase;
   snapshot?: CompressedDatabase;
+  /** 校验引擎加载失败时，下载相同数据库无法恢复。 */
+  validationReady?: Promise<unknown>;
   progress?: (progress: number) => void;
   validate?: (
     bytes: ArrayBuffer,
@@ -130,6 +132,8 @@ async function downloadBinary(url: string, options: CachedBinaryOptions) {
     ).catch(() => undefined);
     if (options.signal?.aborted) throw new Error("资源加载已取消");
     if (bytes) {
+      await options.validationReady;
+      if (options.signal?.aborted) throw new Error("资源加载已取消");
       try {
         await options.validate(bytes, "recovery");
       } catch {

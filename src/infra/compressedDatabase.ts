@@ -12,6 +12,7 @@ export async function downloadSnapshot(
   snapshot: CompressedDatabase,
   signal?: AbortSignal,
 ): Promise<ArrayBuffer | undefined> {
+  signal?.throwIfAborted();
   if (!globalThis.DecompressionStream || !globalThis.crypto?.subtle) return;
   const controller = new AbortController();
   const cancel = () => controller.abort();
@@ -33,14 +34,16 @@ export async function downloadSnapshot(
   const response = await pfetch(snapshot.fileName, { init: { signal } });
   if (response.status !== 200) return;
   const compressed = await response.arrayBuffer();
+  signal?.throwIfAborted();
   const digest = await crypto.subtle.digest("SHA-256", compressed);
+  signal?.throwIfAborted();
   const hash = Array.from(new Uint8Array(digest), (byte) =>
     byte.toString(16).padStart(2, "0"),
   ).join("");
   if (hash !== snapshot.hash) return;
   const stream = new Response(compressed).body!;
   const bytes = await new Response(
-    stream.pipeThrough(new DecompressionStream("gzip")),
+    stream.pipeThrough(new DecompressionStream("gzip"), { signal }),
   ).arrayBuffer();
   if (bytes.byteLength === snapshot.size) return bytes;
 }

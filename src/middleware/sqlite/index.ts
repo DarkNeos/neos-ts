@@ -123,6 +123,7 @@ function helper<T extends sqliteCmd>(action: sqliteAction<T>) {
         ) =>
           cachedBinary(url, {
             database,
+            validationReady: sql,
             snapshot: snapshot && {
               ...snapshot,
               fileName: import.meta.env.BASE_URL + snapshot.fileName,
