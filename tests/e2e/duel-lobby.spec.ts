@@ -294,6 +294,53 @@ const fixtureLogin =
     ).toString("base64"),
   );
 
+for (const viewport of [
+  { width: 390, height: 844 },
+  { width: 844, height: 390 },
+]) {
+  test.describe(`phone navigation at ${viewport.width}px`, () => {
+    test.use({ viewport, hasTouch: true, isMobile: true });
+
+    test("shows all icons and single-line labels on first open", async ({
+      page,
+    }) => {
+      await page.goto("/match/" + fixtureLogin, {
+        waitUntil: "domcontentloaded",
+      });
+      const toggle = page.getByRole("button", { name: "导航菜单" });
+      await toggle.tap();
+      const items = page.getByRole("menuitem");
+      await expect(items).toHaveText(["主页", "匹配", "组卡"]);
+      for (const item of await items.all()) {
+        const icon = item.locator("svg");
+        await expect(icon).toBeInViewport({ ratio: 1 });
+        const box = (await icon.boundingBox())!;
+        expect(box.width).toBeGreaterThan(0);
+        expect(box.width).toBeLessThanOrEqual(32);
+        expect(box.height).toBe(box.width);
+        const label = item.locator("span");
+        await expect(label).toBeInViewport({ ratio: 1 });
+        expect(
+          await label.evaluate((el) => {
+            const range = document.createRange();
+            range.selectNodeContents(el);
+            return range.getClientRects().length;
+          }),
+        ).toBe(1);
+      }
+
+      await items.getByText("匹配").tap();
+      await expect(page).toHaveURL(/\/match$/);
+      await toggle.tap();
+      await items.getByText("主页").tap();
+      await expect(page).toHaveURL(/\/$/);
+      await toggle.tap();
+      await items.getByText("组卡").tap();
+      await expect(page).toHaveURL(/\/build$/);
+    });
+  });
+}
+
 async function delayDeckEditor(page: Page) {
   await mockLobbyResources(page);
   const { promise, resolve } = Promise.withResolvers<void>();

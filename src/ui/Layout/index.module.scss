@@ -242,9 +242,18 @@
     @include rail-open;
   }
 }
+.navigationPopup :global(.neos-dropdown-menu),
 .menuPopup :global(.neos-dropdown-menu) {
   min-width: 185px;
   font-weight: 650;
+}
+.navigationPopup :global(.neos-dropdown-menu) {
+  white-space: nowrap;
+  svg {
+    flex: none;
+    width: 20px;
+    height: 20px;
+  }
 }
 .main {
   flex: 1;
