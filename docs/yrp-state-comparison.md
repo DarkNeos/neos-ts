@@ -432,3 +432,23 @@ the absence of the arrow, the end of the damage step and a subsequent
 direct attack. Compare all 781 lobby checkpoints and check that record
 1074 clears the declaration and record 1076 shows a direct attack from
 slot 2. An incorrect historical slot must still fail comparison.
+
+## Closing the comparison browser on macOS
+
+After about 20 seconds, installed Chrome can start GoogleUpdater with
+inherited stdout and stderr. The updater can outlive Chrome. Node waits for
+those pipes to close before emitting the child process close event that
+Playwright uses to finish browser cleanup. The same wait affects both a
+successful comparison and a reconstruction error after report publication.
+
+Launch the same stable Chrome through a private macOS exec script that
+redirects only its output streams. Keep the browser PID, Playwright control
+pipes, launch arguments and updater behavior intact. Other platforms keep
+the normal channel launch. Keep bounded parallel browser and Vite cleanup
+as a last resort for an actual stalled close.
+
+On Ctrl-C during inspection, stop the page, drain accepted writes and publish
+the partial error report before returning 130. Preserve completed results
+during teardown. Verify long equal and interrupted reconstructions, a real
+signal during collection and the existing synthetic lost-close case. No
+changes to input responses, resources, gameplay or comparison rules.
