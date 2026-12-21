@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { gzipSync } from "node:zlib";
 import test from "node:test";
 
+import { downloadSnapshot } from "../../src/infra/compressedDatabase.ts";
 import { cachedBinary } from "../../src/infra/resourceCache.ts";
 
 for (const [changed, field] of Object.entries({
@@ -166,3 +169,115 @@ test("keeps the version error when a release caller cannot validate a replacemen
   });
   assert.deepEqual(requests, ["bytes=0-4999999", "bytes=4-7"]);
 });
+
+for (const scenario of [
+  "match",
+  "changed",
+  "missing",
+  "corrupt",
+  "cancel",
+  "invalid",
+  "both invalid",
+  "cancel validation",
+  "wasm",
+  "pre-aborted",
+]) {
+  test(`release snapshot: ${scenario}`, async (t) => {
+    const compressed = gzipSync("database");
+    const snapshot = {
+      url: releaseUrl,
+      fileName: "/assets/cards.bin",
+      etag: '"current"',
+      size: 8,
+      hash: createHash("sha256").update(compressed).digest("hex"),
+    };
+    const calls: string[] = [];
+    const controller = new AbortController();
+    t.mock.method(
+      globalThis,
+      "fetch",
+      async (url: string, init: RequestInit) => {
+        calls.push(
+          init.method ?? new Headers(init.headers).get("range") ?? url,
+        );
+        if (init.method === "HEAD") {
+          if (scenario === "cancel") controller.abort();
+          return new Response(null, {
+            headers: { ETag: scenario === "changed" ? '"new"' : snapshot.etag },
+          });
+        }
+        if (url === snapshot.fileName) {
+          if (scenario === "missing")
+            return new Response(null, { status: 404 });
+          return new Response(
+            scenario === "corrupt" ? gzipSync("other-db") : compressed,
+          );
+        }
+        return new Response("fallback");
+      },
+    );
+    if (scenario === "pre-aborted") {
+      controller.abort();
+      await assert.rejects(downloadSnapshot(snapshot, controller.signal), {
+        name: "AbortError",
+      });
+      assert.deepEqual(calls, []);
+      return;
+    }
+    const validationReady =
+      scenario === "wasm"
+        ? Promise.reject(Error("WASM unavailable"))
+        : undefined;
+    // The application observes the SQL promise concurrently with both databases.
+    validationReady?.catch(() => undefined);
+    const progress: number[] = [];
+    const load = cachedBinary(releaseUrl, {
+      validationReady,
+      database: "release",
+      snapshot,
+      signal: controller.signal,
+      progress: (value) => progress.push(value),
+      validate: async (data, source) => {
+        if (scenario === "cancel validation") controller.abort();
+        if (
+          scenario === "both invalid" ||
+          (scenario === "invalid" &&
+            new TextDecoder().decode(data) === "database")
+        )
+          throw Error("invalid SQLite");
+        assert.equal(
+          source,
+          ["match", "invalid", "cancel validation"].includes(scenario)
+            ? "recovery"
+            : "download",
+        );
+      },
+    });
+    if (scenario === "cancel") {
+      await assert.rejects(load, /取消/);
+      assert.deepEqual(calls, ["HEAD"]);
+    } else if (scenario === "wasm") {
+      await assert.rejects(load, /WASM unavailable/);
+      assert.deepEqual(calls, ["HEAD", snapshot.fileName]);
+      assert.deepEqual(progress, []);
+    } else if (scenario === "cancel validation") {
+      await assert.rejects(load, /取消/);
+      assert.deepEqual(calls, ["HEAD", snapshot.fileName]);
+      assert.deepEqual(progress, []);
+    } else if (scenario === "both invalid") {
+      await assert.rejects(load, /invalid SQLite/);
+      assert.deepEqual(calls, ["HEAD", snapshot.fileName, "bytes=0-4999999"]);
+      assert.ok(!progress.includes(1));
+    } else {
+      assert.equal(
+        new TextDecoder().decode(await load),
+        scenario === "match" ? "database" : "fallback",
+      );
+      assert.deepEqual(calls, [
+        "HEAD",
+        ...(scenario === "changed" ? [] : [snapshot.fileName]),
+        ...(scenario === "match" ? [] : ["bytes=0-4999999"]),
+      ]);
+    }
+  });
+}
