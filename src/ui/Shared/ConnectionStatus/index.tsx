@@ -14,6 +14,7 @@ import {
   backgroundSession,
   checkSessionConnection,
   disconnectSession,
+  startMatch,
 } from "@/ui/Match/util";
 import { CopyCase } from "@/ui/Shared/Diagnostics";
 
@@ -161,11 +162,23 @@ export const ConnectionStatus = () => {
                     ? t("TrainingReturnToEditor")
                     : busy
                     ? t("Match:CancelConnection")
-                    : inSession
+                    : inSession || state.arena
                     ? t("WaitRoom:ReturnLobby")
                     : t("Match:BackToRetry")}
                 </Button>
               )}
+              {failed &&
+                state.arena &&
+                !inSession &&
+                !state.offline &&
+                !resourceError && (
+                  <Button
+                    type="primary"
+                    onClick={() => state.arena && void startMatch(state.arena)}
+                  >
+                    {t("Match:Rematch")}
+                  </Button>
+                )}
               {(resourceError || (!busy && !failed && !state.offline)) && (
                 <Button
                   type="primary"

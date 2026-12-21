@@ -22,7 +22,6 @@ import {
   getJoinRoomPasswd,
   getPrivateRoomID,
   getUserU16Secret,
-  match,
   type Options,
 } from "@/api";
 import { useConfig } from "@/config";
@@ -42,7 +41,7 @@ import styles from "./index.module.scss";
 import { MatchModal, matchStore } from "./MatchModal";
 import { ReplayModal, replayOpen } from "./ReplayModal";
 import { SinglePlayerContent } from "./SinglePlayerContent";
-import { connectSrvpro, disconnectSession } from "./util";
+import { connectSrvpro, disconnectSession, startMatch } from "./util";
 import { WatchContent } from "./WatchContent";
 
 const { assetsPath, servers: serverList } = useConfig();
@@ -60,12 +59,10 @@ export const Component: React.FC = () => {
   const { message } = useFeedback();
   const { selectedDeck } = useSnapshot(deckLibraryStore);
   const { joined } = useSnapshot(roomStore);
-  const { phase: connectionPhase } = useSnapshot(connectionStore);
+  const { phase: connectionPhase, arena } = useSnapshot(connectionStore);
   useEffect(() => {
     if (["idle", "error", "disconnected"].includes(connectionPhase)) {
       setSingleLoading(false);
-      setAthleticMatchLoading(false);
-      setEntertainMatchLoading(false);
     }
   }, [connectionPhase]);
   const [singleLoading, setSingleLoading] = useState<
@@ -74,8 +71,6 @@ export const Component: React.FC = () => {
   const [singleOpen, setSingleOpen] = useState(false);
   const [selectedAI, setSelectedAI] = useState<AIBot>();
   const [appearanceOpen, setAppearanceOpen] = useState(false);
-  const [athleticMatchLoading, setAthleticMatchLoading] = useState(false); // 竞技匹配的loading状态
-  const [entertainMatchLoading, setEntertainMatchLoading] = useState(false); // 娱乐匹配的loading状态
   const [mcDialog, setMcDialog] = useState<"private" | "watch" | null>(null);
   const [mcBusy, setMcBusy] = useState(false);
   const [watchID, setWatchID] = useState<string>();
@@ -83,51 +78,32 @@ export const Component: React.FC = () => {
   useEffect(
     () => () => {
       mcRequest.current++;
+      if (connectionStore.arena && !roomStore.joined) disconnectSession();
     },
     [],
   );
+  const loadingArena = [
+    "matching",
+    "initializing",
+    "connecting",
+    "joining",
+  ].includes(connectionPhase)
+    ? arena
+    : undefined;
   const navigate = useNavigate();
   const { t: i18n } = useTranslation("Match");
   const { t: privateI18n } = useTranslation("CustomRoomContent");
   const { t: roomI18n } = useTranslation("MatchModal");
 
   // 匹配
-  const onMatch = async (arena: "athletic" | "entertain") => {
+  const onMatch = async (mode: "athletic" | "entertain") => {
     const user = accountStore.user;
     if (!user) {
       message.error(i18n("SignInFirst"));
       return;
     }
 
-    try {
-      arena === "athletic"
-        ? setAthleticMatchLoading(true)
-        : setEntertainMatchLoading(true);
-
-      // 每次匹配前都要重新获取 u16Secret，因为它会按时间轮换
-      const u16Secret = await getUserU16Secret(user.token);
-      const matchInfo = await match(user.username, u16Secret, arena);
-
-      if (matchInfo) {
-        await connectSrvpro({
-          ip: matchInfo.address + ":" + (matchInfo.port + 1), // 分配给Neos的Websocket端口是TCP端口+1
-          player: user.username,
-          passWd: matchInfo.password,
-        });
-      } else {
-        message.error(i18n("MatchFailed"));
-        arena === "athletic"
-          ? setAthleticMatchLoading(false)
-          : setEntertainMatchLoading(false);
-      }
-    } catch (error) {
-      const errorMsg =
-        error instanceof Error ? error.message : i18n("UnknownError");
-      message.error(errorMsg);
-      arena === "athletic"
-        ? setAthleticMatchLoading(false)
-        : setEntertainMatchLoading(false);
-    }
+    await startMatch(mode);
   };
 
   // 竞技匹配
@@ -217,8 +193,6 @@ export const Component: React.FC = () => {
     if (joined) {
       setSingleLoading(false);
       setSingleOpen(false);
-      setAthleticMatchLoading(false);
-      setEntertainMatchLoading(false);
       setMcDialog(null);
       navigate(`/waitroom`);
     }
@@ -253,7 +227,11 @@ export const Component: React.FC = () => {
               title={i18n("MCCompetitiveMatchmakingTitle")}
               desc={i18n("MCCompetitiveMatchmakingDesc")}
               icon={
-                athleticMatchLoading ? <LoadingOutlined /> : <TrophyOutlined />
+                loadingArena === "athletic" ? (
+                  <LoadingOutlined />
+                ) : (
+                  <TrophyOutlined />
+                )
               }
               art="duel-arena.webp"
               onClick={onCompetitiveMatch}
@@ -262,7 +240,11 @@ export const Component: React.FC = () => {
               title={i18n("MCCasualMatchmakingTitle")}
               desc={i18n("MCCasualMatchmakingDesc")}
               icon={
-                entertainMatchLoading ? <LoadingOutlined /> : <CoffeeOutlined />
+                loadingArena === "entertain" ? (
+                  <LoadingOutlined />
+                ) : (
+                  <CoffeeOutlined />
+                )
               }
               art="duel-academy.webp"
               onClick={onEntertainMatch}

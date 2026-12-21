@@ -50,7 +50,12 @@
   },
   "Match": {
     "SignInFirst": "请先登录萌卡账号",
-    "MatchFailed": "匹配失败T_T",
+    "MatchFailed": "匹配请求失败，请检查网络和登录状态后重试。",
+    "Rematch": "重新匹配",
+    "Conflict": "匹配请求冲突（409）。",
+    "UnknownMembership": "暂时无法确认是否仍在房间或队列中。",
+    "RetryAfter": "请在 {{seconds}} 秒后重新匹配。",
+    "RetryLater": "请等待原房间或排队结束后再试。若问题持续，请复制诊断编号反馈。",
     "UnknownError": "未知错误",
     "ServerMissing": "未配置所选服务器",
     "WaitingForMatch": "正在等待匹配结果",

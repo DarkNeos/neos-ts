@@ -1,6 +1,7 @@
 import i18next from "i18next";
 import { subscribe } from "valtio";
 
+import { type Arena, getUserU16Secret, match } from "@/api";
 import type { ReplayPlaybackInput } from "@/api/ocgcore/replay";
 import { getUIContainer, initUIContainer } from "@/container/compat";
 import { WebSocketStream } from "@/infra";
@@ -13,6 +14,7 @@ import {
 import { DuelResume } from "@/service/duelResume";
 import { pollSocketLooper } from "@/service/executor";
 import {
+  accountStore,
   matStore,
   placeStore,
   replayStore,
@@ -29,6 +31,7 @@ import { initializeApp } from "../Layout/utils";
 
 // 退出或新建连接时递增；资源加载和旧连接回调只能更新所属的当前会话。
 let attempt = 0;
+let pendingMatch: AbortController | undefined;
 let activeConnection: WebSocketStream | undefined;
 
 interface LiveSession extends LiveDuel {
@@ -45,6 +48,9 @@ export function disconnectSession() {
   live = undefined;
   leaveLive();
   attempt += 1;
+  pendingMatch?.abort();
+  pendingMatch = undefined;
+  connectionStore.arena = undefined;
   replayStore.archive();
   activeConnection?.close();
   activeConnection = undefined;
@@ -53,6 +59,59 @@ export function disconnectSession() {
   resetDuelDialogs();
   matStore.stopClock();
   connectionStore.set("idle");
+}
+
+export async function startMatch(arena: Arena) {
+  if (connectionStore.phase === "matching") return;
+  disconnectSession();
+  const token = attempt;
+  const user = accountStore.user;
+  connectionStore.arena = arena;
+  connectionStore.set("matching");
+  const current = () => {
+    if (token !== attempt) return false;
+    if (user === accountStore.user) return true;
+    disconnectSession();
+    return false;
+  };
+  const fail = (message: string) => {
+    beginLive();
+    failLive("other");
+    connectionStore.set("error", message);
+  };
+  if (!user) return fail(i18next.t("Match:SignInFirst"));
+  let assigned;
+  try {
+    const secret = await getUserU16Secret(user.token);
+    if (!current()) return;
+    pendingMatch = new AbortController();
+    assigned = await match(user.username, secret, arena, pendingMatch.signal);
+    if (!current()) return;
+    if ("conflict" in assigned) {
+      const { reason, retryAfter } = assigned;
+      return fail(
+        [
+          i18next.t("Match:Conflict"),
+          reason || i18next.t("Match:UnknownMembership"),
+          retryAfter
+            ? i18next.t("Match:RetryAfter", { seconds: retryAfter })
+            : i18next.t("Match:RetryLater"),
+        ].join(" "),
+      );
+    }
+  } catch {
+    if (current()) fail(i18next.t("Match:MatchFailed"));
+    return;
+  } finally {
+    if (token === attempt) pendingMatch = undefined;
+  }
+  // connectSrvpro owns both the diagnostic and the visible failure after assignment.
+  await connectSrvpro({
+    arena,
+    ip: assigned.address + ":" + (assigned.port + 1),
+    player: user.username,
+    passWd: assigned.password,
+  }).catch(() => undefined);
 }
 
 function canResume(session: LiveSession) {
@@ -293,6 +352,7 @@ export const connectSrvpro = async (params: {
   ip: string;
   player: string;
   passWd: string;
+  arena?: Arena;
   spectate?: boolean;
   replay?: boolean;
   replayData?: ReplayPlaybackInput;
@@ -309,6 +369,7 @@ export const connectSrvpro = async (params: {
     resetUniverse();
     trainingStore.start(params.training);
   }
+  connectionStore.arena = params.arena;
   if (!params.replay) beginLive();
   const token = attempt;
   const abort = () => {

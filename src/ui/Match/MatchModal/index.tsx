@@ -8,6 +8,7 @@ import { sendChat } from "@/api";
 import { useConfig } from "@/config";
 import { normalizeWebSocketAddress, WebSocketStream } from "@/infra";
 import { accountStore, roomStore } from "@/stores";
+import { connectionStore } from "@/stores/connectionStore";
 import { Button, Input, Select, useFeedback } from "@/ui/controls";
 import { LobbyDialog } from "@/ui/Shared/LobbyDialog";
 
@@ -141,7 +142,7 @@ export const MatchModal: React.FC = ({}) => {
   useEffect(() => {
     // 出现错误
     if (errorMsg !== undefined && errorMsg !== "") {
-      message.error(errorMsg);
+      if (!connectionStore.arena) message.error(errorMsg);
       setConfirmLoading(false);
       roomStore.errorMsg = undefined;
     }

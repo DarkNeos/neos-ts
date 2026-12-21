@@ -17,6 +17,7 @@ import {
   YGOProMsgStart,
   YGOProMsgWin,
   YGOProStocDuelStart,
+  YGOProStocErrorMsg,
   YGOProStocGameMsg,
   YGOProStocJoinGame,
   YGOProStocReplay,
@@ -1224,3 +1225,105 @@ for (const scenario of [
     }
   });
 }
+
+test("MC rematch distinguishes room rejection, disconnect and HTTP conflicts", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await mockLobbyResources(page);
+  await page.route("**/strings.conf", (route) =>
+    route.fulfill({ body: "!system 1412 无法解析主机地址。" }),
+  );
+  await page.route("**/accounts/authUser", (route) =>
+    route.fulfill({ json: { u16Secret: 1 } }),
+  );
+  let requests = 0;
+  const delayed = Promise.withResolvers<void>();
+  await page.route("**/ygopro/match?arena=entertain", async (route) => {
+    const n = ++requests;
+    if (n === 3)
+      return route.fulfill({
+        status: 409,
+        json: { message: "仍在排队", retry_after: 20 },
+      });
+    if (n === 4) return route.fulfill({ status: 409, body: "" });
+    if (n === 5) await delayed.promise;
+    await route.fulfill({
+      json: { address: "duel.example.test", port: 8911, password: "room" },
+    });
+  });
+  let server: WebSocketRoute;
+  let connections = 0;
+  await page.routeWebSocket(/duel.example.test:8912/, (socket) => {
+    server = socket;
+    connections++;
+    socket.onMessage((bytes) => {
+      if (Buffer.from(bytes)[2] !== CTOS_JOIN_GAME) return;
+      socket.send(
+        connections === 1
+          ? Buffer.from(
+              new YGOProStocErrorMsg()
+                .fromPartial({ msg: 1, code: 9 })
+                .toFullPayload(),
+            )
+          : Buffer.concat([
+              new YGOProStocJoinGame()
+                .fromPartial({ info: { mode: 1 } })
+                .toFullPayload(),
+              new YGOProStocTypeChange()
+                .fromPartial({ type: 0 })
+                .toFullPayload(),
+            ]),
+      );
+    });
+  });
+  const login = Buffer.from(
+    "id=12345&external_id=12345&username=player&token=test",
+  ).toString("base64");
+  await page.goto("/match/?sso=" + encodeURIComponent(login));
+  const match = page.getByRole("button", { name: /MC娱乐匹配/ });
+  const banner = page.getByTestId("connection-status");
+  const retry = banner.getByRole("button", { name: "重新匹配" });
+  const leave = banner.getByRole("button", { name: "返回大厅" });
+  const capture = async (name: string) => {
+    if (process.env.MATCH_EVIDENCE)
+      await page.screenshot({
+        path: path.join(process.env.MATCH_EVIDENCE, name + ".png"),
+      });
+  };
+  await match.click();
+  await expect(banner).toContainText("无法解析主机地址");
+  await expect(page.getByText(/无法解析主机地址/)).toHaveCount(1);
+  await capture("join");
+  await retry.click();
+  await expect(page).toHaveURL(/waitroom/);
+  await page.waitForTimeout(3000);
+  await server!.close({ code: 1000 });
+  await expect(banner).toHaveAttribute("data-phase", "disconnected");
+  await capture("close");
+  await leave.click();
+  await expect(page).toHaveURL(/match/);
+  expect(
+    await page.evaluate(
+      async () => (await import("/src/stores/index.ts")).roomStore.joined,
+    ),
+  ).toBeFalsy();
+  await match.click();
+  await expect(banner).toContainText(/409.*仍在排队.*20 秒/);
+  await capture("known");
+  await retry.click();
+  await expect(banner).toContainText("暂时无法确认");
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await banner.getByRole("button", { name: "复制诊断编号" }).click();
+  await expect
+    .poll(() => page.evaluate(() => navigator.clipboard.readText()))
+    .toBe(await banner.locator("code").innerText());
+  await capture("unknown");
+  await retry.click();
+  await expect.poll(() => requests).toBe(5);
+  await banner.getByRole("button", { name: /取消/ }).click();
+  delayed.resolve();
+  await match.click();
+  await expect(page).toHaveURL(/waitroom/);
+  expect(connections).toBe(3);
+});

@@ -51,7 +51,12 @@
   "Match": {
     "CheckServerConfiguration": "The selected server is not configured. Check the server settings.",
     "SignInFirst": "Sign in to MyCard first.",
-    "MatchFailed": "Could not find a match.",
+    "MatchFailed": "Match request failed. Check your network and sign-in, then retry.",
+    "Rematch": "Match again",
+    "Conflict": "Match request conflict (409).",
+    "UnknownMembership": "Room and queue membership unknown.",
+    "RetryAfter": "Retry in {{seconds}} seconds.",
+    "RetryLater": "Wait for any prior room or queue to clear. If this persists, report the diagnostic ID.",
     "UnknownError": "Unknown error",
     "ServerMissing": "The selected server is not configured.",
     "WaitingForMatch": "Waiting for a match…",

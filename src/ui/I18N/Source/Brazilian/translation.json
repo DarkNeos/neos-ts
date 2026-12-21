@@ -51,7 +51,12 @@
   "Match": {
     "CheckServerConfiguration": "O servidor selecionado não está configurado. Verifique as configurações do servidor.",
     "SignInFirst": "Entre no MyCard primeiro.",
-    "MatchFailed": "Não foi possível encontrar uma partida.",
+    "MatchFailed": "Falha na solicitação. Verifique sua conexão e login.",
+    "Rematch": "Buscar novamente",
+    "Conflict": "Conflito na busca (409).",
+    "UnknownMembership": "Estado da sala e da fila desconhecido.",
+    "RetryAfter": "Tente novamente em {{seconds}} segundos.",
+    "RetryLater": "Aguarde o fim da sala ou fila anterior. Se persistir, informe o código de diagnóstico.",
     "UnknownError": "Erro desconhecido",
     "ServerMissing": "O servidor selecionado não está configurado.",
     "WaitingForMatch": "Aguardando uma partida…",
