@@ -1,10 +1,6 @@
 import { get, set } from "idb-keyval";
 import { v4 as uuid } from "uuid";
 
-import {
-  type CompressedDatabase,
-  downloadSnapshot,
-} from "./compressedDatabase.ts";
 import { pfetch, ResourceHttpError, ResourceVersionError } from "./pfetch.ts";
 
 interface CachedResource {
@@ -32,9 +28,6 @@ interface CachedBinaryOptions {
   cacheSlot?: "replay-scripts";
   signal?: AbortSignal;
   database?: CardDatabase;
-  snapshot?: CompressedDatabase;
-  /** 校验引擎加载失败时，下载相同数据库无法恢复。 */
-  validationReady?: Promise<unknown>;
   progress?: (progress: number) => void;
   validate?: (
     bytes: ArrayBuffer,
@@ -120,33 +113,6 @@ export async function cachedBinary(
 }
 
 async function downloadBinary(url: string, options: CachedBinaryOptions) {
-  let rejectedSnapshot = false;
-  if (
-    options.database === "release" &&
-    options.snapshot?.url === url &&
-    options.validate
-  ) {
-    const bytes = await downloadSnapshot(
-      options.snapshot,
-      options.signal,
-    ).catch(() => undefined);
-    if (options.signal?.aborted) throw new Error("资源加载已取消");
-    if (bytes) {
-      await options.validationReady;
-      if (options.signal?.aborted) throw new Error("资源加载已取消");
-      try {
-        await options.validate(bytes, "recovery");
-      } catch {
-        // 原地址可能也提供同一份损坏的数据库，回退后仍须完整校验。
-        rejectedSnapshot = true;
-      }
-      if (options.signal?.aborted) throw new Error("资源加载已取消");
-      if (!rejectedSnapshot) {
-        options.progress?.(1);
-        return bytes;
-      }
-    }
-  }
   const init: RequestInit = {
     signal: options.signal,
     // WebKit 可分别缓存版本不一致的 206 响应。卡库只复用 IndexedDB 中的完整文件。
@@ -161,7 +127,7 @@ async function downloadBinary(url: string, options: CachedBinaryOptions) {
     response = await pfetch(url, {
       init,
       chunkSize: 5_000_000,
-      progressCallback: rejectedSnapshot ? undefined : options.progress,
+      progressCallback: options.progress,
     });
   } catch (error) {
     if (
@@ -191,7 +157,6 @@ async function downloadBinary(url: string, options: CachedBinaryOptions) {
     }
   }
   const bytes = await response.arrayBuffer();
-  await options.validate?.(bytes, rejectedSnapshot ? "recovery" : "download");
-  if (rejectedSnapshot && !options.signal?.aborted) options.progress?.(1);
+  await options.validate?.(bytes, "download");
   return bytes;
 }
