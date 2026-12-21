@@ -18,6 +18,7 @@ import {
   YGOProMsgWin,
   YGOProStocDuelStart,
   YGOProStocErrorMsg,
+  YGOProStocChat,
   YGOProStocGameMsg,
   YGOProStocJoinGame,
   YGOProStocReplay,
@@ -1241,13 +1242,13 @@ test("MC rematch distinguishes room rejection, disconnect and HTTP conflicts", a
   const delayed = Promise.withResolvers<void>();
   await page.route("**/ygopro/match?arena=entertain", async (route) => {
     const n = ++requests;
-    if (n === 3)
+    if (n === 4)
       return route.fulfill({
         status: 409,
         json: { message: "仍在排队", retry_after: 20 },
       });
-    if (n === 4) return route.fulfill({ status: 409, body: "" });
-    if (n === 5) await delayed.promise;
+    if (n === 5) return route.fulfill({ status: 409, body: "" });
+    if (n === 6) await delayed.promise;
     await route.fulfill({
       json: { address: "duel.example.test", port: 8911, password: "room" },
     });
@@ -1259,8 +1260,19 @@ test("MC rematch distinguishes room rejection, disconnect and HTTP conflicts", a
     connections++;
     socket.onMessage((bytes) => {
       if (Buffer.from(bytes)[2] !== CTOS_JOIN_GAME) return;
+      if (connections === 1)
+        socket.send(
+          Buffer.from(
+            new YGOProStocChat()
+              .fromPartial({
+                player_type: 11,
+                msg: "[Server]: 主机密码不正确 (Unauthorized)",
+              })
+              .toFullPayload(),
+          ),
+        );
       socket.send(
-        connections === 1
+        connections <= 2
           ? Buffer.from(
               new YGOProStocErrorMsg()
                 .fromPartial({ msg: 1, code: 9 })
@@ -1275,6 +1287,7 @@ test("MC rematch distinguishes room rejection, disconnect and HTTP conflicts", a
                 .toFullPayload(),
             ]),
       );
+      if (connections <= 2) void socket.close();
     });
   });
   const login = Buffer.from(
@@ -1292,9 +1305,13 @@ test("MC rematch distinguishes room rejection, disconnect and HTTP conflicts", a
       });
   };
   await match.click();
-  await expect(banner).toContainText("无法解析主机地址");
-  await expect(page.getByText(/无法解析主机地址/)).toHaveCount(1);
+  await expect(banner).toContainText("主机密码不正确");
+  await expect(page.getByText(/主机密码不正确/)).toHaveCount(1);
   await capture("join");
+  await retry.click();
+  await expect(banner).toContainText("服务器拒绝入房");
+  await expect(banner).not.toContainText(/无法解析|Unauthorized/);
+  await capture("no-reason");
   await retry.click();
   await expect(page).toHaveURL(/waitroom/);
   await page.waitForTimeout(3000);
@@ -1320,10 +1337,10 @@ test("MC rematch distinguishes room rejection, disconnect and HTTP conflicts", a
     .toBe(await banner.locator("code").innerText());
   await capture("unknown");
   await retry.click();
-  await expect.poll(() => requests).toBe(5);
+  await expect.poll(() => requests).toBe(6);
   await banner.getByRole("button", { name: /取消/ }).click();
   delayed.resolve();
   await match.click();
   await expect(page).toHaveURL(/waitroom/);
-  expect(connections).toBe(3);
+  expect(connections).toBe(4);
 });

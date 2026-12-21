@@ -19,18 +19,21 @@ const DECKERROR_NOTAVAIL = 0x9;
 // Define the structure for the messages (I18N)
 const messages: Record<
   Language,
-  { mainDeckWarning: string; extraDeckWarning: string }
+  { mainDeckWarning: string; extraDeckWarning: string; rejected: string }
 > = {
   en: {
+    rejected: "The server rejected the room request without a reason.",
     mainDeckWarning: "The number of Main Deck should be 40-60 cards",
     extraDeckWarning: "The number of Extra Deck should be 0-15",
   },
   br: {
+    rejected: "O servidor recusou a entrada na sala sem informar o motivo.",
     mainDeckWarning:
       "O número de cartas no Deck Principal deve ser entre 40-60",
     extraDeckWarning: "O número de cartas no Deck Extra deve ser entre 0-15",
   },
   cn: {
+    rejected: "服务器拒绝入房，未提供具体原因。",
     mainDeckWarning: "主卡组数量应为40-60张",
     extraDeckWarning: "额外卡组数量应为0-15张",
   },
@@ -40,6 +43,7 @@ const messages: Record<
 export default async function handleErrorMsg(
   container: Container,
   errorMsg: ygopro.StocErrorMsg,
+  notice?: string,
 ) {
   const { error_type, error_code } = errorMsg;
   playEffect(AudioActionType.SOUND_INFO);
@@ -52,7 +56,10 @@ export default async function handleErrorMsg(
 
   switch (error_type) {
     case ErrorType.JOINERROR: {
-      roomStore.errorMsg = fetchStrings(Region.System, 1403 + error_code);
+      roomStore.errorMsg =
+        error_code === 9 && notice !== undefined
+          ? notice || messages[language].rejected
+          : fetchStrings(Region.System, 1403 + error_code);
       break;
     }
     case ErrorType.DECKERROR: {

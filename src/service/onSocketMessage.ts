@@ -43,6 +43,7 @@ import { handleWaitingSide } from "./side/waitingSide";
  * */
 
 // 每个容器维护自己的顺序队列，新连接不会等待旧对局尚未完成的弹窗或动画。
+const joinNotices = new WeakMap<Container, string>();
 const queues = new WeakMap<Container, Promise<void>>();
 
 export default async function handleSocketMessage(
@@ -145,6 +146,18 @@ async function handlePacket(
   packet: YgoProPacket,
   message: ReturnType<typeof adaptStoc>,
 ) {
+  // srvpro stoc_die sends a red server notice immediately before JOINERROR 9.
+  const admitting =
+    !replayStore.isReplay && !container.context.roomStore.joined;
+  const notice = joinNotices.get(container);
+  joinNotices.delete(container);
+  if (
+    admitting &&
+    message.msg === "stoc_chat" &&
+    message.stoc_chat.player === 11
+  ) {
+    joinNotices.set(container, message.stoc_chat.msg.trim());
+  }
   switch (message.msg) {
     case "stoc_teammate_surrender":
       container.context.historyStore.putHint(
@@ -216,7 +229,11 @@ async function handlePacket(
       break;
     }
     case "stoc_error_msg": {
-      await handleErrorMsg(container, message.stoc_error_msg);
+      await handleErrorMsg(
+        container,
+        message.stoc_error_msg,
+        admitting ? notice ?? "" : undefined,
+      );
       break;
     }
     case "stoc_change_side": {
