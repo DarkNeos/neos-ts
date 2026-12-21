@@ -156,6 +156,22 @@ async function openLibrary(page: Page, decks: (typeof localDeck)[]) {
   await expect(page.getByTestId("deck-save-status")).toBeVisible();
 }
 
+test("personal deck load and refresh use the HTTPS MDPro endpoint", async ({
+  page,
+}) => {
+  const endpoint = `https://rarnu.xyz:38443/api/mdpro3/sync/${user.id}/nodel`;
+  const initial = page.waitForResponse(endpoint);
+  const state = await setup(page);
+  expect((await initial).ok()).toBe(true);
+
+  state.decks.push(cloud("new", "刷新后新增卡组"));
+  const refresh = page.waitForResponse(endpoint);
+  await page.getByRole("button", { name: "刷新云卡组", exact: true }).click();
+  expect((await refresh).ok()).toBe(true);
+  await expect(entry(page, "cloud:12345:new")).toContainText("刷新后新增卡组");
+  await expect(entry(page, "cloud:12345:alpha")).toBeVisible();
+});
+
 async function setup(page: Page, local = localDeck, alphaYdk = ydk) {
   await page.setViewportSize({ width: 1440, height: 1000 });
   const state = await mockLibrary(page, alphaYdk);
