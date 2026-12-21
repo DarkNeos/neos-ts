@@ -176,6 +176,8 @@ for (const scenario of [
   "corrupt",
   "cancel",
   "invalid",
+  "both invalid",
+  "cancel validation",
 ]) {
   test(`release snapshot: ${scenario}`, async (t) => {
     const compressed = gzipSync("database");
@@ -211,21 +213,39 @@ for (const scenario of [
         return new Response("fallback");
       },
     );
+    const progress: number[] = [];
     const load = cachedBinary(releaseUrl, {
       database: "release",
       snapshot,
       signal: controller.signal,
-      validate: (_data, source) => {
-        if (scenario === "invalid") throw Error("invalid SQLite");
-        assert.equal(source, scenario === "match" ? "recovery" : "download");
+      progress: (value) => progress.push(value),
+      validate: async (data, source) => {
+        if (scenario === "cancel validation") controller.abort();
+        if (
+          scenario === "both invalid" ||
+          (scenario === "invalid" &&
+            new TextDecoder().decode(data) === "database")
+        )
+          throw Error("invalid SQLite");
+        assert.equal(
+          source,
+          ["match", "invalid", "cancel validation"].includes(scenario)
+            ? "recovery"
+            : "download",
+        );
       },
     });
     if (scenario === "cancel") {
       await assert.rejects(load, /取消/);
       assert.deepEqual(calls, ["HEAD"]);
-    } else if (scenario === "invalid") {
-      await assert.rejects(load, /invalid SQLite/);
+    } else if (scenario === "cancel validation") {
+      await assert.rejects(load, /取消/);
       assert.deepEqual(calls, ["HEAD", snapshot.fileName]);
+      assert.deepEqual(progress, []);
+    } else if (scenario === "both invalid") {
+      await assert.rejects(load, /invalid SQLite/);
+      assert.deepEqual(calls, ["HEAD", snapshot.fileName, "bytes=0-4999999"]);
+      assert.ok(!progress.includes(1));
     } else {
       assert.equal(
         new TextDecoder().decode(await load),

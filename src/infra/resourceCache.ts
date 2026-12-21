@@ -118,6 +118,7 @@ export async function cachedBinary(
 }
 
 async function downloadBinary(url: string, options: CachedBinaryOptions) {
+  let rejectedSnapshot = false;
   if (
     options.database === "release" &&
     options.snapshot?.url === url &&
@@ -129,9 +130,17 @@ async function downloadBinary(url: string, options: CachedBinaryOptions) {
     ).catch(() => undefined);
     if (options.signal?.aborted) throw new Error("资源加载已取消");
     if (bytes) {
-      await options.validate(bytes, "recovery");
-      if (!options.signal?.aborted) options.progress?.(1);
-      return bytes;
+      try {
+        await options.validate(bytes, "recovery");
+      } catch {
+        // 原地址可能也提供同一份损坏的数据库，回退后仍须完整校验。
+        rejectedSnapshot = true;
+      }
+      if (options.signal?.aborted) throw new Error("资源加载已取消");
+      if (!rejectedSnapshot) {
+        options.progress?.(1);
+        return bytes;
+      }
     }
   }
   const init: RequestInit = {
@@ -148,7 +157,7 @@ async function downloadBinary(url: string, options: CachedBinaryOptions) {
     response = await pfetch(url, {
       init,
       chunkSize: 5_000_000,
-      progressCallback: options.progress,
+      progressCallback: rejectedSnapshot ? undefined : options.progress,
     });
   } catch (error) {
     if (
@@ -178,6 +187,7 @@ async function downloadBinary(url: string, options: CachedBinaryOptions) {
     }
   }
   const bytes = await response.arrayBuffer();
-  await options.validate?.(bytes, "download");
+  await options.validate?.(bytes, rejectedSnapshot ? "recovery" : "download");
+  if (rejectedSnapshot && !options.signal?.aborted) options.progress?.(1);
   return bytes;
 }
