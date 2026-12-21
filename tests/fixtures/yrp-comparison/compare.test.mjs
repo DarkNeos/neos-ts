@@ -30,6 +30,10 @@ test("lobby reconstruction writes independently readable core and rendered board
       expected,
       doc.error ?? JSON.stringify(doc.firstDifference) ?? result.stderr,
     );
+    assert.doesNotMatch(
+      result.stderr,
+      /Failed to close|Forcing replay comparison exit/,
+    );
     assert.equal(doc.checkpoints.length, doc.checkpointCount);
     return doc;
   }
@@ -88,6 +92,41 @@ test("lobby reconstruction writes independently readable core and rendered board
   );
   assert.ok(new Set(ordinary.checkpoints.map((c) => c.record)).size > 2);
   assert.deepEqual(recovered, ordinary);
+
+  // Interrupt a real inspection with a binding reply still outstanding.
+  const partialFile = path.join(dir, "partial.json");
+  const child = spawn(
+    process.execPath,
+    [
+      "--import",
+      new URL("./stall-reply.mjs", import.meta.url).href,
+      "scripts/yrp-comparison/run.mjs",
+      path.join(dir, "finished.yrp"),
+      "--resources",
+      dir,
+      "--output",
+      partialFile,
+    ],
+    { timeout: 90000, killSignal: "SIGKILL" },
+  );
+  const closed = once(child, "close");
+  let diagnostics = "";
+  child.stderr.setEncoding("utf8").on("data", (chunk) => {
+    diagnostics += chunk;
+    if (!child.killed && diagnostics.includes("Withheld reply for record"))
+      child.kill("SIGINT");
+  });
+  assert.deepEqual(await closed, [130, null], diagnostics);
+  assert.doesNotMatch(
+    diagnostics,
+    /Failed to close|Forcing replay comparison exit/,
+  );
+  const partial = JSON.parse(await readFile(partialFile, "utf8"));
+  assert.equal(partial.result, "execution-error");
+  assert.equal(partial.error, "Interrupted by SIGINT");
+  assert.equal(partial.checkpoints.length, ordinary.checkpointCount);
+  assert.ok(partial.coverage.compared > 0);
+  assert.ok(partial.coverage.unpaired > 0);
 
   // Keep a live Node handle after Chrome disconnects and withhold the close
   // acknowledgement. Even in this case publication must precede shutdown.

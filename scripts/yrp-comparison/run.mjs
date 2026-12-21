@@ -81,6 +81,7 @@ async function run({ input, output, resources, port }) {
   };
   const spool = [];
   let browser,
+    page,
     server,
     next = 0,
     paired = 0,
@@ -146,6 +147,15 @@ async function run({ input, output, resources, port }) {
     }
     await report.writeFile((index ? ",\n" : "") + JSON.stringify(point));
   }
+  let interrupted = false;
+  function interrupt() {
+    if (!collecting) return;
+    interrupted = true;
+    collecting = false;
+    // Closing the page rejects the pending navigation, wait or evaluation.
+    page?.close().catch((error) => console.warn(error.message));
+  }
+  process.on("SIGINT", interrupt);
   try {
     await report.writeFile('{"checkpoints":[\n');
     const bytes = await readFile(input);
@@ -218,11 +228,21 @@ async function run({ input, output, resources, port }) {
     });
     await server.listen();
     const origin = "http://127.0.0.1:" + server.httpServer.address().port;
-    browser = await chromium.launch({ channel: "chrome", headless: true });
-    const page = await browser.newPage({
+    if (interrupted) throw Error("Interrupted by SIGINT");
+    browser = await chromium.launch({
+      channel: "chrome",
+      headless: true,
+      handleSIGINT: false,
+      executablePath:
+        process.platform === "darwin"
+          ? fileURLToPath(new URL("chrome-mac.sh", import.meta.url))
+          : undefined,
+    });
+    page = await browser.newPage({
       locale: "zh-CN",
       serviceWorkers: "block",
     });
+    if (interrupted) throw Error("Interrupted by SIGINT");
     page.on("pageerror", (e) => {
       inspectionError ??= e.message;
     });
@@ -354,6 +374,7 @@ async function run({ input, output, resources, port }) {
   }
 
   collecting = false;
+  if (interrupted) meta.error = "Interrupted by SIGINT";
   try {
     try {
       await pending;
@@ -386,6 +407,7 @@ async function run({ input, output, resources, port }) {
         error: meta.error,
       }),
     );
+    if (interrupted) return 130;
     return meta.error ? 2 : meta.firstDifference ? 1 : 0;
   } finally {
     await shutdown(browser, server);
@@ -395,6 +417,7 @@ async function run({ input, output, resources, port }) {
     for (const result of cleanup)
       if (result.status === "rejected")
         console.warn("Failed to remove temporary directory:", result.reason);
+    process.off("SIGINT", interrupt);
     if (server) await guardAgainstLeakedHandles();
   }
 }
