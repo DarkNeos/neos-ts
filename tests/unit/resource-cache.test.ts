@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { gzipSync } from "node:zlib";
 import test from "node:test";
 
 import { cachedBinary } from "../../src/infra/resourceCache.ts";
@@ -166,3 +168,74 @@ test("keeps the version error when a release caller cannot validate a replacemen
   });
   assert.deepEqual(requests, ["bytes=0-4999999", "bytes=4-7"]);
 });
+
+for (const scenario of [
+  "match",
+  "changed",
+  "missing",
+  "corrupt",
+  "cancel",
+  "invalid",
+]) {
+  test(`release snapshot: ${scenario}`, async (t) => {
+    const compressed = gzipSync("database");
+    const snapshot = {
+      url: releaseUrl,
+      fileName: "/assets/cards.bin",
+      etag: '"current"',
+      size: 8,
+      hash: createHash("sha256").update(compressed).digest("hex"),
+    };
+    const calls: string[] = [];
+    const controller = new AbortController();
+    t.mock.method(
+      globalThis,
+      "fetch",
+      async (url: string, init: RequestInit) => {
+        calls.push(
+          init.method ?? new Headers(init.headers).get("range") ?? url,
+        );
+        if (init.method === "HEAD") {
+          if (scenario === "cancel") controller.abort();
+          return new Response(null, {
+            headers: { ETag: scenario === "changed" ? '"new"' : snapshot.etag },
+          });
+        }
+        if (url === snapshot.fileName) {
+          if (scenario === "missing")
+            return new Response(null, { status: 404 });
+          return new Response(
+            scenario === "corrupt" ? gzipSync("other-db") : compressed,
+          );
+        }
+        return new Response("fallback");
+      },
+    );
+    const load = cachedBinary(releaseUrl, {
+      database: "release",
+      snapshot,
+      signal: controller.signal,
+      validate: (_data, source) => {
+        if (scenario === "invalid") throw Error("invalid SQLite");
+        assert.equal(source, scenario === "match" ? "recovery" : "download");
+      },
+    });
+    if (scenario === "cancel") {
+      await assert.rejects(load, /取消/);
+      assert.deepEqual(calls, ["HEAD"]);
+    } else if (scenario === "invalid") {
+      await assert.rejects(load, /invalid SQLite/);
+      assert.deepEqual(calls, ["HEAD", snapshot.fileName]);
+    } else {
+      assert.equal(
+        new TextDecoder().decode(await load),
+        scenario === "match" ? "database" : "fallback",
+      );
+      assert.deepEqual(calls, [
+        "HEAD",
+        ...(scenario === "changed" ? [] : [snapshot.fileName]),
+        ...(scenario === "match" ? [] : ["bytes=0-4999999"]),
+      ]);
+    }
+  });
+}

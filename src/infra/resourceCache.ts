@@ -1,6 +1,10 @@
 import { get, set } from "idb-keyval";
 import { v4 as uuid } from "uuid";
 
+import {
+  type CompressedDatabase,
+  downloadSnapshot,
+} from "./compressedDatabase.ts";
 import { pfetch, ResourceHttpError, ResourceVersionError } from "./pfetch.ts";
 
 interface CachedResource {
@@ -28,6 +32,7 @@ interface CachedBinaryOptions {
   cacheSlot?: "replay-scripts";
   signal?: AbortSignal;
   database?: CardDatabase;
+  snapshot?: CompressedDatabase;
   progress?: (progress: number) => void;
   validate?: (
     bytes: ArrayBuffer,
@@ -113,6 +118,22 @@ export async function cachedBinary(
 }
 
 async function downloadBinary(url: string, options: CachedBinaryOptions) {
+  if (
+    options.database === "release" &&
+    options.snapshot?.url === url &&
+    options.validate
+  ) {
+    const bytes = await downloadSnapshot(
+      options.snapshot,
+      options.signal,
+    ).catch(() => undefined);
+    if (options.signal?.aborted) throw new Error("资源加载已取消");
+    if (bytes) {
+      await options.validate(bytes, "recovery");
+      if (!options.signal?.aborted) options.progress?.(1);
+      return bytes;
+    }
+  }
   const init: RequestInit = {
     signal: options.signal,
     // WebKit 可分别缓存版本不一致的 206 响应。卡库只复用 IndexedDB 中的完整文件。
