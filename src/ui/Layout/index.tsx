@@ -373,7 +373,7 @@ export const Component = () => {
           </button>
           <Dropdown
             trigger={["click"]}
-            overlayClassName={styles.menuPopup}
+            overlayClassName={styles.navigationPopup}
             overlayStyle={{ zIndex: 20 }}
             menu={{
               items: routes.map(({ to, label, icon, disabled }) => ({
