@@ -16,6 +16,7 @@ html {
   // 保留列表的单指横向、纵向滚动，关闭双击和双指缩放。
   touch-action: pan-x pan-y;
   -webkit-touch-callout: none;
+  --duel-ui-scale: 1;
   --neos-adaptive-scale: 1;
   --neos-adaptive-width: 100vw;
   --neos-adaptive-height: 100vh;
@@ -132,12 +133,21 @@ html[data-neos-animation="disabled"] {
 .duel-side-drawer {
   bottom: max(
     0px,
-    calc(100vh - var(--duel-toolbar-top, calc(100vh - 88px)) + 12px)
+    calc((100vh - var(--duel-toolbar-top, calc(100vh - 88px))) / var(--duel-ui-scale) + 12px)
   ) !important;
 
   .neos-drawer-content-wrapper {
     max-height: 100%;
   }
+}
+
+// These portals live outside the transformed board. Keep viewport lengths
+// and measured toolbar bounds in the zoomed controls' coordinate system.
+.duel-translucent-drawer,
+.duel-right-rail > *,
+.neos-dropdown-menu,
+.neos-modal-root {
+  zoom: var(--duel-ui-scale);
 }
 
 .duel-right-rail {

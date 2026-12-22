@@ -2145,6 +2145,8 @@ test("effect confirmation is translucent and movable with quoted card names", as
 }, info) => {
   await setup(page);
   for (const description of [0, 221, 222]) {
+    if (description === 222)
+      await page.setViewportSize({ width: 3072, height: 1728 });
     await page.evaluate(async (description) => {
       const { default: selectEffectYn } = await import(
         "/src/service/duel/selectEffectYn.ts"
@@ -2191,7 +2193,7 @@ test("effect confirmation is translucent and movable with quoted card names", as
     await handle.press("ArrowRight");
     await expect
       .poll(async () => (await surface.boundingBox())!.x - before.x)
-      .toBeGreaterThan(10);
+      .toBeCloseTo(16, 0);
     if (description === 0)
       await page.screenshot({
         path: info.outputPath("effect-confirmation.png"),

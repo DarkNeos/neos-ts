@@ -5,21 +5,21 @@
   position: fixed;
   z-index: 950;
   left: 50%;
-  bottom: max(64px, calc(100vh - var(--duel-toolbar-top, 100vh) + 12px));
+  bottom: max(64px, calc((100vh - var(--duel-toolbar-top, 100vh)) / var(--duel-ui-scale) + 12px));
   transform: translateX(-50%);
   display: flex;
   align-items: center;
   justify-content: center;
   flex-wrap: wrap;
   gap: 12px;
-  max-width: 85vw;
+  max-width: calc(85vw / var(--duel-ui-scale));
   width: max-content;
   padding: 10px 16px;
   @include glass.pane(15px, 10px, var(--field-glass));
   color: var(--ink-light);
   border-inline-start: 3px solid var(--gold);
   > span:first-child {
-    max-width: 45vw;
+    max-width: calc(45vw / var(--duel-ui-scale));
   }
 }
 
@@ -69,7 +69,7 @@
 .choices {
   display: flex;
   gap: 6px;
-  max-width: min(100%, 55vw);
+  max-width: min(100%, 55vw / var(--duel-ui-scale));
   overflow: auto;
   > button {
     flex: 0 0 auto;

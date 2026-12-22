@@ -8,7 +8,7 @@
   transform: translateY(-50%);
   z-index: 100;
   width: clamp(136px, 14vw, 200px);
-  max-height: calc(100dvh - 300px);
+  max-height: calc(100dvh / var(--duel-ui-scale) - 300px);
   display: flex;
   flex-direction: column;
   color: var(--ink-light);

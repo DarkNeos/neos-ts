@@ -22,7 +22,8 @@ export function fitViewport(
     // are narrower. Keep the same gutter when the inspector closes.
     const inspector =
       width >= 1200 ? Math.min(280, width * 0.22) : Math.max(164, width * 0.19);
-    const rail = inspector + 16;
+    const uiScale = Math.max(1, Math.min(width / 1536, height / 864));
+    const rail = (inspector + 16) * uiScale;
     // Allow the full hand arc, including the depth of the outer cards.
     const scale = Math.min(
       (width - 2 * rail) / designWidth,
@@ -30,6 +31,7 @@ export function fitViewport(
     );
     return {
       rail,
+      uiScale,
       offsetY: 0,
       scale: Number(Math.max(minScale, scale).toFixed(4)),
     };
@@ -59,6 +61,7 @@ export function fitViewport(
   );
   return {
     rail,
+    uiScale: 1,
     offsetY: (top - bottom) / 2,
     scale: Number(
       Math.max(layout === "default" ? minScale : 0, scale).toFixed(4),

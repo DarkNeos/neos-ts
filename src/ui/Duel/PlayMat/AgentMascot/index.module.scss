@@ -49,6 +49,7 @@
 }
 
 .companion {
+  zoom: var(--duel-ui-scale);
   --suit: #8295ca;
   --light: #9cedff;
   position: fixed;

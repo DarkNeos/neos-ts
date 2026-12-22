@@ -18,3 +18,18 @@ The inspector is the wider panel, with a 12px inset and 4px clearance.
 Retain the existing minimum desktop scale for extremely small windows.
 Hands beyond ten cards use the existing touch spacing limit on desktop
 as well, preventing outer cards from spreading into the side panels.
+
+## Scaling desktop controls
+
+Life bars, drawers, notices, the toolbar and dialogs render through portals
+outside the board transform. Fit these controls to a 1536 × 864 reference
+viewport, keeping their original size on smaller screens. At 1920 × 1080
+they grow to 125%, at 4K to 250%. Reserve the scaled inspector width before
+fitting the board. A wide display cannot inflate controls beyond its height.
+
+Use CSS zoom on portal surfaces so their text and hit areas grow together.
+Viewport units and measured pointer deltas use screen CSS pixels, so divide
+those distances by the UI scale inside zoomed surfaces. Leave the game root
+and popup anchor coordinates in their existing coordinate systems. Remove
+the scale on route exit. Check drawer clearance, life bars, chain and toolbar
+sizes, phase selection, drag distances, resizing and touch fallback.

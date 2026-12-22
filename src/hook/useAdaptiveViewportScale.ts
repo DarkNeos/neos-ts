@@ -59,7 +59,7 @@ const setViewportScale = ({
           getComputedStyle(root).getPropertyValue("--duel-bottom-inset"),
         ) || 0
       : 0;
-  const { rail, scale, offsetY } = fitViewport(
+  const { rail, scale, uiScale, offsetY } = fitViewport(
     viewportWidth,
     viewportHeight,
     designWidth,
@@ -94,6 +94,7 @@ const setViewportScale = ({
     );
   }
 
+  root.style.setProperty("--duel-ui-scale", String(uiScale));
   root.style.setProperty("--neos-adaptive-scale", `${scale}`);
   root.style.setProperty("--neos-adaptive-width", `${viewportWidth / scale}px`);
   root.style.setProperty(
@@ -149,6 +150,7 @@ export const useAdaptiveViewportScale = (
     return () => {
       cancelAnimationFrame(frame);
       observer.disconnect();
+      document.documentElement.style.removeProperty("--duel-ui-scale");
       document.documentElement.style.removeProperty("--duel-board-offset-y");
       touch.removeEventListener("change", scheduleUpdate);
       portrait.removeEventListener("change", scheduleUpdate);

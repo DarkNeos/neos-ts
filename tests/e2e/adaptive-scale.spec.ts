@@ -150,4 +150,19 @@ test("keeps both players' opening hands visible in a compact duel viewport", asy
         }),
     )
     .toBe(true);
+
+  const life = page.getByTestId("duel-player-life").first();
+  const toolbar = page.getByTestId("duel-toolbar");
+  for (const [width, height, panelWidth] of [
+    [3840, 2160, 500],
+    [1920, 1080, 250],
+    [1536, 864, 200],
+  ]) {
+    await page.setViewportSize({ width, height });
+    await expect
+      .poll(async () => (await life.boundingBox())?.width)
+      .toBe(panelWidth);
+    await expect(toolbar).toBeInViewport({ ratio: 1 });
+    await expect(toolbar).toHaveCSS("zoom", String(panelWidth / 200));
+  }
 });
