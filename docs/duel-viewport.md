@@ -33,3 +33,8 @@ those distances by the UI scale inside zoomed surfaces. Leave the game root
 and popup anchor coordinates in their existing coordinate systems. Remove
 the scale on route exit. Check drawer clearance, life bars, chain and toolbar
 sizes, phase selection, drag distances, resizing and touch fallback.
+
+At desktop sizes from 1000 × 600, place field choices and counter payment
+above the toolbar in the right gutter. While active, the chain list scrolls
+in the upper part of that gutter. The choice bar scrolls separately below
+it, leaving the hand accessible without moving the field.

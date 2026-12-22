@@ -23,6 +23,34 @@
   }
 }
 
+// Use the reserved right gutter for card and counter choices. A long chain
+// ends at 54% of the viewport, leaving the rest to the prompt and toolbar.
+@media (min-width: 1000px) and (min-height: 600px) {
+  :global(html[data-duel-desktop]) {
+    .bar {
+      left: auto;
+      right: 12px;
+      transform: none;
+      width: clamp(164px, 19vw, 240px);
+      max-height: calc(
+        (var(--duel-toolbar-top, 100vh) - 54vh) / var(--duel-ui-scale) - 24px
+      );
+      overflow-y: auto;
+      overflow-wrap: anywhere;
+      gap: 6px;
+      padding: 10px;
+      > span:first-child {
+        max-width: 100%;
+      }
+    }
+
+    .bar ~ :global(.duel-chain-panel) {
+      top: 32%;
+      max-height: 44%;
+    }
+  }
+}
+
 :global(html[data-duel-landscape]) {
   // A keyboard can leave less height than the minimum rows combined.
   // Keep the toolbar in view and let the player scroll to a lower link.

@@ -30,6 +30,7 @@ const setViewportScale = ({
 }) => {
   const landscapeDuel = layout === "landscapeDuel";
   const root = document.documentElement;
+  root.toggleAttribute("data-duel-desktop", layout === "desktopDuel");
   root.toggleAttribute("data-duel-landscape", landscapeDuel);
   root.toggleAttribute("data-duel-portrait", layout === "portraitDuel");
   const visual = window.visualViewport;
@@ -157,6 +158,7 @@ export const useAdaptiveViewportScale = (
       landscape.removeEventListener("change", scheduleUpdate);
       document.documentElement.style.removeProperty("--duel-scaled-height");
       document.documentElement.removeAttribute("data-duel-reader");
+      document.documentElement.removeAttribute("data-duel-desktop");
       document.documentElement.removeAttribute("data-duel-landscape");
       document.documentElement.removeAttribute("data-duel-portrait");
       document.documentElement.removeAttribute("data-duel-compact-tools");
