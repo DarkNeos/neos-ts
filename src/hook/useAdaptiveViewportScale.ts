@@ -2,7 +2,7 @@ import { useLayoutEffect } from "react";
 
 import {
   fitViewport,
-  TOUCH_DUEL_DESIGN_HEIGHT,
+  FULL_HAND_DESIGN_HEIGHT,
   type ViewportLayout,
 } from "./viewportScale";
 
@@ -71,7 +71,7 @@ const setViewportScale = ({
   // A separate chain row needs 64px beyond the hand gap (4), action
   // (44 + 4) and toolbar (40). Use viewport geometry only, never text.
   const lowerSpace =
-    (viewportHeight - TOUCH_DUEL_DESIGN_HEIGHT * scale) / 2 -
+    (viewportHeight - FULL_HAND_DESIGN_HEIGHT * scale) / 2 -
     offsetY -
     Math.max(8, bottomInset);
   root.toggleAttribute(
@@ -82,7 +82,7 @@ const setViewportScale = ({
     root.style.setProperty("--duel-board-offset-y", `${offsetY}px`);
     root.style.setProperty(
       "--duel-scaled-height",
-      `${TOUCH_DUEL_DESIGN_HEIGHT * scale}px`,
+      `${FULL_HAND_DESIGN_HEIGHT * scale}px`,
     );
   }
   if (landscapeDuel) {
@@ -111,6 +111,7 @@ export const useAdaptiveViewportScale = (
   const duel = options?.duel;
 
   useLayoutEffect(() => {
+    const touch = window.matchMedia("(any-pointer: coarse)");
     const landscape = window.matchMedia(
       "(orientation: landscape) and (any-pointer: coarse)",
     );
@@ -119,6 +120,7 @@ export const useAdaptiveViewportScale = (
     );
     const update = () => {
       let layout: ViewportLayout = "default";
+      if (duel && !touch.matches) layout = "desktopDuel";
       if (duel && portrait.matches) layout = "portraitDuel";
       if (
         duel &&
@@ -135,6 +137,7 @@ export const useAdaptiveViewportScale = (
     };
 
     update();
+    touch.addEventListener("change", scheduleUpdate);
     portrait.addEventListener("change", scheduleUpdate);
     landscape.addEventListener("change", scheduleUpdate);
     const observer = new ResizeObserver(scheduleUpdate);
@@ -147,6 +150,7 @@ export const useAdaptiveViewportScale = (
       cancelAnimationFrame(frame);
       observer.disconnect();
       document.documentElement.style.removeProperty("--duel-board-offset-y");
+      touch.removeEventListener("change", scheduleUpdate);
       portrait.removeEventListener("change", scheduleUpdate);
       landscape.removeEventListener("change", scheduleUpdate);
       document.documentElement.style.removeProperty("--duel-scaled-height");

@@ -1,8 +1,12 @@
 // Field coordinates leave room for the arc of a full hand above and below the mat.
 export const DUEL_DESIGN_HEIGHT = 920;
-export const TOUCH_DUEL_DESIGN_HEIGHT = 960;
+export const FULL_HAND_DESIGN_HEIGHT = 960;
 
-export type ViewportLayout = "default" | "landscapeDuel" | "portraitDuel";
+export type ViewportLayout =
+  | "desktopDuel"
+  | "default"
+  | "landscapeDuel"
+  | "portraitDuel";
 
 export function fitViewport(
   width: number,
@@ -13,6 +17,23 @@ export function fitViewport(
   layout: ViewportLayout,
   bottomInset = 0,
 ) {
+  if (layout === "desktopDuel") {
+    // Match CardModal's drawer breakpoints. The chain and life panels
+    // are narrower. Keep the same gutter when the inspector closes.
+    const inspector =
+      width >= 1200 ? Math.min(280, width * 0.22) : Math.max(164, width * 0.19);
+    const rail = inspector + 16;
+    // Allow the full hand arc, including the depth of the outer cards.
+    const scale = Math.min(
+      (width - 2 * rail) / designWidth,
+      height / FULL_HAND_DESIGN_HEIGHT,
+    );
+    return {
+      rail,
+      offsetY: 0,
+      scale: Number(Math.max(minScale, scale).toFixed(4)),
+    };
+  }
   // Reserve a readable column on narrow phones, without squeezing a square board.
   const rail =
     layout === "landscapeDuel"
@@ -34,7 +55,7 @@ export function fitViewport(
     1,
     (width - 2 * rail) / fieldWidth,
     availableHeight /
-      (layout === "default" ? designHeight : TOUCH_DUEL_DESIGN_HEIGHT),
+      (layout === "default" ? designHeight : FULL_HAND_DESIGN_HEIGHT),
   );
   return {
     rail,

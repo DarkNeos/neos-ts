@@ -132,4 +132,22 @@ test("keeps both players' opening hands visible in a compact duel viewport", asy
   await expect(
     page.locator('[data-testid="duel-player-life-value"][data-player="op"]'),
   ).toHaveText("8000");
+
+  await page.setViewportSize({ width: 3840, height: 2160 });
+  await expect
+    .poll(() =>
+      page
+        .locator('[data-testid="duel-card"][data-card-zone="HAND"]')
+        .evaluateAll((cards) => {
+          const bounds = cards.map((card) => card.getBoundingClientRect());
+          const top = Math.min(...bounds.map((rect) => rect.top));
+          const bottom = Math.max(...bounds.map((rect) => rect.bottom));
+          return (
+            top >= 0 &&
+            bottom <= innerHeight &&
+            bottom - top > 0.9 * innerHeight
+          );
+        }),
+    )
+    .toBe(true);
 });
