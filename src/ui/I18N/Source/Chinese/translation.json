@@ -642,6 +642,7 @@
     "ByPlayer": "{{- side}}{{- text}}"
   },
   "Controls": {
+    "More": "更多",
     "Increase": "增加数值",
     "Decrease": "减少数值",
     "Move": "移动窗口",

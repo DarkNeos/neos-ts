@@ -196,7 +196,7 @@ const MdproDeckBlock: React.FC<{
               className={styles.more}
               aria-label={t("DeckActions")}
             >
-              <MoreOutlined />
+              <MoreOutlined aria-hidden />
             </button>
           </Dropdown>
         )}

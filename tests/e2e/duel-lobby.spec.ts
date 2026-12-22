@@ -239,6 +239,31 @@ test("invalid language falls back to Chinese and Japanese persists alongside all
   await check("br", "pt-BR", "Página Inicial", "Entrar no jogo");
 });
 
+test("Japanese settings localize the overflow menu in a narrow window", async ({
+  page,
+}, info) => {
+  await mockLobbyResources(page);
+  await page.addInitScript(() => localStorage.setItem("language", "ja"));
+  await page.goto("/", { waitUntil: "domcontentloaded" });
+  await page.getByRole("button", { name: "システム設定" }).click();
+  await page.setViewportSize({ width: 320, height: 740 });
+  const dialog = page.getByRole("dialog");
+  const more = dialog.locator(".neos-tabs-nav-more");
+  await expect(more).toHaveText("その他");
+  await expect(dialog.getByRole("img", { name: "close" })).toHaveCount(0);
+  await more.hover();
+  const list = page.getByRole("listbox", { name: "その他" });
+  await expect(list).toBeVisible();
+  await page.screenshot({
+    path: info.outputPath("overflow.png"),
+    animations: "disabled",
+  });
+  await list.getByRole("option", { name: "アニメーション" }).click();
+  await expect(
+    dialog.getByRole("tab", { name: "アニメーション", selected: true }),
+  ).toBeVisible();
+});
+
 test("Japanese lobby, deck filter and replay controls use localized labels", async ({
   page,
 }, info) => {

@@ -642,6 +642,7 @@
     "ByPlayer": "{{- side}}（{{- text}}）"
   },
   "Controls": {
+    "More": "その他",
     "Increase": "数値を増やす",
     "Decrease": "数値を減らす",
     "Move": "ウィンドウを移動",

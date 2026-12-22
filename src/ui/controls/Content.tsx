@@ -133,7 +133,16 @@ export function Descriptions({ items }: DescriptionsProps) {
 }
 
 export function Tabs(props: React.ComponentProps<typeof TabList>) {
-  return <TabList prefixCls="neos-tabs" {...props} />;
+  const { t } = useTranslation("Controls");
+  const more = t("More");
+  return (
+    <TabList
+      prefixCls="neos-tabs"
+      more={{ icon: more }}
+      locale={{ dropdownAriaLabel: more }}
+      {...props}
+    />
+  );
 }
 
 interface PaginationProps {
@@ -179,7 +188,7 @@ export function Pagination({
         aria-label={t("Previous")}
         onClick={() => onChange(page - 1)}
       >
-        <LeftOutlined />
+        <LeftOutlined aria-hidden />
       </button>
       {renderNumber(1)}
       {start > 2 && (
@@ -189,7 +198,7 @@ export function Pagination({
           aria-label={t("BackThree")}
           onClick={() => onChange(page - 3)}
         >
-          <DoubleLeftOutlined />
+          <DoubleLeftOutlined aria-hidden />
         </button>
       )}
       {numbers.map(renderNumber)}
@@ -200,7 +209,7 @@ export function Pagination({
           aria-label={t("ForwardThree")}
           onClick={() => onChange(page + 3)}
         >
-          <DoubleRightOutlined />
+          <DoubleRightOutlined aria-hidden />
         </button>
       )}
       {renderNumber(last)}
@@ -211,7 +220,7 @@ export function Pagination({
         aria-label={t("Next")}
         onClick={() => onChange(page + 1)}
       >
-        <RightOutlined />
+        <RightOutlined aria-hidden />
       </button>
     </nav>
   );

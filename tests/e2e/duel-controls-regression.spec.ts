@@ -477,6 +477,10 @@ test("Japanese waiting room and duel prompts preserve the response and turn numb
     path: info.outputPath("room.png"),
     animations: "disabled",
   });
+  await roomPacket(page, 0x21, [0x1b]);
+  const emptySeat = page.getByTestId("waitroom-player-op");
+  await expect(emptySeat).toContainText("参加待ち");
+  await expect(emptySeat.getByRole("img")).toHaveCount(0);
   await navigate(page, "/duel");
   const phase = page.getByTestId("duel-phase-select");
   await expect(phase).toHaveAccessibleName(

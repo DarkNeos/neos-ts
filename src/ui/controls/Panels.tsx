@@ -18,6 +18,12 @@ import i18next from "@/ui/I18N/resources";
 
 import { Button, type ButtonProps } from "./Fields";
 
+function decorativeIcon(icon: ReactNode) {
+  return React.isValidElement<React.AriaAttributes>(icon)
+    ? React.cloneElement(icon, { "aria-hidden": true })
+    : icon;
+}
+
 export interface ModalProps
   extends Omit<ComponentProps<typeof Dialog>, "visible" | "onClose"> {
   open?: boolean;
@@ -70,7 +76,7 @@ export function Modal({
         props.closable === false
           ? false
           : {
-              closeIcon,
+              closeIcon: decorativeIcon(closeIcon),
               "aria-label": i18next.t("Controls:Close"),
               ...(typeof props.closable === "object" ? props.closable : {}),
             }
@@ -127,7 +133,7 @@ export function Drawer({
             aria-label={i18next.t("Controls:Close")}
             onClick={onClose}
           >
-            {closeIcon}
+            {decorativeIcon(closeIcon)}
           </button>
           <div id={id} className="neos-drawer-title">
             {title}
@@ -164,9 +170,7 @@ function actions(items: MenuAction[]): ReactElement[] {
   return items.map(({ key, icon, label, children, danger, ...props }) => {
     const content = (
       <>
-        {React.isValidElement<React.AriaAttributes>(icon)
-          ? React.cloneElement(icon, { "aria-hidden": true })
-          : icon}
+        {decorativeIcon(icon)}
         <span>{label}</span>
       </>
     );

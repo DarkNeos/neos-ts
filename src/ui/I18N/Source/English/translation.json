@@ -642,6 +642,7 @@
     "ByPlayer": "{{- side}} · {{- text}}"
   },
   "Controls": {
+    "More": "More",
     "Increase": "Increase value",
     "Decrease": "Decrease value",
     "Move": "Move window",

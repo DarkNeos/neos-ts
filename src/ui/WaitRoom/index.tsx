@@ -477,6 +477,7 @@ function PlayerZone({
       </div>
       <div className={styles.identity}>
         <Avatar
+          aria-hidden
           shape="square"
           size={44}
           src={avatar}
