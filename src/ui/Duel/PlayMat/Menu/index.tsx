@@ -424,7 +424,9 @@ const ChainIcon: React.FC<{ chainSetting: ChainSetting }> = ({
     case ChainSetting.CHAIN_ALL:
       return <IconFont type="icon-chain-all" />;
     case ChainSetting.CHAIN_AVAILABLE:
-      return <QuestionCircleOutlined style={{ fontSize: "inherit" }} />;
+      return (
+        <QuestionCircleOutlined aria-hidden style={{ fontSize: "inherit" }} />
+      );
     case ChainSetting.CHAIN_SMART:
       return <IconFont type="icon-chain" />;
     case ChainSetting.CHAIN_IGNORE:

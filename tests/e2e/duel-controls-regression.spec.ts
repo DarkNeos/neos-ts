@@ -482,6 +482,10 @@ test("Japanese waiting room and duel prompts preserve the response and turn numb
   await expect(phase).toHaveAccessibleName(
     "ターン3、メインフェイズ1、フェイズ選択",
   );
+  await page.getByTestId("duel-chain-setting").click();
+  const available = page.getByTestId("duel-chain-setting-available");
+  await expect(available).toHaveAccessibleName("チェーン確認・発動可能時");
+  await available.click();
   await page.evaluate(() =>
     window.__phaseMessage([11, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0]),
   );
@@ -557,6 +561,7 @@ test("Japanese chat and unsupported message feedback keep the surrender action",
   await expect(page.locator(".duel-chat")).toContainText("システム");
   const alert = page.getByRole("alert").filter({ hasText: "コード 254" });
   await expect(alert).toContainText("サレンダーしてロビーに戻ります");
+  await expect(alert.getByRole("img")).toHaveCount(0);
   await alert.getByRole("button", { name: "閉じる" }).click();
   await expect(page).toHaveURL(/\/match/);
   expect(await packets(page)).toContainEqual([1, 0, 20]);

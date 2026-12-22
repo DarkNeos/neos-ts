@@ -12,7 +12,9 @@ and use the lobby, deck editor, room, duel and replay controls in Japanese.
   and interpolation contracts, including unescaped substitutions for names.
   Use Japanese counters and whole phrases where word order depends on a value.
   Cover controls, accessibility text, errors, progress and duel labels that
-  previously lived outside the catalogues. The shared TypeScript messages also
+  previously lived outside the catalogues. Hide decorative alert, notice and menu
+  icons from screen readers so they announce the localized message without
+  the icon library's English labels. The shared TypeScript messages also
   run in the replay worker and Node without React or a JSON loader. Send the
   selected language with each replay request. The browser registers the rest
   of the interface before rendering, including Japanese sleeve and AI deck

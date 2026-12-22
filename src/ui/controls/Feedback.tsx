@@ -41,7 +41,7 @@ export function Alert({
   const Icon = type === "info" ? InfoCircleOutlined : ExclamationCircleOutlined;
   return (
     <div className={cx("neos-alert", "neos-alert-" + type)} role="alert">
-      <Icon className="neos-alert-icon" />
+      <Icon className="neos-alert-icon" aria-hidden />
       <div>
         <div className="neos-alert-message">{message}</div>
         {description}
@@ -96,7 +96,7 @@ function NoticeItem({
             className="neos-notification-notice-close"
             onClick={() => remove(id)}
           >
-            <CloseOutlined />
+            <CloseOutlined aria-hidden />
           </button>
         </div>
       </div>
@@ -114,7 +114,7 @@ function NoticeItem({
       <div
         className={cx("neos-message-notice-content", "neos-message-" + type)}
       >
-        <Icon />
+        <Icon aria-hidden />
         {message}
       </div>
     </div>
