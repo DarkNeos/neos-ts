@@ -126,7 +126,7 @@ export function CustomRoomContent({ onCreateRoom, onJoinRoom, busy }: Props) {
             >
               <div className={styles.pass}>
                 <span className={styles.passLabel}>
-                  <KeyOutlined />
+                  <KeyOutlined aria-hidden />
                   {t("RoomPassword")}
                 </span>
                 <output className={styles.code}>{roomCode}</output>

@@ -144,7 +144,7 @@ export const SelectCardsModal: React.FC<SelectCardsModalProps> = ({
                 count: mustSelects.length,
               })}
             >
-              <LockOutlined /> {mustSelects.length}
+              <LockOutlined aria-hidden /> {mustSelects.length}
             </span>
           )}
         </p>
@@ -265,7 +265,7 @@ export const SelectCardsModal: React.FC<SelectCardsModalProps> = ({
                             className={styles["selection-badge"]}
                             aria-hidden="true"
                           >
-                            {checked ? <CheckOutlined /> : "↶"}
+                            {checked ? <CheckOutlined aria-hidden /> : "↶"}
                           </span>
                         )}
                       </button>

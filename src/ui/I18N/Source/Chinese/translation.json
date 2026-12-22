@@ -493,6 +493,8 @@
     "NoDeckGroupFound": "找不到相应卡组"
   },
   "Duel": {
+    "DeclareRaces": "请宣言{{amount}}个种族",
+    "DeclareAttributes": "请宣言{{amount}}个属性",
     "Confirm": "确认",
     "Done": "finish",
     "Win": "Win",
@@ -635,6 +637,8 @@
     "ByPlayer": "{{- side}}{{- text}}"
   },
   "Controls": {
+    "Increase": "增加数值",
+    "Decrease": "减少数值",
     "Move": "移动窗口",
     "Drag": "拖动握柄移动窗口，双击复位；方向键微调",
     "Clear": "清空",

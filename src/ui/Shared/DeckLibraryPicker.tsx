@@ -44,7 +44,7 @@ export const DeckLibraryPicker = ({
         disabled={disabled}
         loading={snap.loading || snap.restoring || !!snap.selectingId}
         placeholder={t("Choose")}
-        suffixIcon={<DownOutlined />}
+        suffixIcon={<DownOutlined aria-hidden />}
         options={(["cloud", "local"] as const)
           .map((source) => ({
             label: t(source === "cloud" ? "CloudGroup" : "LocalGroup"),
@@ -74,7 +74,7 @@ export const DeckLibraryPicker = ({
             {snap.accountId !== undefined && (
               <div className={styles.footer}>
                 <small>
-                  <CloudOutlined />{" "}
+                  <CloudOutlined aria-hidden />{" "}
                   {snap.error
                     ? t("Cached", { error: snap.error })
                     : t("CloudHint")}

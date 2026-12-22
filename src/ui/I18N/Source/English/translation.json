@@ -493,6 +493,8 @@
     "NoDeckGroupFound": "Cannot find the corresponding card deck"
   },
   "Duel": {
+    "DeclareRaces": "Declare races (choose {{amount}})",
+    "DeclareAttributes": "Declare attributes (choose {{amount}})",
     "Confirm": "Confirm",
     "Done": "Finish",
     "Win": "Win",
@@ -635,6 +637,8 @@
     "ByPlayer": "{{- side}} · {{- text}}"
   },
   "Controls": {
+    "Increase": "Increase value",
+    "Decrease": "Decrease value",
     "Move": "Move window",
     "Drag": "Drag to move, double-click to reset, use arrow keys to adjust",
     "Clear": "Clear",

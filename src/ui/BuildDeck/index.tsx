@@ -367,7 +367,7 @@ export const DeckEditor: React.FC<{
               variant="borderless"
               size="small"
               disabled={loading}
-              prefix={<EditOutlined />}
+              prefix={<EditOutlined aria-hidden />}
               onChange={(e) => {
                 editDeckStore.deckName = e.target.value;
                 editDeckStore.edited = true;

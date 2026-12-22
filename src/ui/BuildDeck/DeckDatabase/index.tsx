@@ -178,7 +178,7 @@ export const DeckDatabase: React.FC = () => {
           aria-pressed={!showMdproDecks}
           onClick={() => setShowMdproDecks(false)}
         >
-          <AppstoreOutlined />
+          <AppstoreOutlined aria-hidden />
           {i18n("CardDatabase")}
         </button>
         <button
@@ -186,7 +186,7 @@ export const DeckDatabase: React.FC = () => {
           aria-pressed={showMdproDecks}
           onClick={() => setShowMdproDecks(true)}
         >
-          <CloudOutlined />
+          <CloudOutlined aria-hidden />
           {i18n("MDProOnlineDeck")}
         </button>
       </div>

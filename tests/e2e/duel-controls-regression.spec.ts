@@ -445,11 +445,25 @@ test("card-effect rock-paper-scissors uses the same protocol mapping", async ({
   await expect(page.getByText(/我方出示拳头，对方出示剪刀/)).toBeVisible();
 });
 
-
 test("Japanese waiting room and duel prompts preserve the response and turn number", async ({
   page,
 }, info) => {
   await mockLobbyResources(page);
+  await page.route("**/strings.conf", (route) =>
+    route.fulfill({
+      body: [
+        "!system 1010 地",
+        "!system 1011 水",
+        "!system 1012 炎",
+        "!system 1020 戦士族",
+        "!system 1021 魔法使い族",
+        "!system 1022 天使族",
+        "!system 1340 リプレイを保存しますか？",
+        "!system 1500 デュエルを終了します。",
+        "!victory 0x0 がサレンダーしました。",
+      ].join("\n"),
+    }),
+  );
   await page.addInitScript(() => localStorage.setItem("language", "ja"));
   await setup(page);
   await navigate(page, "/waitroom");
@@ -493,6 +507,34 @@ test("Japanese waiting room and duel prompts preserve the response and turn numb
     .filter({ hasText: "グー" })
     .dblclick();
   expect((await packets(page)).at(-1)!.slice(2)).toEqual([1, 2, 0, 0, 0]);
+  for (const [message, label] of [
+    [140, "種族"],
+    [141, "属性"],
+  ] as const) {
+    await page.evaluate((id) => {
+      void window.__phaseMessage([id, 0, 2, 7, 0, 0, 0]);
+    }, message);
+    await expect(
+      page.getByText(`${label}を2種類宣言してください`),
+    ).toBeVisible();
+    const choices = page.getByTestId("duel-option-item");
+    const submit = page.getByTestId("duel-option-submit");
+    await choices.first().click();
+    await expect(submit).toBeDisabled();
+    await choices.nth(2).click();
+    await submit.click();
+    expect((await packets(page)).at(-1)!.slice(2)).toEqual([1, 5, 0, 0, 0]);
+  }
+  await page.evaluate(() => {
+    void window.__phaseMessage([5, 1, 0]);
+  });
+  const end = page.getByTestId("duel-end-modal");
+  await expect(end).toContainText("サレンダー");
+  await expect(end).not.toContainText("がサレンダー");
+  await page.screenshot({
+    path: info.outputPath("result.png"),
+    animations: "disabled",
+  });
 });
 
 test("MDPRO3 phase picker respects server flags and sends each phase response only once", async ({page}, info) => {

@@ -164,7 +164,7 @@ function actions(items: MenuAction[]): ReactElement[] {
   return items.map(({ key, icon, label, children, danger, ...props }) => {
     const content = (
       <>
-        {icon}
+        {icon && <span aria-hidden>{icon}</span>}
         <span>{label}</span>
       </>
     );
@@ -224,7 +224,7 @@ export function Dropdown({
           prefixCls="neos-dropdown-menu"
           selectable={false}
           mode="vertical"
-          expandIcon={<RightOutlined />}
+          expandIcon={<RightOutlined aria-hidden />}
           onKeyDownCapture={(event) => {
             if (event.key !== "Enter" || !(event.target instanceof Element))
               return;

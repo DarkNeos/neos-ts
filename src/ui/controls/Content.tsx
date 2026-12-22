@@ -88,7 +88,14 @@ export function Avatar({
 }
 
 export function Spin() {
-  return <LoadingOutlined className="neos-spin" role="status" />;
+  const { t } = useTranslation("SystemSettings");
+  return (
+    <LoadingOutlined
+      className="neos-spin"
+      role="status"
+      aria-label={t("Loading")}
+    />
+  );
 }
 
 export function Divider({ style }: { style?: React.CSSProperties }) {

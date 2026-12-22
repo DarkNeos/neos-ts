@@ -16,7 +16,7 @@ export const Loading: React.FC<{ progress?: number; hiddenText?: boolean }> = ({
   return (
     <div className={styles.loading}>
       <span className={styles.icon}>
-        <LoadingOutlined />
+        <LoadingOutlined aria-hidden={!hiddenText} aria-label={t("Loading")} />
       </span>
       {!hiddenText && (
         <span className={styles.text}>

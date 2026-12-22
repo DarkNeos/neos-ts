@@ -293,11 +293,21 @@ test("Japanese lobby, deck filter and replay controls use localized labels", asy
   await expect(page.getByTestId("duel-leave")).toHaveText("リプレイを終了");
   await page.getByTestId("duel-leave").click();
   await page.getByRole("button", { name: "デッキ編集" }).click();
+  await expect(
+    page.getByRole("button", { name: "カードデータベース", exact: true }),
+  ).toBeVisible();
+  const search = page.getByTestId("deck-search-input");
+  await search.fill("青眼");
+  await page.getByRole("button", { name: "クリア", exact: true }).click();
+  await expect(search).toHaveValue("");
   await page
     .getByRole("button", { name: /絞り込み/ })
     .first()
     .click();
   const filter = page.getByRole("dialog", { name: "カードの絞り込み" });
+  for (const name of ["数値を増やす", "数値を減らす"]) {
+    await expect(filter.getByRole("button", { name })).toHaveCount(4);
+  }
   await filter.getByRole("combobox", { name: "種族" }).click();
   await expect(
     page

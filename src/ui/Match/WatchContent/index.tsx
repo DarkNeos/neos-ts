@@ -92,7 +92,7 @@ export function WatchContent({
   return (
     <div className={styles.watch}>
       <Input
-        prefix={<SearchOutlined />}
+        prefix={<SearchOutlined aria-hidden />}
         aria-label={t("SearchRoomByPlayerUsername")}
         placeholder={t("SearchRoomByPlayerUsername")}
         allowClear
@@ -129,7 +129,11 @@ export function WatchContent({
                 />
               </span>
               <span className={styles.mode}>{t("RankedMatch")}</span>
-              {selected === r.id ? <CheckOutlined /> : <EyeOutlined />}
+              {selected === r.id ? (
+                <CheckOutlined aria-hidden />
+              ) : (
+                <EyeOutlined aria-hidden />
+              )}
             </button>
           ))
         )}

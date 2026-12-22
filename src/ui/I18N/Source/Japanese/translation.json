@@ -493,6 +493,8 @@
     "NoDeckGroupFound": "該当するデッキが見つかりません"
   },
   "Duel": {
+    "DeclareRaces": "種族を{{amount}}種類宣言してください",
+    "DeclareAttributes": "属性を{{amount}}種類宣言してください",
     "Confirm": "決定",
     "Done": "完了",
     "Win": "勝利",
@@ -635,6 +637,8 @@
     "ByPlayer": "{{- side}}（{{- text}}）"
   },
   "Controls": {
+    "Increase": "数値を増やす",
+    "Decrease": "数値を減らす",
     "Move": "ウィンドウを移動",
     "Drag": "ドラッグで移動、ダブルクリックで元に戻す、矢印キーで微調整",
     "Clear": "クリア",

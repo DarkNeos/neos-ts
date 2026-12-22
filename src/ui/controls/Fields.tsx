@@ -100,7 +100,11 @@ export const Input = forwardRef<InputRef, FieldProps>(function Input(
         variant && "neos-input-flat",
         status && "neos-input-" + status,
       )}
-      allowClear={allowClear && { clearIcon: <CloseOutlined /> }}
+      allowClear={
+        allowClear && {
+          clearIcon: <CloseOutlined aria-label={i18next.t("Controls:Clear")} />,
+        }
+      }
     />
   );
 });
@@ -111,6 +115,17 @@ export function ChatInput(props: React.ComponentProps<typeof TextArea>) {
   );
 }
 
+// rc-input-number labels its step buttons in English and only exposes the inner nodes.
+function stepHandler(symbol: string, label: string) {
+  return (
+    <span
+      ref={(node) => node?.parentElement?.setAttribute("aria-label", label)}
+    >
+      {symbol}
+    </span>
+  );
+}
+
 export function InputNumber<T extends number | string>(
   props: InputNumberProps<T>,
 ) {
@@ -118,8 +133,8 @@ export function InputNumber<T extends number | string>(
     <RcNumber
       {...props}
       prefixCls="neos-number"
-      upHandler="+"
-      downHandler="−"
+      upHandler={stepHandler("+", i18next.t("Controls:Increase"))}
+      downHandler={stepHandler("−", i18next.t("Controls:Decrease"))}
     />
   );
 }
@@ -162,12 +177,16 @@ export function Select<T>({
       dropdownClassName={popupClassName}
       dropdownMatchSelectWidth={popupMatchSelectWidth}
       suffixIcon={
-        loading ? <LoadingOutlined /> : suffixIcon ?? <DownOutlined />
+        loading ? (
+          <LoadingOutlined aria-hidden />
+        ) : (
+          suffixIcon ?? <DownOutlined aria-hidden />
+        )
       }
       loading={loading}
-      removeIcon={<CloseOutlined />}
+      removeIcon={<CloseOutlined aria-label={i18next.t("Controls:Close")} />}
       menuItemSelectedIcon={({ isSelected }) =>
-        isSelected ? <CheckOutlined /> : null
+        isSelected ? <CheckOutlined aria-hidden /> : null
       }
       listItemHeight={36}
       listHeight={216}

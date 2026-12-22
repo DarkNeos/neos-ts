@@ -493,6 +493,8 @@
     "NoDeckGroupFound": "Não foi possível encontrar o baralho correspondente"
   },
   "Duel": {
+    "DeclareRaces": "Declare os Tipos (escolha {{amount}})",
+    "DeclareAttributes": "Declare os Atributos (escolha {{amount}})",
     "Confirm": "Confirmar",
     "Done": "Concluir",
     "Win": "Vitória",
@@ -635,6 +637,8 @@
     "ByPlayer": "{{- side}} · {{- text}}"
   },
   "Controls": {
+    "Increase": "Aumentar valor",
+    "Decrease": "Diminuir valor",
     "Move": "Mover janela",
     "Drag": "Arraste para mover, clique duas vezes para redefinir e ajuste com as setas",
     "Clear": "Limpar",

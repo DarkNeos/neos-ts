@@ -9,7 +9,7 @@ export const Uploader: React.FC<
   <div>
     <FileDrop {...uploadProps} style={{ width: "100%", margin: "20px 0 10px" }}>
       <p className="neos-upload-drag-icon">
-        <InboxOutlined />
+        <InboxOutlined aria-hidden />
       </p>
       <p className="neos-upload-text">{text}</p>
       <p className="neos-upload-hint">{hint}</p>

@@ -323,7 +323,9 @@ const ActiveRoom: React.FC = () => {
                     player &&
                     room.stage === RoomStage.WAITING &&
                     (training && !manualSetup ? (
-                      <LoadingOutlined />
+                      <LoadingOutlined
+                        aria-label={i18n("SystemSettings:Loading")}
+                      />
                     ) : (
                       <Button
                         data-testid="waitroom-ready-toggle"
@@ -392,7 +394,8 @@ const ActiveRoom: React.FC = () => {
                   >
                     {!manualSetup && (
                       <span data-testid="training-auto-start">
-                        <LoadingOutlined /> {trainingText("TrainingAutoStart")}
+                        <LoadingOutlined aria-hidden />{" "}
+                        {trainingText("TrainingAutoStart")}
                       </span>
                     )}
                     <Button
@@ -467,7 +470,7 @@ function PlayerZone({
         <span>{label}</span>
         {state && (
           <span className={classNames(styles.state, ready && styles.ready)}>
-            {ready && <CheckOutlined />}
+            {ready && <CheckOutlined aria-hidden />}
             {state}
           </span>
         )}
@@ -629,7 +632,7 @@ const ActionButton: React.FC<{
               </>
             ) : stage === RoomStage.HAND_SELECTED ? (
               <>
-                <LoadingOutlined />
+                <LoadingOutlined aria-hidden />
                 <span>{i18n("WaitOpponentPlayRockPaperScissors")}</span>
               </>
             ) : stage === RoomStage.TP_SELECTING ? (
@@ -639,12 +642,12 @@ const ActionButton: React.FC<{
               </>
             ) : stage === RoomStage.TP_SELECTED ? (
               <>
-                <LoadingOutlined />
+                <LoadingOutlined aria-hidden />
                 <span>{i18n("WaitingForGameToStart")}</span>
               </>
             ) : (
               <>
-                <LoadingOutlined />
+                <LoadingOutlined aria-hidden />
                 <span>{i18n("WaitingForGameToStart")}</span>
               </>
             )}
