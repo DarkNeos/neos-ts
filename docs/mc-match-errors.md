@@ -1,0 +1,13 @@
+# MC matchmaking failures
+
+The lobby requests a rotating secret, POSTs an arena and opens WSS on the assigned TCP port plus one. A successful upgrade still requires room confirmation. JOINERROR maps to system string 1403 + code. Code 9 selects 1412 (host resolution failed), so this text alone cannot diagnose browser DNS. The two production cases in #133 show lobby ws_error without room_joined. #140 shows room_joined then waiting_room ws_closed. The collector has neither addresses nor close codes. HTTP 409 also occurred before that disconnect. Only the match and room operators can correlate the assignments, close events and queue expiry with those timestamps.
+
+Use the existing session generation to invalidate outstanding secret and assignment results on cancellation or replacement. Keep the arena through connection failure for explicit lobby retry with fresh credentials. The status banner owns MC errors, including failures before a socket exists. Use the existing diagnostic category other for request failures to preserve collector compatibility. Never submit response bodies or room credentials to diagnostics. Show short public conflict reasons and retry timing when supplied. Leaving clears local state only. There is no documented queue cancellation or membership endpoint in this client.
+
+Exercise reason parsing and malformed responses in Node. In Chrome inject an assignment and JOINERROR, retry into the waiting room, close the socket, return to the lobby, reject requests with explained and opaque conflicts, then admit a fresh request. Check one visible error, diagnostic copy, cancellation and room reset. Replay and duel resumption remain unchanged.
+
+## Why the DNS message is misleading
+
+[srvpro stoc_die](https://github.com/mycard/srvpro/blob/35de43716ef33029f3c777f9551ff442f28210a0/ygopro.coffee#L90-L99) sends red server chat (sender 11), JOINERROR 9 and a disconnect. [Permit denial and duplicate room membership](https://github.com/mycard/srvpro/blob/35de43716ef33029f3c777f9551ff442f28210a0/ygopro-server.coffee#L2487-L2509) both use this sequence. Receiving it requires an established connection. Keep only the immediately preceding red notice for the same live container during admission, across frames. Without a reason, describe rejection without guessing DNS. Preserve other codes and replay behavior. Test the actual sequence and a second attempt without a server notice.
+
+The [server_closed notice](https://github.com/mycard/srvpro/blob/35de43716ef33029f3c777f9551ff442f28210a0/ygopro-server.coffee#L2068-L2082) comes from the proxy's upstream YGOPro socket closing. Its cause still requires room logs. These public sources do not identify the deployed revision or the exact incident.

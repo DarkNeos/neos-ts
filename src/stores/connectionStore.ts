@@ -1,5 +1,7 @@
 import { proxy } from "valtio";
 
+import type { Arena } from "@/api/mycard/match";
+
 export type ConnectionPhase =
   | "idle"
   | "matching"
@@ -14,6 +16,7 @@ export type ConnectionPhase =
 
 export const connectionStore = proxy({
   phase: "idle" as ConnectionPhase,
+  arena: undefined as Arena | undefined,
   generation: 0,
   catchingUp: false,
   layoutRevision: 0,
