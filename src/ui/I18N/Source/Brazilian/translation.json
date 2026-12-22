@@ -27,6 +27,7 @@
     "other": "Outro"
   },
   "Header": {
+    "Brand": "NEOS",
     "CompactNavigation": "Navegação compacta",
     "AccountMenu": "Menu da conta",
     "Navigation": "Menu de navegação",

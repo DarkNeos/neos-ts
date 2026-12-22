@@ -88,7 +88,10 @@ function RoomHeading() {
   const { t } = useTranslation("WaitRoom");
   return (
     <header className={styles.header}>
-      <img src={NeosConfig.assetsPath + "/neos-emblem.svg"} alt="NEOS" />
+      <img
+        src={NeosConfig.assetsPath + "/neos-emblem.svg"}
+        alt={t("Header:Brand")}
+      />
       <h1>{t("RoomTitle")}</h1>
     </header>
   );

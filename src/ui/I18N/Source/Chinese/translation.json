@@ -27,6 +27,7 @@
     "other": "其他"
   },
   "Header": {
+    "Brand": "NEOS",
     "CompactNavigation": "紧凑导航",
     "AccountMenu": "账号菜单",
     "Navigation": "导航菜单",

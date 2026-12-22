@@ -292,7 +292,7 @@ export const Component = () => {
         >
           <a
             href="https://github.com/DarkNeos/neos-ts"
-            title="NEOS"
+            title={i18n("Brand")}
             className={styles.brand}
           >
             <picture>
@@ -302,7 +302,7 @@ export const Component = () => {
               />
               <img
                 src={`${NeosConfig.assetsPath}/neos-emblem.svg`}
-                alt="NEOS"
+                alt={i18n("Brand")}
               />
             </picture>
           </a>
