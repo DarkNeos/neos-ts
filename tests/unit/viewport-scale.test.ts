@@ -3,11 +3,12 @@ import test from "node:test";
 
 import {
   fitViewport,
-  TOUCH_DUEL_DESIGN_HEIGHT,
+  FULL_HAND_DESIGN_HEIGHT,
 } from "../../src/hook/viewportScale.ts";
 
 test("short touch duels fit the visible height even below the usual scale floor", () => {
   assert.deepEqual(fitViewport(790, 240, 1000, 920, 0.3, "landscapeDuel"), {
+    uiScale: 1,
     offsetY: 0,
     rail: 158,
     scale: 0.25,
@@ -16,19 +17,22 @@ test("short touch duels fit the visible height even below the usual scale floor"
 
 test("a tablet reserves two side panels before fitting the board", () => {
   assert.deepEqual(fitViewport(1000, 720, 1000, 920, 0.3, "landscapeDuel"), {
+    uiScale: 1,
     offsetY: 0,
     rail: 200,
     scale: 0.6,
   });
 });
 
-test("the lobby and desktop keep their original scale limits", () => {
+test("the lobby and default tablet layout keep their original scale limits", () => {
   assert.deepEqual(fitViewport(800, 500, 1000, 620, 0.3, "default"), {
+    uiScale: 1,
     offsetY: 0,
     rail: 0,
     scale: 0.8,
   });
   assert.deepEqual(fitViewport(1600, 1000, 1000, 920, 0.3, "default"), {
+    uiScale: 1,
     offsetY: 0,
     rail: 0,
     scale: 1,
@@ -53,7 +57,7 @@ test("portrait hands leave room for a question and lower controls", () => {
       "portraitDuel",
     );
     const center = height / 2 + offsetY;
-    const half = (TOUCH_DUEL_DESIGN_HEIGHT * scale) / 2;
+    const half = (FULL_HAND_DESIGN_HEIGHT * scale) / 2;
     // Include life, a scrollable question, a field action and the toolbar.
     assert.ok(center - half >= 152 - 0.05);
     assert.ok(height - center - half >= 100 - 0.05);
@@ -87,8 +91,24 @@ test("portrait reserves the safe inset with both a chain and field actions", () 
       inset,
     );
     const handBottom =
-      height / 2 + offsetY + (TOUCH_DUEL_DESIGN_HEIGHT * scale) / 2;
+      height / 2 + offsetY + (FULL_HAND_DESIGN_HEIGHT * scale) / 2;
     const chainRow = height > 920 ? 64 : 0;
     assert.ok(height - handBottom - inset >= 4 + 44 + 4 + 40 + chainRow - 0.05);
   }
+});
+
+test("desktop duels grow until the hand arc or inspector limits them", () => {
+  const fit = (w: number, h: number) =>
+    fitViewport(w, h, 1000, 920, 0.3, "desktopDuel");
+  assert.equal(fit(3840, 2160).uiScale, 2.5);
+  assert.equal(fit(1920, 1080).uiScale, 1.25);
+  assert.equal(fit(3440, 1440).uiScale, 1440 / 864);
+  assert.equal(fit(1600, 1600).scale, 0.9833);
+  assert.equal(fit(1280, 704).uiScale, 1);
+  assert.equal(fit(3840, 2160).scale, 2.25);
+  assert.equal(fit(3440, 1440).scale, fit(2560, 1440).scale);
+  assert.equal(fit(1920, 1200).scale, 1.18);
+  assert.equal(fit(1280, 704).scale, 0.688);
+  assert.equal(fit(1100, 1000).scale, 0.65);
+  assert.equal(fit(400, 600).scale, 0.3);
 });

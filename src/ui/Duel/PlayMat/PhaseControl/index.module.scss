@@ -118,7 +118,7 @@
 .wrap {
   display: flex;
   align-items: flex-end;
-  padding-bottom: max(18px, 11vh);
+  padding-bottom: max(18px, 11vh / var(--duel-ui-scale));
   :global(.neos-modal) {
     top: 0;
     margin: 0 auto;

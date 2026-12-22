@@ -8,7 +8,7 @@
   flex-wrap: wrap;
   max-width: clamp(
     144px,
-    calc((100vw - 820px * var(--neos-adaptive-scale)) / 2 - 16px),
+    calc((100vw - 820px * var(--neos-adaptive-scale)) / 2 / var(--duel-ui-scale) - 16px),
     370px
   );
   color: var(--ink-light);

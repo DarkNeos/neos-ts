@@ -1,5 +1,6 @@
 @use "/src/styles/glass";
 .container {
+  zoom: var(--duel-ui-scale);
   position: fixed;
   display: flex;
   top: 0;

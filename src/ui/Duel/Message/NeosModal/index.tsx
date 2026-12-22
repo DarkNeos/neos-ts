@@ -27,8 +27,8 @@ export const NeosModal: React.FC<
   } | null>(null);
 
   const moveBy = (x: number, y: number) => {
-    const rect = surface?.getBoundingClientRect();
-    if (!rect) return;
+    if (!surface) return;
+    const rect = surface.getBoundingClientRect();
     const bounds = document.body.getBoundingClientRect();
     const margin = 8;
     // 弹窗超过窗口高度时，仍保持标题区域可见。
@@ -46,7 +46,13 @@ export const NeosModal: React.FC<
           Math.min(rect.height, bounds.height - margin * 2),
       ),
     );
-    setOffset((current) => ({ x: current.x + dx, y: current.y + dy }));
+    const zoom =
+      Number(getComputedStyle(surface).getPropertyValue("--duel-ui-scale")) ||
+      1;
+    setOffset((current) => ({
+      x: current.x + dx / zoom,
+      y: current.y + dy / zoom,
+    }));
   };
 
   useEffect(() => {

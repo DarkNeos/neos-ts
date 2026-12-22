@@ -653,7 +653,7 @@
 .neos-dropdown-menu {
   margin: 0;
   list-style: none;
-  max-height: calc(100dvh - 20px);
+  max-height: calc(100dvh / var(--duel-ui-scale) - 20px);
   overflow: auto;
   overscroll-behavior: contain;
 }
@@ -721,7 +721,7 @@
   position: relative;
   display: flex;
   flex-direction: column;
-  max-height: calc(100dvh - 24px);
+  max-height: calc(100dvh / var(--duel-ui-scale) - 24px);
   overflow: hidden;
   @include glass.pane(20px, 22px);
 }

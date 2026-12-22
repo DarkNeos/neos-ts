@@ -36,10 +36,8 @@ export function handPosition(card: CardType) {
     0.9;
   // 接下来计算每一张手卡
   const hands_length = cardStore.at(HAND, controller).length;
-  // Keep a large touch hand inside the central board when side controls are open.
-  const spacing = window.matchMedia("(any-pointer: coarse)").matches
-    ? THETA * Math.min(1, 9 / Math.max(1, hands_length - 1))
-    : THETA;
+  // Keep a large hand inside the central board when side controls are open.
+  const spacing = THETA * Math.min(1, 9 / Math.max(1, hands_length - 1));
   const angle = (sequence - (hands_length - 1) / 2) * spacing;
   const r = HAND_CIRCLE_CENTER_OFFSET_Y + HAND_CARD_HEIGHT / 2;
   const negativeX = Math.sin(angle) * r;

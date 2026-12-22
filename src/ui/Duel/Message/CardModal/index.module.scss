@@ -6,7 +6,7 @@
   --inset: 108px;
   top: var(--inset);
   height: calc(
-    100dvh - var(--inset) - max(var(--inset), var(--duel-companion-space, 0px))
+    100dvh / var(--duel-ui-scale) - var(--inset) - max(var(--inset), var(--duel-companion-space, 0px))
   ) !important;
   position: relative;
   border-radius: 14px;
