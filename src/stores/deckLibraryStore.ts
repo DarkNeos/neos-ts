@@ -5,6 +5,7 @@ import {
   mayHaveReleasedCode,
   resolveReleasedCardCode,
 } from "@/api/releasedCardCode";
+import i18next from "@/infra/i18n";
 
 import { deckStore, type IDeck } from "./deckStore";
 import type { DeckAccount } from "./onlineDecks";
@@ -183,12 +184,12 @@ export const deckLibraryStore = proxy({
 
   async resolve(id: string): Promise<IDeck> {
     const entry = deckLibraryStore.entries.find((item) => item.id === id);
-    if (!entry) throw new Error("卡组已不可用，请刷新列表");
+    if (!entry) throw new Error(i18next.t("Errors:Unavailable"));
     if (entry.source === "local" && entry.deck) return entry.deck;
     const record = deckLibraryStore.cloudDecks.find(
       (deck) => cloudDeckId(deckLibraryStore.accountId!, deck.deckId) === id,
     );
-    if (!record) throw new Error("卡组已不可用，请刷新列表");
+    if (!record) throw new Error(i18next.t("Errors:Unavailable"));
     return personalCloudDeckStore.resolve(record.deckId);
   },
 
@@ -230,7 +231,7 @@ export const deckLibraryStore = proxy({
     const record = deckLibraryStore.cloudDecks.find(
       (item) => cloudDeckId(deckLibraryStore.accountId!, item.deckId) === id,
     );
-    if (!record) throw new Error("云卡组已不可用，请刷新列表");
+    if (!record) throw new Error(i18next.t("Errors:CloudUnavailable"));
     await personalCloudDeckStore.save(record.deckId, deck);
   },
 
@@ -238,7 +239,7 @@ export const deckLibraryStore = proxy({
     const record = deckLibraryStore.cloudDecks.find(
       (item) => cloudDeckId(deckLibraryStore.accountId!, item.deckId) === id,
     );
-    if (!record) throw new Error("账号或卡组已变化，请重新打开删除确认");
+    if (!record) throw new Error(i18next.t("Errors:DeleteAgain"));
     await personalCloudDeckStore.delete(
       record.deckId,
       deckLibraryStore.accountId!,
@@ -246,7 +247,7 @@ export const deckLibraryStore = proxy({
   },
 
   async saveLocalCopy(deck: IDeck) {
-    const base = deck.deckName.trim() || "未命名卡组";
+    const base = deck.deckName.trim() || i18next.t("Errors:Untitled");
     for (let suffix = 1; ; suffix++) {
       const copy = {
         ...deck,

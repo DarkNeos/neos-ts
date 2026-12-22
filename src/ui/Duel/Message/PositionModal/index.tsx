@@ -3,47 +3,12 @@ import React from "react";
 import { useSnapshot } from "valtio";
 
 import { getCardImgUrl, ygopro } from "@/api";
-import { getLanguage, type Language } from "@/infra/language";
 import { positionState } from "@/service/duel/decisions";
 import { Button } from "@/ui/controls";
+import i18next from "@/ui/I18N/resources";
 
 import { NeosModal } from "../NeosModal";
 import styles from "./index.module.scss";
-
-interface PositionTranslations {
-  Title: string;
-  FACEUP_ATTACK: string;
-  FACEUP_DEFENSE: string;
-  FACEDOWN_ATTACK: string;
-  FACEDOWN_DEFENSE: string;
-}
-
-const language = getLanguage();
-
-// Define translations for different languages (I18N)
-const translations: Record<Language, PositionTranslations> = {
-  en: {
-    Title: "Please select a position",
-    FACEUP_ATTACK: "Face-Up Attack",
-    FACEUP_DEFENSE: "Face-Up Defense",
-    FACEDOWN_ATTACK: "Face-Down Attack",
-    FACEDOWN_DEFENSE: "Face-Down Defense",
-  },
-  br: {
-    Title: "Por favor, selecione uma posição",
-    FACEUP_ATTACK: "Ataque com a Face para Cima",
-    FACEUP_DEFENSE: "Defesa com a Face para Cima",
-    FACEDOWN_ATTACK: "Ataque com a Face para Baixo",
-    FACEDOWN_DEFENSE: "Defesa com a Face para Baixo",
-  },
-  cn: {
-    Title: "请选择表示形式",
-    FACEUP_ATTACK: "正面攻击形式",
-    FACEUP_DEFENSE: "正面防守形式",
-    FACEDOWN_ATTACK: "背面攻击形式",
-    FACEDOWN_DEFENSE: "背面防守形式",
-  },
-};
 
 export const PositionModal = () => {
   const { request, code } = useSnapshot(positionState);
@@ -52,7 +17,7 @@ export const PositionModal = () => {
   return (
     <NeosModal
       movable
-      title={translations[language].Title}
+      title={i18next.t("Position:Title")}
       open={!!request}
       width="min(38.25rem, calc(100vw - 2rem))"
       centered
@@ -93,20 +58,18 @@ export const PositionModal = () => {
 
 // Function to get card position based on language
 function cardPosition(position: ygopro.CardPosition): string {
-  const messages = translations[language];
-
   switch (position) {
     case ygopro.CardPosition.FACEUP_ATTACK: {
-      return messages.FACEUP_ATTACK;
+      return i18next.t("Position:FACEUP_ATTACK");
     }
     case ygopro.CardPosition.FACEUP_DEFENSE: {
-      return messages.FACEUP_DEFENSE;
+      return i18next.t("Position:FACEUP_DEFENSE");
     }
     case ygopro.CardPosition.FACEDOWN_ATTACK: {
-      return messages.FACEDOWN_ATTACK;
+      return i18next.t("Position:FACEDOWN_ATTACK");
     }
     case ygopro.CardPosition.FACEDOWN_DEFENSE: {
-      return messages.FACEDOWN_DEFENSE;
+      return i18next.t("Position:FACEDOWN_DEFENSE");
     }
     default: {
       return "[?]";

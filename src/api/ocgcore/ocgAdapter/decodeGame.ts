@@ -1,5 +1,6 @@
 import * as wire from "ygopro-msg-encode";
 
+import i18next from "../../../infra/i18n.ts";
 import { validateGameFrame } from "../coreMessages";
 import { ygopro } from "../protocol";
 import decodeReplayNames from "./decodeReplayNames";
@@ -900,7 +901,7 @@ register(wire.YGOProMsgReloadField, (m) => ({
 
 /** 单条解码，未知消息不会中断同一网络帧的后续包。 */
 export function decodeGame(data: Uint8Array): G {
-  if (!data.length) throw new Error("对局消息为空");
+  if (!data.length) throw new Error(i18next.t("Errors:EmptyMessage"));
   validateGameFrame(data);
   const id = data[0];
   if (
@@ -912,7 +913,7 @@ export function decodeGame(data: Uint8Array): G {
     ) !==
       data.length - 4
   )
-    throw new Error("单卡查询长度无效");
+    throw new Error(i18next.t("Errors:QueryLength"));
   if (id === 235)
     return {
       gameMsg: "sibyl_name",

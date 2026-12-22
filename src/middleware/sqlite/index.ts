@@ -4,7 +4,6 @@
  * 用于获取卡牌数据
  *
  * */
-
 import initSqlJs, { type SqlJsStatic } from "sql.js";
 import sqlWasmUrl from "sql.js/dist/sql-wasm.wasm?url";
 
@@ -13,6 +12,7 @@ import { CardData, CardMeta, CardText } from "@/api/cards";
 import { CardSources } from "@/api/ocgcore/cardSources";
 import { TYPE_LINK } from "@/common";
 import { pfetch } from "@/infra";
+import i18next from "@/infra/i18n";
 import { getCardResourceLocale } from "@/infra/language";
 import { cachedBinary, type CardDatabase } from "@/infra/resourceCache";
 
@@ -60,7 +60,7 @@ export function hasReleasedCard(code: number): boolean {
 }
 
 export function getReplaySqlResources() {
-  if (!sqlWasm || !cardSources) throw new Error("卡片数据库尚未加载完成");
+  if (!sqlWasm || !cardSources) throw new Error(i18next.t("Errors:Database"));
   return { sqlWasm, databases: cardSources.resources };
 }
 // 多个初始化共用 WASM 加载，失败时清除缓存，让重新加载资源能够再次请求。
@@ -94,7 +94,7 @@ function validateRecoveredDatabase(SQL: SqlJsStatic, bytes: ArrayBuffer) {
          FROM datas JOIN texts USING(id) LIMIT 1`,
       ).length
     )
-      throw new Error("卡片数据库内容无效，请重试");
+      throw new Error(i18next.t("Errors:Contents"));
   } finally {
     db.close();
   }
@@ -130,7 +130,7 @@ function helper<T extends sqliteCmd>(action: sqliteAction<T>) {
                   new Uint8Array(bytes, 0, Math.min(16, bytes.byteLength)),
                 ) !== "SQLite format 3\0"
               )
-                throw new Error("卡片数据库格式无效，请重试");
+                throw new Error(i18next.t("Errors:Format"));
               if (source === "recovery")
                 validateRecoveredDatabase(await sql, bytes);
             },

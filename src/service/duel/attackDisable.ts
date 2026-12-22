@@ -1,5 +1,6 @@
 import { ygopro } from "@/api";
 import { Container } from "@/container";
+import i18next from "@/infra/i18n";
 
 import { fetchEsHintMeta } from "./util";
 
@@ -8,5 +9,8 @@ export default (
   _: ygopro.StocGameMessage.MsgAttackDisabled,
 ) => {
   container.context.matStore.clearAttack();
-  fetchEsHintMeta({ context: container.context, originMsg: "攻击被无效时" });
+  fetchEsHintMeta({
+    context: container.context,
+    originMsg: i18next.t("Hint:Negated"),
+  });
 };

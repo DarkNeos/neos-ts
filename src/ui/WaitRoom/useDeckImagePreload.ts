@@ -3,7 +3,7 @@ import { useSnapshot } from "valtio";
 
 import { fetchCard, getCardImgUrl } from "@/api/cards";
 import { getUIContainer } from "@/container/compat";
-import { getCardResourceLocale } from "@/infra/language";
+import { getCardImageLocale } from "@/infra/language";
 import {
   type IDeck,
   replayStore,
@@ -32,7 +32,7 @@ function subscribe(listener: () => void) {
 }
 
 function preloadLocale() {
-  return network?.saveData ? undefined : getCardResourceLocale();
+  return network?.saveData ? undefined : getCardImageLocale();
 }
 
 function imageUrl(code: number) {

@@ -2,6 +2,7 @@ import { MinusOutlined, UpOutlined } from "@ant-design/icons";
 import classNames from "classnames";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
+import i18next from "@/ui/I18N/resources";
 import { LobbyDialog } from "@/ui/Shared/LobbyDialog";
 
 import { cancelOnRightClick, isSecondaryClick } from "../../cancelOnRightClick";
@@ -158,8 +159,8 @@ export const NeosModal: React.FC<
             data-testid="duel-selection-drag-handle"
             role="button"
             tabIndex={0}
-            aria-label="移动窗口"
-            title="拖动握柄移动窗口，双击复位；方向键微调"
+            aria-label={i18next.t("Controls:Move")}
+            title={i18next.t("Controls:Drag")}
             onDoubleClick={() => setOffset({ x: 0, y: 0 })}
             onKeyDown={(event) => {
               const steps: Record<string, [number, number]> = {

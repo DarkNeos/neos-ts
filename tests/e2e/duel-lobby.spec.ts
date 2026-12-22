@@ -25,36 +25,8 @@ import {
 } from "ygopro-msg-encode";
 
 import { CTOS_JOIN_GAME } from "../../src/api/ocgcore/ocgAdapter/protoDecl";
-import { localReplayResources } from "../helpers/localReplayResources";
+import { mockLobbyResources } from "./helpers/lobbyResources";
 import { serverReplayPayload } from "./helpers/serverReplay";
-
-async function mockLobbyResources(page: Page) {
-  const { databases } = await localReplayResources();
-  await page.route("**/version.txt", (route) => route.fulfill({ body: "1" }));
-  await page.route(/\.cdb(?:\?.*)?$/, (route) =>
-    route.fulfill({
-      body: Buffer.from(
-        route.request().url().includes("test-release")
-          ? databases.preRelease
-          : databases.release,
-      ),
-    }),
-  );
-  await page.route("**/*.conf", (route) => route.fulfill({ body: "" }));
-  await page.route(/\/test-release-v2\.json(?:\?.*)?$/, (route) =>
-    route.fulfill({ json: [] }),
-  );
-  await page.route("**/api/mdpro3/**", (route) =>
-    route.fulfill({
-      json: {
-        code: 0,
-        data: route.request().url().includes("/deck/list")
-          ? { records: [], total: 0 }
-          : [],
-      },
-    }),
-  );
-}
 
 test("Safari and the web app manifest share a full-size Home Screen icon", async ({
   page,
@@ -200,39 +172,142 @@ test("shows the full Brazilian Portuguese deck label on hover and keyboard focus
   await expect.poll(rightInset).toBeGreaterThan(0);
 });
 
-test("falls back for a removed language and offers the three supported choices", async ({
+test("invalid language falls back to Chinese and Japanese persists alongside all previous choices", async ({
   page,
-}) => {
+}, info) => {
+  await mockLobbyResources(page);
   await page.addInitScript(() => {
     if (localStorage.getItem("language") === null) {
       localStorage.setItem("language", "pt");
     }
   });
-  await page.goto("/", { waitUntil: "domcontentloaded" });
   const rail = page.getByRole("navigation");
-  await expect(page.locator("html")).toHaveAttribute("lang", "zh-CN");
-  await expect(rail.getByRole("link", { name: "主页" })).toBeAttached();
-  await page.evaluate(async () => {
-    const { openSettingPanel } = await import("/src/ui/Setting/index.tsx");
-    openSettingPanel({ defaultKey: "language" });
+  const dialog = page.getByRole("dialog");
+  const choices = dialog.getByRole("radio");
+  const openLanguage = async (settings: string, language: string) => {
+    await rail.getByRole("button", { name: settings }).click();
+    await dialog.getByRole("tab", { name: language }).click();
+  };
+  const check = async (
+    lang: string,
+    html: string,
+    home: string,
+    login: string,
+  ) => {
+    await expect(page.locator("html")).toHaveAttribute("lang", html);
+    await expect(rail.getByRole("link", { name: home })).toBeAttached();
+    await expect(
+      page.getByRole("button", { name: login, exact: true }),
+    ).toBeEnabled();
+    expect(await page.evaluate(() => localStorage.getItem("language"))).toBe(
+      lang,
+    );
+  };
+  await page.goto("/", { waitUntil: "domcontentloaded" });
+  await check("cn", "zh-CN", "主页", "登录游戏");
+  await openLanguage("系统设置", "语言");
+  await expect(choices).toHaveCount(4);
+  for (const [index, label] of [
+    "简体中文",
+    "English",
+    "Português do Brasil",
+    "日本語",
+  ].entries()) {
+    await expect(choices.nth(index)).toHaveAccessibleName(label);
+  }
+  await expect(choices.first()).toBeChecked();
+  const database = page.waitForRequest("**/ja-JP/cards.cdb*");
+  const strings = page.waitForRequest("**/ja-JP/strings.conf*");
+  await dialog.getByText("日本語").click();
+  await Promise.all([database, strings]);
+  await check("ja", "ja", "ホーム", "ログイン");
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await check("ja", "ja", "ホーム", "ログイン");
+  await openLanguage("システム設定", "言語");
+  await expect(dialog.getByRole("radio", { name: "日本語" })).toBeChecked();
+  await page.screenshot({
+    path: info.outputPath("settings.png"),
+    animations: "disabled",
   });
-  const choices = page.getByRole("dialog").getByRole("radio");
-  await expect(choices).toHaveCount(3);
-  await expect(choices.nth(0)).toHaveAccessibleName(/简体中文$/);
-  await expect(choices.nth(1)).toHaveAccessibleName(/English$/);
-  await expect(choices.nth(2)).toHaveAccessibleName(/Português do Brasil$/);
-  await expect(choices.nth(0)).toBeChecked();
-  await expect
-    .poll(() => page.evaluate(() => localStorage.getItem("language")))
-    .toBe("cn");
-  await page
-    .getByRole("dialog")
-    .getByText("Português do Brasil", { exact: true })
-    .click();
+  await dialog.getByText("简体中文").click();
+  await check("cn", "zh-CN", "主页", "登录游戏");
+  await openLanguage("系统设置", "语言");
+  await dialog.getByText("English").click();
+  await check("en", "en", "Home Page", "Sign in to play");
+  await openLanguage("System Settings", "Language");
+  await dialog.getByText("Português do Brasil").click();
+  await check("br", "pt-BR", "Página Inicial", "Entrar no jogo");
+});
+
+test("Japanese lobby, deck filter and replay controls use localized labels", async ({
+  page,
+}, info) => {
+  await mockLobbyResources(page);
+  await page.addInitScript(() => localStorage.setItem("language", "ja"));
+  await page.route("**/strings.conf", (route) =>
+    route.fulfill({
+      body: "!system 1020 戦士族\n!system 1021 魔法使い族\n!system 1001 手札",
+    }),
+  );
+  await page.goto("/match");
   await expect(
-    rail.getByRole("link", { name: "Página Inicial" }),
-  ).toBeAttached();
-  await expect(page.locator("html")).toHaveAttribute("lang", "pt-BR");
+    page.getByRole("heading", { name: "デュエルロビー" }),
+  ).toBeVisible();
+  await page.getByTestId("match-deck-select").click();
+  await page
+    .locator(".neos-select-item-option")
+    .filter({ hasText: "Hero" })
+    .click();
+  await expect(page.getByRole("region", { name: "使用デッキ" })).toContainText(
+    "メインデッキ",
+  );
+  await page.getByTestId("match-mode-appearance").click();
+  const appearance = page.getByRole("dialog", { name: "外観・スリーブ" });
+  await appearance.getByRole("textbox").fill("灰流うらら");
+  await expect(
+    appearance.getByText("スリーブ 1種類", { exact: false }),
+  ).toBeVisible();
+  await appearance.getByRole("button", { name: "完了" }).click();
+  await page.getByTestId("match-mode-single-player").click();
+  await page.getByTestId("single-player-ai-select").click();
+  await page
+    .locator(".neos-select-item-option")
+    .filter({ hasText: "通常モンスター" })
+    .click();
+  await expect(page.getByTestId("single-player-deck-preview")).toContainText(
+    "通常モンスター",
+  );
+  await page.keyboard.press("Escape");
+  await page.getByTestId("match-mode-replay").click();
+  const replay = page.getByRole("dialog", { name: "リプレイを選択" });
+  await expect(
+    replay.getByRole("button", { name: "デッキを抽出" }),
+  ).toBeVisible();
+  await replay
+    .locator('input[type="file"]')
+    .setInputFiles("tests/e2e/fixtures/replays/1/replay.yrp3d");
+  await replay.getByRole("button", { name: "再生開始" }).click();
+  await expect(page.getByTestId("replay-advance")).toHaveAccessibleName(
+    "次の操作",
+  );
+  await expect(page.getByTestId("duel-leave")).toHaveText("リプレイを終了");
+  await page.getByTestId("duel-leave").click();
+  await page.getByRole("button", { name: "デッキ編集" }).click();
+  await page
+    .getByRole("button", { name: /絞り込み/ })
+    .first()
+    .click();
+  const filter = page.getByRole("dialog", { name: "カードの絞り込み" });
+  await filter.getByRole("combobox", { name: "種族" }).click();
+  await expect(
+    page
+      .locator(".neos-select-item-option")
+      .filter({ hasText: /^魔法使い族$/ }),
+  ).toBeVisible();
+  await page.screenshot({
+    path: info.outputPath("filter.png"),
+    animations: "disabled",
+  });
 });
 
 test.describe("phone layout", () => {
@@ -263,7 +338,7 @@ test.describe("phone layout", () => {
     await expect(page.getByRole("dialog")).toBeVisible();
     await page
       .getByRole("dialog")
-      .getByRole("button", { name: "Close" })
+      .getByRole("button", { name: "Fechar" })
       .click();
     await expect(page.getByRole("dialog")).toBeHidden();
     await page.getByRole("button", { name: "Menu de navegação" }).click();

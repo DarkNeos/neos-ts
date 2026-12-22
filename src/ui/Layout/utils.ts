@@ -12,6 +12,7 @@ import { reportInitializationError } from "@/infra/diagnostics";
 import { readResourceVersion } from "@/infra/resourceVersion";
 import sqliteMiddleWare, { sqliteCmd } from "@/middleware/sqlite";
 import { accountStore, deckStore, initStore, type User } from "@/stores";
+import i18next from "@/ui/I18N/resources";
 
 const { releaseResource, preReleaseResource, env408Resource } = useConfig();
 
@@ -112,7 +113,7 @@ export const initializeApp = (): Promise<void> => {
     .catch((error) => {
       initStore.diagnosticId = reportInitializationError(error);
       initStore.error =
-        error instanceof Error ? error.message : "初始化失败，请重试";
+        error instanceof Error ? error.message : i18next.t("Errors:Init");
       throw error;
     })
     .finally(() => {

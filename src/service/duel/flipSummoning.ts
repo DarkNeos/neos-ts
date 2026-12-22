@@ -1,6 +1,7 @@
 import { fetchCard, ygopro } from "@/api";
 import { Container } from "@/container";
 import { AudioActionType, playEffect } from "@/infra/audio";
+import i18next from "@/infra/i18n";
 import { displaySummonEffect } from "@/ui/Duel/PlayMat/SummonEffect";
 
 import { fetchEsHintMeta } from "./util";
@@ -15,7 +16,7 @@ export default async (
   const context = container.context;
   fetchEsHintMeta({
     context: context,
-    originMsg: "「[?]」反转召唤宣言时",
+    originMsg: i18next.t("Hint:Flip"),
     cardID: flipSummoning.code,
   });
 

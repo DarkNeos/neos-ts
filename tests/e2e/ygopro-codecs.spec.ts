@@ -260,7 +260,7 @@ test("cancels a script download, then opens a different replay without late navi
   await page.locator('input[type="file"]').setInputFiles(file);
   await page.getByRole("button", { name: "开始回放", exact: true }).click();
   await expect.poll(() => started).toBe(true);
-  await page.getByRole("button", { name: "Close", exact: true }).click();
+  await page.getByRole("button", { name: "关闭", exact: true }).click();
   await expect(page).toHaveURL(/\/match/);
   await page.unroute("**/script-zip/script.zip");
   await page.route("**/script-zip/script.zip", (route) =>

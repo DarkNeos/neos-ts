@@ -7,6 +7,7 @@ import { connectionStore } from "@/stores/connectionStore";
 import { registerDuelDialogReset } from "@/stores/duelDialogs";
 import { fieldInteraction } from "@/stores/fieldCards";
 import { Button } from "@/ui/controls";
+import i18next from "@/ui/I18N/resources";
 import { LobbyDialog } from "@/ui/Shared/LobbyDialog";
 
 import { cancelOnRightClick } from "../../cancelOnRightClick";
@@ -27,12 +28,12 @@ import styles from "./index.module.scss";
 import Phase = ygopro.StocGameMessage.MsgNewPhase.PhaseType;
 
 const phases = [
-  { id: "draw", text: "Draw", label: drawPhase },
-  { id: "standby", text: "Standby", label: standbyPhase },
-  { id: "main1", text: "Main1", label: mainPhase1 },
-  { id: "battle", text: "Battle", label: battlePhase },
-  { id: "main2", text: "Main2", label: mainPhase2 },
-  { id: "end", text: "End", label: endPhase },
+  { id: "draw", label: drawPhase },
+  { id: "standby", label: standbyPhase },
+  { id: "main1", label: mainPhase1 },
+  { id: "battle", label: battlePhase },
+  { id: "main2", label: mainPhase2 },
+  { id: "end", label: endPhase },
 ] as const;
 type PhaseId = (typeof phases)[number]["id"];
 
@@ -119,9 +120,10 @@ export const PhaseControl = () => {
           data-available-phases={active ? available.join(" ") : ""}
           data-hint={hint}
           data-active={active}
-          aria-label={`第 ${turnCount} 回合，${
-            current?.label ?? unknown
-          }，选择阶段`}
+          aria-label={i18next.t("Duel:PhaseLabel", {
+            turn: turnCount,
+            phase: current?.label ?? unknown,
+          })}
           aria-haspopup="dialog"
           aria-expanded={open && active}
           title={stepLabels[phase.currentPhase] ?? current?.label ?? unknown}
@@ -131,9 +133,9 @@ export const PhaseControl = () => {
           }}
         >
           <span className={styles.turn} data-testid="duel-phase-turn">
-            TURN {turnCount || "—"}
+            {i18next.t("Duel:Turn", { turn: turnCount || "—" })}
           </span>
-          <strong>{current?.text ?? "—"}</strong>
+          <strong>{current ? i18next.t(`Duel:${current.id}`) : "—"}</strong>
           <span className={styles.step} data-testid="duel-phase-step">
             {step ?? ""}
           </span>
@@ -155,13 +157,15 @@ export const PhaseControl = () => {
         closable={false}
         width="min(940px, calc(100vw - 24px))"
         wrapClassName={styles.wrap}
-        title="选择阶段"
+        title={i18next.t("Duel:Phase")}
         destroyOnClose
       >
         <div data-testid="duel-phase-picker">
-          <div className={styles.pickerTurn}>TURN {turnCount || "—"}</div>
+          <div className={styles.pickerTurn}>
+            {i18next.t("Duel:Turn", { turn: turnCount || "—" })}
+          </div>
           <div className={styles.phases}>
-            {phases.map(({ id, text, label }) => {
+            {phases.map(({ id, label }) => {
               const selected = id === current?.id;
               const enabled = available.includes(id);
               return (
@@ -181,7 +185,7 @@ export const PhaseControl = () => {
                 >
                   <span className={styles.disc}>
                     <PhaseIcon phase={id} />
-                    <span>{text}</span>
+                    <span>{i18next.t(`Duel:${id}`)}</span>
                   </span>
                   <span className={styles.nodeMark} aria-hidden="true">
                     {selected ? "◆" : enabled ? "›" : ""}
@@ -191,10 +195,12 @@ export const PhaseControl = () => {
             })}
           </div>
           {available.includes("shuffle") && (
-            <Button onClick={() => choose("shuffle")}>洗切手牌</Button>
+            <Button onClick={() => choose("shuffle")}>
+              {i18next.t("Duel:Shuffle")}
+            </Button>
           )}
           <Button className={styles.cancel} onClick={() => setOpen(false)}>
-            取消
+            {i18next.t("Menu:Cancel")}
           </Button>
         </div>
       </LobbyDialog>

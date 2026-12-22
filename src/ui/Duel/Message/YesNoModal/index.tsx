@@ -3,6 +3,7 @@ import { useSnapshot } from "valtio";
 
 import { yesNoState } from "@/service/duel/decisions";
 import { Button } from "@/ui/controls";
+import i18next from "@/ui/I18N/resources";
 import { YgoCard } from "@/ui/Shared";
 
 import { useDecisionPriority } from "../../useDecisionPriority";
@@ -33,7 +34,7 @@ export const YesNoModal: React.FC = () => {
         <>
           {!confirmOnly && (
             <Button data-testid="duel-yesno-no" onClick={() => submit?.(false)}>
-              取消
+              {i18next.t("Menu:Cancel")}
             </Button>
           )}
           <Button
@@ -41,7 +42,7 @@ export const YesNoModal: React.FC = () => {
             type="primary"
             onClick={() => submit?.(true)}
           >
-            确认
+            {i18next.t("Duel:Confirm")}
           </Button>
         </>
       }

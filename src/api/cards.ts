@@ -1,5 +1,5 @@
 import { useConfig } from "@/config";
-import { getCardResourceLocale } from "@/infra/language";
+import { getCardImageLocale } from "@/infra/language";
 import sqliteMiddleWare, { sqliteCmd } from "@/middleware/sqlite";
 import { FtsParams } from "@/middleware/sqlite/fts";
 
@@ -117,10 +117,7 @@ export function getCardImgUrl(code: number, back = false) {
     // 超先行资源只提供 JPG，不能沿用正式卡图的 WebP 后缀。
     return `${preReleaseResource.img}/${code}.jpg`;
   } else {
-    const imgUrl = releaseResource.img.replace(
-      "zh-CN",
-      getCardResourceLocale(),
-    );
+    const imgUrl = releaseResource.img.replace("zh-CN", getCardImageLocale());
 
     return `${imgUrl}/${code}.webp`;
   }

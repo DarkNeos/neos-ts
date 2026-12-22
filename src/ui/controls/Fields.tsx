@@ -16,7 +16,7 @@ import {
   type ReactNode,
 } from "react";
 
-import { useI18N } from "@/ui/I18N/I18NContext";
+import i18next from "@/ui/I18N/resources";
 
 export type { InputNumberProps, InputRef };
 
@@ -152,7 +152,6 @@ export function Select<T>({
   suffixIcon,
   ...props
 }: ChoiceProps<T>) {
-  const { language } = useI18N();
   return (
     <RcSelect<T>
       prefixCls="neos-select"
@@ -177,11 +176,7 @@ export function Select<T>({
       {...props}
       allowClear={
         props.allowClear && {
-          clearIcon: (
-            <CloseOutlined
-              aria-label={{ cn: "清空", en: "Clear", br: "Limpar" }[language]}
-            />
-          ),
+          clearIcon: <CloseOutlined aria-label={i18next.t("Controls:Clear")} />,
         }
       }
     />
@@ -189,10 +184,5 @@ export function Select<T>({
 }
 
 export function Empty() {
-  const { language } = useI18N();
-  return (
-    <p className="neos-empty">
-      {{ cn: "暂无数据", en: "No data", br: "Sem dados" }[language]}
-    </p>
-  );
+  return <p className="neos-empty">{i18next.t("Controls:Empty")}</p>;
 }

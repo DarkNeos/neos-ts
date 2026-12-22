@@ -9,12 +9,12 @@ import styles from "./index.module.scss";
 
 const languageOptions: {
   value: Language;
-  label: string;
   flag: FlagIconCode;
 }[] = [
-  { value: "cn", label: "简体中文", flag: "CN" },
-  { value: "en", label: "English", flag: "US" },
-  { value: "br", label: "Português do Brasil", flag: "BR" },
+  { value: "cn", flag: "CN" },
+  { value: "en", flag: "US" },
+  { value: "br", flag: "BR" },
+  { value: "ja", flag: "JP" },
 ];
 
 export const I18NSelector: React.FC = () => {
@@ -33,7 +33,9 @@ export const I18NSelector: React.FC = () => {
           <span className={styles.art} aria-hidden="true">
             <FlagIcon code={lang.flag} alt="" />
           </span>
-          <span className={styles.name}>{lang.label}</span>
+          <span className={styles.name}>
+            {t("LanguageName", { lng: lang.value })}
+          </span>
         </label>
       ))}
     </fieldset>

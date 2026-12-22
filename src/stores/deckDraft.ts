@@ -1,5 +1,6 @@
 import { proxy } from "valtio";
 
+import i18next from "../infra/i18n.ts";
 import type { IDeck } from "./deckStore";
 
 export interface DraftSource {
@@ -222,7 +223,7 @@ export class DeckDraft<T> {
   ): Promise<DraftSource | undefined> {
     if (this.state.saving || this.state.loading) return;
     const deck = copy(this.dependencies.editor.read());
-    if (!deck.deckName.trim()) throw new Error("请填写卡组名称");
+    if (!deck.deckName.trim()) throw new Error(i18next.t("Errors:Name"));
     const generation = this.generation;
     const source = { id: this.state.entryId, deck: this.state.deck };
     this.state.saving = true;
@@ -246,7 +247,9 @@ export class DeckDraft<T> {
     } catch (error) {
       if (generation === this.generation)
         this.state.error =
-          error instanceof Error ? error.message : "保存失败，请重试";
+          error instanceof Error
+            ? error.message
+            : i18next.t("BuildDeck:SaveRetry");
       throw error;
     } finally {
       if (generation === this.generation) this.state.saving = false;

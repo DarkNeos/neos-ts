@@ -2,14 +2,15 @@ import { useSnapshot } from "valtio";
 
 import { ygopro } from "@/api";
 import { cardStore, isMe, matStore } from "@/stores";
+import i18next from "@/ui/I18N/resources";
 
 import styles from "./index.module.scss";
 
 const zones = [
-  { zone: ygopro.CardZone.DECK, name: "主卡组" },
-  { zone: ygopro.CardZone.EXTRA, name: "额外卡组" },
-  { zone: ygopro.CardZone.GRAVE, name: "墓地" },
-  { zone: ygopro.CardZone.REMOVED, name: "除外" },
+  { zone: ygopro.CardZone.DECK, name: "Duel:Main" },
+  { zone: ygopro.CardZone.EXTRA, name: "Duel:Extra" },
+  { zone: ygopro.CardZone.GRAVE, name: "Duel:Grave" },
+  { zone: ygopro.CardZone.REMOVED, name: "Duel:Banished" },
 ];
 
 export const ZoneCounts = () => {
@@ -37,7 +38,13 @@ export const ZoneCounts = () => {
                   data-controller={controller}
                   data-zone={ygopro.CardZone[zone]}
                   data-empty={count === 0}
-                  aria-label={`${own ? "我方" : "对方"}${name} ${count} 张`}
+                  aria-label={i18next.t("Duel:ZoneCount", {
+                    side: i18next.t(
+                      own ? "Menu:HistoryOwn" : "Menu:HistoryOther",
+                    ),
+                    zone: i18next.t(name),
+                    count,
+                  })}
                 >
                   {count}
                 </span>

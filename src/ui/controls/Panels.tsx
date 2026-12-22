@@ -14,7 +14,7 @@ import React, {
   useState,
 } from "react";
 
-import { useI18N } from "@/ui/I18N/I18NContext";
+import i18next from "@/ui/I18N/resources";
 
 import { Button, type ButtonProps } from "./Fields";
 
@@ -50,12 +50,6 @@ export function Modal({
   width = 520,
   ...props
 }: ModalProps) {
-  const { language } = useI18N();
-  const [ok, cancel] = {
-    cn: ["确定", "取消"],
-    en: ["OK", "Cancel"],
-    br: ["OK", "Cancelar"],
-  }[language];
   return (
     <Dialog
       prefixCls="neos-modal"
@@ -72,13 +66,21 @@ export function Modal({
         ),
       }}
       visible={open}
-      closeIcon={closeIcon}
+      closable={
+        props.closable === false
+          ? false
+          : {
+              closeIcon,
+              "aria-label": i18next.t("Controls:Close"),
+              ...(typeof props.closable === "object" ? props.closable : {}),
+            }
+      }
       onClose={onCancel}
       footer={
         footer === undefined ? (
           <>
             <Button {...cancelButtonProps} onClick={onCancel}>
-              {cancelText ?? cancel}
+              {cancelText ?? i18next.t("Controls:Cancel")}
             </Button>
             <Button
               type="primary"
@@ -86,7 +88,7 @@ export function Modal({
               loading={confirmLoading}
               onClick={onOk}
             >
-              {okText ?? ok}
+              {okText ?? i18next.t("Controls:OK")}
             </Button>
           </>
         ) : (
@@ -122,7 +124,7 @@ export function Drawer({
           <button
             className="neos-drawer-close"
             type="button"
-            aria-label="Close"
+            aria-label={i18next.t("Controls:Close")}
             onClick={onClose}
           >
             {closeIcon}

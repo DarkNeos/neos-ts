@@ -1,10 +1,8 @@
 import { fetchCard, fetchStrings, Region, ygopro } from "@/api";
+import i18next from "@/infra/i18n";
 import ErrorType = ygopro.StocErrorMsg.ErrorType;
 import { Container } from "@/container";
 import { AudioActionType, playEffect } from "@/infra/audio";
-import { getLanguage, type Language } from "@/infra/language";
-
-// TODO: 是时候需要一个统一管理国际化文案的模块了
 
 const DECKERROR_LFLIST = 0x1;
 const DECKERROR_OCGONLY = 0x2;
@@ -16,27 +14,6 @@ const DECKERROR_EXTRACOUNT = 0x7;
 const DECKERROR_SIDECOUNT = 0x8;
 const DECKERROR_NOTAVAIL = 0x9;
 
-// Define the structure for the messages (I18N)
-const messages: Record<
-  Language,
-  { mainDeckWarning: string; extraDeckWarning: string }
-> = {
-  en: {
-    mainDeckWarning: "The number of Main Deck should be 40-60 cards",
-    extraDeckWarning: "The number of Extra Deck should be 0-15",
-  },
-  br: {
-    mainDeckWarning:
-      "O número de cartas no Deck Principal deve ser entre 40-60",
-    extraDeckWarning: "O número de cartas no Deck Extra deve ser entre 0-15",
-  },
-  cn: {
-    mainDeckWarning: "主卡组数量应为40-60张",
-    extraDeckWarning: "额外卡组数量应为0-15张",
-  },
-};
-/* End of definition (I18N) */
-
 export default async function handleErrorMsg(
   container: Container,
   errorMsg: ygopro.StocErrorMsg,
@@ -45,10 +22,6 @@ export default async function handleErrorMsg(
   playEffect(AudioActionType.SOUND_INFO);
 
   const roomStore = container.context.roomStore;
-
-  const language = getLanguage();
-  const mainDeckWarning = messages[language].mainDeckWarning;
-  //const extraDeckWarning = messages[language].extraDeckWarning;
 
   switch (error_type) {
     case ErrorType.JOINERROR: {
@@ -59,49 +32,50 @@ export default async function handleErrorMsg(
       const flag = error_code >>> 28;
       const code = error_code & 0xfffffff;
       const card = fetchCard(code);
-      const baseMsg = `卡组非法，请检查：${card.text.name}`;
+      const baseMsg = i18next.t("WaitRoom:Invalid", {
+        name: card.text.name || code,
+      });
       switch (flag) {
         case DECKERROR_LFLIST: {
-          roomStore.errorMsg = baseMsg + "（数量不符合禁限卡表）";
+          roomStore.errorMsg = baseMsg + i18next.t("WaitRoom:Banlist");
           break;
         }
         case DECKERROR_OCGONLY: {
-          roomStore.errorMsg = baseMsg + "（OCG独有卡，不能在当前设置使用）";
+          roomStore.errorMsg = baseMsg + i18next.t("WaitRoom:OnlyOCG");
           break;
         }
         case DECKERROR_TCGONLY: {
-          roomStore.errorMsg = baseMsg + "（TCG独有卡，不能在当前设置使用）";
+          roomStore.errorMsg = baseMsg + i18next.t("WaitRoom:OnlyTCG");
           break;
         }
         case DECKERROR_UNKNOWNCARD: {
           if (code < 100000000) {
-            roomStore.errorMsg =
-              baseMsg + "（服务器无法识别此卡，可能是服务器未更新）";
+            roomStore.errorMsg = baseMsg + i18next.t("WaitRoom:Unknown");
           } else {
-            roomStore.errorMsg =
-              baseMsg +
-              "（服务器无法识别此卡，可能是服务器不支持先行卡或此先行卡已正式更新）";
+            roomStore.errorMsg = baseMsg + i18next.t("WaitRoom:UnknownPre");
           }
           break;
         }
         case DECKERROR_CARDCOUNT: {
-          roomStore.errorMsg = baseMsg + "（数量过多）";
+          roomStore.errorMsg = baseMsg + i18next.t("WaitRoom:Copies");
           break;
         }
         case DECKERROR_MAINCOUNT: {
-          roomStore.errorMsg = mainDeckWarning;
+          roomStore.errorMsg = i18next.t("WaitRoom:MainSize");
           break;
         }
         case DECKERROR_EXTRACOUNT: {
-          roomStore.errorMsg = "额外卡组数量应为0-15张";
+          roomStore.errorMsg = i18next.t("WaitRoom:ExtraSize");
           break;
         }
         case DECKERROR_SIDECOUNT: {
-          roomStore.errorMsg = "副卡组数量应为0-15张";
+          roomStore.errorMsg = i18next.t("WaitRoom:SideSize");
           break;
         }
         case DECKERROR_NOTAVAIL: {
-          roomStore.errorMsg = `${card.text.name}不允许在当前设置下使用。`;
+          roomStore.errorMsg = i18next.t("WaitRoom:Unavailable", {
+            name: card.text.name || code,
+          });
           break;
         }
         default: {
@@ -112,11 +86,11 @@ export default async function handleErrorMsg(
       break;
     }
     case ErrorType.SIDEERROR: {
-      roomStore.errorMsg = "更换副卡组失败，请检查卡片张数是否一致。";
+      roomStore.errorMsg = i18next.t("WaitRoom:SideFailed");
       break;
     }
     case ErrorType.VERSIONERROR: {
-      roomStore.errorMsg = "版本不匹配，请联系技术人员解决";
+      roomStore.errorMsg = i18next.t("WaitRoom:Version");
       break;
     }
     default:

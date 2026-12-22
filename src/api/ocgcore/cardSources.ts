@@ -1,5 +1,6 @@
 import type { Database, SqlJsStatic } from "sql.js";
 
+import i18next from "../../infra/i18n.ts";
 import type { CardData, CardText } from "../cards";
 
 export interface CardDatabaseResources {
@@ -16,7 +17,7 @@ export class CardSources {
   constructor(SQL: SqlJsStatic, resources: CardDatabaseResources) {
     this.resources = resources;
     if (!resources.release?.byteLength || !resources.preRelease?.byteLength)
-      throw new Error("正式和超先行卡库必须全部加载完成");
+      throw new Error(i18next.t("Errors:LoadBoth"));
     this.release = new SQL.Database(new Uint8Array(resources.release));
     try {
       this.preRelease = new SQL.Database(new Uint8Array(resources.preRelease));

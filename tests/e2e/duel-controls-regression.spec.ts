@@ -2,6 +2,8 @@ import { expect, type Page, test } from "@playwright/test";
 import { collectPrivateActions } from "../../agent/src/duel/actions.ts";
 import { observeDuel } from "../../agent/src/duel/observe.ts";
 
+import { mockLobbyResources } from "./helpers/lobbyResources";
+
 // Exercise the real UI and protocol adapters with a captured transport.
 async function setup(page: Page) {
   await page.goto("/match");
@@ -443,6 +445,55 @@ test("card-effect rock-paper-scissors uses the same protocol mapping", async ({
   await expect(page.getByText(/我方出示拳头，对方出示剪刀/)).toBeVisible();
 });
 
+
+test("Japanese waiting room and duel prompts preserve the response and turn number", async ({
+  page,
+}, info) => {
+  await mockLobbyResources(page);
+  await page.addInitScript(() => localStorage.setItem("language", "ja"));
+  await setup(page);
+  await navigate(page, "/waitroom");
+  await expect(page.getByTestId("waitroom-ready-toggle")).toHaveText(
+    "準備完了",
+  );
+  await expect(
+    page.getByRole("heading", { name: "ルームチャット" }),
+  ).toBeVisible();
+  await page.screenshot({
+    path: info.outputPath("room.png"),
+    animations: "disabled",
+  });
+  await navigate(page, "/duel");
+  const phase = page.getByTestId("duel-phase-select");
+  await expect(phase).toHaveAccessibleName(
+    "ターン3、メインフェイズ1、フェイズ選択",
+  );
+  await page.evaluate(() =>
+    window.__phaseMessage([11, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0]),
+  );
+  await phase.click();
+  await expect(page.getByTestId("duel-phase-end")).toHaveAccessibleName(
+    "エンドフェイズ",
+  );
+  await page.screenshot({
+    path: info.outputPath("phase.png"),
+    animations: "disabled",
+  });
+  await page.getByTestId("duel-phase-end").click();
+  expect((await packets(page)).at(-1)!.slice(2)).toEqual([1, 7, 0, 0, 0]);
+  await page.evaluate(async () => {
+    const { default: select } = await import(
+      "/src/service/duel/rockPaperScissors.ts"
+    );
+    void select({ player: 0 });
+  });
+  await expect(page.getByText("じゃんけんの手を選んでください")).toBeVisible();
+  await page
+    .getByTestId("duel-option-item")
+    .filter({ hasText: "グー" })
+    .dblclick();
+  expect((await packets(page)).at(-1)!.slice(2)).toEqual([1, 2, 0, 0, 0]);
+});
 
 test("MDPRO3 phase picker respects server flags and sends each phase response only once", async ({page}, info) => {
   await setup(page);

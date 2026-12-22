@@ -1,7 +1,8 @@
 export const languageLocales = {
-  cn: { html: "zh-CN", cards: "zh-CN" },
-  en: { html: "en", cards: "en-US" },
-  br: { html: "pt-BR", cards: "en-US" },
+  cn: { html: "zh-CN", cards: "zh-CN", images: "zh-CN" },
+  en: { html: "en", cards: "en-US", images: "en-US" },
+  ja: { html: "ja", cards: "ja-JP", images: "zh-CN" },
+  br: { html: "pt-BR", cards: "en-US", images: "en-US" },
 } as const;
 
 export type Language = keyof typeof languageLocales;
@@ -17,4 +18,8 @@ export function getLanguage(): Language {
 
 export function getCardResourceLocale(): string {
   return languageLocales[getLanguage()].cards;
+}
+
+export function getCardImageLocale(): string {
+  return languageLocales[getLanguage()].images;
 }

@@ -1,4 +1,5 @@
 import { useConfig } from "@/config";
+import i18next from "@/infra/i18n";
 import { cachedBinary } from "@/infra/resourceCache";
 import { getReplaySqlResources } from "@/middleware/sqlite";
 
@@ -17,7 +18,11 @@ export async function renderLocalReplay(
     cacheSlot: "replay-scripts",
     signal: options.signal,
     progress: (progress) =>
-      options.onProgress?.(`正在加载录像脚本：${Math.round(progress * 100)}%`),
+      options.onProgress?.(
+        i18next.t("ReplayModal:Scripts", {
+          percent: Math.round(progress * 100),
+        }),
+      ),
     validate: (bytes) => {
       const view = new Uint8Array(bytes);
       if (
@@ -25,10 +30,10 @@ export async function renderLocalReplay(
         view[0] !== 0x50 ||
         view[1] !== 0x4b
       )
-        throw new Error("录像脚本包格式无效");
+        throw new Error(i18next.t("Errors:ScriptArchive"));
     },
   });
-  options.onProgress?.("正在准备本地对局内核");
+  options.onProgress?.(i18next.t("ReplayModal:Core"));
   return runReplayWorker(data, {
     ...options,
     resources: {

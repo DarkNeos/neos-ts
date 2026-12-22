@@ -1,4 +1,5 @@
 import { useConfig } from "@/config";
+import i18next from "@/infra/i18n";
 import { getCardResourceLocale } from "@/infra/language";
 import { pfetch } from "@/infra/pfetch";
 
@@ -9,18 +10,23 @@ export { DESCRIPTION_LIMIT };
 
 const { stringsUrl } = useConfig();
 
+// Keep the original Chinese keys. Never reuse another language's missing entries.
+const locale = getCardResourceLocale();
+const prefix = locale === "zh-CN" ? "" : `${locale}:`;
+
 export async function initStrings() {
-  const url = stringsUrl.replace("zh-CN", getCardResourceLocale());
+  const url = stringsUrl.replace("zh-CN", locale);
   const strings = await (await pfetch(url)).text();
 
   const lineIter = strings.split("\n");
   for (const line of lineIter) {
-    if (!line.startsWith("#") && line !== "") {
-      let [region, code, value] = line.split(" ", 3);
+    const entry = /^(!\S+)\s+(\S+)\s+(.+)$/.exec(line.trim());
+    if (entry) {
+      const [, region, code, value] = entry;
       try {
-        localStorage.setItem(`${region}_${code}`, value);
+        localStorage.setItem(`${prefix}${region}_${code}`, value);
       } catch (error) {
-        throw new Error("无法保存卡片文案，请检查浏览器存储空间后重试");
+        throw new Error(i18next.t("Errors:Storage"));
       }
     }
   }
@@ -33,7 +39,7 @@ export enum Region {
 }
 
 export function fetchStrings(region: Region, id: string | number): string {
-  return localStorage.getItem(`${region}_${id}`) ?? "?";
+  return localStorage.getItem(`${prefix}${region}_${id}`) ?? "?";
 }
 
 export function getStrings(description: number): string {

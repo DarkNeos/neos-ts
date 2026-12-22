@@ -6,6 +6,7 @@ import { useConfig } from "@/config";
 import { Container } from "@/container";
 import { sleep } from "@/infra";
 import { liveProgress } from "@/infra/diagnostics";
+import i18next from "@/infra/i18n";
 import { isRebuilding } from "@/infra/replayPresentation";
 import { replayStore, resetDuel, RoomStage, SideStage } from "@/stores";
 import { settingStore } from "@/stores/settingStore";
@@ -34,8 +35,7 @@ export default async (
       ? ygopro.StocGameMessage.MsgStart.PlayerType.FirstStrike
       : ygopro.StocGameMessage.MsgStart.PlayerType.SecondStrike;
     if (start.playerType !== expected) {
-      const error =
-        "服务器没有按训练设置选择先后攻，训练已停止，请更换服务器后重试";
+      const error = i18next.t("Errors:TurnOrder");
       context.trainingStore.error = error;
       context.roomStore.errorMsg = error;
       throw new Error(error);
@@ -70,7 +70,7 @@ export default async (
     context.roomStore.players = [0, 1].map((player) => ({
       name:
         decks[decks.length === 4 && player === 1 ? 3 : player]?.player ??
-        `玩家 ${player + 1}`,
+        i18next.t("ReplayModal:Player", { number: player + 1 }),
       isMe: context.matStore.isMe(player),
       state: ygopro.StocHsPlayerChange.State.READY,
     }));

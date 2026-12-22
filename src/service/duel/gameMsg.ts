@@ -1,5 +1,6 @@
 import { ygopro } from "@/api";
 import { Container } from "@/container";
+import i18next from "@/infra/i18n";
 import { receivedDuelEnd } from "@/middleware/socket";
 import { replayStore } from "@/stores";
 
@@ -200,7 +201,7 @@ export default async function handleGameMsg(
       container.context.historyStore.putHint(
         container.context,
         msg.location.controller,
-        "错过发动时点",
+        i18next.t("Hint:Missed"),
         msg.code,
       );
       break;
@@ -209,7 +210,7 @@ export default async function handleGameMsg(
         container.context.historyStore.putHint(
           container.context,
           msg.player,
-          "随机选中",
+          i18next.t("Hint:Random"),
           container.context.cardStore.find(loc)?.code,
         );
       break;
@@ -323,7 +324,7 @@ export default async function handleGameMsg(
         container.context.historyStore.putHint(
           container.context,
           msg.win.win_player,
-          "赢得整场比赛",
+          i18next.t("Hint:MatchWin"),
           code,
         );
       matchKill.delete(container.conn);

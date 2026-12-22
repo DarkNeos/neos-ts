@@ -7,6 +7,7 @@ import type { CardMeta } from "@/api";
 import { quoteCardName } from "@/api/cardText";
 import { declarationState } from "@/service/duel/decisions";
 import { Button, Checkbox, Input, Pagination } from "@/ui/controls";
+import i18next from "@/ui/I18N/resources";
 import { ScrollableArea, YgoCard } from "@/ui/Shared";
 
 import { NeosModal } from "../NeosModal";
@@ -52,7 +53,7 @@ export const AnnounceModal: React.FC = () => {
   return (
     <NeosModal
       movable
-      title="请输入关键字并选择宣言的卡"
+      title={i18next.t("Duel:Announce")}
       open={!!request}
       footer={
         <Button
@@ -61,7 +62,7 @@ export const AnnounceModal: React.FC = () => {
           disabled={selected === undefined}
           onClick={() => request?.confirm()}
         >
-          确定
+          {i18next.t("Menu:Confirm")}
         </Button>
       }
     >
@@ -69,15 +70,15 @@ export const AnnounceModal: React.FC = () => {
         <Input
           className={styles.input}
           data-testid="duel-announce-search"
-          aria-label="宣言卡片搜索"
-          placeholder="请输入宣言卡名(或关键字)"
+          aria-label={i18next.t("Duel:AnnounceSearch")}
+          placeholder={i18next.t("Duel:AnnounceHint")}
           variant="borderless"
           value={searchWord}
           onChange={(e) => setSearchWord(e.target.value)}
           suffix={
             <Button
               data-testid="duel-announce-search-submit"
-              aria-label="搜索宣言卡片"
+              aria-label={i18next.t("Duel:SearchCards")}
               type="text"
               icon={<SearchOutlined />}
               onClick={() => handleSearch()}
@@ -107,16 +108,19 @@ export const AnnounceModal: React.FC = () => {
         </Checkbox>
         <div className={styles.summary} role="status" aria-live="polite">
           <span data-testid="duel-announce-results-count">
-            共 {cardList.length} 张
+            {i18next.t("Duel:Found", { count: cardList.length })}
             {cardList.length > 0 &&
-              `，当前显示 ${pageStart + 1}–${pageStart + visibleCards.length}`}
+              i18next.t("Duel:Showing", {
+                first: pageStart + 1,
+                last: pageStart + visibleCards.length,
+              })}
           </span>
           <span data-testid="duel-announce-selected">
             {selected
-              ? `已选：${selected.text.name || selected.id}${
-                  selectionOnPage ? "" : "（不在当前页）"
-                }`
-              : "尚未选择卡片"}
+              ? `${i18next.t("Duel:Selected", {
+                  name: selected.text.name || selected.id,
+                })}${selectionOnPage ? "" : i18next.t("Duel:OffPage")}`
+              : i18next.t("Duel:NoneSelected")}
           </span>
         </div>
         <ScrollableArea key={page} maxHeight="50vh">
@@ -130,7 +134,10 @@ export const AnnounceModal: React.FC = () => {
               >
                 <Checkbox
                   className={styles.option}
-                  aria-label={item.text.name || `卡片 ${item.id}`}
+                  aria-label={
+                    item.text.name ||
+                    i18next.t("Match:AIPreviewCard", { code: item.id })
+                  }
                   checked={item.id === selected?.id}
                   onChange={(event) =>
                     select?.(event.target.checked ? item : undefined)

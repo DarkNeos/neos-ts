@@ -12,6 +12,8 @@ export const SinglePlayerContent: React.FC<{
   onChange: (bot?: AIBot) => void;
 }> = ({ selected, disabled, onChange }) => {
   const { t } = useTranslation("Match");
+  const deckLabel = (bot: AIBot) =>
+    t(`BotDeck:${bot.deck}`, { defaultValue: bot.label });
   return (
     <div className={styles.content}>
       <label htmlFor="single-player-ai">{t("AIOpponent")}</label>
@@ -28,7 +30,7 @@ export const SinglePlayerContent: React.FC<{
           { value: "", label: t("RandomAI") },
           ...aiBots.map((bot) => ({
             value: bot.deck,
-            label: `${bot.name} · ${bot.label} (${bot.deck})`,
+            label: `${bot.name} · ${deckLabel(bot)} (${bot.deck})`,
           })),
         ]}
         notFoundContent={t("AINotFound")}
@@ -41,7 +43,7 @@ export const SinglePlayerContent: React.FC<{
           aria-label={t("AIDeckPreview")}
         >
           <div className={styles.heading}>
-            <strong>{selected.label}</strong>
+            <strong>{deckLabel(selected)}</strong>
             <span>{t("AIDeckPreview")}</span>
           </div>
           <div className={styles.zones}>

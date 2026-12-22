@@ -1,29 +1,21 @@
-import i18next from "i18next";
+import i18next from "./i18n.ts";
 
 export type SocketState = "open" | "closed" | "error";
 
 /** 允许域名、端口和路径，默认使用 WSS，与 HTTPS 页面要求保持一致。 */
 export function normalizeWebSocketAddress(address: string): string {
   const value = address.trim();
-  if (!value) throw new Error("请输入服务器地址");
+  if (!value) throw new Error(i18next.t("Errors:EnterAddress"));
   if (/\s|\\/.test(value) || value.startsWith("/"))
-    throw new Error(
-      "服务器地址格式不正确，请输入域名:端口或完整的 wss:// 地址",
-    );
+    throw new Error(i18next.t("Errors:InvalidAddress"));
   let url: URL;
   try {
     url = new URL(value.includes("://") ? value : `wss://${value}`);
   } catch {
-    throw new Error("服务器地址格式不正确，请检查域名和端口（1–65535）");
+    throw new Error(i18next.t("Errors:Port"));
   }
-  if (url.protocol === "ws:")
-    throw new Error(
-      "本站仅支持 wss:// 安全连接，浏览器会阻止 HTTPS 页面连接 ws:// 服务器",
-    );
-  if (url.protocol !== "wss:")
-    throw new Error(
-      "请输入 wss:// WebSocket 地址，不能使用 http:// 或 https:// 网页地址",
-    );
+  if (url.protocol === "ws:") throw new Error(i18next.t("Errors:Secure"));
+  if (url.protocol !== "wss:") throw new Error(i18next.t("Errors:Protocol"));
   if (
     !url.hostname ||
     (!url.hostname.startsWith("[") &&
@@ -35,9 +27,7 @@ export function normalizeWebSocketAddress(address: string): string {
     url.password ||
     url.hash
   )
-    throw new Error(
-      "请使用有效的服务器域名和端口，地址中不能包含账号、密码或 # 片段",
-    );
+    throw new Error(i18next.t("Errors:Domain"));
   return url.href;
 }
 

@@ -3,53 +3,10 @@ import { proxy } from "valtio";
 
 import { type CardMeta } from "@/api";
 import { isExtraDeckCard, isToken } from "@/common";
-import { getLanguage, type Language } from "@/infra/language";
+import i18next from "@/ui/I18N/resources";
 import { Type } from "@/ui/Shared/DeckZone";
 
 import { compareCards, type EditingDeck } from "./utils";
-
-// Define the structure for the messages (I18N)
-const messages: Record<
-  Language,
-  {
-    cardTypeNotMatch: string;
-    exceedsNumberCardsSameName: string;
-    limitCards: string;
-    exceedsLimit: string;
-    cannotAddTokens: string;
-  }
-> = {
-  en: {
-    cardTypeNotMatch: "The Card Type does not match",
-    exceedsNumberCardsSameName: "The number of Extra Deck should be 0-15",
-    limitCards: "Limit of cards",
-    exceedsLimit: "Exceeds the limit",
-    cannotAddTokens: "Cannot add tokens",
-  },
-  br: {
-    cardTypeNotMatch: "O Tipo de Carta não corresponde",
-    exceedsNumberCardsSameName: "Excede o número de cartas com o mesmo nome",
-    limitCards: "Limite de cartas",
-    exceedsLimit: "Excede o limite",
-    cannotAddTokens: "Não é possível adicionar fichas",
-  },
-  cn: {
-    cardTypeNotMatch: "卡片种类不符合",
-    exceedsNumberCardsSameName: "超过同名卡",
-    limitCards: "张的上限",
-    exceedsLimit: "超过",
-    cannotAddTokens: "不能添加衍生物",
-  },
-};
-
-const language = getLanguage();
-const cardTypeNotMatch = messages[language].cardTypeNotMatch;
-const exceedsNumberCardsSameName =
-  messages[language].exceedsNumberCardsSameName;
-const limitCards = messages[language].limitCards;
-const exceedsLimit = messages[language].exceedsLimit;
-const cannotAddTokens = messages[language].cannotAddTokens;
-/* End of definition (I18N) */
 
 export const editDeckStore = proxy({
   deckName: "",
@@ -132,13 +89,13 @@ export const editDeckStore = proxy({
 
     if (isToken(cardType)) {
       result = false;
-      reason = cannotAddTokens;
+      reason = i18next.t("BuildDeck:NoTokens");
     }
 
     const countLimit = type === "main" ? 60 : 15;
     if (deckType.length >= countLimit) {
       result = false;
-      reason = `${exceedsLimit} ${countLimit} ${limitCards}`;
+      reason = i18next.t("BuildDeck:SizeLimit", { count: countLimit });
     }
 
     if (
@@ -146,7 +103,7 @@ export const editDeckStore = proxy({
       (type === "main" && isExtraDeckCard(cardType))
     ) {
       result = false;
-      reason = cardTypeNotMatch;
+      reason = i18next.t("BuildDeck:WrongType");
     }
     const max = 3; // 这里无需参考禁卡表
     const numOfSameCards =
@@ -161,7 +118,7 @@ export const editDeckStore = proxy({
 
     if (numOfSameCards >= max) {
       result = false;
-      reason = `${exceedsNumberCardsSameName} ${max} ${limitCards}`;
+      reason = i18next.t("BuildDeck:CopyLimit", { count: max });
     }
 
     return { result, reason };

@@ -2,6 +2,7 @@ import { useId } from "react";
 
 import { ygopro } from "@/api";
 import { type CardType } from "@/stores";
+import i18next from "@/ui/I18N/resources";
 
 import { matConfig } from "../css";
 import { faceupField, fieldPoint } from "../fieldGeometry";
@@ -24,7 +25,7 @@ export const FieldConnections = () => {
       width="1"
       height="1"
       role="img"
-      aria-label="卡片关系：箭头从来源指向对象"
+      aria-label={i18next.t("Duel:Relations")}
       data-testid="field-connections"
     >
       <defs>

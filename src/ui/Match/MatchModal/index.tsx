@@ -9,6 +9,7 @@ import { useConfig } from "@/config";
 import { normalizeWebSocketAddress, WebSocketStream } from "@/infra";
 import { accountStore, roomStore } from "@/stores";
 import { Button, Input, Select, useFeedback } from "@/ui/controls";
+import i18next from "@/ui/I18N/resources";
 import { LobbyDialog } from "@/ui/Shared/LobbyDialog";
 
 import { connectSrvpro, disconnectSession } from "../util";
@@ -85,14 +86,7 @@ export const MatchModal: React.FC = ({}) => {
     setPasswd(event.target.value);
   };
   const send408Hint = (conn: WebSocketStream) => {
-    setTimeout(
-      () =>
-        sendChat(
-          conn,
-          "由于技术原因，408环境卡池内可用卡牌暂无法直接标出，某些卡片实际使用的是旧效果，例如混沌之黑魔术师、多尔·多拉、死之卡组破坏病毒...",
-        ),
-      1000,
-    );
+    setTimeout(() => sendChat(conn, i18next.t("MatchModal:LegacyHint")), 1000);
   };
 
   const handleSubmit = async () => {
@@ -102,7 +96,7 @@ export const MatchModal: React.FC = ({}) => {
       setAddressError("");
     } catch (error) {
       setAddressError(
-        error instanceof Error ? error.message : "服务器地址格式不正确",
+        error instanceof Error ? error.message : i18next.t("Errors:BadAddress"),
       );
       return;
     }

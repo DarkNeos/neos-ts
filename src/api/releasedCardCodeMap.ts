@@ -1,3 +1,4 @@
+import i18next from "../infra/i18n.ts";
 export type ReleasedCardCodeMap = Readonly<Record<number, number>>;
 
 // 正式卡密码最多八位；更长的编号可能是先行卡，也可能没有对应的正式卡。
@@ -9,7 +10,7 @@ const MAX_REDIRECT_HOPS = 4;
 /** 仅保留合法的临时卡号映射，过滤无效项以便安全传递给 Worker。 */
 export function parseReleasedCardCodes(data: unknown): ReleasedCardCodeMap {
   if (!data || typeof data !== "object" || Array.isArray(data))
-    throw new Error("卡号变更记录格式无效");
+    throw new Error(i18next.t("Errors:CodeMap"));
   const parsed: Record<number, number> = {};
   for (const [key, value] of Object.entries(data as Record<string, unknown>)) {
     const source = Number(key);

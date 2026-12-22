@@ -3,6 +3,7 @@ import { useSnapshot } from "valtio";
 
 import { sortState } from "@/service/duel/decisions";
 import { Button } from "@/ui/controls";
+import i18next from "@/ui/I18N/resources";
 import { ScrollableArea, YgoCard } from "@/ui/Shared";
 
 import { showCardModal } from "../CardModal";
@@ -18,27 +19,27 @@ export const SortCardModal = () => {
   return (
     <NeosModal
       movable
-      title="请为卡片排序"
+      title={i18next.t("Duel:Sort")}
       className={styles.sort}
       width="38.25rem"
       open={!!list}
       footer={
         <>
-          <Button onClick={() => list?.keep()}>保持原顺序</Button>
+          <Button onClick={() => list?.keep()}>{i18next.t("Duel:Keep")}</Button>
           <Button
             data-testid="duel-sort-card-reset"
             disabled={selecteds.length === 0}
             onClick={() => list?.clear()}
           >
-            重选
+            {i18next.t("Duel:Reset")}
           </Button>
           <Button
             data-testid="duel-sort-card-quick-select"
             disabled={options.length === 0}
-            title="保留已选顺序，按列表顺序补齐并确认"
+            title={i18next.t("Duel:QuickHint")}
             onClick={() => list?.fill()}
           >
-            快速选择
+            {i18next.t("Duel:Quick")}
           </Button>
           <Button
             data-testid="duel-sort-card-submit"
@@ -46,15 +47,13 @@ export const SortCardModal = () => {
             disabled={!complete}
             onClick={() => submit?.()}
           >
-            确认顺序
+            {i18next.t("Duel:SubmitOrder")}
           </Button>
         </>
       }
     >
       <div data-testid="duel-sort-card-modal">
-        <p className={styles.hint}>
-          按顺序点击卡片，标记 1、2、3…；再次点击可取消并重新排序。
-        </p>
+        <p className={styles.hint}>{i18next.t("Duel:SortHint")}</p>
         <ScrollableArea
           className={styles.cards}
           scrollProps={{
@@ -78,8 +77,12 @@ export const SortCardModal = () => {
                 data-card-code={option.meta.id}
                 data-card-response={option.response}
                 data-card-order={order || undefined}
-                aria-label={`${option.meta.text.name || "卡片"}，${
-                  order > 0 ? `顺序 ${order}` : "未排序"
+                aria-label={`${
+                  option.meta.text.name || i18next.t("Duel:Card")
+                }，${
+                  order > 0
+                    ? i18next.t("Duel:Order", { index: order })
+                    : i18next.t("Duel:Unordered")
                 }`}
                 aria-pressed={order > 0}
                 onClick={() => {
@@ -98,7 +101,10 @@ export const SortCardModal = () => {
           })}
         </ScrollableArea>
         <p className={styles.progress} aria-live="polite">
-          已排序 {selecteds.length} / {options.length}
+          {i18next.t("Duel:Sorted", {
+            done: selecteds.length,
+            total: options.length,
+          })}
         </p>
       </div>
     </NeosModal>

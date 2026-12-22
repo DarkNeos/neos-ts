@@ -1,6 +1,7 @@
 import { clear, createStore, del, promisifyRequest, values } from "idb-keyval";
 import { proxy } from "valtio";
 
+import i18next from "../infra/i18n.ts";
 import { type NeosStore } from "./shared";
 
 const IDB_NAME = "decks";
@@ -40,7 +41,7 @@ async function writeDeck(
           store.get(previousName),
         );
         if (!current || deckVersion(current) !== expectedVersion)
-          throw new Error("本地卡组已在其他页面修改或删除，请刷新后再保存");
+          throw new Error(i18next.t("Errors:LocalChanged"));
       }
       if (name !== previousName && deckStore.get(name)) return false;
       const write =

@@ -329,7 +329,7 @@ export const Component: React.FC = () => {
               <dl className={styles.counts}>
                 {(["main", "extra", "side"] as const).map((section) => (
                   <div key={section}>
-                    <dt>{section.toUpperCase()}</dt>
+                    <dt>{i18n(`AIDeckZone_${section}`)}</dt>
                     <dd>{selectedDeck[section].length}</dd>
                   </div>
                 ))}

@@ -305,3 +305,9 @@
   .node::after { display: none; }
   .nodeMark { height: 16px; line-height: 16px; }
 }
+
+// Keep the five-kana standby label inside the circular button.
+.button:lang(ja) strong {
+  font-size: 18px;
+  white-space: nowrap;
+}

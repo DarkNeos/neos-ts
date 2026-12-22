@@ -1,3 +1,4 @@
+import i18next from "../../infra/i18n.ts";
 import { generateDeck } from "./generate";
 import { MdproResp } from "./schema";
 import { syncDeck } from "./sync";
@@ -23,7 +24,7 @@ export async function uploadDeck(req: UploadReq): Promise<MdproResp<void>> {
   )
     return {
       code: generateResp.code || -1,
-      message: generateResp.message?.trim() || "云端未返回卡组 ID，请重试",
+      message: generateResp.message?.trim() || i18next.t("Errors:MissingId"),
     };
 
   const deckId = generateResp.data;
@@ -52,7 +53,7 @@ export async function uploadDeck(req: UploadReq): Promise<MdproResp<void>> {
   if (syncRes.code !== 0 || syncRes.data !== "true")
     return {
       code: syncRes.code || -1,
-      message: syncRes.message?.trim() || "云端未确认上传，请重试",
+      message: syncRes.message?.trim() || i18next.t("Errors:Upload"),
     };
 
   const publicRes = await updatePublic(
@@ -64,8 +65,8 @@ export async function uploadDeck(req: UploadReq): Promise<MdproResp<void>> {
       code: publicRes.code || -1,
       message:
         publicRes.code !== 0 && publicRes.message?.trim()
-          ? `卡组已保存到云端，但公开失败：${publicRes.message}`
-          : "卡组已保存到云端，但公开状态未更新，请稍后重试",
+          ? i18next.t("Errors:PublishReason", { reason: publicRes.message })
+          : i18next.t("Errors:Publish"),
     };
   return { code: 0, message: "" };
 }

@@ -10,6 +10,7 @@ import type { CardSelectionProcess } from "@/stores/cardSelectionProcess";
 import type { CardSelectionOption as Option } from "@/stores/cardSelectionTypes";
 import { tributeContribution } from "@/stores/selectionRules";
 import { Button, Space, Tooltip } from "@/ui/controls";
+import i18next from "@/ui/I18N/resources";
 
 export type { CardSelectionOption as Option } from "@/stores/cardSelectionTypes";
 import { ScrollableArea, YgoCard } from "@/ui/Shared";
@@ -49,7 +50,7 @@ export const SelectCardsModal: React.FC<SelectCardsModalProps> = ({
   const grouped = groupBy(selectables, (option) => option.location?.zone!);
   const multipleZones = grouped.length > 1;
   const preHintMsg = hint.esHint || "";
-  const selectHintMsg = hint.esSelectHint || "请选择卡片";
+  const selectHintMsg = hint.esSelectHint || i18next.t("Duel:SelectCards");
   const minMaxText = min === max ? min : `${min}-${max}`;
   const selectionProgress =
     state.request.selectionKind === "tribute"
@@ -138,7 +139,11 @@ export const SelectCardsModal: React.FC<SelectCardsModalProps> = ({
         >
           <span>{selectionProgress}</span>
           {mustSelects.length > 0 && (
-            <span aria-label={`${mustSelects.length} 张必选`}>
+            <span
+              aria-label={i18next.t("Duel:Required", {
+                count: mustSelects.length,
+              })}
+            >
               <LockOutlined /> {mustSelects.length}
             </span>
           )}
@@ -164,9 +169,10 @@ export const SelectCardsModal: React.FC<SelectCardsModalProps> = ({
                       data-testid="duel-select-card-mandatory-option"
                       data-card-code={card.meta.id}
                       data-card-response={card.response}
-                      aria-label={`${
-                        card.meta.text.name || "未知卡片"
-                      }，必选，查看详情`}
+                      aria-label={i18next.t("Duel:RequiredDetails", {
+                        name:
+                          card.meta.text.name || i18next.t("Duel:UnknownCard"),
+                      })}
                       onClick={() => showCardModal(card)}
                     >
                       <span
@@ -211,11 +217,14 @@ export const SelectCardsModal: React.FC<SelectCardsModalProps> = ({
                         type="button"
                         className={styles.option}
                         data-testid="duel-select-card-option"
-                        aria-label={`${
-                          card.meta.text.name || "未知卡片"
-                        }，候选 ${index + 1}${
-                          card.effectDesc ? `，${card.effectDesc}` : ""
-                        }${card.selected ? "，已选，可撤销" : ""}`}
+                        aria-label={`${i18next.t("Duel:Candidate", {
+                          name:
+                            card.meta.text.name ||
+                            i18next.t("Duel:UnknownCard"),
+                          index: index + 1,
+                        })}${card.effectDesc ? `，${card.effectDesc}` : ""}${
+                          card.selected ? i18next.t("Duel:Undo") : ""
+                        }`}
                         aria-pressed={checked}
                         data-card-code={card.meta.id}
                         data-card-controller={card.location?.controller}
@@ -285,9 +294,10 @@ export const SelectCardsModal: React.FC<SelectCardsModalProps> = ({
                     data-testid="duel-select-card-selected-option"
                     data-card-code={card.meta.id}
                     data-card-response={card.response}
-                    aria-label={`${
-                      card.meta.text.name || "未知卡片"
-                    }，已选择，查看详情`}
+                    aria-label={i18next.t("Duel:SelectedDetails", {
+                      name:
+                        card.meta.text.name || i18next.t("Duel:UnknownCard"),
+                    })}
                     onClick={() => showCardModal(card)}
                   >
                     <span

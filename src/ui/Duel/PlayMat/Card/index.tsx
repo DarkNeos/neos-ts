@@ -28,6 +28,7 @@ import { fieldInspection } from "@/stores/fieldInspection";
 import { settingStore } from "@/stores/settingStore";
 import { Dropdown, type MenuProps } from "@/ui/controls";
 import { showCardModal as displayCardModal } from "@/ui/Duel/Message/CardModal";
+import i18next from "@/ui/I18N/resources";
 import { YgoCard } from "@/ui/Shared";
 
 import { displayCardListModal } from "../../Message";
@@ -456,7 +457,7 @@ export const Card: React.FC<CardProps> = React.memo((props) => {
           fieldButton
             ? [
                 describeLocation(location),
-                snap.meta.text.name || "未知卡片",
+                snap.meta.text.name || i18next.t("Duel:UnknownCard"),
               ].join(" · ")
             : undefined
         }

@@ -17,6 +17,8 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 
+import i18next from "@/ui/I18N/resources";
+
 import { Button } from "./Fields";
 import { Modal, type ModalProps } from "./Panels";
 
@@ -47,7 +49,7 @@ export function Alert({
       {action && <div className="neos-alert-action">{action}</div>}
       {closable && (
         <Button
-          aria-label="Close"
+          aria-label={i18next.t("Controls:Close")}
           type="text"
           icon={<CloseOutlined />}
           onClick={afterClose}
@@ -90,7 +92,7 @@ function NoticeItem({
           </div>
           <button
             type="button"
-            aria-label="Close"
+            aria-label={i18next.t("Controls:Close")}
             className="neos-notification-notice-close"
             onClick={() => remove(id)}
           >

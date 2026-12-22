@@ -3,6 +3,7 @@ import { useSnapshot } from "valtio";
 
 import { revealState } from "@/service/duel/decisions";
 import { Button } from "@/ui/controls";
+import i18next from "@/ui/I18N/resources";
 import { ScrollableArea, YgoCard } from "@/ui/Shared";
 
 import { showCardModal } from "../CardModal";
@@ -16,7 +17,7 @@ export const ConfirmCardsModal = () => {
   return (
     <NeosModal
       movable
-      title={`确认卡片：${cards.length} 张`}
+      title={i18next.t("Duel:ConfirmCards", { count: cards.length })}
       open={!!request}
       width="38.25rem"
       closable={false}
@@ -27,7 +28,7 @@ export const ConfirmCardsModal = () => {
           data-testid="duel-confirm-cards-finish"
           onClick={() => submit?.(true)}
         >
-          完成
+          {i18next.t("Match:Done")}
         </Button>
       }
     >
@@ -40,7 +41,10 @@ export const ConfirmCardsModal = () => {
               className={styles.card}
               data-testid="duel-confirm-card"
               data-card-code={card.meta.id}
-              aria-label={card.meta.text.name || `卡片 ${card.meta.id}`}
+              aria-label={
+                card.meta.text.name ||
+                i18next.t("Match:AIPreviewCard", { code: card.meta.id })
+              }
               onClick={() => showCardModal(card)}
             >
               <YgoCard code={card.meta.id} />

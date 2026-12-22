@@ -1,3 +1,4 @@
+import i18next from "../../infra/i18n.ts";
 /**
  * 获取用户的 u16Secret
  *
@@ -13,7 +14,7 @@ interface U16SecretResponse {
 
 export async function getUserU16Secret(token: string): Promise<number> {
   if (!token) {
-    throw new Error("获取用户密钥失败：token 不存在，请重新登录");
+    throw new Error(i18next.t("Errors:Token"));
   }
 
   try {
@@ -31,13 +32,14 @@ export async function getUserU16Secret(token: string): Promise<number> {
     const data: U16SecretResponse = await response.json();
 
     if (data.u16Secret === null || data.u16Secret === undefined) {
-      throw new Error("服务器返回的数据中没有 u16Secret");
+      throw new Error(i18next.t("Errors:NoSecret"));
     }
 
     return data.u16Secret;
   } catch (error) {
-    const errorMsg = error instanceof Error ? error.message : "未知错误";
+    const errorMsg =
+      error instanceof Error ? error.message : i18next.t("Match:UnknownError");
     console.error("获取 u16Secret 失败:", errorMsg);
-    throw new Error(`获取用户密钥失败：${errorMsg}，请尝试重新登录`);
+    throw new Error(i18next.t("Errors:Secret", { reason: errorMsg }));
   }
 }

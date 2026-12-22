@@ -1,6 +1,8 @@
 import React, { createContext, useContext, useEffect, useState } from "react";
+import { I18nextProvider } from "react-i18next";
 
 import { getLanguage, type Language, languageLocales } from "@/infra/language";
+import i18next from "@/ui/I18N/resources";
 
 interface I18NContextType {
   language: Language;
@@ -30,7 +32,7 @@ export const I18NProvider: React.FC<{ children: React.ReactNode }> = ({
 
   return (
     <I18NContext.Provider value={{ language, changeLanguage }}>
-      {children}
+      <I18nextProvider i18n={i18next}>{children}</I18nextProvider>
     </I18NContext.Provider>
   );
 };

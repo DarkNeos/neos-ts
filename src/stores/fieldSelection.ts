@@ -1,6 +1,7 @@
 import { proxy } from "valtio";
 
 import type { Container } from "@/container";
+import i18next from "@/infra/i18n";
 
 import type {
   CardSelectionOption,
@@ -47,8 +48,8 @@ export function displayFieldSelection(
     container.context.matStore.hint.esHint,
     container.context.matStore.hint.esSelectHint ||
       (options.selectionKind === "tribute"
-        ? "请选择要解放的卡片"
-        : "请选择卡片"),
+        ? i18next.t("Duel:Tribute")
+        : i18next.t("Duel:SelectCards")),
   ]
     .filter(Boolean)
     .join(" ");

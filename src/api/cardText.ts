@@ -10,7 +10,12 @@ export function formatCardName(
   placeholder = name,
 ): string {
   if (!name || !placeholder) return text;
-  const escaped = placeholder.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  // Japanese system prompts also wrap the bare %ls token in corner brackets.
+  const token =
+    placeholder === "[%ls]" && !text.includes(placeholder)
+      ? "%ls"
+      : placeholder;
+  const escaped = token.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const pattern = new RegExp(
     `『${escaped}』|「${escaped}」|“${escaped}”|"${escaped}"|${escaped}`,
     placeholder === name ? "g" : "",

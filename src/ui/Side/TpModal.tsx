@@ -5,6 +5,7 @@ import { sendTpResult } from "@/api";
 import { getUIContainer } from "@/container/compat";
 import { SideStage, sideStore } from "@/stores";
 import { Button } from "@/ui/controls";
+import i18next from "@/ui/I18N/resources";
 import { LobbyDialog } from "@/ui/Shared/LobbyDialog";
 
 import styles from "./TpModal.module.scss";
@@ -15,7 +16,7 @@ export const TpModal: React.FC = () => {
 
   return (
     <LobbyDialog
-      title="选择先后手"
+      title={i18next.t("WaitRoom:PlsChooseWhoGoesFirst")}
       centered
       open={stage === SideStage.TP_SELECTING}
       footer={null}
@@ -28,7 +29,7 @@ export const TpModal: React.FC = () => {
             sideStore.stage = SideStage.TP_SELECTED;
           }}
         >
-          先手
+          {i18next.t("Popover:First")}
         </Button>
         <Button
           onClick={() => {
@@ -36,7 +37,7 @@ export const TpModal: React.FC = () => {
             sideStore.stage = SideStage.TP_SELECTED;
           }}
         >
-          后手
+          {i18next.t("Popover:Second")}
         </Button>
       </div>
     </LobbyDialog>

@@ -10,6 +10,7 @@ import { ygopro } from "@/api/ocgcore/protocol";
 import { resolveGameMessageCardCodes } from "@/api/ocgcore/replayReleasedCards";
 import { resolveReleasedCardCode } from "@/api/releasedCardCode";
 import { Container } from "@/container";
+import i18next from "@/infra/i18n";
 import { ReplayGameEvent } from "@/infra/localReplayStream";
 import { resultHandled } from "@/middleware/socket";
 import { connectionStore } from "@/stores/connectionStore";
@@ -150,7 +151,7 @@ async function handlePacket(
       container.context.historyStore.putHint(
         container.context,
         0,
-        "队友已请求投降",
+        i18next.t("Hint:Surrender"),
       );
       break;
     case "stoc_field_finish":

@@ -2,6 +2,7 @@ import { proxy, subscribe } from "valtio";
 
 import { duelAssetUrl } from "@/api/duelAssets";
 import sleeves from "@/config/sleeves.json";
+import i18next from "@/ui/I18N/resources";
 
 export type SleeveSlot = "meMain" | "meExtra" | "opMain" | "opExtra";
 const key = "__neos_appearance__";
@@ -17,8 +18,11 @@ export interface Sleeve {
   file: string;
 }
 export const sleeveCatalog: Sleeve[] = [
-  { id: "default", name: "经典卡背", file: "card_back.webp" },
-  ...(sleeves as Sleeve[]),
+  { id: "default", name: i18next.t("Match:Classic"), file: "card_back.webp" },
+  ...sleeves.map((sleeve) => ({
+    ...sleeve,
+    name: i18next.t(`Sleeve:${sleeve.id}`, { defaultValue: sleeve.name }),
+  })),
 ];
 const byId = new Map(sleeveCatalog.map((sleeve) => [sleeve.id, sleeve]));
 let saved = { ...defaults };

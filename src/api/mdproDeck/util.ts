@@ -1,4 +1,5 @@
 import { useConfig } from "@/config";
+import i18next from "@/infra/i18n";
 
 import type { MdproResp } from "./schema";
 
@@ -34,17 +35,17 @@ export async function mdproRequest<T>(
         message:
           typeof result?.message === "string" && result.message.trim()
             ? result.message
-            : `云卡组请求失败（HTTP ${response.status}）`,
+            : i18next.t("Errors:CloudHttp", { status: response.status }),
       };
     if (!result || typeof result.code !== "number")
-      return { code: -1, message: "云卡组接口返回了无效数据，请稍后重试" };
+      return { code: -1, message: i18next.t("Errors:InvalidResponse") };
     return result;
   } catch {
     return {
       code: -1,
       message: controller.signal.aborted
-        ? "云卡组请求超时，请稍后重试"
-        : "云卡组请求未完成，请检查网络后重试",
+        ? i18next.t("Errors:CloudTimeout")
+        : i18next.t("Errors:CloudRequest"),
     };
   } finally {
     clearTimeout(timeout);

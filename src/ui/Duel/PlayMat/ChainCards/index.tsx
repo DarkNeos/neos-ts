@@ -4,6 +4,7 @@ import { useSnapshot } from "valtio";
 import { fetchCard, ygopro } from "@/api";
 import { duelAnimation, presentationDuration } from "@/infra/duelAnimation";
 import { cardStore, type CardType, matStore } from "@/stores";
+import i18next from "@/ui/I18N/resources";
 import { ChainIcon, YgoCard } from "@/ui/Shared";
 
 import { showCardModal } from "../../Message/CardModal";
@@ -17,26 +18,30 @@ export const ChainCards = () => {
   return (
     <aside
       className={`duel-chain-panel ${styles.panel}`}
-      aria-label="当前连锁"
+      aria-label={i18next.t("Duel:Chains")}
       data-testid="duel-chain-cards"
     >
-      <div className={styles.heading}>当前连锁 · {chainCards.length}</div>
+      <div className={styles.heading}>
+        {i18next.t("Duel:Chains")} · {chainCards.length}
+      </div>
       <ol className={styles.cards}>
         {chainCards.map((entry, index) => {
           const meta = fetchCard(entry.code);
           const firstPlayer =
             selfType !== ygopro.StocTypeChange.SelfType.PLAYER2;
           const isMe = (entry.controller % 2 === 0) === firstPlayer;
-          const name = meta.text.name || `卡片 ${entry.code}`;
+          const name =
+            meta.text.name ||
+            i18next.t("Match:AIPreviewCard", { code: entry.code });
           const status = entry.negated
             ? entry.negated === "activation"
-              ? "发动无效"
-              : "效果无效"
+              ? i18next.t("Duel:NegatedActivation")
+              : i18next.t("Duel:NegatedEffect")
             : entry.solved
-            ? "已处理"
+            ? i18next.t("Duel:Resolved")
             : entry.resolving
-            ? "处理中"
-            : "待处理";
+            ? i18next.t("Duel:Resolving")
+            : i18next.t("Duel:Pending");
           return (
             <li key={index}>
               <button
@@ -57,7 +62,9 @@ export const ChainCards = () => {
                 }
                 data-negated={entry.negated}
                 data-controller={isMe ? "me" : "op"}
-                aria-label={`连锁 ${index + 1}：${name}，${status}`}
+                aria-label={`${i18next.t("Duel:Chain", {
+                  index: index + 1,
+                })}：${name}，${status}`}
                 onClick={() => {
                   const card = cardStore.inner.find(
                     (card) =>
@@ -71,8 +78,14 @@ export const ChainCards = () => {
                   <ChainIcon className={styles.badge} index={index + 1} />
                 </span>
                 <span className={styles.info}>
-                  <strong>连锁 {index + 1}</strong>
-                  <span>{isMe ? "我方" : "对方"}</span>
+                  <strong>
+                    {i18next.t("Duel:Chain", { index: index + 1 })}
+                  </strong>
+                  <span>
+                    {isMe
+                      ? i18next.t("Menu:HistoryOwn")
+                      : i18next.t("Menu:HistoryOther")}
+                  </span>
                   <span className={styles.name}>{name}</span>
                   <span className={styles.status}>{status}</span>
                 </span>
@@ -146,8 +159,8 @@ export const CardChainMarkers = ({
               title={
                 entry.negated
                   ? entry.negated === "activation"
-                    ? "发动无效"
-                    : "效果无效"
+                    ? i18next.t("Duel:NegatedActivation")
+                    : i18next.t("Duel:NegatedEffect")
                   : undefined
               }
             />
@@ -162,7 +175,7 @@ export const CardChainMarkers = ({
               data-testid="field-card-chain-relation"
               data-role="target"
               data-relation-number={index + 1}
-              title={`连锁 ${index + 1} 对象`}
+              title={i18next.t("Menu:HistoryTargetChain", { index: index + 1 })}
             >
               <span aria-hidden="true">◎</span>
               {index + 1}

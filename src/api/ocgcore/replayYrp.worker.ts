@@ -1,3 +1,4 @@
+import i18next from "../../infra/i18n.ts";
 import type { ReleasedCardCodeMap } from "../releasedCardCodeMap";
 import type { ReplayResources, ReplayWorkerResult } from "./replayWorker";
 import { parseYrp, yrpDecks } from "./yrp";
@@ -5,6 +6,7 @@ import { parseYrp, yrpDecks } from "./yrp";
 interface ReplayWorkerRequest {
   data: ArrayBuffer;
   game: number;
+  language: string;
   resources?: ReplayResources;
 }
 
@@ -31,6 +33,7 @@ self.onmessage = async ({
     return;
   }
   try {
+    await i18next.changeLanguage(message.language);
     const yrp = parseYrp(message.data, !message.resources);
     const result: ReplayWorkerResult = { decks: yrpDecks(yrp, message.game) };
     if (message.resources) {
@@ -53,7 +56,8 @@ self.onmessage = async ({
     );
   } catch (error) {
     self.postMessage({
-      error: error instanceof Error ? error.message : "录像处理失败",
+      error:
+        error instanceof Error ? error.message : i18next.t("Errors:Processing"),
     });
   }
 };

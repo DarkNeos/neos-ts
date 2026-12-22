@@ -3,6 +3,7 @@ import { useSnapshot } from "valtio";
 import { fetchStrings, Region, ygopro } from "@/api";
 import { TYPE_LINK, TYPE_MONSTER, TYPE_XYZ } from "@/common";
 import { cardStore, type CardType, isMe } from "@/stores";
+import i18next from "@/ui/I18N/resources";
 
 import { FieldSigns } from "./FieldSigns";
 import styles from "./index.module.scss";
@@ -56,7 +57,13 @@ export const FieldCardInfo = ({ card }: { card: CardType }) => {
           <span
             data-testid="field-card-level"
             data-change={change(level, originalLevel)}
-            title={link ? "Link 值" : xyz ? "阶级" : "等级"}
+            title={
+              link
+                ? i18next.t("Duel:Link")
+                : xyz
+                ? i18next.t("Duel:Rank")
+                : i18next.t("CardDetails:Level")
+            }
           >
             <StatIcon kind={link ? "link" : xyz ? "rank" : "level"} />
             {valueText(level)}
@@ -64,7 +71,10 @@ export const FieldCardInfo = ({ card }: { card: CardType }) => {
         )}
         {monster && xyz && <MaterialCount location={location} />}
         {card.hint?.type === 1 && (
-          <span data-testid="field-card-turn-counter" title="回合计数">
+          <span
+            data-testid="field-card-turn-counter"
+            title={i18next.t("Duel:TurnCounter")}
+          >
             <StatIcon kind="counter" />
             {card.hint.value}
           </span>
@@ -77,7 +87,7 @@ export const FieldCardInfo = ({ card }: { card: CardType }) => {
             data-counter-type={type}
             title={
               fetchStrings(Region.Counter, `0x${Number(type).toString(16)}`) ||
-              `指示物 ${type}`
+              `${i18next.t("Duel:Counter")} ${type}`
             }
           >
             <StatIcon kind="counter" />
@@ -91,7 +101,7 @@ export const FieldCardInfo = ({ card }: { card: CardType }) => {
             data-testid="field-card-atk"
             data-change={change(data.atk, originalData?.atk)}
             data-emphasis={location.position === FACEUP_ATTACK}
-            title="攻击力"
+            title={i18next.t("CardDetails:Attack")}
           >
             {valueText(data.atk)}
           </span>
@@ -104,7 +114,7 @@ export const FieldCardInfo = ({ card }: { card: CardType }) => {
                 data-testid="field-card-def"
                 data-change={change(data.def, originalData?.def)}
                 data-emphasis={location.position === FACEUP_DEFENSE}
-                title="防御力"
+                title={i18next.t("Duel:Defence")}
               >
                 {valueText(data.def)}
               </span>
@@ -127,7 +137,10 @@ const MaterialCount = ({ location }: { location: ygopro.CardLocation }) => {
       card.location.sequence === location.sequence,
   ).length;
   return (
-    <span data-testid="field-card-materials" title="超量素材">
+    <span
+      data-testid="field-card-materials"
+      title={i18next.t("Menu:HistoryMaterial")}
+    >
       <StatIcon kind="materials" />
       {count}
     </span>
@@ -146,11 +159,11 @@ const StatIcon = ({
     role="img"
     aria-label={
       {
-        level: "等级",
-        rank: "阶级",
-        link: "Link 值",
-        counter: "指示物",
-        materials: "超量素材",
+        level: i18next.t("CardDetails:Level"),
+        rank: i18next.t("Duel:Rank"),
+        link: i18next.t("Duel:Link"),
+        counter: i18next.t("Duel:Counter"),
+        materials: i18next.t("Menu:HistoryMaterial"),
       }[kind]
     }
   >

@@ -6,6 +6,7 @@ import type {
   MdproDeckLike,
   MdproResp,
 } from "../api/mdproDeck/schema";
+import i18next from "../infra/i18n.ts";
 
 export interface DeckAccount {
   id: number;
@@ -104,7 +105,7 @@ export class OnlineDecks {
     if (!account)
       return Promise.resolve({
         ok: false,
-        message: "需要先登录萌卡才能删除卡组。",
+        message: i18next.t("Errors:DeleteLogin"),
       });
     // 同账号的重复删除共用结果，切换账号后仍允许发起该账号自己的请求。
     const key = `${account.id}:${deckId}`;
@@ -174,16 +175,14 @@ export class OnlineDecks {
     }
     try {
       if (onlyMine) {
-        if (!account)
-          throw new Error("需要先登录萌卡账号才能查看自己的在线卡组");
+        if (!account) throw new Error(i18next.t("Errors:ViewLogin"));
         const response = await this.transport
           .personalList(account)
           .catch(() => undefined);
         if (revision !== this.revision) return;
         if (!response || response.code !== 0 || !response.data)
           throw new Error(
-            response?.message?.trim() ||
-              "获取个人卡组列表失败，请检查网络或稍后重试。",
+            response?.message?.trim() || i18next.t("Errors:PersonalList"),
           );
         // 个人接口返回全部记录，查询、删除过滤和分页在本地统一计算。
         this.applyPersonal(response.data);
@@ -194,8 +193,7 @@ export class OnlineDecks {
         if (revision !== this.revision) return;
         if (!response || response.code !== 0 || !response.data)
           throw new Error(
-            response?.message?.trim() ||
-              "获取在线卡组失败，请检查网络或稍后重试。",
+            response?.message?.trim() || i18next.t("Errors:Online"),
           );
         this.state.decks = response.data.records.filter(
           (deck) => !this.isDeleted(deck.deckId),
@@ -205,9 +203,7 @@ export class OnlineDecks {
     } catch (error) {
       if (revision !== this.revision) return;
       this.state.error =
-        error instanceof Error
-          ? error.message
-          : "获取在线卡组失败，请检查网络或稍后重试。";
+        error instanceof Error ? error.message : i18next.t("Errors:Online");
       this.state.errorRevision += 1;
     } finally {
       if (revision === this.revision) this.state.loaded = true;
@@ -224,7 +220,7 @@ export class OnlineDecks {
         account.id !== this.account?.id ||
         account.token !== this.account?.token
       )
-        return { ok: true, message: "删除卡组成功" };
+        return { ok: true, message: i18next.t("Errors:Deleted") };
       const previous = this.state.decks.length;
       this.state.decks = this.state.decks.filter(
         (deck) => deck.deckId !== deckId,
@@ -235,14 +231,14 @@ export class OnlineDecks {
       );
       // 保留当前列表，并使删除前的读取结果失效。
       if (this.state.onlyMine) await this.read(true);
-      return { ok: true, message: "删除卡组成功" };
+      return { ok: true, message: i18next.t("Errors:Deleted") };
     } catch (error) {
       return {
         ok: false,
         message:
           error instanceof Error
             ? error.message
-            : "删除卡组请求未完成，请检查网络或稍后重试。",
+            : i18next.t("Errors:DeleteRequest"),
       };
     }
   }
