@@ -892,7 +892,7 @@ test("duel feedback remains readable and closable over the board", async ({
     .filter({ hasText: "欢迎带截图来社区举报" });
   await expect(toast).toHaveCSS("background-color", "rgb(16, 31, 50)");
   await expect(chat).toHaveCSS("background-color", "rgb(16, 31, 50)");
-  await expect(chat.getByText("System", { exact: true })).toBeVisible();
+  await expect(chat.getByText("系统", { exact: true })).toBeVisible();
   await expect(chat.locator(".neos-notification-notice-message")).toHaveCSS(
     "background-color",
     "rgb(25, 51, 76)",
@@ -914,7 +914,7 @@ test("duel feedback remains readable and closable over the board", async ({
   });
   const error = page
     .getByRole("alert")
-    .filter({ hasText: "Unimplemented message" });
+    .filter({ hasText: "暂不支持的决斗消息（编号 254）" });
   await expect(error).toHaveCSS("background-color", "rgb(66, 38, 50)");
   await page.screenshot({ path: info.outputPath("duel-error.png") });
   await error.getByRole("button").click();

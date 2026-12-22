@@ -313,6 +313,7 @@
     "CopyRoomCode": "Copiar código da sala"
   },
   "WatchContent": {
+    "ConnectionFailed": "Não foi possível conectar à lista de duelos. Tente novamente.",
     "SearchRoomByPlayerUsername": "Procurar Sala pelo Nome do Jogador",
     "RankedMatch": "Partida Ranqueada",
     "Versus": "vs"
@@ -372,9 +373,11 @@
     "UnableToReadClipboardContent": "Não foi possível ler o conteúdo da área de transferência."
   },
   "Chat": {
+    "System": "Sistema",
     "PleaseEnterChatContent": "Por favor, insira o conteúdo do chat"
   },
   "MatchModal": {
+    "Guest": "Convidado",
     "CustomServer": "Servidor personalizado",
     "ServerAddress": "Endereço do servidor",
     "ServerAddressPlaceholder": "Ex.: wss://example.com:443",
@@ -493,6 +496,8 @@
     "NoDeckGroupFound": "Não foi possível encontrar o baralho correspondente"
   },
   "Duel": {
+    "UnsupportedMessage": "Mensagem de duelo não suportada (código {{code}})",
+    "UnsupportedHelp": "Ao fechar este aviso, você desistirá do duelo e voltará ao lobby. Informe o código da mensagem pelo e-mail {{email}}.",
     "DeclareRaces": "Declare os Tipos (escolha {{amount}})",
     "DeclareAttributes": "Declare os Atributos (escolha {{amount}})",
     "Confirm": "Confirmar",

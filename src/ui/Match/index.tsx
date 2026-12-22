@@ -197,7 +197,7 @@ export const Component: React.FC = () => {
       if (!server) throw new Error(i18n("CheckServerConfiguration"));
       await connectSrvpro({
         ip: `${server.ip}:${server.port}`,
-        player: accountStore.user?.username ?? "Guest",
+        player: accountStore.user?.username ?? roomI18n("Guest"),
         passWd: getAIPassword(selectedAI),
         singlePlayer: true,
       });

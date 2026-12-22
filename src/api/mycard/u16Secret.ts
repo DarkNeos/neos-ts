@@ -26,7 +26,7 @@ export async function getUserU16Secret(token: string): Promise<number> {
     });
 
     if (!response.ok) {
-      throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+      throw new Error(i18next.t("Errors:Http", { status: response.status }));
     }
 
     const data: U16SecretResponse = await response.json();

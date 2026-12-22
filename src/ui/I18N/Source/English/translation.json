@@ -313,6 +313,7 @@
     "CopyRoomCode": "Copy room code"
   },
   "WatchContent": {
+    "ConnectionFailed": "Unable to connect to the spectator list. Please try again.",
     "SearchRoomByPlayerUsername": "Search Room by Player Username",
     "RankedMatch": "Ranked Match",
     "Versus": "vs"
@@ -372,9 +373,11 @@
     "UnableToReadClipboardContent": "Unable to read clipboard content."
   },
   "Chat": {
+    "System": "System",
     "PleaseEnterChatContent": "Please enter chat"
   },
   "MatchModal": {
+    "Guest": "Guest",
     "CustomServer": "Custom server",
     "ServerAddress": "Server address",
     "ServerAddressPlaceholder": "e.g. wss://example.com:443",
@@ -493,6 +496,8 @@
     "NoDeckGroupFound": "Cannot find the corresponding card deck"
   },
   "Duel": {
+    "UnsupportedMessage": "Unsupported duel message (code {{code}})",
+    "UnsupportedHelp": "Closing this alert will surrender the duel and return you to the lobby. Please report the message code to {{email}}.",
     "DeclareRaces": "Declare races (choose {{amount}})",
     "DeclareAttributes": "Declare attributes (choose {{amount}})",
     "Confirm": "Confirm",

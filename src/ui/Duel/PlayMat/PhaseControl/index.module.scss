@@ -307,7 +307,10 @@
 }
 
 // Keep the five-kana standby label inside the circular button.
-.button:lang(ja) strong {
-  font-size: 18px;
+.control .button:lang(ja) strong {
+  font-size: 23px;
   white-space: nowrap;
+}
+.button:lang(ja)[data-current-phase="standby"] strong {
+  font-size: 19px;
 }

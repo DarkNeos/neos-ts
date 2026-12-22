@@ -164,7 +164,9 @@ function actions(items: MenuAction[]): ReactElement[] {
   return items.map(({ key, icon, label, children, danger, ...props }) => {
     const content = (
       <>
-        {icon && <span aria-hidden>{icon}</span>}
+        {React.isValidElement<React.AriaAttributes>(icon)
+          ? React.cloneElement(icon, { "aria-hidden": true })
+          : icon}
         <span>{label}</span>
       </>
     );

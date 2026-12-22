@@ -537,6 +537,31 @@ test("Japanese waiting room and duel prompts preserve the response and turn numb
   });
 });
 
+test("Japanese chat and unsupported message feedback keep the surrender action", async ({
+  page,
+}) => {
+  await mockLobbyResources(page);
+  await page.addInitScript(() => localStorage.setItem("language", "ja"));
+  await setup(page);
+  await navigate(page, "/duel");
+  await page.getByRole("button", { name: "チャット", exact: true }).click();
+  await expect(
+    page.getByRole("button", { name: "送信", exact: true }),
+  ).toBeVisible();
+  await page.evaluate(async () => {
+    const { chatStore, matStore } = await import("/src/stores/index.ts");
+    chatStore.sender = 8;
+    chatStore.message = "server message";
+    matStore.unimplemented = 254;
+  });
+  await expect(page.locator(".duel-chat")).toContainText("システム");
+  const alert = page.getByRole("alert").filter({ hasText: "コード 254" });
+  await expect(alert).toContainText("サレンダーしてロビーに戻ります");
+  await alert.getByRole("button", { name: "閉じる" }).click();
+  await expect(page).toHaveURL(/\/match/);
+  expect(await packets(page)).toContainEqual([1, 0, 20]);
+});
+
 test("MDPRO3 phase picker respects server flags and sends each phase response only once", async ({page}, info) => {
   await setup(page);
   await navigate(page, "/duel");

@@ -313,6 +313,7 @@
     "CopyRoomCode": "パスワードをコピー"
   },
   "WatchContent": {
+    "ConnectionFailed": "観戦リストに接続できません。もう一度お試しください。",
     "SearchRoomByPlayerUsername": "プレイヤー名でルームを検索",
     "RankedMatch": "ランク戦",
     "Versus": "対"
@@ -372,9 +373,11 @@
     "UnableToReadClipboardContent": "クリップボードを読み取れませんでした"
   },
   "Chat": {
+    "System": "システム",
     "PleaseEnterChatContent": "メッセージを入力"
   },
   "MatchModal": {
+    "Guest": "ゲスト",
     "408": "408環境",
     "CustomServer": "カスタムサーバー",
     "ServerAddress": "サーバーアドレス",
@@ -493,6 +496,8 @@
     "NoDeckGroupFound": "該当するデッキが見つかりません"
   },
   "Duel": {
+    "UnsupportedMessage": "未対応のデュエルメッセージ（コード {{code}}）",
+    "UnsupportedHelp": "この通知を閉じるとサレンダーしてロビーに戻ります。メッセージのコードを {{email}} までお知らせください。",
     "DeclareRaces": "種族を{{amount}}種類宣言してください",
     "DeclareAttributes": "属性を{{amount}}種類宣言してください",
     "Confirm": "決定",

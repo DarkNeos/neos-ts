@@ -77,7 +77,7 @@ export function WatchContent({
           break;
       }
     },
-    onError: () => message.error("Websocket Error!"),
+    onError: () => message.error(t("ConnectionFailed")),
   });
   useEffect(() => {
     if (selected && !rooms.some((r) => r.id === selected)) onSelect(undefined);

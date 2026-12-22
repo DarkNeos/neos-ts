@@ -313,6 +313,7 @@
     "CopyRoomCode": "复制房间密码"
   },
   "WatchContent": {
+    "ConnectionFailed": "无法连接观战列表，请重试。",
     "SearchRoomByPlayerUsername": "通过玩家用户名搜索房间",
     "RankedMatch": "竞技匹配",
     "Versus": "与"
@@ -372,9 +373,11 @@
     "UnableToReadClipboardContent": "无法读取剪贴板内容:"
   },
   "Chat": {
+    "System": "系统",
     "PleaseEnterChatContent": "请输入聊天内容"
   },
   "MatchModal": {
+    "Guest": "游客",
     "408": "408环境",
     "CustomServer": "自定义服务器",
     "ServerAddress": "服务器地址",
@@ -493,6 +496,8 @@
     "NoDeckGroupFound": "找不到相应卡组"
   },
   "Duel": {
+    "UnsupportedMessage": "暂不支持的决斗消息（编号 {{code}}）",
+    "UnsupportedHelp": "关闭本提示将投降并返回大厅。请将消息编号反馈至 {{email}}。",
     "DeclareRaces": "请宣言{{amount}}个种族",
     "DeclareAttributes": "请宣言{{amount}}个属性",
     "Confirm": "确认",

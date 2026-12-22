@@ -9,6 +9,7 @@ import { getUIContainer } from "@/container/compat";
 // TODO: access store via `Container`
 import { chatStore, isMe, roomStore } from "@/stores";
 import { connectionStore } from "@/stores/connectionStore";
+import i18next from "@/ui/I18N/resources";
 
 interface ChatItem {
   name: string;
@@ -56,7 +57,7 @@ export const useChat = (isDuel: boolean = false) => {
           return roomStore.players[sender]?.name;
         }
       } else if (sender <= 8 || (sender >= 11 && sender <= 19)) {
-        return "System";
+        return i18next.t("Chat:System");
       }
     };
 

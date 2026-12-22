@@ -48,7 +48,9 @@ export const MatchModal: React.FC = ({}) => {
   const [nickname, setPlayer] = useState<string | undefined>(
     location.state?.roomNickname,
   );
-  const player = nickname ?? (user?.username || defaultPlayer || "Guest");
+  const player =
+    nickname ??
+    (user?.username || defaultPlayer || i18next.t("MatchModal:Guest"));
   const [passwd, setPasswd] = useState(defaultPassword);
   const [serverId, setServerId] = useState(0);
   const [customAddress, setCustomAddress] = useState(() => {
@@ -103,7 +105,10 @@ export const MatchModal: React.FC = ({}) => {
     setConfirmLoading(true);
     try {
       await connectSrvpro({
-        player: player.trim() || accountStore.user?.username || "Guest",
+        player:
+          player.trim() ||
+          accountStore.user?.username ||
+          i18next.t("MatchModal:Guest"),
         ip: address,
         passWd: passwd,
         customOnConnected: serverId === ENV_408 ? send408Hint : undefined,

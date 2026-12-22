@@ -95,7 +95,7 @@ export async function startTraining(
   }
   const connected = await connectSrvpro({
     ip: server,
-    player: accountStore.user?.username ?? "Guest",
+    player: accountStore.user?.username ?? i18next.t("MatchModal:Guest"),
     passWd,
     training: { ...session, server },
     signal,
