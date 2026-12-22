@@ -20,10 +20,12 @@ and use the lobby, deck editor, room, duel and replay controls in Japanese.
 - Use the existing CDN's `ja-JP` release database and system strings. The
   SQLite cache already keys by URL. Scope system strings by locale, retaining
   the original Chinese keys, and preserve spaces inside a message. The Japanese
-  image path returns HTTP 404 for common cards. Select the existing zh-CN
-  images independently of card text. Keep the original image and database
-  routing for existing languages, shared prerelease data and banlists. Do not translate
-  protocol values, change selection responses, or modify replay timing.
+  image path returns HTTP 404 for common cards. Until Japanese images are
+  available, the language registry selects `en-US` for release card images
+  and waiting-room preloads. The editor, duel and replay share this choice
+  through `getCardImgUrl`. Keep existing languages, prerelease JPGs, card
+  backs and banlists unchanged. Preserve protocol values, selection responses
+  and replay timing.
 - Check the Japanese system templates used by card and location prompts.
   Preserve card names verbatim when filling them. The same display path serves
   live play and playback.
@@ -34,6 +36,8 @@ Compare catalogue keys and interpolation tokens, exercise the language registry
 and card-name templates, then use Chrome to select Japanese from the home page,
 refresh, inspect the lobby, deck picker, replay dialog, filter, waiting room and
 duel prompts, and switch back through all previous languages. Check real card
-data in the built preview as well as deterministic browser fixtures. Run the
+data in the built preview as well as deterministic browser fixtures. Verify
+that card 97268403 shows the English print alongside its Japanese name and
+effect, and check release and prerelease image paths in all four languages. Run the
 unit suite, replay and relevant UI regressions, TypeScript, lint and build.
 Keep a standalone preview of the reviewed commit for player approval.

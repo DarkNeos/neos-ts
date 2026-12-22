@@ -56,11 +56,11 @@ test("Japanese catalogue labels cover the current sleeves and AI deck IDs", () =
     assert.ok(BotDeck[deck]?.trim(), deck);
 });
 
-test("Japanese system strings and cards have a separate image locale", () => {
+test("Japanese uses Japanese card text and English release images", () => {
   assert.deepEqual(languageLocales.ja, {
     html: "ja",
     cards: "ja-JP",
-    images: "zh-CN",
+    images: "en-US",
   });
   assert.equal(languageLocales.br.cards, "en-US");
   assert.equal(languageLocales.en.images, "en-US");
