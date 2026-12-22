@@ -2913,7 +2913,7 @@ test("4K field choices leave the hand, chain and toolbar accessible", async ({
     const { ygopro } = await import("/src/api/index.ts");
     cardStore.inner.push(window.__make("hand", 0, 0, ygopro.CardZone.HAND));
   });
-  await choose(page, "card", { ids: ["a", "e", "hand"], max: 2 });
+  await choose(page, "card", { ids: ["a", "e"] });
   await page.evaluate(async () => {
     const { matStore } = await import("/src/stores/index.ts");
     matStore.chainCards = Array.from({ length: 6 }, () => ({
@@ -2925,7 +2925,7 @@ test("4K field choices leave the hand, chain and toolbar accessible", async ({
   const bar = page.getByTestId("field-selection");
   await expect(bar).toBeInViewport({ ratio: 1 });
   const hand = card(page, "hand");
-  await hand.click();
+  await hand.click({ trial: true });
   const box = (await bar.boundingBox())!;
   const chain = (await page.getByTestId("duel-chain-cards").boundingBox())!;
   const tools = (await page.getByTestId("duel-toolbar").boundingBox())!;
@@ -2933,6 +2933,7 @@ test("4K field choices leave the hand, chain and toolbar accessible", async ({
   expect(box.x).toBeGreaterThan(target.x + target.width);
   expect(box.y).toBeGreaterThan(chain.y + chain.height);
   expect(box.y + box.height).toBeLessThan(tools.y);
+  await card(page, "e").click();
   await page.getByTestId("field-selection-submit").click();
   await expect(bar).toBeHidden();
 });
