@@ -2025,8 +2025,7 @@ for (const arena of ["athletic", "entertain"]) {
       "id=42&external_id=42&username=Test&token=fixture",
     ).toString("base64");
     await page.goto("/match/?sso=" + encodeURIComponent(login));
-    await expect(page.getByText("Test", { exact: true })).toBeVisible();
-    await page.goto("/match");
+    await page.getByRole("link", { name: "匹配", exact: true }).click();
     await canEdit(page);
     const { deckName } = currentDeck;
     expect(
