@@ -40,7 +40,6 @@ export class RoomStore implements NeosStore {
   mode: number | null = null; // 服务器确认的模式：单局、比赛或组队
   joined: boolean = false; // 是否已经加入房间
   isSinglePlayer: boolean = false; // 从单人模式入口建立的 AI 对局
-  requestedAI = false;
   deferDeckUpload = false;
   // Repeated server prompts can have the same stage and options.
   choiceGeneration = 0;
@@ -133,7 +132,6 @@ export class RoomStore implements NeosStore {
     this.isSinglePlayer = false;
     this.players = [];
     this.localPlayerName = "";
-    this.requestedAI = false;
     this.deferDeckUpload = false;
     this.choiceGeneration = 0;
     this.enteredWithoutCode = false;

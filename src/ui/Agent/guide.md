@@ -48,6 +48,12 @@ async selectDeck(name: string) -> Deck | null
 
 ## window.neosAgent — rooms
 
+Room and duel control is limited to practice, AI and training. MyCard
+competitive (athletic) and casual (entertain) matchmaking are player-only.
+The API cannot queue, ready up, choose turn order, read the board or play
+in either queue, even after a manual join or reconnect. A custom room
+password cannot enable the API.
+
 listBots() -> {deck, name, label}[]
   AI opponents. Use deck as bot.
 async joinRoom({deckName, mode, bot?, first?}) -> string | null

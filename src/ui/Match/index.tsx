@@ -110,6 +110,7 @@ export const Component: React.FC = () => {
 
       if (matchInfo) {
         await connectSrvpro({
+          source: arena,
           ip: matchInfo.address + ":" + (matchInfo.port + 1), // 分配给Neos的Websocket端口是TCP端口+1
           player: user.username,
           passWd: matchInfo.password,
@@ -165,6 +166,7 @@ export const Component: React.FC = () => {
       if (request !== mcRequest.current || accountStore.user?.id !== user.id)
         return;
       await connectSrvpro({
+        source: mode,
         ip: server.ip + ":" + server.port,
         player: user.username,
         passWd: encode(secret),
@@ -198,6 +200,7 @@ export const Component: React.FC = () => {
       await connectSrvpro({
         ip: `${server.ip}:${server.port}`,
         player: accountStore.user?.username ?? roomI18n("Guest"),
+        source: "ai",
         passWd: getAIPassword(selectedAI),
         singlePlayer: true,
       });

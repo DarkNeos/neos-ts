@@ -94,6 +94,7 @@ export async function startTraining(
     throw new Error(i18next.t("Errors:HandLimit"));
   }
   const connected = await connectSrvpro({
+    source: "training",
     ip: server,
     player: accountStore.user?.username ?? i18next.t("MatchModal:Guest"),
     passWd,

@@ -18,6 +18,7 @@ import { useSnapshot } from "valtio";
 
 import { sendSurrender, ygopro } from "@/api";
 import { getUIContainer } from "@/container/compat";
+import { allowsAgent } from "@/container/sessionSource";
 import { agentStatus, stopAgent } from "@/service/duel/agent/bridge";
 import {
   ChainSetting,
@@ -181,7 +182,9 @@ export const Menu = () => {
       className={styles["menu-container"]}
     >
       <ReplayControl />
-      {!isReplay && !watching && room.requestedAI && <AgentControl />}
+      {!isReplay && !watching && allowsAgent(container.source) && (
+        <AgentControl />
+      )}
       <LiveCaseButton className={styles.caseButton} />
       {isReplay && <ReplayDecks rightClickCancelable />}
       {training && (

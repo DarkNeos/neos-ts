@@ -15,7 +15,6 @@ export async function prepareMainPhase() {
   connectionStore.set("connected");
   matStore.currentPlayer = 0;
   Object.assign(roomStore, {
-    requestedAI: true,
     mode: 0,
     joined: true,
     stage: RoomStage.DUEL_START,

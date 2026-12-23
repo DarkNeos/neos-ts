@@ -2,6 +2,7 @@ import { subscribe } from "valtio";
 
 import type { ReplayPlaybackInput } from "@/api/ocgcore/replay";
 import { getUIContainer, initUIContainer } from "@/container/compat";
+import type { SessionSource } from "@/container/sessionSource";
 import { WebSocketStream } from "@/infra";
 import { beginLive, bindLive, failLive, leaveLive } from "@/infra/diagnostics";
 import {
@@ -32,6 +33,7 @@ let attempt = 0;
 let activeConnection: WebSocketStream | undefined;
 
 interface LiveSession extends LiveDuel {
+  readonly source: Exclude<SessionSource, "replay">;
   ip: string;
   player: string;
   passWd: string;
@@ -146,10 +148,11 @@ function transportFailure(
   if (recovery === "automatic") resumeDuel();
 }
 
-function consume(conn: WebSocketStream, token: number, replay: boolean) {
+function consume(conn: WebSocketStream, token: number, source: SessionSource) {
+  const replay = source === "replay";
   if (!replay) bindLive(conn);
   activeConnection = conn;
-  initUIContainer(conn);
+  initUIContainer(conn, source);
   void pollSocketLooper(getUIContainer()).catch((error) => {
     if (token !== attempt) return;
     clearTimeout(resumeTimer);
@@ -228,7 +231,7 @@ export function resumeDuel() {
         connectionStore.set("connected");
       },
     });
-    consume(conn, token, false);
+    consume(conn, token, session.source);
     connectionStore.generation++;
     resumeTimer = setTimeout(() => {
       if (token === attempt) transportFailure("error", failed, "ws_timeout");
@@ -305,19 +308,24 @@ function waitForReplayStart(
 }
 
 /** 建立独立会话并等待服务端确认入房；false 表示该次连接已被取消。 */
-export const connectSrvpro = async (params: {
-  ip: string;
-  player: string;
-  passWd: string;
-  spectate?: boolean;
-  replay?: boolean;
-  replayData?: ReplayPlaybackInput;
-  customOnConnected?: (conn: WebSocketStream) => void;
-  singlePlayer?: boolean;
-  deferDeckUpload?: boolean;
-  training?: TrainingSession;
-  signal?: AbortSignal;
-}): Promise<boolean> => {
+export const connectSrvpro = async (
+  params: {
+    ip: string;
+    player: string;
+    passWd: string;
+    spectate?: boolean;
+    customOnConnected?: (conn: WebSocketStream) => void;
+    singlePlayer?: boolean;
+    deferDeckUpload?: boolean;
+    training?: TrainingSession;
+    signal?: AbortSignal;
+  } & (
+    | { source: "replay"; replayData: ReplayPlaybackInput }
+    | { source: LiveSession["source"] }
+  ),
+): Promise<boolean> => {
+  const { source } = params;
+  const replay = source === "replay";
   if (params.signal?.aborted) return false;
   disconnectSession();
   // 必须先结束旧会话再保存训练快照，避免旧连接的清理覆盖新状态。
@@ -325,7 +333,7 @@ export const connectSrvpro = async (params: {
     resetUniverse();
     trainingStore.start(params.training);
   }
-  if (!params.replay) beginLive();
+  if (!replay) beginLive();
   const token = attempt;
   const abort = () => {
     if (token === attempt) disconnectSession();
@@ -333,23 +341,23 @@ export const connectSrvpro = async (params: {
   params.signal?.addEventListener("abort", abort, { once: true });
   roomStore.reset();
   roomStore.localPlayerName = params.player;
-  roomStore.enteredWithoutCode = !params.replay && !params.passWd;
+  roomStore.enteredWithoutCode = !replay && !params.passWd;
   roomStore.isSinglePlayer = params.singlePlayer ?? false;
   roomStore.deferDeckUpload = params.deferDeckUpload ?? false;
-  roomStore.requestedAI = !params.replay && /^AI(?:,|#|$)/.test(params.passWd);
   connectionStore.set("initializing");
   let initialized = false;
   try {
     await initializeApp();
     initialized = true;
     if (token !== attempt) return false;
-    if (!params.replay && !navigator.onLine)
+    if (!replay && !navigator.onLine)
       throw new Error(i18next.t("Errors:Offline"));
     let conn: WebSocketStream;
-    if (params.replay && params.replayData) {
+    if (replay) {
       conn = initReplaySocket(params.replayData);
     } else {
       live = {
+        source,
         ip: params.ip,
         player: params.player,
         passWd: params.passWd,
@@ -368,9 +376,9 @@ export const connectSrvpro = async (params: {
         },
       });
     }
-    consume(conn, token, !!params.replay);
-    connectionStore.set(params.replay ? "idle" : "connecting");
-    if (!params.replay) {
+    consume(conn, token, source);
+    connectionStore.set(replay ? "idle" : "connecting");
+    if (!replay) {
       // 先启动消息消费再等待入房，否则 joined 和服务器错误无法被处理。
       await conn.opened;
       if (token !== attempt) return false;
@@ -386,7 +394,7 @@ export const connectSrvpro = async (params: {
       disconnectSession();
       throw error;
     }
-    if (!params.replay) failLive("ws_error");
+    if (!replay) failLive("ws_error");
     activeConnection?.close();
     matStore.stopClock();
     connectionStore.set(

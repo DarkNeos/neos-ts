@@ -112,7 +112,7 @@ export const replayImport = new ReplayImportSession<
       ip: "",
       player: "",
       passWd: "",
-      replay: true,
+      source: "replay",
       replayData: data,
       signal,
     });

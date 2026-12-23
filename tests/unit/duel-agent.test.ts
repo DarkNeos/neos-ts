@@ -1,9 +1,28 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { allowsAgent } from "../../src/container/sessionSource.ts";
 import {
   createSession,
   type Projection,
 } from "../../src/service/duel/agent/session.ts";
+
+test("only dedicated Agent room sources can open a session", () => {
+  for (const source of ["practice", "ai", "training"])
+    assert.equal(allowsAgent(source), true);
+  for (const source of [
+    "athletic",
+    "entertain",
+    "private",
+    "watch",
+    "custom",
+    "replay",
+    undefined,
+    "AI#practice",
+    { mode: "ai" },
+    ["training"],
+  ])
+    assert.equal(allowsAgent(source), false);
+});
 
 function setup(timeout = 5000, mode: "observe" | "play" = "play") {
   const sent: string[] = [];
@@ -59,6 +78,20 @@ function setup(timeout = 5000, mode: "observe" | "play" = "play") {
     },
   };
 }
+
+test("replacement invalidates pending reads before the next publication", async () => {
+  const { api, session, prompt, answer, sent, disconnect } = setup();
+  const pending = api.waitForDecision(answer.requestId);
+  disconnect();
+  prompt.requestId++;
+  session.publish();
+  assert.equal(await pending, null);
+  assert.equal(await api.stopped, "changed");
+  assert.equal(api.observe(), null);
+  assert.equal(await api.waitForDecision(), null);
+  assert.equal(api.act(answer), "rejected");
+  assert.deepEqual(sent, []);
+});
 
 test("detached single read without play", async () => {
   const { api, initial, prompt, answer, sent } = setup(5000, "observe");

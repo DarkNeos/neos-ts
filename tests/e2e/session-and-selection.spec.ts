@@ -50,11 +50,11 @@ async function resources(page: Page) {
     route.fulfill({ json: [] }),
   );
 }
-async function setup(page: Page) {
+async function setup(page: Page, source = "custom") {
   await resources(page);
   await page.goto("/match");
   await expect(page.getByTestId("match-deck-select")).toBeVisible();
-  await page.evaluate(async () => {
+  await page.evaluate(async (source) => {
     const { initializeApp } = await import("/src/ui/Layout/utils.ts");
     await initializeApp();
     const { initUIContainer } = await import("/src/container/compat.ts");
@@ -67,12 +67,12 @@ async function setup(page: Page) {
         readyState: WebSocket.OPEN,
         send: (data: Uint8Array) => window.__sent.push([...data]),
       },
-    });
+    }, source);
     matStore.selfType = 1;
     matStore.currentPlayer = 0;
     history.pushState({}, "", "/duel");
     dispatchEvent(new PopStateEvent("popstate"));
-  });
+  }, source);
   await expect(page.getByTestId("duel-toolbar")).toBeVisible();
   await page.waitForTimeout(1100);
 }
@@ -2901,7 +2901,7 @@ const observe = (page: Page) => page.evaluate(() => window.neosDuelAgent.observe
 const idle = (page: Page) => page.evaluate(() => window.__idle());
 
 async function setupBridge(page: Page) {
-  await setup(page);
+  await setup(page, "practice");
   await page.evaluate(prepareMainPhase);
   await idle(page);
   expect(await exposed(page)).toBe(true);
@@ -3079,14 +3079,14 @@ bridgeTest("reject ineligible or busy players", async (page) => {
       const { replayStore, roomStore, matStore } = window.__stores;
       replayStore.isReplay = reason === "replay";
       matStore.selfType = reason === "observer" ? 3 : 1;
-      roomStore.requestedAI = reason !== "room";
+      roomStore.mode = reason === "room" ? 1 : 0;
       await window.__idle();
     }, reason);
     expect(await exposed(page)).toBe(false);
   }
   const duplicate = await page.evaluate(async () => {
     const { roomStore } = window.__stores;
-    roomStore.requestedAI = true;
+    roomStore.mode = 0;
     roomStore.players.push({ name: "other", isMe: true, state: 1 });
     await window.__idle();
     const duplicate = !!window.neosDuelAgent;
@@ -3960,7 +3960,7 @@ for (const [packet, practice, phase] of [
     page,
   }) => {
     await setup(page);
-    await page.evaluate(async () => {
+    await page.evaluate(async (practice) => {
       const { initSocket } = await import("/src/middleware/socket.ts");
       const { initUIContainer } = await import("/src/container/compat.ts");
       const Socket = window.WebSocket;
@@ -3988,14 +3988,14 @@ for (const [packet, practice, phase] of [
               interrupted: false,
             },
           }),
+          practice ? "practice" : "custom",
         );
       } finally {
         window.WebSocket = Socket;
       }
-    });
+    }, practice);
     await page.evaluate(prepareMainPhase);
-    await page.evaluate(async (practice) => {
-      window.__duel.context.roomStore.requestedAI = practice;
+    await page.evaluate(async () => {
       const { pollSocketLooper } = await import("/src/service/executor.ts");
       const { YgoProPacket } = await import(
         "/src/api/ocgcore/ocgAdapter/packet.ts"
@@ -4017,7 +4017,7 @@ for (const [packet, practice, phase] of [
           ? receive(STOC_GAME_MSG, MSG_WIN, 1, 1)
           : receive(STOC_DUEL_END);
       receive(STOC_GAME_MSG, 13, 0, 187, 4, 0, 0);
-    }, practice);
+    });
     await expect(page.getByTestId("duel-yesno-yes")).toBeVisible();
     if (phase) {
       const result = await page.evaluate(async (packet) => {
