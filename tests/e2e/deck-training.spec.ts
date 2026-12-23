@@ -1957,25 +1957,30 @@ const yesNo = Buffer.from(
     .toFullPayload(),
 );
 
-async function resumeMatch(page: Page, sessions: Session[]) {
-  // Exercise the same background/foreground events as the installed app.
-  await page.evaluate(() => {
-    Object.defineProperty(navigator, "standalone", { value: true });
-    Object.defineProperty(document, "hidden", {
-      configurable: true,
-      value: true,
-    });
-    document.dispatchEvent(new Event("visibilitychange"));
-  });
+async function resumeMatch(page: Page, sessions: Session[], manual: boolean) {
   const resumed = sessions.length;
+  if (!manual) {
+    await page.evaluate(() => {
+      Object.defineProperty(navigator, "standalone", { value: true });
+      Object.defineProperty(document, "hidden", {
+        configurable: true,
+        value: true,
+      });
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+  }
   await sessions.at(-1)!.socket.close();
   await page.waitForFunction(
     () => window.neosAgent.status().connection === "disconnected",
   );
-  await page.evaluate(() => {
-    Reflect.deleteProperty(document, "hidden");
-    document.dispatchEvent(new Event("visibilitychange"));
-  });
+  if (manual) {
+    await page.getByRole("button", { name: "恢复原对局" }).click();
+  } else {
+    await page.evaluate(() => {
+      Reflect.deleteProperty(document, "hidden");
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+  }
   await expect.poll(() => sessions.length).toBe(resumed + 1);
   const session = sessions[resumed];
   await expect.poll(() => sent(session, CTOS_UPDATE_DECK).length).toBe(1);
@@ -2118,7 +2123,7 @@ for (const arena of ["athletic", "entertain"]) {
       expect(sent(session, CTOS_RESPONSE)[0][3]).toBe(1);
     }
     await manualPrompt(match);
-    const resumed = await resumeMatch(page, sessions);
+    const resumed = await resumeMatch(page, sessions, arena === "athletic");
     await manualPrompt(resumed);
     resumed.socket.send(packet(STOC_GAME_MSG, [MSG_WIN, 1, 1]));
     await expect(page.getByTestId("duel-end-modal")).toBeVisible();

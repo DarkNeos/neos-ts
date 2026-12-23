@@ -32,6 +32,7 @@ protocol and replay dispatch remain unchanged.
 Exercise the allowlist, cancellation and delayed answers in unit tests.
 In desktop Chrome, use controlled matchmaking and duel packets, including
 AI-looking tickets, real lobby buttons, a retained training handle and a
-restored connection. Check that the player alone can submit each prompt.
+restored connection. Exercise foreground resume and automatic recovery
+after suspension. Check that the player alone can submit each prompt.
 Verify all three supported modes and run the CLI with a real model over
 loopback CDP against both denied and allowed prompts.
