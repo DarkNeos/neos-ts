@@ -4,7 +4,7 @@
 
 A suspended standalone page can return with a closed WebSocket. The error handler closes the stream and dismisses pending choices. Checking the socket on focus alone leaves the player behind the disconnect banner. Restore a seated player on `/duel` while the page and the server's original duel still exist. Leave a healthy connection alone. Do not restart matchmaking, replay a response, or auto-ready a room.
 
-This is an in-memory recovery. A process killed by the OS, an expired room, a server without reconnect support, observers, local playback and training are outside it. A normal foreground disconnect retains the existing failure UI.
+This is an in-memory recovery. A process killed by the OS, an expired room, a server without reconnect support, observers, local playback and training are outside it. A [foreground disconnect](duel-reconnect.md) offers manual recovery.
 
 ## Session and handshake
 

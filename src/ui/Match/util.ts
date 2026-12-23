@@ -59,6 +59,7 @@ function canResume(session: LiveSession) {
   return (
     session.game === "playing" &&
     !!session.deck &&
+    roomStore.mode !== null &&
     location.pathname === "/duel" &&
     roomStore.stage === RoomStage.DUEL_START &&
     roomStore.localSeat !== undefined &&
@@ -90,7 +91,7 @@ export function checkSessionConnection() {
   if (activeConnection?.isClosed() && connectionStore.phase === "connected") {
     transportFailure("closed", i18next.t("Match:RejoinDuel"));
   }
-  resumeIfNeeded();
+  if (connectionStore.recovery === "automatic") resumeDuel();
 }
 
 function transportFailure(
@@ -102,6 +103,8 @@ function transportFailure(
   // Receipt runs ahead of animation and the result modal. Keep draining the
   // stream, including on an error followed by close or a focus check.
   if (!kind && connectionStore.phase === "ended") return;
+  // A send or a focus check may have detected this close before onclose.
+  if (!kind && connectionStore.recovery) return;
   if (
     !kind &&
     live?.terminalPacket &&
@@ -113,29 +116,34 @@ function transportFailure(
     connectionStore.set("ended");
     return;
   }
-  if (!kind && live && connectionStore.phase === "connected") {
+  const resuming = connectionStore.phase === "resuming";
+  let recovery: typeof connectionStore.recovery;
+  if (
+    !kind &&
+    live &&
+    connectionStore.phase === "connected" &&
+    canResume(live)
+  ) {
     // WebKit can deliver the error just after visibilitychange or before focus.
-    live.interrupted =
-      canResume(live) &&
-      (live.background ||
-        (live.returnedAt !== undefined &&
-          Date.now() - live.returnedAt < 15_000));
+    recovery =
+      live.background ||
+      (live.returnedAt !== undefined && Date.now() - live.returnedAt < 15_000)
+        ? "automatic"
+        : "manual";
   }
   failLive(kind ?? (state === "closed" ? "ws_closed" : "ws_error"));
   replayStore.archive();
-  if (
-    state !== "closed" ||
-    connectionStore.phase === "resuming" ||
-    live?.interrupted
-  )
+  if (state !== "closed" || resuming || recovery === "automatic")
     activeConnection?.close();
   resetDuelDialogs(true);
   matStore.stopClock();
   connectionStore.set(
     state === "closed" && !trainingStore.error ? "disconnected" : "error",
-    trainingStore.error || message,
+    trainingStore.error ||
+      (resuming ? i18next.t("Match:ResumeFailed") : message),
+    recovery,
   );
-  resumeIfNeeded();
+  if (recovery === "automatic") resumeDuel();
 }
 
 function consume(conn: WebSocketStream, token: number, replay: boolean) {
@@ -159,10 +167,11 @@ function consume(conn: WebSocketStream, token: number, replay: boolean) {
   });
 }
 
-function resumeIfNeeded() {
+export function resumeDuel() {
   const session = live;
   if (
-    !session?.interrupted ||
+    !connectionStore.recovery ||
+    !session ||
     session.background ||
     document.hidden ||
     !navigator.onLine ||
@@ -175,9 +184,11 @@ function resumeIfNeeded() {
     (_, i) => roomStore.players[i]?.name ?? "",
   );
   const deck = session.deck;
-  if (!deck || players.some((name) => !name)) return;
+  if (!deck || players.some((name) => !name)) {
+    connectionStore.set("error", i18next.t("Match:ResumeFailed"));
+    return;
+  }
 
-  session.interrupted = false;
   session.returnedAt = undefined;
   const token = ++attempt;
   activeConnection?.close();
@@ -186,7 +197,7 @@ function resumeIfNeeded() {
   beginLive();
   connectionStore.set("resuming");
   connectionStore.offline = false;
-  const failed = i18next.t("Match:RejoinDuel");
+  const failed = i18next.t("Match:ResumeFailed");
   try {
     const resume = new DuelResume(
       {
@@ -346,7 +357,6 @@ export const connectSrvpro = async (params: {
         pendingChats: new Set(),
         turns: [],
         background: false,
-        interrupted: false,
       };
       conn = initSocket({
         ...params,

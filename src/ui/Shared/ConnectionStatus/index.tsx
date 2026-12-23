@@ -14,6 +14,7 @@ import {
   backgroundSession,
   checkSessionConnection,
   disconnectSession,
+  resumeDuel,
 } from "@/ui/Match/util";
 import { CopyCase } from "@/ui/Shared/Diagnostics";
 
@@ -137,6 +138,8 @@ export const ConnectionStatus = () => {
               ? t("Match:ResourceInitFailed", { error: resourceError })
               : busy
               ? t("Match:" + labels[state.phase as keyof typeof labels])
+              : state.recovery === "manual"
+              ? t("Match:DuelInterrupted")
               : failed
               ? state.message
               : t("Match:BackInDuel")
@@ -145,6 +148,11 @@ export const ConnectionStatus = () => {
             <Space wrap>
               {(failed || state.offline || resourceError) && diagnosticId && (
                 <CopyCase id={diagnosticId} />
+              )}
+              {state.recovery === "manual" && !state.offline && (
+                <Button type="primary" onClick={resumeDuel}>
+                  {t("Match:ResumeDuel")}
+                </Button>
               )}
               {failed && !replayStore.isReplay && <SaveReplayButton />}
               {resourceError && (
