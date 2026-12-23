@@ -4,6 +4,7 @@ import type { Container } from "@/container";
 import { AudioActionType, playEffect } from "@/infra/audio";
 import { liveProgress } from "@/infra/diagnostics";
 import { duelAnimation } from "@/infra/duelAnimation";
+import i18next from "@/infra/i18n";
 import { presentationDelay } from "@/infra/presentationDelay";
 
 import battle from "./battle";
@@ -70,8 +71,10 @@ export default async (container: Container, event: DuelEvent) => {
     const entry = matStore.chainCards[event.index - 1];
     if (!entry || entry.negated === event.result) return;
     entry.negated = event.result;
-    const text = `连锁 ${event.index}：${
-      event.result === "activation" ? "发动无效" : "效果无效"
+    const text = `${i18next.t("Duel:Chain", { index: event.index })}：${
+      event.result === "activation"
+        ? i18next.t("Duel:NegatedActivation")
+        : i18next.t("Duel:NegatedEffect")
     }`;
     matStore.hint.esHint = text;
     historyStore.putHint(container.context, entry.controller, text, entry.code);

@@ -1,5 +1,6 @@
 import { sendSelectSingleResponse, ygopro } from "@/api";
 import { Container } from "@/container";
+import i18next from "@/infra/i18n";
 import { ChainSetting, fetchSelectHintMeta } from "@/stores";
 
 import { fetchCheckCardMeta } from "../utils";
@@ -27,7 +28,7 @@ export default async (container: Container, selectChain: MsgSelectChain) => {
   if (!chains.length) {
     if (chainSetting !== ChainSetting.CHAIN_ALL && pass()) return;
     if (offer.current() && !conn.isClosed())
-      await displayYesNoModal("没有卡片可以连锁。", true, 0, offer, pass);
+      await displayYesNoModal(i18next.t("Hint:NoChain"), true, 0, offer, pass);
     return;
   }
 

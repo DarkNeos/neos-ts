@@ -6,6 +6,7 @@ import {
   type TrainingSession,
 } from "@/stores";
 import { deckDraftStore } from "@/stores/deckDraftStore";
+import i18next from "@/ui/I18N/resources";
 import { connectSrvpro } from "@/ui/Match/util";
 
 const trainingServer = useConfig().servers.find(
@@ -65,7 +66,7 @@ export function saveTrainingOptions(options: TrainingOptions) {
 /** 把训练规则编码为 srvpro2 房间密码；ST 指定起手数量，NS 禁止洗牌。 */
 export function getTrainingPassword(noShuffle: boolean, handSize: number) {
   if (!isTrainingHandSize(handSize)) {
-    throw new Error("起手手牌数量必须是 1–9 的整数");
+    throw new Error(i18next.t("Errors:InvalidHand"));
   }
   // SS 固定 AI 出剪刀，NC 允许使用尚未完成的卡组。
   // 使用 Rainbow 的中文名称，保证完整参数不超过 20 个字符。
@@ -80,23 +81,21 @@ export async function startTraining(
   const server = normalizeWebSocketAddress(session.server);
   const passWd = getTrainingPassword(session.noShuffle, session.handSize);
   if (!session.deck.main.length) {
-    throw new Error("请先在主卡组中加入卡片");
+    throw new Error(i18next.t("Errors:EmptyMain"));
   }
   if (
     session.deck.main.length > 60 ||
     session.deck.extra.length > 15 ||
     session.deck.side.length > 15
   ) {
-    throw new Error(
-      "训练卡组最多包含 60 张主卡组、15 张额外卡组和 15 张副卡组卡片",
-    );
+    throw new Error(i18next.t("Errors:TrainingLimit"));
   }
   if (session.handSize > session.deck.main.length) {
-    throw new Error("起手手牌数量不能超过主卡组的卡片数量");
+    throw new Error(i18next.t("Errors:HandLimit"));
   }
   const connected = await connectSrvpro({
     ip: server,
-    player: accountStore.user?.username ?? "Guest",
+    player: accountStore.user?.username ?? i18next.t("MatchModal:Guest"),
     passWd,
     training: { ...session, server },
     signal,

@@ -1,5 +1,6 @@
 import { ygopro } from "@/api";
 import { Container } from "@/container";
+import i18next from "@/infra/i18n";
 
 export default function handResult(
   container: Container,
@@ -15,8 +16,7 @@ export default function handResult(
     (msg.meResult !== ygopro.HandType.ROCK ||
       msg.opResult !== ygopro.HandType.SCISSORS)
   ) {
-    const error =
-      "服务器没有按训练规则固定猜拳，训练已停止，请更换服务器后重试";
+    const error = i18next.t("Errors:Hands");
     context.trainingStore.error = error;
     context.roomStore.errorMsg = error;
     throw new Error(error);

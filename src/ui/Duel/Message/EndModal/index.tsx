@@ -8,6 +8,7 @@ import { getUIContainer } from "@/container/compat";
 import { replayStore, resetUniverse, roomStore, trainingStore } from "@/stores";
 import { createDuelDialog } from "@/stores/duelDialogs";
 import { useFeedback } from "@/ui/controls";
+import i18next from "@/ui/I18N/resources";
 import { disconnectSession } from "@/ui/Match/util";
 
 import { NeosModal } from "../NeosModal";
@@ -115,7 +116,11 @@ export const EndModal: React.FC = () => {
         data-duel-result={isWin === null ? "draw" : isWin ? "win" : "defeated"}
       >
         <p className={styles.result} data-testid="duel-end-result">
-          {isWin === null ? "Draw" : isWin ? "Win" : "Defeated"}
+          {isWin === null
+            ? i18next.t("Duel:Draw")
+            : isWin
+            ? i18next.t("Duel:Win")
+            : i18next.t("Duel:Loss")}
         </p>
         <p className={styles.reason}>{reason}</p>
         {isReplay ? <></> : <p>{fetchStrings(Region.System, 1340)}</p>}

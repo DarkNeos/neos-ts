@@ -7,6 +7,7 @@ import { useConfig } from "@/config";
 import { HandResult, matStore } from "@/stores";
 import { registerDuelDialogReset } from "@/stores/duelDialogs";
 import { useNotices } from "@/ui/controls";
+import i18next from "@/ui/I18N/resources";
 import { useChat } from "@/ui/Shared";
 
 import styles from "./index.module.scss";
@@ -43,15 +44,15 @@ export const HintNotification = () => {
     }
   }, [toss]);
 
-  // TODO: I18n
   useEffect(() => {
     const meHand = handResults.me;
     const opHand = handResults.op;
     if (meHand !== HandResult.UNKNOWN && opHand !== HandResult.UNKNOWN) {
       msgApi.info(
-        `{我方出示${getHandResultText(meHand)}，对方出示${getHandResultText(
-          opHand,
-        )}}`,
+        i18next.t("Hint:Hands", {
+          me: getHandResultText(meHand),
+          op: getHandResultText(opHand),
+        }),
       );
     }
   }, [handResults]);
@@ -97,16 +98,15 @@ export const HintNotification = () => {
   );
 };
 
-// TODO: I18n
 function getHandResultText(res: HandResult): string {
   switch (res) {
     case HandResult.UNKNOWN:
       return "[?]";
     case HandResult.ROCK:
-      return "拳头";
+      return i18next.t("Duel:Rock");
     case HandResult.PAPER:
-      return "布";
+      return i18next.t("WaitRoom:Paper");
     case HandResult.SCISSOR:
-      return "剪刀";
+      return i18next.t("WaitRoom:Scissors");
   }
 }

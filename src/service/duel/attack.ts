@@ -1,5 +1,6 @@
 import { ygopro } from "@/api";
 import { Container } from "@/container";
+import i18next from "@/infra/i18n";
 import { presentationDelay } from "@/infra/presentationDelay";
 
 import { fetchEsHintMeta } from "./util";
@@ -12,7 +13,9 @@ export default async (
   context.matStore.clearAttack();
   fetchEsHintMeta({
     context,
-    originMsg: attack.direct_attack ? "[?]直接攻击时" : "[?]攻击时",
+    originMsg: attack.direct_attack
+      ? i18next.t("Hint:Direct")
+      : i18next.t("Hint:Attack"),
     location: attack.attacker_location,
   });
 

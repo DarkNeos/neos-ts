@@ -901,6 +901,7 @@
 }
 .neos-tabs-nav-more {
   height: 100%;
+  white-space: nowrap;
   background: var(--raised);
   color: var(--gold);
   cursor: pointer;

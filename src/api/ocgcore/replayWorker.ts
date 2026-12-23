@@ -1,3 +1,4 @@
+import i18next from "../../infra/i18n.ts";
 import {
   getReleasedCardCodeMap,
   loadReleasedCardCodes,
@@ -40,12 +41,14 @@ export function runReplayWorker(
       () =>
         finish(
           new Error(
-            options.resources ? "本地录像演算超时" : "录像卡组解压超时",
+            options.resources
+              ? i18next.t("Errors:ReplayTimeout")
+              : i18next.t("Errors:ExtractTimeout"),
           ),
         ),
       options.resources ? 120_000 : 15_000,
     );
-    const abort = () => finish(new Error("录像加载已取消"));
+    const abort = () => finish(new Error(i18next.t("Errors:Cancelled")));
     let finished = false;
     const finish = (error?: Error, result?: ReplayWorkerResult) => {
       if (finished) return;
@@ -70,8 +73,7 @@ export function runReplayWorker(
       }
       worker = new Worker(blobUrl ?? url, { type: "module" });
       options.signal?.addEventListener("abort", abort, { once: true });
-      worker.onerror = () =>
-        finish(new Error("录像处理失败，请检查录像格式和资源"));
+      worker.onerror = () => finish(new Error(i18next.t("Errors:Worker")));
       worker.onmessage = ({ data: response }) => {
         if (response.progress) options.onProgress?.(response.progress);
         else if (response.requestReleasedCardCodes) {
@@ -88,6 +90,7 @@ export function runReplayWorker(
       worker.postMessage({
         data,
         game: options.game ?? 1,
+        language: i18next.language,
         resources: options.resources,
       });
     } catch (error) {

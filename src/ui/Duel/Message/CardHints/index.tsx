@@ -8,6 +8,7 @@ import {
   hasIncompleteSummon,
   matStore,
 } from "@/stores";
+import i18next from "@/ui/I18N/resources";
 
 import styles from "./index.module.scss";
 
@@ -28,7 +29,9 @@ export const CardHints = ({
             data-testid="card-summon-status"
             data-complete={hasCompleteSummon(card)}
           >
-            {hasCompleteSummon(card) ? "已正规召唤" : "未正规登场"}
+            {hasCompleteSummon(card)
+              ? i18next.t("Duel:Complete")
+              : i18next.t("Duel:Incomplete")}
           </span>
         )}
       {card.hint && (
@@ -49,12 +52,18 @@ export const CardHints = ({
             data-testid="card-chain-info"
             data-chain-index={index + 1}
           >
-            {source ? `连锁 ${index + 1} 发动` : `连锁 ${index + 1} 对象`}
+            {source
+              ? i18next.t("Duel:ChainActive", { index: index + 1 })
+              : i18next.t("Menu:HistoryTargetChain", { index: index + 1 })}
             {targeted && !source
               ? ` · ${fetchCard(entry.code).text.name || entry.code}`
               : ""}
             {entry.negated &&
-              ` · ${entry.negated === "activation" ? "发动无效" : "效果无效"}`}
+              ` · ${
+                entry.negated === "activation"
+                  ? i18next.t("Duel:NegatedActivation")
+                  : i18next.t("Duel:NegatedEffect")
+              }`}
           </span>
         );
       })}

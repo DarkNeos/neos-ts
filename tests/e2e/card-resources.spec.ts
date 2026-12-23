@@ -168,19 +168,20 @@ test("a password lookup can recover after an outage and only accepts targets in 
   expect(calls).toBe(initialCalls + 2);
 });
 
-for (const language of ["cn", "en"]) {
-  test(`uses original text and ${language} images with prerelease JPG despite saved extension settings`, async ({
+for (const [language, imageLocale] of [
+  ["cn", "zh-CN"],
+  ["en", "en-US"],
+  ["ja", "en-US"],
+  ["br", "en-US"],
+]) {
+  test(`${language} uses original text, ${imageLocale} images and prerelease JPG despite saved extension settings`, async ({
     page,
   }) => {
     const requests = await setup(page, language);
     const original = result(page, 1000001).locator("img").first();
     await expect(original).toHaveAttribute(
       "src",
-      new RegExp(
-        `ygopro-images-${
-          language === "en" ? "en-US" : "zh-CN"
-        }/1000001\\.webp$`,
-      ),
+      new RegExp(`ygopro-images-${imageLocale}/1000001\\.webp$`),
     );
     const prerelease = result(page, 1000004).locator("img").first();
     await expect(prerelease).toHaveAttribute(

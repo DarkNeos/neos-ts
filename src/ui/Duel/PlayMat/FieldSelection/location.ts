@@ -1,13 +1,20 @@
 import { fetchStrings, Region, ygopro } from "@/api";
 import { matStore } from "@/stores";
+import i18next from "@/ui/I18N/resources";
 
 export function describeLocation(location?: ygopro.CardLocation) {
   if (!location) return "";
-  const side = matStore.isMe(location.controller) ? "我方" : "对方";
+  const side = matStore.isMe(location.controller)
+    ? i18next.t("Menu:HistoryOwn")
+    : i18next.t("Menu:HistoryOther");
   const label = fetchStrings(Region.System, location.zone + 1000);
   const zone = label === "?" ? ygopro.CardZone[location.zone] : label;
-  const slot = `${side}${zone} ${location.sequence + 1}`;
+  const slot = `${i18next.t("Menu:HistoryZone", { side, zone })} ${
+    location.sequence + 1
+  }`;
   return location.is_overlay
-    ? `${slot} · 素材 ${(location.overlay_sequence ?? 0) + 1}`
+    ? `${slot} · ${i18next.t("Duel:Material", {
+        index: (location.overlay_sequence ?? 0) + 1,
+      })}`
     : slot;
 }

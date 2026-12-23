@@ -47,7 +47,7 @@ export function CustomRoomContent({ onCreateRoom, onJoinRoom, busy }: Props) {
     {
       key: options.mode === 2 ? "start_lp_tag" : "start_lp",
       value: options.mode === 2 ? options.start_lp_tag : options.start_lp,
-      label: t("Initial") + "LP",
+      label: t("Initial"),
     },
     {
       key: "start_hand",
@@ -126,7 +126,7 @@ export function CustomRoomContent({ onCreateRoom, onJoinRoom, busy }: Props) {
             >
               <div className={styles.pass}>
                 <span className={styles.passLabel}>
-                  <KeyOutlined />
+                  <KeyOutlined aria-hidden />
                   {t("RoomPassword")}
                 </span>
                 <output className={styles.code}>{roomCode}</output>

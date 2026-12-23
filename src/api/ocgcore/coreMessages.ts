@@ -1,3 +1,4 @@
+import i18next from "../../infra/i18n.ts";
 // Fluorohydride core returns concatenated messages with no length prefix.
 // Positive entries skip fixed bytes. Negative entries consume a u8 count
 // followed by that many records of the indicated width (see docs/protocol-audit.md).
@@ -90,7 +91,7 @@ function endOfMessage(bytes: Uint8Array, start: number): number | undefined {
   let pos = start + 1;
   function skip(size: number) {
     if (pos + size > bytes.length)
-      throw new Error(`核心消息 ${bytes[start]} 长度不足`);
+      throw new Error(i18next.t("Errors:ShortMessage", { id: bytes[start] }));
     pos += size;
   }
   function byte() {
@@ -129,7 +130,7 @@ function endOfMessage(bytes: Uint8Array, start: number): number | undefined {
     case 164: {
       const n = byte() + 256 * byte();
       skip(n);
-      if (byte() !== 0) throw new Error("调试消息缺少字符串结束符");
+      if (byte() !== 0) throw new Error(i18next.t("Errors:Terminator"));
       break;
     }
     default: {
@@ -147,14 +148,16 @@ export function validateGameFrame(bytes: Uint8Array): void {
   if (bytes[0] === 4 && bytes.length === 18) return; // pre-duel-rule START
   const end = endOfMessage(bytes, 0);
   if (end !== undefined && end !== bytes.length)
-    throw new Error(`核心消息 ${bytes[0]} 存在未读取的字节`);
+    throw new Error(i18next.t("Errors:Unread", { id: bytes[0] }));
 }
 export function splitCoreMessages(bytes: Uint8Array): Uint8Array[] {
   const messages: Uint8Array[] = [];
   for (let pos = 0; pos < bytes.length; ) {
     const end = endOfMessage(bytes, pos);
     if (end === undefined)
-      throw new Error(`未知的核心消息 ${bytes[pos]}（偏移 ${pos}）`);
+      throw new Error(
+        i18next.t("Errors:UnknownMessage", { id: bytes[pos], offset: pos }),
+      );
     messages.push(bytes.subarray(pos, end));
     pos = end;
   }

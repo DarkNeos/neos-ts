@@ -135,6 +135,11 @@
 }
 .intro h1 {
   @include lobby.reveal(2, wipe, 0.44s);
+  @media (min-width: 768px) {
+    &:lang(ja) {
+      font-size: clamp(22px, 2.8vw, 48px);
+    }
+  }
 }
 .enter {
   width: 100%;

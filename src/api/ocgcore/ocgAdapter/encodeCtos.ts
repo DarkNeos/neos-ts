@@ -1,6 +1,7 @@
 import YGOProDeck from "ygopro-deck-encode";
 import * as wire from "ygopro-msg-encode";
 
+import i18next from "../../../infra/i18n.ts";
 import { ygopro } from "../protocol";
 import encodeResponse from "./ctos/ctosGameMsgResponse/mod";
 
@@ -110,9 +111,10 @@ export function encodeCtos(
       message = new wire.YGOProCtosTimeConfirm();
       break;
     default:
-      throw new Error("无法编码 CTOS 消息");
+      throw new Error(i18next.t("Errors:Encode"));
   }
   const frame = message.toFullPayload();
-  if (frame.length - 2 > 0xffff) throw new RangeError("CTOS 消息超过最大帧长");
+  if (frame.length - 2 > 0xffff)
+    throw new RangeError(i18next.t("Errors:FrameLimit"));
   return new Uint8Array(frame);
 }

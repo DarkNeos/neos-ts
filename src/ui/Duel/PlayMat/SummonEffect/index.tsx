@@ -16,6 +16,7 @@ import { presentationDelay } from "@/infra/presentationDelay";
 import { isRebuilding } from "@/infra/replayPresentation";
 import { createDuelDialog } from "@/stores/duelDialogs";
 import { settingStore } from "@/stores/settingStore";
+import i18next from "@/ui/I18N/resources";
 
 import { fieldPoint } from "../fieldGeometry";
 import styles from "./index.module.scss";
@@ -104,10 +105,10 @@ export const SummonEffect = () => {
       role="img"
       aria-label={
         effect.kind === "special"
-          ? "特殊召唤"
+          ? i18next.t("Duel:Special")
           : effect.kind === "flip"
-          ? "反转召唤"
-          : "通常召唤"
+          ? i18next.t("Duel:Flip")
+          : i18next.t("Duel:Normal")
       }
       data-testid="duel-summon-effect"
       data-kind={effect.kind}

@@ -1,6 +1,7 @@
 import { subscribe } from "valtio";
 
 import { pullDecks } from "@/api/mdproDeck";
+import i18next from "@/infra/i18n";
 
 import { OnlineDecks } from "./onlineDecks";
 import { personalCloudDeckStore } from "./personalCloudDeckStore";
@@ -22,7 +23,9 @@ export const mdproDeckStore = new OnlineDecks({
       return {
         code: -1,
         message:
-          error instanceof Error ? error.message : "加载卡组失败，请重试",
+          error instanceof Error
+            ? error.message
+            : i18next.t("BuildDeck:LoadDeckRetry"),
       };
     }
   },

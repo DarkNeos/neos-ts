@@ -31,7 +31,7 @@ for (const viewport of [
         await page.getByTestId("match-mode-" + id).click();
         const dialog = page.getByRole("dialog");
         await expect(dialog).toBeInViewport({ ratio: 1 });
-        await dialog.getByRole("button", { name: "Close" }).click();
+        await dialog.getByRole("button", { name: "关闭" }).click();
         await expect(dialog).toBeHidden();
       }
       await page.getByRole("button", { name: /卡组编辑/ }).click();
@@ -44,7 +44,7 @@ for (const viewport of [
         "rgb(25, 51, 76)",
       );
       await page.screenshot({ path: info.outputPath("training.png") });
-      await training.getByRole("button", { name: "Close" }).click();
+      await training.getByRole("button", { name: "关闭" }).click();
       await expect(training).toBeHidden();
     });
     test("keeps the field, playback and inspection usable", async ({
@@ -81,7 +81,7 @@ for (const viewport of [
       await page.getByTestId("replay-extract-decks").click();
       const dialog = page.getByRole("dialog", { name: "提取录像卡组" });
       await expect(dialog).toBeInViewport({ ratio: 1 });
-      await dialog.getByRole("button", { name: "Close" }).click();
+      await dialog.getByRole("button", { name: "关闭" }).click();
       await expect(dialog).toBeHidden();
       await page.getByTestId("duel-leave").click();
       await expect(page).toHaveURL(/\/match/);

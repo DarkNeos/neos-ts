@@ -16,7 +16,7 @@ import {
   type ReactNode,
 } from "react";
 
-import { useI18N } from "@/ui/I18N/I18NContext";
+import i18next from "@/ui/I18N/resources";
 
 export type { InputNumberProps, InputRef };
 
@@ -100,7 +100,11 @@ export const Input = forwardRef<InputRef, FieldProps>(function Input(
         variant && "neos-input-flat",
         status && "neos-input-" + status,
       )}
-      allowClear={allowClear && { clearIcon: <CloseOutlined /> }}
+      allowClear={
+        allowClear && {
+          clearIcon: <CloseOutlined aria-label={i18next.t("Controls:Clear")} />,
+        }
+      }
     />
   );
 });
@@ -111,6 +115,17 @@ export function ChatInput(props: React.ComponentProps<typeof TextArea>) {
   );
 }
 
+// rc-input-number labels its step buttons in English and only exposes the inner nodes.
+function stepHandler(symbol: string, label: string) {
+  return (
+    <span
+      ref={(node) => node?.parentElement?.setAttribute("aria-label", label)}
+    >
+      {symbol}
+    </span>
+  );
+}
+
 export function InputNumber<T extends number | string>(
   props: InputNumberProps<T>,
 ) {
@@ -118,8 +133,8 @@ export function InputNumber<T extends number | string>(
     <RcNumber
       {...props}
       prefixCls="neos-number"
-      upHandler="+"
-      downHandler="−"
+      upHandler={stepHandler("+", i18next.t("Controls:Increase"))}
+      downHandler={stepHandler("−", i18next.t("Controls:Decrease"))}
     />
   );
 }
@@ -152,7 +167,6 @@ export function Select<T>({
   suffixIcon,
   ...props
 }: ChoiceProps<T>) {
-  const { language } = useI18N();
   return (
     <RcSelect<T>
       prefixCls="neos-select"
@@ -163,12 +177,16 @@ export function Select<T>({
       dropdownClassName={popupClassName}
       dropdownMatchSelectWidth={popupMatchSelectWidth}
       suffixIcon={
-        loading ? <LoadingOutlined /> : suffixIcon ?? <DownOutlined />
+        loading ? (
+          <LoadingOutlined aria-hidden />
+        ) : (
+          suffixIcon ?? <DownOutlined aria-hidden />
+        )
       }
       loading={loading}
-      removeIcon={<CloseOutlined />}
+      removeIcon={<CloseOutlined aria-label={i18next.t("Controls:Close")} />}
       menuItemSelectedIcon={({ isSelected }) =>
-        isSelected ? <CheckOutlined /> : null
+        isSelected ? <CheckOutlined aria-hidden /> : null
       }
       listItemHeight={36}
       listHeight={216}
@@ -177,11 +195,7 @@ export function Select<T>({
       {...props}
       allowClear={
         props.allowClear && {
-          clearIcon: (
-            <CloseOutlined
-              aria-label={{ cn: "清空", en: "Clear", br: "Limpar" }[language]}
-            />
-          ),
+          clearIcon: <CloseOutlined aria-label={i18next.t("Controls:Clear")} />,
         }
       }
     />
@@ -189,10 +203,5 @@ export function Select<T>({
 }
 
 export function Empty() {
-  const { language } = useI18N();
-  return (
-    <p className="neos-empty">
-      {{ cn: "暂无数据", en: "No data", br: "Sem dados" }[language]}
-    </p>
-  );
+  return <p className="neos-empty">{i18next.t("Controls:Empty")}</p>;
 }

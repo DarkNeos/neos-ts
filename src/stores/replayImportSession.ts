@@ -1,5 +1,7 @@
 import { proxy } from "valtio";
 
+import i18next from "../infra/i18n.ts";
+
 export interface PreparedReplay<D, R = ArrayBuffer> {
   decks: D[];
   deckError: string;
@@ -44,7 +46,7 @@ export class ReplayImportSession<D, R = ArrayBuffer> {
     this.state.hasFile = false;
     this.adapter.publishDecks({ decks: [], deckError: "" });
     const active = this.begin();
-    this.state.progress = "正在读取录像文件";
+    this.state.progress = i18next.t("ReplayModal:Reading");
     try {
       const data =
         file instanceof ArrayBuffer ? file : await file.arrayBuffer();
@@ -78,7 +80,7 @@ export class ReplayImportSession<D, R = ArrayBuffer> {
       });
       if (!this.isCurrent(active)) return false;
       if (mode === "play" && !result.replay)
-        throw new Error("录像没有生成播放数据");
+        throw new Error(i18next.t("ReplayModal:NoPlaybackData"));
       this.adapter.publishDecks(result);
       if (mode === "play") {
         const connected = await this.adapter.startPlayback(
@@ -121,7 +123,9 @@ export class ReplayImportSession<D, R = ArrayBuffer> {
   private fail(active: AbortController, error: unknown) {
     if (this.isCurrent(active))
       this.state.error =
-        error instanceof Error ? error.message : "录像加载失败";
+        error instanceof Error
+          ? error.message
+          : i18next.t("ReplayModal:Failed");
   }
 
   private finish(active: AbortController) {

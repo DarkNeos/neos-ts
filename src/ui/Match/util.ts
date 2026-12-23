@@ -1,4 +1,3 @@
-import i18next from "i18next";
 import { subscribe } from "valtio";
 
 import type { ReplayPlaybackInput } from "@/api/ocgcore/replay";
@@ -24,6 +23,7 @@ import {
 } from "@/stores";
 import { connectionStore } from "@/stores/connectionStore";
 import { resetDuelDialogs } from "@/stores/duelDialogs";
+import i18next from "@/ui/I18N/resources";
 
 import { initializeApp } from "../Layout/utils";
 
@@ -152,7 +152,9 @@ function consume(conn: WebSocketStream, token: number, replay: boolean) {
     matStore.stopClock();
     connectionStore.set(
       "error",
-      error instanceof Error ? error.message : "对局数据处理失败，请返回大厅",
+      error instanceof Error
+        ? error.message
+        : i18next.t("Errors:ProcessingDuel"),
     );
   });
 }
@@ -238,7 +240,8 @@ function waitForRoom(conn: WebSocketStream, token: number): Promise<void> {
       error ? reject(new Error(error)) : resolve();
     };
     const inspect = () => {
-      if (token !== attempt) return finish("已取消连接");
+      if (token !== attempt)
+        return finish(i18next.t("Errors:CancelConnection"));
       if (roomStore.errorMsg) return finish(roomStore.errorMsg);
       if (["error", "disconnected", "idle"].includes(connectionStore.phase)) {
         return finish(
@@ -252,7 +255,7 @@ function waitForRoom(conn: WebSocketStream, token: number): Promise<void> {
     const timer = setTimeout(() => {
       if (token === attempt) failLive("ws_timeout");
       conn.close();
-      finish("服务器尚未确认加入房间，请检查房间信息后重试");
+      finish(i18next.t("Errors:JoinTimeout"));
     }, 20_000);
     inspect();
   });
@@ -273,16 +276,18 @@ function waitForReplayStart(
       error ? reject(new Error(error)) : resolve();
     };
     const inspect = () => {
-      if (token !== attempt) return finish("已取消回放");
+      if (token !== attempt) return finish(i18next.t("Errors:CancelReplay"));
       if (connectionStore.phase === "error")
-        return finish(connectionStore.message || "录像启动失败");
+        return finish(
+          connectionStore.message || i18next.t("Errors:StartReplay"),
+        );
       if (replayStore.playbackReady) finish();
     };
     const stopReplay = subscribe(replayStore, inspect, true);
     const stopConnection = subscribe(connectionStore, inspect, true);
     const timer = setTimeout(() => {
       conn.close();
-      finish("录像没有完成开局，请重试");
+      finish(i18next.t("Errors:MissingStart"));
     }, 20_000);
     inspect();
   });
@@ -328,7 +333,7 @@ export const connectSrvpro = async (params: {
     initialized = true;
     if (token !== attempt) return false;
     if (!params.replay && !navigator.onLine)
-      throw new Error("当前网络不可用，请联网后重试");
+      throw new Error(i18next.t("Errors:Offline"));
     let conn: WebSocketStream;
     if (params.replay && params.replayData) {
       conn = initReplaySocket(params.replayData);

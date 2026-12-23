@@ -1,4 +1,5 @@
 import { Attribute2StringCodeMap, Race2StringCodeMap } from "@/common";
+import i18next from "@/infra/i18n";
 
 import { fetchCard } from "./cards";
 import { ygopro } from "./ocgcore/protocol";
@@ -49,9 +50,9 @@ export function maskHintText(value: number, kind: "race" | "attribute") {
       const text = fetchStrings(Region.System, code);
       return text !== "?"
         ? text
-        : kind === "attribute"
-        ? ["地", "水", "炎", "风", "光", "暗", "神"][Math.log2(bit)]
-        : `种族 ${Math.log2(bit) + 1}`;
+        : i18next.t(
+            `${kind === "attribute" ? "Attribute" : "Race"}:${Math.log2(bit)}`,
+          );
     })
     .join(" / ");
 }
@@ -59,22 +60,29 @@ export function maskHintText(value: number, kind: "race" | "attribute") {
 export function cardHintText(hint: { type: number; value: number }) {
   switch (hint.type) {
     case 1:
-      return `回合计数：${hint.value}`;
+      return `${i18next.t("Duel:TurnCounter")}：${hint.value}`;
     case 2:
-      return `宣言卡名：${fetchCard(hint.value).text.name || hint.value}`;
+      return `${i18next.t("Hint:Name")}${
+        fetchCard(hint.value).text.name || hint.value
+      }`;
     case 3:
-      return `宣言种族：${maskHintText(hint.value, "race")}`;
+      return `${i18next.t("Hint:Race")}${maskHintText(hint.value, "race")}`;
     case 4:
-      return `宣言属性：${maskHintText(hint.value, "attribute")}`;
+      return `${i18next.t("Hint:Attribute")}${maskHintText(
+        hint.value,
+        "attribute",
+      )}`;
     case 5:
-      return `宣言数字：${hint.value}`;
+      return `${i18next.t("Hint:Number")}${hint.value}`;
     default:
       return "";
   }
 }
 
 export function descriptionHintText(value: number) {
-  if (value === CARD_QUESTION) return "暂不能查看自己的墓地";
+  if (value === CARD_QUESTION) return i18next.t("Duel:GraveBlocked");
   const text = getStrings(value);
-  return text !== "?" && text !== "[?]" ? text : `效果说明 ${value}`;
+  return text !== "?" && text !== "[?]"
+    ? text
+    : `${i18next.t("Hint:Description")} ${value}`;
 }

@@ -1,4 +1,5 @@
 import { fetchStrings, Region, ygopro } from "@/api";
+import i18next from "@/infra/i18n";
 
 import type { Offer } from "./agent/bridge";
 import { displayAnnounceModal, displayOptionModal } from "./decisions";
@@ -17,7 +18,7 @@ export default async (announce: MsgAnnounce, offer?: Offer) => {
   switch (type_) {
     case MsgAnnounce.AnnounceType.RACE: {
       await displayOptionModal(
-        fetchStrings(Region.System, 563),
+        i18next.t("Duel:DeclareRaces", { amount: min }),
         announce.options.map((option) => ({
           info: fetchStrings(Region.System, 1020 + option.code),
           response: option.response,
@@ -30,7 +31,7 @@ export default async (announce: MsgAnnounce, offer?: Offer) => {
     }
     case MsgAnnounce.AnnounceType.Attribute: {
       await displayOptionModal(
-        fetchStrings(Region.System, 562),
+        i18next.t("Duel:DeclareAttributes", { amount: min }),
         announce.options.map((option) => ({
           info: fetchStrings(Region.System, 1010 + option.code),
           response: option.response,

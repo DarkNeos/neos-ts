@@ -2,6 +2,7 @@ import { fetchCard, ygopro } from "@/api";
 import { TYPE_TOKEN } from "@/common";
 import { Container } from "@/container";
 import { AudioActionType, playEffect } from "@/infra/audio";
+import i18next from "@/infra/i18n";
 import { displaySummonEffect } from "@/ui/Duel/PlayMat/SummonEffect";
 
 import { fetchEsHintMeta } from "./util";
@@ -21,7 +22,7 @@ export default async (
   const context = container.context;
   fetchEsHintMeta({
     context: context,
-    originMsg: "「[?]」特殊召唤宣言时",
+    originMsg: i18next.t("Hint:Special"),
     cardID: spSummoning.code,
   });
 

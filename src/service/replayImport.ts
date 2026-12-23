@@ -1,5 +1,3 @@
-import i18next from "i18next";
-
 import { fetchCard, getCardStr } from "@/api/cards";
 import {
   prepareReplayTimeline,
@@ -23,6 +21,7 @@ import {
   resolveReleasedCardCodeFromMap,
 } from "@/api/releasedCardCode";
 import { fetchStrings, Region } from "@/api/strings";
+import i18next from "@/infra/i18n";
 import { hasReleasedCard, isCardDatabaseReady } from "@/middleware/sqlite";
 import { ReplayImportSession } from "@/stores/replayImportSession";
 import { replayStore } from "@/stores/replayStore";

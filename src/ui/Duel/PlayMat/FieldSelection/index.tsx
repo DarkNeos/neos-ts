@@ -8,6 +8,7 @@ import { fieldInteraction } from "@/stores/fieldCards";
 import { fieldSelection } from "@/stores/fieldSelection";
 import { tributeContribution } from "@/stores/selectionRules";
 import { Button } from "@/ui/controls";
+import i18next from "@/ui/I18N/resources";
 
 import { cancelOnRightClick } from "../../cancelOnRightClick";
 import { showCardModal } from "../../Message/CardModal";
@@ -28,15 +29,17 @@ export const FieldSelection = () => {
   const incremental = options.single;
   const cancelable = options.cancelable && !(incremental && options.finishable);
   const progress = incremental
-    ? `${options.selectables.filter((option) => option.selected).length} 张`
+    ? i18next.t("Duel:Cards", {
+        count: options.selectables.filter((option) => option.selected).length,
+      })
     : options.selectionKind === "tribute"
     ? `${tributeContribution(
         state.selected.map((i) => options.selectables[i]),
       )} / ${options.min}`
     : options.selectionKind === "sum"
-    ? `${state.selected.length + options.mustSelects.length} 张 · ${
-        options.totalLevels
-      }${options.overflow ? "+" : ""}`
+    ? `${i18next.t("Duel:Cards", {
+        count: state.selected.length + options.mustSelects.length,
+      })} · ${options.totalLevels}${options.overflow ? "+" : ""}`
     : `${state.selected.length} / ${
         options.min === options.max
           ? options.max
@@ -52,20 +55,21 @@ export const FieldSelection = () => {
         cancelable ? () => controls.cancel() : undefined,
       )}
       role="region"
-      aria-label="场上选卡"
+      aria-label={i18next.t("Duel:FieldSelection")}
     >
       <span>{field.hint}</span>
       <span data-testid="field-selection-progress">{progress}</span>
       {(field.other.length > 0 ||
         field.mandatory.length > 0 ||
         field.effects.length > 0) && (
-        <div className={styles.choices} aria-label="候选卡与效果">
+        <div className={styles.choices} aria-label={i18next.t("Duel:Choices")}>
           {field.mandatory.map((index) => {
             const card = options.mustSelects[index];
             return (
               <Button key={`must-${index}`} onClick={() => showCardModal(card)}>
-                必选 · {describeLocation(card.location)} ·{" "}
-                {card.meta.text.name || "未知卡片"}
+                {i18next.t("Duel:Mandatory")} ·{" "}
+                {describeLocation(card.location)} ·{" "}
+                {card.meta.text.name || i18next.t("Duel:UnknownCard")}
               </Button>
             );
           })}
@@ -97,15 +101,17 @@ export const FieldSelection = () => {
               >
                 {inSlot
                   ? card.effectDesc ||
-                    `效果 ${field.effects.indexOf(index) + 1}`
+                    i18next.t("Duel:Effect", {
+                      index: field.effects.indexOf(index) + 1,
+                    })
                   : [
                       describeLocation(card.location),
-                      card.meta.text.name || "未知卡片",
+                      card.meta.text.name || i18next.t("Duel:UnknownCard"),
                       card.effectDesc,
                     ]
                       .filter(Boolean)
                       .join(" · ")}
-                {card.selected && " · 可撤销"}
+                {card.selected && ` · ${i18next.t("Duel:Undoable")}`}
               </Button>
             );
           })}
@@ -123,7 +129,7 @@ export const FieldSelection = () => {
           data-testid="field-selection-cancel"
           onClick={() => controls.cancel()}
         >
-          取消
+          {i18next.t("Menu:Cancel")}
         </Button>
       )}
       {(!incremental || options.finishable) && (
@@ -133,7 +139,7 @@ export const FieldSelection = () => {
           disabled={!incremental && !state.valid}
           onClick={() => (incremental ? controls.finish() : controls.submit())}
         >
-          {incremental ? i18n("SelectionComplete") : "确认"}
+          {incremental ? i18n("SelectionComplete") : i18next.t("Duel:Confirm")}
         </Button>
       )}
     </div>

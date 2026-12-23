@@ -271,7 +271,7 @@ export const DeckSelect: React.FC<{
       </div>
       <Input
         className={styles.search}
-        prefix={<SearchOutlined />}
+        prefix={<SearchOutlined aria-hidden />}
         placeholder={i18n("SearchMyDecks")}
         aria-label={i18n("SearchMyDecks")}
         allowClear
@@ -301,8 +301,12 @@ export const DeckSelect: React.FC<{
                     deckLibraryStore.toggleGroup(source);
                   }}
                 >
-                  <DownOutlined rotate={open ? 0 : -90} />
-                  {source === "cloud" ? <CloudOutlined /> : <FolderOutlined />}
+                  <DownOutlined aria-hidden rotate={open ? 0 : -90} />
+                  {source === "cloud" ? (
+                    <CloudOutlined aria-hidden />
+                  ) : (
+                    <FolderOutlined aria-hidden />
+                  )}
                   <span>
                     {source === "cloud"
                       ? i18n("CloudGroup")

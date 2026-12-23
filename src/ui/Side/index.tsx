@@ -72,7 +72,7 @@ export const Component: React.FC = () => {
       (type === "extra" && !isExtraDeckCard(cardType)) ||
       (type === "main" && isExtraDeckCard(cardType))
     ) {
-      return { result: false, reason: "卡片种类不符合" };
+      return { result: false, reason: t("WrongType") };
     } else {
       return { result: true, reason: "" };
     }
@@ -114,7 +114,7 @@ export const Component: React.FC = () => {
 
   useEffect(() => {
     if (stage === SideStage.SIDE_CHANGED) {
-      message.info("副卡组更换成功，请耐心等待其他玩家更换卡组");
+      message.info(t("SideSuccess"));
     }
     if (stage === SideStage.DUEL_START) {
       // 决斗开始，跳转
@@ -141,7 +141,7 @@ export const Component: React.FC = () => {
             <Space className={styles.title}>
               <div>
                 <h1>{t("SideZone")}</h1>
-                {!touch && <p>拖动或右键卡片更换副卡组</p>}
+                {!touch && <p>{t("SideMouseHint")}</p>}
               </div>
               <Space style={{ marginRight: 6 }}>
                 <Button

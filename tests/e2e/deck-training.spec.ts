@@ -412,7 +412,7 @@ test.describe("portrait training inspection", () => {
     await entries.last().tap();
     await expect(detail).toContainText("训练效果 4");
     const detailsPanel = page.getByRole("dialog").filter({ has: detail });
-    const closeList = list.getByRole("button", { name: "Close" });
+    const closeList = list.getByRole("button", { name: "关闭" });
     for (const [width, height] of [
       [375, 812],
       [375, 568],
@@ -462,7 +462,7 @@ test.describe("portrait training inspection", () => {
     await entries.last().tap();
     await expect(detail).toContainText("训练效果 4");
     await page.setViewportSize({ width: 375, height: 812 });
-    await list.getByRole("button", { name: "Close" }).tap();
+    await list.getByRole("button", { name: "关闭" }).tap();
     await expect(list).toBeHidden();
     await stack.tap(); // Only the detail is open.
     await expect(list).toBeVisible();
@@ -578,8 +578,8 @@ test.describe("portrait training inspection", () => {
     await expect(detail).toBeVisible();
     await submit.tap();
     await expect.poll(() => sent(session, CTOS_RESPONSE).length).toBe(2);
-    await detailsPanel.getByRole("button", { name: "Close" }).tap();
-    await list.getByRole("button", { name: "Close" }).tap();
+    await detailsPanel.getByRole("button", { name: "关闭" }).tap();
+    await list.getByRole("button", { name: "关闭" }).tap();
     await expect(detail).toBeHidden();
     await expect(list).toBeHidden();
   });

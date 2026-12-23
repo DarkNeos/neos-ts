@@ -1,5 +1,6 @@
 import * as wire from "ygopro-msg-encode";
 
+import i18next from "../../../infra/i18n.ts";
 import { ygopro } from "../protocol";
 import { decodeGame } from "./decodeGame";
 import { decodeHand } from "./handType";
@@ -33,7 +34,7 @@ export function adaptStoc(packet: YgoProPacket): ygopro.YgoStocMsg {
       return { msg: "stoc_game_msg", stoc_game_msg: decodeGame(packet.exData) };
     case wire.YGOProStocJoinGame.identifier: {
       if (packet.exData.length > 0 && packet.exData.length < 20)
-        throw new Error("房间信息长度不足");
+        throw new Error(i18next.t("Errors:RoomLength"));
       const info =
         packet.exData.length >= 20
           ? message(wire.YGOProStocJoinGame, packet).info
@@ -60,7 +61,7 @@ export function adaptStoc(packet: YgoProPacket): ygopro.YgoStocMsg {
         bytes.at(-1) ||
         bytes.at(-2)
       )
-        throw new Error("聊天消息长度或结束符无效");
+        throw new Error(i18next.t("Errors:ChatLength"));
       const m = message(wire.YGOProStocChat, packet);
       return {
         msg: "stoc_chat",

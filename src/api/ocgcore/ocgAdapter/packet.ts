@@ -1,3 +1,4 @@
+import i18next from "../../../infra/i18n.ts";
 /*
  * Adapter模块的抽象层。
  *
@@ -25,7 +26,7 @@ export class YgoProPacket {
    * */
   serialize(): Uint8Array {
     if (this.packetLen !== this.exData.length + 1 || this.packetLen > 0xffff)
-      throw new RangeError("协议帧长度超出范围");
+      throw new RangeError(i18next.t("Errors:FrameLength"));
     const array = new Uint8Array(this.packetLen + 2);
     const dataView = new DataView(array.buffer);
 
@@ -48,11 +49,11 @@ export class YgoProPacket {
     let offset = 0;
     while (offset < array.byteLength) {
       if (array.byteLength - offset < PACKET_MIN_LEN)
-        throw new Error("对局数据包头不完整");
+        throw new Error(i18next.t("Errors:Header"));
       const packetLen = dataView.getUint16(offset, littleEndian);
       // 长度包含 1 字节协议标识和数据，不包含前面的 2 字节长度字段。
       if (packetLen < 1 || offset + packetLen + 2 > array.byteLength)
-        throw new Error("对局数据包长度无效");
+        throw new Error(i18next.t("Errors:PacketLength"));
       const proto = dataView.getUint8(offset + 2);
       const exData = array.slice(offset + 3, offset + packetLen + 2);
 

@@ -292,7 +292,7 @@ export const Component = () => {
         >
           <a
             href="https://github.com/DarkNeos/neos-ts"
-            title="NEOS"
+            title={i18n("Brand")}
             className={styles.brand}
           >
             <picture>
@@ -302,7 +302,7 @@ export const Component = () => {
               />
               <img
                 src={`${NeosConfig.assetsPath}/neos-emblem.svg`}
-                alt="NEOS"
+                alt={i18n("Brand")}
               />
             </picture>
           </a>
@@ -348,7 +348,7 @@ export const Component = () => {
               onClick={showSettings}
               aria-label={i18n("SystemSettings")}
             >
-              <SettingFilled />
+              <SettingFilled aria-hidden />
               <span className={styles.routeName}>{i18n("SystemSettings")}</span>
             </button>
             <button
@@ -357,7 +357,7 @@ export const Component = () => {
               onClick={toggleFullscreen}
               aria-label={i18n("Fullscreen")}
             >
-              <FullscreenOutlined />
+              <FullscreenOutlined aria-hidden />
               <span className={styles.routeName}>{i18n("Fullscreen")}</span>
             </button>
           </div>
@@ -369,7 +369,11 @@ export const Component = () => {
             title={i18n("CompactNavigation")}
             onClick={() => setCompact((v) => !v)}
           >
-            {compact ? <MenuUnfoldOutlined /> : <MenuFoldOutlined />}
+            {compact ? (
+              <MenuUnfoldOutlined aria-hidden />
+            ) : (
+              <MenuFoldOutlined aria-hidden />
+            )}
           </button>
           <Dropdown
             trigger={["click"]}
@@ -444,5 +448,12 @@ export const Component = () => {
 
 const NeosAvatar = () => {
   const { user } = useSnapshot(accountStore);
-  return <Avatar size="small" src={user?.avatar_url} icon={<UserOutlined />} />;
+  return (
+    <Avatar
+      aria-hidden
+      size="small"
+      src={user?.avatar_url}
+      icon={<UserOutlined />}
+    />
+  );
 };

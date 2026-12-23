@@ -2,6 +2,7 @@ import { subscribe } from "valtio";
 import YGOProDeck from "ygopro-deck-encode";
 
 import { mgetDeck } from "@/api/mdproDeck";
+import i18next from "@/infra/i18n";
 import { editDeckStore } from "@/ui/BuildDeck/store";
 import {
   type EditingDeck,
@@ -81,17 +82,19 @@ export const deckDraftStore: DeckDraft<EditingDeck> = new DeckDraft({
     if (record) {
       const entryId = cloudDeckId(deckLibraryStore.accountId!, id);
       const deck = await deckLibraryStore.select(entryId);
-      if (!deck) throw new Error("卡组已变化，请重新选择");
+      if (!deck) throw new Error(i18next.t("Errors:Reselect"));
       return { id: entryId, deck };
     }
     const response = await mgetDeck(id);
     if (response.code !== 0 || response.data?.deckYdk === undefined)
-      throw new Error(response.message?.trim() || "加载卡组失败，请重试");
+      throw new Error(
+        response.message?.trim() || i18next.t("BuildDeck:LoadDeckRetry"),
+      );
     const cards = YGOProDeck.fromYdkString(
       response.data.deckYdk.replace(/\\r\\n|\\r|\\n/g, "\n"),
     );
     if (!cards.main.length && !cards.extra.length && !cards.side.length)
-      throw new Error("云端未返回卡组内容，请重试");
+      throw new Error(i18next.t("Errors:NoContent"));
     return {
       id: "preview",
       deck: {
@@ -116,7 +119,7 @@ export const deckDraftStore: DeckDraft<EditingDeck> = new DeckDraft({
         source.id.startsWith("local:") ? source.deck : undefined,
       ))
     )
-      throw new Error("已有同名本地卡组，请换一个名称");
+      throw new Error(i18next.t("Errors:Duplicate"));
     const id = localDeckId(deck.deckName);
     if (accountId !== deckLibraryStore.accountId) return { id, deck };
     deckLibraryStore.renameLocal(source.deck.deckName, deck.deckName);

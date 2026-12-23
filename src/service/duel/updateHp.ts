@@ -1,4 +1,5 @@
 import { ygopro } from "@/api";
+import i18next from "@/infra/i18n";
 
 import MsgUpdateHp = ygopro.StocGameMessage.MsgUpdateHp;
 import { Container } from "@/container";
@@ -18,12 +19,12 @@ export default async (
   if (msgUpdateHp.type_ === MsgUpdateHp.ActionType.DAMAGE) {
     if (source !== "cost") {
       playEffect(AudioActionType.SOUND_DAMAGE);
-      fetchEsHintMeta({ context, originMsg: "玩家收到伤害时" }); // TODO: i18n
+      fetchEsHintMeta({ context, originMsg: i18next.t("Hint:Damage") });
     }
     amount = -msgUpdateHp.value;
   } else if (msgUpdateHp.type_ === MsgUpdateHp.ActionType.RECOVER) {
     playEffect(AudioActionType.SOUND_RECOVER);
-    fetchEsHintMeta({ context, originMsg: "玩家生命值回复时" }); // TODO: i18n
+    fetchEsHintMeta({ context, originMsg: i18next.t("Hint:Recover") });
     amount = msgUpdateHp.value;
   }
   player.life += amount;

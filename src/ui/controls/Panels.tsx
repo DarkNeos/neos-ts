@@ -14,9 +14,15 @@ import React, {
   useState,
 } from "react";
 
-import { useI18N } from "@/ui/I18N/I18NContext";
+import i18next from "@/ui/I18N/resources";
 
 import { Button, type ButtonProps } from "./Fields";
+
+function decorativeIcon(icon: ReactNode) {
+  return React.isValidElement<React.AriaAttributes>(icon)
+    ? React.cloneElement(icon, { "aria-hidden": true })
+    : icon;
+}
 
 export interface ModalProps
   extends Omit<ComponentProps<typeof Dialog>, "visible" | "onClose"> {
@@ -50,12 +56,6 @@ export function Modal({
   width = 520,
   ...props
 }: ModalProps) {
-  const { language } = useI18N();
-  const [ok, cancel] = {
-    cn: ["确定", "取消"],
-    en: ["OK", "Cancel"],
-    br: ["OK", "Cancelar"],
-  }[language];
   return (
     <Dialog
       prefixCls="neos-modal"
@@ -72,13 +72,21 @@ export function Modal({
         ),
       }}
       visible={open}
-      closeIcon={closeIcon}
+      closable={
+        props.closable === false
+          ? false
+          : {
+              closeIcon: decorativeIcon(closeIcon),
+              "aria-label": i18next.t("Controls:Close"),
+              ...(typeof props.closable === "object" ? props.closable : {}),
+            }
+      }
       onClose={onCancel}
       footer={
         footer === undefined ? (
           <>
             <Button {...cancelButtonProps} onClick={onCancel}>
-              {cancelText ?? cancel}
+              {cancelText ?? i18next.t("Controls:Cancel")}
             </Button>
             <Button
               type="primary"
@@ -86,7 +94,7 @@ export function Modal({
               loading={confirmLoading}
               onClick={onOk}
             >
-              {okText ?? ok}
+              {okText ?? i18next.t("Controls:OK")}
             </Button>
           </>
         ) : (
@@ -122,10 +130,10 @@ export function Drawer({
           <button
             className="neos-drawer-close"
             type="button"
-            aria-label="Close"
+            aria-label={i18next.t("Controls:Close")}
             onClick={onClose}
           >
-            {closeIcon}
+            {decorativeIcon(closeIcon)}
           </button>
           <div id={id} className="neos-drawer-title">
             {title}
@@ -162,7 +170,7 @@ function actions(items: MenuAction[]): ReactElement[] {
   return items.map(({ key, icon, label, children, danger, ...props }) => {
     const content = (
       <>
-        {icon}
+        {decorativeIcon(icon)}
         <span>{label}</span>
       </>
     );
@@ -222,7 +230,7 @@ export function Dropdown({
           prefixCls="neos-dropdown-menu"
           selectable={false}
           mode="vertical"
-          expandIcon={<RightOutlined />}
+          expandIcon={<RightOutlined aria-hidden />}
           onKeyDownCapture={(event) => {
             if (event.key !== "Enter" || !(event.target instanceof Element))
               return;

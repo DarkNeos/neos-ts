@@ -62,6 +62,7 @@ export const ChatBox: React.FC = () => {
           />
           <Button
             type="text"
+            aria-label={i18n("WaitRoom:Send")}
             icon={<IconFont type="icon-send" size={14} />}
             onClick={onSend}
           />

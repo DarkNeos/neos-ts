@@ -1,3 +1,4 @@
+import i18next from "./i18n.ts";
 interface FetchOptions {
   init?: RequestInit;
   progressCallback?: (progress: number) => void;
@@ -10,7 +11,7 @@ export class ResourceVersionError extends Error {
   readonly field: "length" | "etag" | "last_modified";
 
   constructor(field: ResourceVersionError["field"]) {
-    super("下载期间资源已更新，请重试");
+    super(i18next.t("Errors:Changed"));
     this.name = "ResourceVersionError";
     this.field = field;
   }
@@ -20,7 +21,7 @@ export class ResourceHttpError extends Error {
   readonly status: number;
 
   constructor(status: number) {
-    super(`资源请求失败（HTTP ${status}）`);
+    super(i18next.t("Errors:Http", { status }));
     this.name = "ResourceHttpError";
     this.status = status;
   }
@@ -46,7 +47,7 @@ export async function pfetch(
   let response: Response;
   if (chunkSize !== undefined) {
     if (!Number.isSafeInteger(chunkSize) || chunkSize <= 0)
-      throw new Error("下载分段大小必须是正整数");
+      throw new Error(i18next.t("Errors:ChunkSize"));
     response = await fetchByRange(input, options, chunkSize, reportProgress);
   } else {
     response = await fetchResource(input, options, reportLoaded);
@@ -65,7 +66,7 @@ async function fetchByRange(
   const headers = new Headers(options?.init?.headers ?? request?.headers);
   const method = options?.init?.method ?? request?.method ?? "GET";
   if (method.toUpperCase() !== "GET" || headers.has("range"))
-    throw new Error("分段下载需要不带 Range 的 GET 请求");
+    throw new Error(i18next.t("Errors:Range"));
 
   let offset = 0;
   let bytes: Uint8Array<ArrayBuffer> | undefined;
@@ -103,7 +104,7 @@ async function fetchByRange(
           throw error;
       }
     }
-    if (!response) throw new Error("分段下载失败，请重试");
+    if (!response) throw new Error(i18next.t("Errors:ChunkFailed"));
     // 服务器忽略 Range 时，响应体已经是完整文件。
     if (response.status === 200) return response;
 
@@ -133,7 +134,7 @@ async function fetchByRange(
       rangeEnd >= total ||
       chunk.byteLength !== rangeEnd - start + 1
     )
-      throw new Error("资源分段内容不完整，请重试");
+      throw new Error(i18next.t("Errors:Partial"));
 
     if (!bytes) {
       bytes = new Uint8Array(total);
@@ -184,7 +185,7 @@ async function fetchResource(
     });
     if (!response.ok) throw new ResourceHttpError(response.status);
     const reader = response.body?.getReader();
-    if (!reader) throw new Error("资源内容为空，请重试");
+    if (!reader) throw new Error(i18next.t("Errors:Empty"));
     const chunks: Uint8Array[] = [];
     let loaded = 0;
     while (true) {
@@ -206,8 +207,7 @@ async function fetchResource(
       headers: response.headers,
     });
   } catch (error) {
-    if (controller.signal.aborted)
-      throw new Error("资源加载超时或已取消，请检查网络后重试");
+    if (controller.signal.aborted) throw new Error(i18next.t("Errors:Timeout"));
     throw error;
   } finally {
     clearTimeout(timeout);

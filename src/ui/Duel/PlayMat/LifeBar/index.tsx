@@ -10,6 +10,7 @@ import { isMe, matStore, replayStore, roomStore } from "@/stores";
 import { connectionStore } from "@/stores/connectionStore";
 import { remainingTime } from "@/stores/matStore/clock";
 import { settingStore } from "@/stores/settingStore";
+import i18next from "@/ui/I18N/resources";
 
 import { usePanelBounds } from "../../usePanelBounds";
 import styles from "./index.module.scss";
@@ -158,7 +159,9 @@ const LifeBarItem: React.FC<{
         <div
           className={styles["timer-track"]}
           role="progressbar"
-          aria-label={`${isMe ? "我方" : "对方"}剩余时间`}
+          aria-label={i18next.t("Duel:Remaining", {
+            side: i18next.t(isMe ? "Menu:HistoryOwn" : "Menu:HistoryOther"),
+          })}
           aria-valuemin={0}
           aria-valuemax={totalTime || undefined}
           aria-valuenow={
@@ -166,11 +169,11 @@ const LifeBarItem: React.FC<{
           }
           aria-valuetext={
             isReplay
-              ? "回放不计时"
+              ? i18next.t("Duel:Untimed")
               : unlimited
-              ? "不限时"
+              ? i18next.t("Duel:Unlimited")
               : timeLimit < 0
-              ? "未同步"
+              ? i18next.t("Duel:Unsynced")
               : timeText
           }
         >

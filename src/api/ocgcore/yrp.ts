@@ -1,6 +1,7 @@
 import { decompress } from "@cjser/lzma1";
 import { DUEL_TAG_MODE, YGOProYrp } from "ygopro-yrp-encode";
 
+import i18next from "../../infra/i18n.ts";
 import type { ReplayDeck } from "./replayDecks";
 
 export const MAX_YRP_SIZE = 16 * 1024 * 1024;
@@ -18,7 +19,7 @@ function validateBody(body: Uint8Array, flags: number, decksOnly: boolean) {
   let offset = (flags & 2 ? 160 : 80) + 16;
   const requireBytes = (length: number) => {
     if (offset + length > body.length)
-      throw new Error("录像卡组或操作记录不完整");
+      throw new Error(i18next.t("Errors:Records"));
   };
   requireBytes(0);
   if (flags & 8) {
@@ -31,7 +32,8 @@ function validateBody(body: Uint8Array, flags: number, decksOnly: boolean) {
     for (let pack = 0; pack < (flags & 2 ? 8 : 4); pack++) {
       requireBytes(4);
       const count = view.getInt32(offset, true);
-      if (count < 0 || count > 500) throw new Error("录像卡组张数无效");
+      if (count < 0 || count > 500)
+        throw new Error(i18next.t("Errors:CardCount"));
       offset += 4;
       requireBytes(count * 4);
       offset += count * 4;
@@ -40,7 +42,8 @@ function validateBody(body: Uint8Array, flags: number, decksOnly: boolean) {
   if (decksOnly) return;
   while (offset < body.length) {
     const length = body[offset++];
-    if (!length || length > 64) throw new Error("录像操作记录长度无效");
+    if (!length || length > 64)
+      throw new Error(i18next.t("Errors:ActionLength"));
     requireBytes(length);
     offset += length;
   }
@@ -48,8 +51,8 @@ function validateBody(body: Uint8Array, flags: number, decksOnly: boolean) {
 
 /** 在 Worker 中调用；先限制并核对解压数据，再交给库读取录像结构。 */
 export function parseYrp(data: ArrayBuffer, decksOnly = false): YGOProYrp {
-  if (!isYrp(data)) throw new Error("无法识别 YRP/YRP2 录像格式");
-  if (data.byteLength < 32) throw new Error("录像的卡组数据头不完整");
+  if (!isYrp(data)) throw new Error(i18next.t("Errors:UnknownFormat"));
+  if (data.byteLength < 32) throw new Error(i18next.t("Errors:ReplayHeader"));
   const view = new DataView(data);
   const headerLength = view.getUint32(0, true) === 0x32707279 ? 80 : 32;
   const declaredSize = view.getUint32(16, true);
@@ -66,7 +69,7 @@ export function parseYrp(data: ArrayBuffer, decksOnly = false): YGOProYrp {
     data.byteLength < headerLength ||
     data.byteLength > MAX_YRP_SIZE + headerLength
   )
-    throw new Error("录像卡组数据大小无效");
+    throw new Error(i18next.t("Errors:DeckSize"));
   let body: Uint8Array = new Uint8Array(data.slice(headerLength));
   if (isCompressed) {
     const compressed = new Uint8Array(13 + body.length);
@@ -75,7 +78,7 @@ export function parseYrp(data: ArrayBuffer, decksOnly = false): YGOProYrp {
     compressed.set(body, 13);
     body = decompress(compressed);
   }
-  if (body.length !== size) throw new Error("录像卡组数据长度不符");
+  if (body.length !== size) throw new Error(i18next.t("Errors:DeckLength"));
   validateBody(body, flags, decksOnly);
   const normalized = new Uint8Array(headerLength + body.length);
   normalized.set(new Uint8Array(data, 0, headerLength));
@@ -103,7 +106,7 @@ export function parseYrp(data: ArrayBuffer, decksOnly = false): YGOProYrp {
     yrp.clientDeck,
   ]) {
     if (deck && (deck.main.length > 500 || deck.extra.length > 500))
-      throw new Error("录像卡组张数无效");
+      throw new Error(i18next.t("Errors:CardCount"));
   }
   return yrp;
 }
@@ -125,12 +128,13 @@ export function yrpDecks(yrp: YGOProYrp, game: number): ReplayDeck[] {
   ];
   return players.flatMap(({ name, deck }, index) => {
     if (!deck) return [];
-    const player = name || `玩家 ${index + 1}`;
+    const player =
+      name || i18next.t("ReplayModal:Player", { number: index + 1 });
     return [
       {
         player,
         game,
-        deckName: `录像 ${game} - ${player}`,
+        deckName: i18next.t("ReplayModal:DeckName", { game, player }),
         main: deck.main.filter(Boolean),
         extra: deck.extra.filter(Boolean),
         side: [],

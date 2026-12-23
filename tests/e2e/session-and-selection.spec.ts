@@ -443,7 +443,7 @@ for (const viewport of [
     ).toBeInViewport();
     await expect.poll(distanceFromBottom).toBeLessThanOrEqual(1);
 
-    await drawer.getByRole("button", { name: "Close" }).click();
+    await drawer.getByRole("button", { name: "关闭" }).click();
     await expect(drawer).toBeHidden();
     await page.evaluate(async () => {
       const { getUIContainer } = await import("/src/container/compat.ts");
@@ -612,7 +612,7 @@ test("right drawers leave the toolbar visible and clickable after resizing", asy
     await page.getByTestId("duel-surrender").click();
     await expect(page.getByTestId("duel-surrender-confirm")).toBeVisible();
     await page.keyboard.press("Escape");
-    await drawer.getByRole("button", { name: "Close" }).click();
+    await drawer.getByRole("button", { name: "关闭" }).click();
   }
   await page.evaluate(async () => {
     const { displayActionHistory } = await import(
@@ -834,7 +834,7 @@ test("connection timeout and retry, background return and server disconnect have
     })
     .toBe(true);
   await notification.hover();
-  const closeChat = notification.getByLabel("Close", { exact: true });
+  const closeChat = notification.getByLabel("Fechar", { exact: true });
   await expect(closeChat).toBeInViewport({ ratio: 1 });
   await expect(closeChat).toHaveCSS("height", "44px");
   await page.screenshot({ path: info.outputPath("chat-phone.png") });
@@ -892,7 +892,7 @@ test("duel feedback remains readable and closable over the board", async ({
     .filter({ hasText: "欢迎带截图来社区举报" });
   await expect(toast).toHaveCSS("background-color", "rgb(16, 31, 50)");
   await expect(chat).toHaveCSS("background-color", "rgb(16, 31, 50)");
-  await expect(chat.getByText("System", { exact: true })).toBeVisible();
+  await expect(chat.getByText("系统", { exact: true })).toBeVisible();
   await expect(chat.locator(".neos-notification-notice-message")).toHaveCSS(
     "background-color",
     "rgb(25, 51, 76)",
@@ -903,7 +903,7 @@ test("duel feedback remains readable and closable over the board", async ({
     animations: "disabled",
   });
   await chat.screenshot({ path: info.outputPath("system-chat.png") });
-  const close = chat.getByLabel("Close", { exact: true });
+  const close = chat.getByLabel("关闭", { exact: true });
   await close.focus();
   await close.press("Enter");
   await expect(chat).toBeHidden();
@@ -914,7 +914,7 @@ test("duel feedback remains readable and closable over the board", async ({
   });
   const error = page
     .getByRole("alert")
-    .filter({ hasText: "Unimplemented message" });
+    .filter({ hasText: "暂不支持的决斗消息（编号 254）" });
   await expect(error).toHaveCSS("background-color", "rgb(66, 38, 50)");
   await page.screenshot({ path: info.outputPath("duel-error.png") });
   await error.getByRole("button").click();

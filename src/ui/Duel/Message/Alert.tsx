@@ -1,4 +1,5 @@
 import { createPortal } from "react-dom";
+import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { useSnapshot } from "valtio";
 
@@ -10,6 +11,7 @@ import { Alert as GameAlert } from "@/ui/controls";
 import styles from "./Alert.module.scss";
 
 export const Alert = () => {
+  const { t } = useTranslation("Duel");
   const matSnap = useSnapshot(matStore);
   const unimplemented = matSnap.unimplemented;
   const container = getUIContainer();
@@ -20,8 +22,8 @@ export const Alert = () => {
   return createPortal(
     <aside className={styles.error}>
       <GameAlert
-        message={`Unimplemented message with code=${unimplemented}`}
-        description="It seems that there's something unimplemented by Neos. Sincerely apologize for that. Contact use to fix this issue: <ccc@neos.moe>"
+        message={t("UnsupportedMessage", { code: unimplemented })}
+        description={t("UnsupportedHelp", { email: "ccc@neos.moe" })}
         type="error"
         closable
         afterClose={() => {

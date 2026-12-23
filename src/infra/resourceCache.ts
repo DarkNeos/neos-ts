@@ -1,6 +1,7 @@
 import { get, set } from "idb-keyval";
 import { v4 as uuid } from "uuid";
 
+import i18next from "./i18n.ts";
 import { pfetch, ResourceHttpError, ResourceVersionError } from "./pfetch.ts";
 
 interface CachedResource {
@@ -62,7 +63,7 @@ export async function cachedBinary(
   } catch {
     cached = undefined;
   }
-  if (options.signal?.aborted) throw new Error("资源加载已取消");
+  if (options.signal?.aborted) throw new Error(i18next.t("Errors:CancelLoad"));
   if (
     cached &&
     (options.version === undefined || cached.version === options.version) &&
@@ -91,7 +92,8 @@ export async function cachedBinary(
       requestUrl = versioned.href;
     }
     const bytes = await downloadBinary(requestUrl, options);
-    if (options.signal?.aborted) throw new Error("资源加载已取消");
+    if (options.signal?.aborted)
+      throw new Error(i18next.t("Errors:CancelLoad"));
     await save(bytes);
     return bytes;
   } catch (error) {
@@ -144,9 +146,9 @@ async function downloadBinary(url: string, options: CachedBinaryOptions) {
     try {
       const full = await pfetch(fresh.href, { init });
       if (full.status !== 200 || full.headers.has("content-range"))
-        throw new Error("卡片数据库下载不完整，请重试");
+        throw new Error(i18next.t("Errors:PartialDatabase"));
       const bytes = await full.arrayBuffer();
-      if (!bytes.byteLength) throw new Error("卡片数据库内容为空，请重试");
+      if (!bytes.byteLength) throw new Error(i18next.t("Errors:EmptyDatabase"));
       await options.validate(bytes, "recovery");
       if (!options.signal?.aborted) options.progress?.(1);
       return bytes;

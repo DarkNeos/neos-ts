@@ -4,6 +4,7 @@ import { useDrop } from "react-dnd";
 
 import { CardMeta } from "@/api";
 import { useFeedback } from "@/ui/controls";
+import i18next from "@/ui/I18N/resources";
 
 import { DeckCard, DeckCardDragItem, DeckCardMouseUpEvent } from "../DeckCard";
 import styles from "./index.module.scss";
@@ -117,7 +118,7 @@ export const DeckZone: React.FC<{
         ))}
         {!heading && (
           <div className={styles["editing-zone-name"]} data-deck-count>
-            {`${type.toUpperCase()}: ${cards.length}`}
+            {`${i18next.t(`Match:AIDeckZone_${type}`)}: ${cards.length}`}
           </div>
         )}
       </div>

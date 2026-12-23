@@ -450,7 +450,7 @@ for (const controller of [0, 1]) {
     await card(page, `grave-${controller}-0`).click();
     const base = 1000001 + controller * 3;
     await expectList(page, [base, base + 2, base + 1]);
-    await drawer(page).getByRole("button", { name: "Close" }).click();
+    await drawer(page).getByRole("button", { name: "关闭" }).click();
     await page.evaluate((controller) => {
       return window.__graveMove(`grave-${controller}-0`, 0, 0);
     }, controller);

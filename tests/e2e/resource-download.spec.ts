@@ -575,7 +575,7 @@ test("a failed room initialization can be dismissed and retried without a second
   await expect(banner).toHaveAttribute("data-phase", "idle");
   await dismiss.click();
   await expect(banner).toHaveCount(0);
-  await page.getByRole("dialog").getByRole("button", { name: "Close" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "关闭" }).click();
   await expect(page.getByTestId("match-modal-join")).toBeHidden();
   state.mismatch = false;
   await page.getByRole("button", { name: "账号菜单" }).hover();

@@ -17,6 +17,8 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 
+import i18next from "@/ui/I18N/resources";
+
 import { Button } from "./Fields";
 import { Modal, type ModalProps } from "./Panels";
 
@@ -39,7 +41,7 @@ export function Alert({
   const Icon = type === "info" ? InfoCircleOutlined : ExclamationCircleOutlined;
   return (
     <div className={cx("neos-alert", "neos-alert-" + type)} role="alert">
-      <Icon className="neos-alert-icon" />
+      <Icon className="neos-alert-icon" aria-hidden />
       <div>
         <div className="neos-alert-message">{message}</div>
         {description}
@@ -47,7 +49,7 @@ export function Alert({
       {action && <div className="neos-alert-action">{action}</div>}
       {closable && (
         <Button
-          aria-label="Close"
+          aria-label={i18next.t("Controls:Close")}
           type="text"
           icon={<CloseOutlined />}
           onClick={afterClose}
@@ -90,11 +92,11 @@ function NoticeItem({
           </div>
           <button
             type="button"
-            aria-label="Close"
+            aria-label={i18next.t("Controls:Close")}
             className="neos-notification-notice-close"
             onClick={() => remove(id)}
           >
-            <CloseOutlined />
+            <CloseOutlined aria-hidden />
           </button>
         </div>
       </div>
@@ -112,7 +114,7 @@ function NoticeItem({
       <div
         className={cx("neos-message-notice-content", "neos-message-" + type)}
       >
-        <Icon />
+        <Icon aria-hidden />
         {message}
       </div>
     </div>

@@ -1,7 +1,7 @@
 import { fetchStrings, getCardDisplayName, Region, ygopro } from "@/api";
+import { maskHintText } from "@/api/duelHints";
 import {
   Attribute2StringCodeMap,
-  Race2StringCodeMap,
   TYPE_CONTINUOUS,
   TYPE_COUNTER,
   TYPE_EQUIP,
@@ -16,6 +16,7 @@ import {
 } from "@/common";
 import { type CardType } from "@/stores";
 import { fieldInspection } from "@/stores/fieldInspection";
+import i18next from "@/ui/I18N/resources";
 
 import { faceupField, linkDirections } from "../fieldGeometry";
 import { useFieldRelations } from "../FieldRelationsProvider";
@@ -23,42 +24,10 @@ import styles from "./index.module.scss";
 
 const changed = (value: number | undefined, original: number | undefined) =>
   value !== undefined && original !== undefined && value !== original;
-const attributeGlyphs = ["地", "水", "炎", "风", "光", "暗", "神"];
-const races = [
-  "战士",
-  "魔法师",
-  "天使",
-  "恶魔",
-  "不死",
-  "机械",
-  "水",
-  "炎",
-  "岩石",
-  "鸟兽",
-  "植物",
-  "昆虫",
-  "雷",
-  "龙",
-  "兽",
-  "兽战士",
-  "恐龙",
-  "鱼",
-  "海龙",
-  "爬虫类",
-  "念动力",
-  "幻神兽",
-  "创造神",
-  "幻龙",
-  "电子界",
-  "幻想魔",
-];
-const raceLabel = (mask: number) =>
-  races.filter((_, i) => mask & (2 ** i)).join(" / ");
-const raceName = (mask: number) => {
-  const name = fetchStrings(Region.System, Race2StringCodeMap.get(mask) ?? -1);
-  return name && name !== "?" ? name : raceLabel(mask);
-};
-
+const attributeGlyphs = Array.from(Attribute2StringCodeMap, (_, index) =>
+  i18next.t(`Attribute:${index}`),
+);
+const raceName = (mask: number) => maskHintText(mask, "race");
 export const FieldSigns = ({ card }: { card: CardType }) => {
   const data = card.meta.data,
     original = card.originalData;
@@ -109,7 +78,7 @@ export const FieldSigns = ({ card }: { card: CardType }) => {
                   ) || glyph
                 }${
                   changed(data.attribute, original?.attribute)
-                    ? "（已变化）"
+                    ? i18next.t("Duel:Changed")
                     : ""
                 }`}
               >
@@ -122,7 +91,9 @@ export const FieldSigns = ({ card }: { card: CardType }) => {
             data-testid="field-card-race"
             data-race={data.race}
             data-changed="true"
-            title={`种族已变化：${raceName(data.race!)}`}
+            title={i18next.t("Duel:RaceChanged", {
+              race: raceName(data.race!),
+            })}
           >
             <SignIcon kind="race" />
           </span>
@@ -133,7 +104,7 @@ export const FieldSigns = ({ card }: { card: CardType }) => {
             data-changed={
               original?.type !== undefined && !(original.type & TYPE_TUNER)
             }
-            title="调整"
+            title={i18next.t("Duel:Tuner")}
           >
             <SignIcon kind="tuner" />
           </span>
@@ -142,7 +113,7 @@ export const FieldSigns = ({ card }: { card: CardType }) => {
           <span
             data-testid="field-card-spell-type"
             data-kind={magicKind}
-            title={magicTitles[magicKind]}
+            title={i18next.t(`Duel:${magicKind}`)}
           >
             <SignIcon kind={magicKind} />
           </span>
@@ -163,7 +134,9 @@ export const FieldSigns = ({ card }: { card: CardType }) => {
               ? "up"
               : "down"
           }
-          title={`${scaleSide === "left" ? "左" : "右"}灵摆刻度`}
+          title={i18next.t(
+            scaleSide === "left" ? "Duel:LeftScale" : "Duel:RightScale",
+          )}
         >
           <SignIcon kind="pendulum" />
           {scale ?? "?"}
@@ -187,15 +160,15 @@ const RelationshipSigns = ({ card }: { card: CardType }) => {
         const role =
           kind === "chain"
             ? outgoing
-              ? "连锁发动卡"
-              : "连锁对象"
+              ? i18next.t("Duel:ChainSource")
+              : i18next.t("Duel:ChainTarget")
             : kind === "equip"
             ? outgoing
-              ? "装备卡"
-              : "被装备卡"
+              ? i18next.t("Duel:Equip")
+              : i18next.t("Duel:Equipped")
             : outgoing
-            ? "效果来源"
-            : "持续效果对象";
+            ? i18next.t("Duel:Source")
+            : i18next.t("Duel:EffectTarget");
         // 关联双方分别读取实时 alias，效果改名后的名称与各自详情一致。
         const sourceName = getCardDisplayName(
           source.meta,
@@ -206,7 +179,7 @@ const RelationshipSigns = ({ card }: { card: CardType }) => {
           target.originalData,
         ).name;
         const label = `${role} · ${number}：${sourceName ?? "?"} → ${
-          target.code ? targetName ?? "?" : "盖卡"
+          target.code ? targetName ?? "?" : i18next.t("Duel:Set")
         }`;
         return (
           <button
@@ -268,7 +241,7 @@ export const LinkArrows = ({ card }: { card: CardType }) => {
     <svg
       className={styles["link-arrows"]}
       viewBox="0 0 100 140"
-      aria-label="Link 方向箭头"
+      aria-label={i18next.t("Duel:Arrows")}
       data-testid="field-card-link-arrows"
     >
       {linkDirections
@@ -287,16 +260,6 @@ export const LinkArrows = ({ card }: { card: CardType }) => {
   );
 };
 
-const magicTitles: Record<string, string> = {
-  "counter-trap": "反击陷阱",
-  field: "场地魔法",
-  equip: "装备",
-  continuous: "永续",
-  quickplay: "速攻魔法",
-  ritual: "仪式魔法",
-  trap: "通常陷阱",
-  spell: "通常魔法",
-};
 const signPaths: Record<string, string> = {
   race: "M7 3c0 9 10 9 10 18M17 3c0 9-10 9-10 18M8 5h8M9 9h6M9 15h6M8 19h8",
   tuner: "M7 3v7a5 5 0 0 0 10 0V3M12 15v6M9 21h6",

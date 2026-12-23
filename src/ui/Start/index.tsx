@@ -38,7 +38,7 @@ export const Component: React.FC = () => {
           <img
             className={styles.wordmark}
             src={`${assetsPath}/neos-logo.svg`}
-            alt="NEOS"
+            alt={t("Header:Brand")}
           />
           <h1>{t("Title")}</h1>
           <button

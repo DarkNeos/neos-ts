@@ -2,6 +2,8 @@ import { expect, type Page, test } from "@playwright/test";
 import { collectPrivateActions } from "../../agent/src/duel/actions.ts";
 import { observeDuel } from "../../agent/src/duel/observe.ts";
 
+import { mockLobbyResources } from "./helpers/lobbyResources";
+
 // Exercise the real UI and protocol adapters with a captured transport.
 async function setup(page: Page) {
   await page.goto("/match");
@@ -443,6 +445,131 @@ test("card-effect rock-paper-scissors uses the same protocol mapping", async ({
   await expect(page.getByText(/我方出示拳头，对方出示剪刀/)).toBeVisible();
 });
 
+test("Japanese waiting room and duel prompts preserve the response and turn number", async ({
+  page,
+}, info) => {
+  await mockLobbyResources(page);
+  await page.route("**/strings.conf", (route) =>
+    route.fulfill({
+      body: [
+        "!system 1010 地",
+        "!system 1011 水",
+        "!system 1012 炎",
+        "!system 1020 戦士族",
+        "!system 1021 魔法使い族",
+        "!system 1022 天使族",
+        "!system 1340 リプレイを保存しますか？",
+        "!system 1500 デュエルを終了します。",
+        "!victory 0x0 がサレンダーしました。",
+      ].join("\n"),
+    }),
+  );
+  await page.addInitScript(() => localStorage.setItem("language", "ja"));
+  await setup(page);
+  await navigate(page, "/waitroom");
+  await expect(page.getByTestId("waitroom-ready-toggle")).toHaveText(
+    "準備完了",
+  );
+  await expect(
+    page.getByRole("heading", { name: "ルームチャット" }),
+  ).toBeVisible();
+  await page.screenshot({
+    path: info.outputPath("room.png"),
+    animations: "disabled",
+  });
+  await roomPacket(page, 0x21, [0x1b]);
+  const emptySeat = page.getByTestId("waitroom-player-op");
+  await expect(emptySeat).toContainText("参加待ち");
+  await expect(emptySeat.getByRole("img")).toHaveCount(0);
+  await navigate(page, "/duel");
+  const phase = page.getByTestId("duel-phase-select");
+  await expect(phase).toHaveAccessibleName(
+    "ターン3、メインフェイズ1、フェイズ選択",
+  );
+  await page.getByTestId("duel-chain-setting").click();
+  const available = page.getByTestId("duel-chain-setting-available");
+  await expect(available).toHaveAccessibleName("チェーン確認・発動可能時");
+  await available.click();
+  await page.evaluate(() =>
+    window.__phaseMessage([11, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0]),
+  );
+  await phase.click();
+  await expect(page.getByTestId("duel-phase-end")).toHaveAccessibleName(
+    "エンドフェイズ",
+  );
+  await page.screenshot({
+    path: info.outputPath("phase.png"),
+    animations: "disabled",
+  });
+  await page.getByTestId("duel-phase-end").click();
+  expect((await packets(page)).at(-1)!.slice(2)).toEqual([1, 7, 0, 0, 0]);
+  await page.evaluate(async () => {
+    const { default: select } = await import(
+      "/src/service/duel/rockPaperScissors.ts"
+    );
+    void select({ player: 0 });
+  });
+  await expect(page.getByText("じゃんけんの手を選んでください")).toBeVisible();
+  await page
+    .getByTestId("duel-option-item")
+    .filter({ hasText: "グー" })
+    .dblclick();
+  expect((await packets(page)).at(-1)!.slice(2)).toEqual([1, 2, 0, 0, 0]);
+  for (const [message, label] of [
+    [140, "種族"],
+    [141, "属性"],
+  ] as const) {
+    await page.evaluate((id) => {
+      void window.__phaseMessage([id, 0, 2, 7, 0, 0, 0]);
+    }, message);
+    await expect(
+      page.getByText(`${label}を2種類宣言してください`),
+    ).toBeVisible();
+    const choices = page.getByTestId("duel-option-item");
+    const submit = page.getByTestId("duel-option-submit");
+    await choices.first().click();
+    await expect(submit).toBeDisabled();
+    await choices.nth(2).click();
+    await submit.click();
+    expect((await packets(page)).at(-1)!.slice(2)).toEqual([1, 5, 0, 0, 0]);
+  }
+  await page.evaluate(() => {
+    void window.__phaseMessage([5, 1, 0]);
+  });
+  const end = page.getByTestId("duel-end-modal");
+  await expect(end).toContainText("サレンダー");
+  await expect(end).not.toContainText("がサレンダー");
+  await page.screenshot({
+    path: info.outputPath("result.png"),
+    animations: "disabled",
+  });
+});
+
+test("Japanese chat and unsupported message feedback keep the surrender action", async ({
+  page,
+}) => {
+  await mockLobbyResources(page);
+  await page.addInitScript(() => localStorage.setItem("language", "ja"));
+  await setup(page);
+  await navigate(page, "/duel");
+  await page.getByRole("button", { name: "チャット", exact: true }).click();
+  await expect(
+    page.getByRole("button", { name: "送信", exact: true }),
+  ).toBeVisible();
+  await page.evaluate(async () => {
+    const { chatStore, matStore } = await import("/src/stores/index.ts");
+    chatStore.sender = 8;
+    chatStore.message = "server message";
+    matStore.unimplemented = 254;
+  });
+  await expect(page.locator(".duel-chat")).toContainText("システム");
+  const alert = page.getByRole("alert").filter({ hasText: "コード 254" });
+  await expect(alert).toContainText("サレンダーしてロビーに戻ります");
+  await expect(alert.getByRole("img")).toHaveCount(0);
+  await alert.getByRole("button", { name: "閉じる" }).click();
+  await expect(page).toHaveURL(/\/match/);
+  expect(await packets(page)).toContainEqual([1, 0, 20]);
+});
 
 test("MDPRO3 phase picker respects server flags and sends each phase response only once", async ({page}, info) => {
   await setup(page);

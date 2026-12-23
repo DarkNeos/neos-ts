@@ -2,6 +2,7 @@ import { fetchCard, ygopro } from "@/api";
 import { Container } from "@/container";
 import { AudioActionType, playEffect } from "@/infra/audio";
 import { duelAnimation } from "@/infra/duelAnimation";
+import i18next from "@/infra/i18n";
 import { presentationDelay } from "@/infra/presentationDelay";
 import { registerDuelDialogReset } from "@/stores/duelDialogs";
 import { callCardMove } from "@/ui/Duel/PlayMat/Card";
@@ -13,7 +14,7 @@ export default async (
   draw: ygopro.StocGameMessage.MsgDraw,
 ) => {
   const context = container.context;
-  fetchEsHintMeta({ context, originMsg: "玩家抽卡时" });
+  fetchEsHintMeta({ context, originMsg: i18next.t("Hint:Draw") });
 
   const drawLength = draw.cards.length;
 

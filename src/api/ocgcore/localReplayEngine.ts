@@ -30,6 +30,7 @@ import {
   type YGOProYrp3dRawPacket,
 } from "ygopro-yrp3d-encode";
 
+import i18next from "../../infra/i18n.ts";
 import {
   mayHaveReleasedCode,
   type ReleasedCardCodeMap,
@@ -108,7 +109,7 @@ export async function renderYrp(
     const ensureReleasedCardCodes = async (): Promise<ReleasedCardCodeMap> => {
       if (releasedCardCodes !== undefined) return releasedCardCodes;
       if (options.loadReleasedCardCodes) {
-        progress("正在查询正式卡号变更记录");
+        progress(i18next.t("Errors:CheckingCodes"));
         releasedCardCodes = await options.loadReleasedCardCodes();
       } else {
         releasedCardCodes = {};
@@ -219,13 +220,15 @@ async function renderWithScripts(
       yrp.clientDeck,
     ]) {
       for (const code of [...(deck?.main ?? []), ...(deck?.extra ?? [])]) {
-        if (!code) throw new Error("录像含有缺失卡号，无法完整重演");
+        if (!code) throw new Error(i18next.t("Errors:MissingCode"));
         if (!cardReader(code))
-          throw new Error(`卡片数据库缺少卡号 ${code}，无法重演录像`);
+          throw new Error(i18next.t("Errors:MissingCard", { code }));
       }
     }
     if (yrp.singleScript && !scripts(`./single/${yrp.singleScript}`))
-      throw new Error(`缺少残局脚本 ${yrp.singleScript}，无法重演录像`);
+      throw new Error(
+        i18next.t("Errors:MissingScript", { script: yrp.singleScript }),
+      );
     const replay = new YGOProYrp({
       ...yrp,
       header: yrp.header
@@ -250,7 +253,7 @@ async function renderWithScripts(
           records.length + attachedUpdateCount >= 200_000 ||
           outputSize > 128 * 1024 * 1024
         )
-          throw new Error("录像消息过多，无法在浏览器中加载");
+          throw new Error(i18next.t("Errors:TooLong"));
         if (shuffle) {
           (shuffle.shuffleUpdates ??= []).push(raw);
           attachedUpdateCount++;
@@ -339,7 +342,7 @@ async function renderWithScripts(
         let observeSources = false;
         for (const message of messages) {
           if (message[0] === YGOProMsgRetry.identifier)
-            throw new Error("录像操作与当前内核或脚本不匹配，无法重演");
+            throw new Error(i18next.t("Errors:Mismatch"));
           append(message);
           const id = message[0];
           if (id === YGOProMsgChainNegated.identifier)
@@ -377,7 +380,9 @@ async function renderWithScripts(
         }
         const lastMessage = records.length - 1;
         if (scriptError)
-          throw new Error(`录像脚本执行失败：${scriptError.slice(0, 240)}`);
+          throw new Error(
+            i18next.t("Errors:Script", { reason: scriptError.slice(0, 240) }),
+          );
         if (messages.some((message) => message[0] === 161)) {
           for (const message of messages)
             if (message[0] === 161)
@@ -427,7 +432,7 @@ async function renderWithScripts(
           messages.some((message) => message[0] === 5)
         ) {
           if (response < yrp.responses.length)
-            throw new Error("录像提前结束，操作记录与当前内核或脚本不匹配");
+            throw new Error(i18next.t("Errors:Truncated"));
           complete = true;
           break;
         }
@@ -446,14 +451,15 @@ async function renderWithScripts(
           }
         if (batch % 100 === 0) {
           progress(
-            `正在本地重演录像：${Math.min(response, yrp.responses.length)}/${
-              yrp.responses.length
-            } 个操作`,
+            i18next.t("ReplayModal:Simulating", {
+              done: Math.min(response, yrp.responses.length),
+              total: yrp.responses.length,
+            }),
           );
           await new Promise((resolve) => setTimeout(resolve, 0));
         }
       }
-      if (!complete) throw new Error("录像演算未正常结束");
+      if (!complete) throw new Error(i18next.t("Errors:Incomplete"));
       assertScriptsReady();
       records.push({ type: 231, payload: new Uint8Array(original) });
       return encodeLocalReplay(records);
