@@ -105,6 +105,7 @@ export const MatchModal: React.FC = ({}) => {
     setConfirmLoading(true);
     try {
       await connectSrvpro({
+        source: "custom",
         player:
           player.trim() ||
           accountStore.user?.username ||

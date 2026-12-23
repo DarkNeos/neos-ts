@@ -23,7 +23,7 @@ test.beforeAll(async () => {
   db.close();
 });
 
-async function setup(page: Page) {
+async function setup(page: Page, source = "custom") {
   await page.route("**/ygopro-super-pre/data/version.txt", (route) =>
     route.fulfill({ body: "1792173550" }),
   );
@@ -44,7 +44,7 @@ async function setup(page: Page) {
   );
   await page.goto("/match");
   await expect(page.getByTestId("match-deck-select")).toBeVisible();
-  await page.evaluate(async () => {
+  await page.evaluate(async (source) => {
     const { initializeApp } = await import("/src/ui/Layout/utils.ts");
     await initializeApp();
     const { initUIContainer, getUIContainer } = await import(
@@ -66,7 +66,7 @@ async function setup(page: Page) {
         readyState: WebSocket.OPEN,
         send: (data: Uint8Array) => window.__sent.push([...data]),
       },
-    });
+    }, source);
     matStore.selfType = ygopro.StocTypeChange.SelfType.PLAYER1;
     const make = (
       uuid: string,
@@ -123,7 +123,7 @@ async function setup(page: Page) {
     };
     history.pushState({}, "", "/duel");
     dispatchEvent(new PopStateEvent("popstate"));
-  });
+  }, source);
   await expect(page.getByTestId("duel-toolbar")).toBeVisible();
   await page.waitForTimeout(1100);
 }
@@ -524,7 +524,7 @@ test("replay seeking skips all sequential confirmations", async ({ page }) => {
 test("a local confirmation allows Agent acknowledgement without a network response", async ({
   page,
 }) => {
-  await setup(page);
+  await setup(page, "practice");
   await page.evaluate(prepareMainPhase);
   const submission = await page.evaluate(async () => {
     const { onDuelAction } = await import("/src/stores/duelAction.ts");

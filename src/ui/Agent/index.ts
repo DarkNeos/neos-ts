@@ -2,7 +2,8 @@ import { type createBrowserRouter, matchRoutes } from "react-router-dom";
 
 import { useConfig } from "@/config";
 import { aiBots, getAIPassword } from "@/config/aiBots";
-import { hasUIConnection } from "@/container/compat";
+import { currentUIContainer, hasUIConnection } from "@/container/compat";
+import { type AgentMode, allowsAgent } from "@/container/sessionSource";
 import {
   duelResult,
   onPlayerInput,
@@ -37,7 +38,7 @@ import { openRoomSession } from "./room";
 
 interface RoomOptions {
   deckName: string;
-  mode: "practice" | "ai" | "training";
+  mode: AgentMode;
   bot?: string;
   first?: boolean;
 }
@@ -193,7 +194,7 @@ export function createAgent(router: ReturnType<typeof createBrowserRouter>) {
           !deck ||
           deckName !== deck.deckName ||
           !deck.main.length ||
-          !["ai", "practice", "training"].includes(mode) ||
+          !allowsAgent(mode) ||
           typeof first !== "boolean" ||
           (bot !== undefined && mode !== "ai") ||
           signal.aborted ||
@@ -216,6 +217,7 @@ export function createAgent(router: ReturnType<typeof createBrowserRouter>) {
           if (!server || (bot !== undefined && !opponent)) return null;
           resetUniverse();
           joined = await connectSrvpro({
+            source: mode,
             ip: `${server.ip}:${server.port}`,
             player: accountStore.user?.username ?? "Guest",
             passWd:
@@ -227,7 +229,8 @@ export function createAgent(router: ReturnType<typeof createBrowserRouter>) {
             signal,
           });
         }
-        if (!joined || signal.aborted || !roomStore.requestedAI) return null;
+        if (!joined || signal.aborted || currentUIContainer()?.source !== mode)
+          return null;
         room = openRoomSession(deck, signal, () => {
           if (room?.signal === signal) {
             room = undefined;

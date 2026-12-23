@@ -1,5 +1,10 @@
 import { expect, type Page, test, type WebSocketRoute } from "@playwright/test";
 import initSqlJs from "sql.js";
+import {
+  YGOProMsgReloadField,
+  YGOProMsgSelectYesNo,
+  YGOProStocGameMsg,
+} from "ygopro-msg-encode";
 
 import {
   CTOS_HAND_RESULT,
@@ -13,6 +18,7 @@ import {
   MSG_DAMAGE,
   MSG_DRAW,
   MSG_MOVE,
+  MSG_NEW_PHASE,
   MSG_NEW_TURN,
   MSG_SELECT_CARD,
   MSG_SELECT_IDLE_CMD,
@@ -1489,6 +1495,9 @@ async function startWait(page: Page, room: string) {
 test("CDP lobby navigation and guide", async ({ page }) => {
   await page.goto("/for-agent");
   await expect(page.getByRole("main")).toContainText("Neos CDP API reference");
+  await expect(page.getByRole("main")).toContainText(
+    "competitive (athletic) and casual (entertain) matchmaking are player-only",
+  );
   await page.route("**/src/ui/Match/index.tsx*", async route => {
     await page.keyboard.press("Escape");
     await route.continue();
@@ -1937,5 +1946,217 @@ for (const cause of ["takeover", "stop", "disconnect"]) {
     expect(await wait()).toBeNull();
     expect(await answer(page, "ready", step.requestId)).toBe("rejected");
     expect(sent(session, CTOS_HS_READY)).toHaveLength(0);
+  });
+}
+
+const yesNo = Buffer.from(
+  new YGOProStocGameMsg()
+    .fromPartial({
+      msg: new YGOProMsgSelectYesNo().fromPartial({ player: 0, desc: 1211 }),
+    })
+    .toFullPayload(),
+);
+
+async function resumeMatch(page: Page, sessions: Session[], manual: boolean) {
+  const resumed = sessions.length;
+  if (!manual) {
+    await page.evaluate(() => {
+      Object.defineProperty(navigator, "standalone", { value: true });
+      Object.defineProperty(document, "hidden", {
+        configurable: true,
+        value: true,
+      });
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+  }
+  await sessions.at(-1)!.socket.close();
+  await page.waitForFunction(
+    () => window.neosAgent.status().connection === "disconnected",
+  );
+  if (manual) {
+    await page.getByRole("button", { name: "恢复原对局" }).click();
+  } else {
+    await page.evaluate(() => {
+      Reflect.deleteProperty(document, "hidden");
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+  }
+  await expect.poll(() => sessions.length).toBe(resumed + 1);
+  const session = sessions[resumed];
+  await expect.poll(() => sent(session, CTOS_UPDATE_DECK).length).toBe(1);
+  const player = {
+    lp: 8000,
+    mzone: Array(7).fill({ occupied: 0 }),
+    szone: Array(8).fill({ occupied: 0 }),
+    deckCount: 9,
+  };
+  const field = new YGOProMsgReloadField().fromPartial({
+    duelRule: 5,
+    players: [player, player],
+    chains: [],
+  });
+  session.socket.send(
+    Buffer.concat([
+      packet(STOC_GAME_MSG, [MSG_START, ...Array(17).fill(0)]),
+      packet(STOC_GAME_MSG, [MSG_NEW_TURN, 0]),
+      packet(STOC_GAME_MSG, [MSG_NEW_PHASE, 4, 0]),
+      new YGOProStocGameMsg().fromPartial({ msg: field }).toFullPayload(),
+    ]),
+  );
+  await page.waitForFunction(
+    () => window.neosAgent.status().connection === "connected",
+  );
+  return session;
+}
+
+for (const arena of ["athletic", "entertain"]) {
+  test(`CDP cannot take over ${arena} matchmaking, including after resume`, async ({
+    page,
+  }) => {
+    const queues: string[] = [];
+    const ticket = "AI,SS,NS,NC#有栖川蓝子";
+    await page.route("**/accounts/authUser", (route) =>
+      route.fulfill({ json: { u16Secret: 123 } }),
+    );
+    await page.route("**/ygopro/match?*", (route) => {
+      queues.push(new URL(route.request().url()).searchParams.get("arena")!);
+      // Same endpoint, password and single-game mode as an allowed practice room.
+      return route.fulfill({
+        json: { address: "koishi.momobako.com", port: 7210, password: ticket },
+      });
+    });
+    const sessions = await mockServer(page, { seatFirst: true });
+    const login = Buffer.from(
+      "id=42&external_id=42&username=Test&token=fixture",
+    ).toString("base64");
+    await page.goto("/match/?sso=" + encodeURIComponent(login));
+    await page.getByRole("link", { name: "匹配", exact: true }).click();
+    await canEdit(page);
+    const { deckName } = currentDeck;
+    expect(
+      await page.evaluate(
+        (deck) => window.neosAgent.buildDeck(deck),
+        currentDeck,
+      ),
+    ).toEqual(currentDeck);
+    expect(
+      await page.evaluate((options) => window.neosAgent.joinRoom(options), {
+        mode: arena,
+        deckName,
+        source: "practice",
+      }),
+    ).toBeNull();
+    expect(queues).toEqual([]);
+    expect(sessions).toHaveLength(0);
+
+    const id = await page.evaluate(
+      (deckName) =>
+        window.neosAgent.joinRoom({
+          mode: "training",
+          deckName,
+        }),
+      deckName,
+    );
+    expect(id).toBeTruthy();
+    const training = sessions[0];
+    await expect.poll(() => sent(training, CTOS_HS_READY).length).toBe(1);
+    training.socket.send(packet(STOC_SELECT_HAND));
+    await expect(page.getByTestId("duel-toolbar")).toBeVisible();
+    training.socket.send(yesNo);
+    await expect(page.getByTestId("duel-yesno-yes")).toBeVisible();
+    expect(await nextStep(page, id)).toEqual({ action: "duel" });
+    const previous = await page.evaluateHandle((attach) => {
+      const bridge = window.neosDuelAgent;
+      const api = attach ? bridge.attach("play") : bridge;
+      const { requestId, revision, actions } = api.observe();
+      const answer = { requestId, revision, actionId: actions[0].id };
+      return { bridge, api, answer, pending: api.waitForDecision(requestId) };
+    }, arena === "athletic");
+    await page.goBack();
+    await canEdit(page);
+    const name = arena === "athletic" ? /MC竞技匹配/ : /MC娱乐匹配/;
+    await page.getByRole("button", { name }).click();
+    const ready = page.getByTestId("waitroom-ready-toggle");
+    await expect(ready).toBeVisible();
+    expect(queues).toEqual([arena]);
+    const match = sessions[1];
+    expect(password(match)).toBe(ticket);
+    expect(await nextStep(page, id)).toBeNull();
+    expect(await answer(page, "ready", id)).toBe("rejected");
+    expect(await answer(page, "start", id)).toBe("rejected");
+    expect(sent(match, CTOS_HS_READY)).toHaveLength(0);
+    await ready.click();
+    await expect.poll(() => sent(match, CTOS_HS_READY).length).toBe(1);
+    match.socket.send(packet(STOC_SELECT_HAND));
+    const rock = page.getByTestId("waitroom-mora-rock");
+    await expect(rock).toBeVisible();
+    expect(await answer(page, "chooseHand", id, "rock")).toBe("rejected");
+    expect(sent(match, CTOS_HAND_RESULT)).toHaveLength(0);
+    await rock.click();
+    const first = page.getByTestId("waitroom-tp-first");
+    await expect(first).toBeVisible();
+    expect(await answer(page, "chooseTurn", id, "second")).toBe("rejected");
+    expect(sent(match, CTOS_TP_RESULT)).toHaveLength(0);
+    await first.click();
+    await expect(page.getByTestId("duel-toolbar")).toBeVisible();
+    expect(sent(match, CTOS_TP_RESULT)[0][3]).toBe(1);
+
+    async function manualPrompt(session: Session) {
+      session.socket.send(yesNo);
+      const button = page.getByTestId("duel-yesno-yes");
+      await expect(button).toBeVisible();
+      expect(
+        await previous.evaluate(async ({ bridge, api, answer, pending }) => [
+          window.neosAgent.status().duel,
+          typeof window.neosDuelAgent,
+          bridge.attach("play"),
+          api.observe(),
+          await pending,
+          await api.waitForDecision(),
+          api.act(answer),
+        ]),
+      ).toEqual([false, "undefined", null, null, null, null, "rejected"]);
+      expect(sent(session, CTOS_RESPONSE)).toHaveLength(0);
+      await button.click();
+      await expect(button).toBeHidden();
+      await expect.poll(() => sent(session, CTOS_RESPONSE).length).toBe(1);
+      expect(sent(session, CTOS_RESPONSE)[0][3]).toBe(1);
+    }
+    await manualPrompt(match);
+    const resumed = await resumeMatch(page, sessions, arena === "athletic");
+    await manualPrompt(resumed);
+    resumed.socket.send(packet(STOC_GAME_MSG, [MSG_WIN, 1, 1]));
+    await expect(page.getByTestId("duel-end-modal")).toBeVisible();
+    expect(
+      await page.evaluate(() => window.neosAgent.status().result),
+    ).toBeNull();
+  });
+}
+
+for (const mode of ["practice", "ai"] as const) {
+  test(`CDP ${mode} still hands off to the duel bridge`, async ({ page }) => {
+    const { session, wait } = await agentRoom(page, mode);
+    await readyUp(page, await wait());
+    session.socket.send(packet(STOC_SELECT_HAND));
+    for (const [action, value] of [
+      ["chooseHand", "rock"],
+      ["chooseTurn", "first"],
+    ]) {
+      const step = await wait();
+      expect(step.action).toBe(action);
+      expect(await answer(page, action, step.requestId, value)).toBe(
+        "submitted",
+      );
+    }
+    await expect(page.getByTestId("duel-toolbar")).toBeVisible();
+    session.socket.send(yesNo);
+    expect(await wait()).toEqual({ action: "duel" });
+    const receipt = await page.evaluate(async () => {
+      const api = window.neosDuelAgent;
+      const { requestId, revision, actions } = await api.waitForDecision();
+      return api.act({ requestId, revision, actionId: actions[0].id });
+    });
+    expect(receipt).toBe("submitted");
+    await expect.poll(() => sent(session, CTOS_RESPONSE).length).toBe(1);
   });
 }

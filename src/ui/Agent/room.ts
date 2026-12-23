@@ -4,6 +4,7 @@ import { subscribe } from "valtio";
 import { ygopro } from "@/api";
 import type { Container } from "@/container";
 import { getUIContainer, hasUIConnection } from "@/container/compat";
+import { allowsAgent } from "@/container/sessionSource";
 import { duelPrompts, expectDuel } from "@/service/duel/agent/bridge";
 import {
   type IDeck,
@@ -104,7 +105,7 @@ export function openRoomSession(
       connectionStore.generation !== generation ||
       connectionStore.phase !== "connected" ||
       connectionStore.offline ||
-      !roomStore.requestedAI ||
+      !allowsAgent(container.source) ||
       !roomStore.joined ||
       roomStore.mode !== 0 ||
       roomStore.errorMsg ||
