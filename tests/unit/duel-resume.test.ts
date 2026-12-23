@@ -4,6 +4,21 @@ import { test } from "node:test";
 import { YgoProPacket } from "../../src/api/ocgcore/ocgAdapter/packet.ts";
 import type { ygopro } from "../../src/api/ocgcore/protocol.ts";
 import { DuelResume } from "../../src/service/duelResume.ts";
+import { connectionStore } from "../../src/stores/connectionStore.ts";
+
+test("a recovery offer belongs to one transport failure only", () => {
+  for (const mode of ["manual", "automatic"] as const) {
+    connectionStore.set("disconnected", "closed", mode);
+    assert.equal(connectionStore.recovery, mode);
+    connectionStore.set("resuming");
+    assert.equal(connectionStore.recovery, undefined);
+    connectionStore.set("error", "expired");
+    assert.equal(connectionStore.recovery, undefined);
+    connectionStore.set("error", "offline", mode);
+    connectionStore.set("idle");
+    assert.equal(connectionStore.recovery, undefined);
+  }
+});
 
 function turns(...owners: number[]) {
   return owners.map(

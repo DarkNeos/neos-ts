@@ -2540,6 +2540,62 @@ async function standaloneDuel(page: Page) {
   return packet;
 }
 
+for (const failure of ["timeout", "wrong seat"]) {
+  test(`foreground resume requires a click and returns to the lobby after ${failure}`, async ({
+    page,
+    context,
+  }) => {
+    await standaloneDuel(page);
+    await page.clock.install();
+    const banner = page.getByTestId("connection-status");
+    const resume = banner.getByRole("button", { name: "恢复原对局" });
+    await context.setOffline(true);
+    await page.evaluate(() => {
+      window.__old = window.__socket;
+      window.__socket.onerror(new Event("error"));
+    });
+    await expect(page.getByTestId("session-unavailable")).toBeVisible();
+    await expect(resume).toBeHidden();
+    await context.setOffline(false);
+    await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+    await expect(resume).toBeVisible();
+    expect(await page.evaluate(() => window.__sent)).toEqual([]);
+    await resume.click();
+    await expect(banner).toHaveAttribute("data-phase", "resuming");
+    await page.evaluate(() => {
+      window.__old.onerror(new Event("error"));
+      window.dispatchEvent(new Event("online"));
+    });
+    await expect(banner).toHaveAttribute("data-phase", "resuming");
+    if (failure === "timeout") await page.clock.fastForward(20_001);
+    else {
+      await page.evaluate(
+        (bytes) => {
+          window.__socket.onmessage(
+            new MessageEvent("message", {
+              data: Uint8Array.from(bytes).buffer,
+            }),
+          );
+        },
+        [
+          ...new YGOProStocTypeChange()
+            .fromPartial({ type: 1 })
+            .toFullPayload(),
+        ],
+      );
+    }
+    await expect(banner).toContainText("无法恢复原对局");
+    await expect(resume).toBeHidden();
+    await expect(page.getByTestId("session-unavailable")).toBeVisible();
+    expect(
+      await page.evaluate(() => window.__sent.map((bytes) => bytes[2])),
+    ).toEqual([16, 18]);
+    await banner.getByRole("button", { name: "返回大厅" }).click();
+    await expect(page).toHaveURL(/\/match/);
+    await expect(banner).toBeHidden();
+  });
+}
+
 for (const event of ["close", "error"]) {
   test(`standalone suspension drains a buffered WIN after ${event} without starting another socket`, async ({
     page,
