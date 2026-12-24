@@ -302,3 +302,59 @@ test("a rejected error body cannot hide the HTTP failure", async (t) => {
       error instanceof ResourceHttpError && error.status === 503,
   );
 });
+
+for (const fault of ["compressed", "hidden", "mislabeled"]) {
+  test(`a stalled ${fault} range immediately falls back to a complete GET`, async (t) => {
+    const calls: (string | null)[] = [];
+    let cancelled = false;
+    t.mock.method(
+      globalThis,
+      "fetch",
+      async (_url: string, init: RequestInit) => {
+        const range = new Headers(init.headers).get("Range");
+        calls.push(range);
+        if (!range) return new Response("complete");
+        const headers = new Headers();
+        if (fault !== "hidden") headers.set("Content-Range", "bytes 0-3/8");
+        if (fault === "compressed") headers.set("Content-Encoding", "gzip");
+        return new Response(
+          new ReadableStream({
+            cancel() {
+              cancelled = true;
+            },
+          }),
+          { status: fault === "mislabeled" ? 200 : 206, headers },
+        );
+      },
+    );
+    const result = await fetchCardResource(primary, { chunkSize: 4 });
+    assert.equal(await result.text(), "complete");
+    assert.equal(cancelled, true);
+    assert.deepEqual(calls, ["bytes=0-3", null]);
+  });
+}
+
+test("a stalled second range with a different ETag is rejected before reading its body", async (t) => {
+  let requests = 0;
+  let cancelled = false;
+  t.mock.method(globalThis, "fetch", async () => {
+    if (++requests === 1) return segment(true, '"v1"');
+    return new Response(
+      new ReadableStream({
+        cancel() {
+          cancelled = true;
+        },
+      }),
+      {
+        status: 206,
+        headers: { "Content-Range": "bytes 4-7/8", ETag: '"v2"' },
+      },
+    );
+  });
+  await assert.rejects(
+    fetchCardResource(primary, { chunkSize: 4 }),
+    ResourceVersionError,
+  );
+  assert.equal(cancelled, true);
+  assert.equal(requests, 2);
+});
