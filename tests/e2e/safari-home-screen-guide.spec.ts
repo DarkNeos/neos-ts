@@ -5,7 +5,7 @@ import { mockLobbyResources } from "./helpers/lobbyResources";
 const portrait = { width: 390, height: 664 };
 const landscape = { width: 734, height: 320 };
 const guide = (page: Page) =>
-  page.getByRole("dialog", { name: "将 Neos 添加到主屏幕" });
+  page.getByRole("dialog", { name: "添加到主屏幕，全屏畅玩" });
 
 test.use({
   viewport: portrait,
@@ -68,7 +68,9 @@ test("goes back to Share, then dismisses mid-tour and restores sign-in", async (
   await expect(dialog.getByRole("heading")).toHaveText("添加到主屏幕");
   await back.tap();
   await expect(back).toHaveCount(0);
-  await expect(dialog.getByRole("heading")).toHaveText("将 Neos 添加到主屏幕");
+  await expect(dialog.getByRole("heading")).toHaveText(
+    "添加到主屏幕，全屏畅玩",
+  );
   await dialog.getByRole("button", { name: "下一步", exact: true }).tap();
   await dialog.getByRole("button", { name: "关闭" }).tap();
   await expect(dialog).toBeHidden();

@@ -10,10 +10,14 @@ Keep the [manifest and touch icon](ios-home-screen.md), launch route
 
 Follow the [masked walkthrough example](https://juejin.cn/post/6960493325061193735).
 Show one highlighted target at a time with a white callout pointing at it,
-a short instruction, progress and navigation. Start owns the current step
-for this visit. Players can go back, advance with Next or the highlighted
-example, and exit at any point. Finish only dismisses the tour. Returning to
-Start can show it again. No storage or installation tracking is needed.
+a short instruction, progress and navigation. Use the first heading to
+explain the benefit of launching from the Home Screen. Players can duel
+without Safari's toolbar while the iOS status area stays visible.
+
+Start owns the current step for this visit. Players can go back, advance
+with Next or the highlighted example, and exit at any point. Finish only
+dismisses the tour. Returning to Start can show it again. No storage or
+installation tracking is needed.
 
 Safari owns the toolbar and covers the page with its native sheets. A web
 page cannot highlight those controls or observe taps on them. Label the
