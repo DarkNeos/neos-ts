@@ -65,11 +65,6 @@ async function download(
     progress = Math.max(progress, Math.min(value, 0.99));
     options?.progressCallback?.(progress);
   };
-  const reportLoaded = (loaded: number, response: Response) => {
-    const total = Number(response.headers.get("content-length")) || 0;
-    if (total > 0) reportProgress(loaded / total);
-  };
-
   let response: Response;
   if (chunkSize !== undefined) {
     if (!Number.isSafeInteger(chunkSize) || chunkSize <= 0)
@@ -81,25 +76,33 @@ async function download(
       reportProgress,
       mirror,
     );
-  } else if (mirror) {
-    const deadline =
-      performance.now() + (options?.timeoutMs ?? DEFAULT_TIMEOUT);
-    try {
-      response = await fetchResource(input, options, reportLoaded, true);
-    } catch (error) {
-      const timeoutMs = deadline - performance.now();
-      if (options?.init?.signal?.aborted || timeoutMs <= 0) throw error;
-      response = await fetchResource(
-        mirror,
-        { ...options, timeoutMs },
-        reportLoaded,
-      );
-    }
   } else {
-    response = await fetchResource(input, options, reportLoaded);
+    response = await fetchComplete(input, options, reportProgress, mirror);
   }
   options?.progressCallback?.(1);
   return response;
+}
+
+async function fetchComplete(
+  input: RequestInfo,
+  options: FetchOptions | undefined,
+  reportProgress: (progress: number) => void,
+  alternate?: RequestInfo,
+): Promise<Response> {
+  const reportLoaded = (loaded: number, response: Response) => {
+    const total = Number(response.headers.get("content-length")) || 0;
+    if (total > 0) reportProgress(loaded / total);
+  };
+
+  if (!alternate) return fetchResource(input, options, reportLoaded);
+  const deadline = performance.now() + (options?.timeoutMs ?? DEFAULT_TIMEOUT);
+  try {
+    return await fetchResource(input, options, reportLoaded, true);
+  } catch (error) {
+    const timeoutMs = deadline - performance.now();
+    if (options?.init?.signal?.aborted || timeoutMs <= 0) throw error;
+    return fetchResource(alternate, { ...options, timeoutMs }, reportLoaded);
+  }
 }
 
 async function fetchByRange(
@@ -116,6 +119,7 @@ async function fetchByRange(
     throw new Error(i18next.t("Errors:Range"));
 
   let source = input;
+  const otherSource = () => (source === input ? mirror : input);
   let offset = 0;
   let bytes: Uint8Array<ArrayBuffer> | undefined;
   let responseHeaders: Headers | undefined;
@@ -127,10 +131,8 @@ async function fetchByRange(
     let response: Response | undefined;
     // 首段成功后沿用该源。后续分段只有在强 ETag 可供比对时才能换源。
     const alternate =
-      mirror && (!offset || (etag && /^"[^"]*"$/.test(etag)))
-        ? source === input
-          ? mirror
-          : input
+      !offset || (etag && /^"[\x21\x23-\x7e\x80-\xff]*"$/.test(etag))
+        ? otherSource()
         : undefined;
     for (let attempt = 0; attempt < 3; attempt++) {
       try {
@@ -171,10 +173,8 @@ async function fetchByRange(
     const encoding = response.headers.get("content-encoding");
     if (!range || (encoding && encoding !== "identity")) {
       // 跨域响应未开放 Content-Range，或返回了压缩表示时，重新完整下载。
-      return fetchResource(source, options, (loaded, full) => {
-        const total = Number(full.headers.get("content-length"));
-        if (total > 0) reportProgress(loaded / total);
-      });
+      // 舍弃收到的所有分段，完整请求可独立换源。
+      return fetchComplete(source, options, reportProgress, otherSource());
     }
 
     const [, startText, endText, totalText] = range;

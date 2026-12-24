@@ -46,7 +46,15 @@ test("a stalled first connection switches once and keeps using the working sourc
   ]);
 });
 
-for (const tag of ['"same"', 'W/"weak"', '"partial', ""]) {
+for (const tag of [
+  '"same"',
+  'W/"weak"',
+  '"partial',
+  '"bad tag"',
+  '"bad\ttag"',
+  '"bad\x7ftag"',
+  "",
+]) {
   test(`switching sources after the first range requires a strong ETag (${
     tag || "absent"
   })`, async (t) => {
@@ -62,6 +70,43 @@ for (const tag of ['"same"', 'W/"weak"', '"partial', ""]) {
       primary,
       primary,
       tag === '"same"' ? mirror : primary,
+    ]);
+  });
+}
+
+for (const compressed of [false, true]) {
+  test(`a full download after a ${
+    compressed ? "compressed" : "hidden"
+  } range can change source without mixing bytes`, async (t) => {
+    const calls: [string, string | null][] = [];
+    const current = compressed ? mirror : primary;
+    const alternate = compressed ? primary : mirror;
+    t.mock.method(
+      globalThis,
+      "fetch",
+      async (url: string, init: RequestInit) => {
+        const range = new Headers(init.headers).get("Range");
+        calls.push([url, range]);
+        if (range && url === current) {
+          const response = segment(range === "bytes=0-3", "");
+          if (range === "bytes=4-7") {
+            if (compressed) response.headers.set("Content-Encoding", "gzip");
+            else response.headers.delete("Content-Range");
+          }
+          return response;
+        }
+        if (!range && url === alternate) return new Response("12345678");
+        throw new TypeError("connection lost");
+      },
+    );
+    const response = await fetchCardResource(primary, { chunkSize: 4 });
+    assert.equal(await response.text(), "12345678");
+    assert.deepEqual(calls, [
+      ...(compressed ? [[primary, "bytes=0-3"]] : []),
+      [current, "bytes=0-3"],
+      [current, "bytes=4-7"],
+      [current, null],
+      [alternate, null],
     ]);
   });
 }
