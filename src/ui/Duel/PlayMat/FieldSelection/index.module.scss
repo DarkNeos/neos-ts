@@ -366,6 +366,30 @@
   }
 }
 
+// Keep both hands on screen and the inspector above the centered board.
+:global(html[data-duel-portrait]) {
+  :global(body):has(.betweenRows) {
+    --duel-board-offset-y: 0px;
+  }
+  .bar.gallery.betweenRows {
+    --art-width: clamp(54px, 14.5vw, 72px);
+    --duel-control-size: 34px;
+    width: min(300px, 100% - 20px);
+    padding-block: 4px;
+    gap: 4px;
+    > button {
+      padding-inline: 8px;
+    }
+    .choices {
+      padding-block: 1px;
+      > button {
+        padding: 2px;
+        gap: 2px;
+      }
+    }
+  }
+}
+
 :global(html[data-duel-landscape]) .bar.gallery {
   width: min(320px, 100% - 2 * var(--duel-rail) - 8px);
   --art-width: clamp(56px, 19dvh, 80px);

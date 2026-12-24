@@ -3497,6 +3497,69 @@ test.describe("small touch duels", () => {
     expect((await sent(page))[0].slice(3)).toEqual([1, 2]);
   });
 
+  test("a portrait picker fits between both back rows without hiding either hand", async ({
+    page,
+  }, info) => {
+    await page.setViewportSize({ width: 390, height: 762 });
+    await setup(page);
+    await page.evaluate(async () => {
+      const { cardStore } = await import("/src/stores/index.ts");
+      const { ygopro } = await import("/src/api/index.ts");
+      const { SZONE, HAND, GRAVE } = ygopro.CardZone;
+      cardStore.inner.push(
+        window.__make("own", 2, 0, SZONE),
+        window.__make("opposing", 2, 1, SZONE),
+        window.__make("hand", 0, 0, HAND),
+        window.__make("op-hand", 0, 1, HAND),
+        window.__make("grave", 0, 0, GRAVE),
+      );
+    });
+    const own = card(page, "own");
+    const opposing = card(page, "opposing");
+    const panel = page.getByTestId("field-selection");
+    const row = page.getByTestId("field-selection-choices");
+    const toggle = page.getByTestId("field-selection-toggle");
+    await own.tap({ trial: true });
+    const original = (await own.boundingBox())!;
+    await choose(page, "card", {
+      ids: ["own", "grave", "opposing"],
+      cancelable: false,
+    });
+    await expect(row).toBeVisible();
+    await page.screenshot({ path: info.outputPath("back-rows.png") });
+    const box = (await panel.boundingBox())!;
+    const upper = (await opposing.boundingBox())!;
+    const lower = (await own.boundingBox())!;
+    expect(lower.height).toBeCloseTo(original.height, 1);
+    expect(upper.y + upper.height).toBeLessThan(box.y);
+    expect(lower.y).toBeGreaterThan(box.y + box.height);
+    expect(box.y + box.height / 2).toBeCloseTo(381, 0);
+    const tools = (await page.getByTestId("duel-toolbar").boundingBox())!;
+    const hand = (await card(page, "hand").boundingBox())!;
+    expect(hand.y + hand.height).toBeLessThan(tools.y);
+    expect((await card(page, "op-hand").boundingBox())!.y).toBeLessThan(
+      upper.y,
+    );
+    const tiles = row.getByRole("button");
+    await expect(tiles).toHaveText([
+      "我方魔陷区 3",
+      "我方墓地 1",
+      "对方魔陷区 3",
+    ]);
+    const heights = await tiles.evaluateAll((buttons) =>
+      buttons.map((button) => button.getBoundingClientRect().height),
+    );
+    expect(new Set(heights).size).toBe(1);
+    await expect(toggle).toBeVisible();
+    await own.tap();
+    await expect(tiles.first()).toHaveAttribute("aria-pressed", "true");
+    await opposing.tap();
+    await expect(tiles.last()).toHaveAttribute("aria-pressed", "true");
+    await page.getByTestId("field-selection-submit").tap();
+    expect((await sent(page))[0].slice(3)).toEqual([1, 2]);
+    await expect.poll(() => own.boundingBox()).toEqual(original);
+  });
+
   test("a mixed picker can expose distant field rows at their normal size", async ({
     page,
   }, info) => {

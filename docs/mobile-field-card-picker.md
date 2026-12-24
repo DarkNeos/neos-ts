@@ -48,9 +48,18 @@ short rows. Leave part of the next card visible in long rows and show a
 position indicator. Support touch, trackpad and mouse scrolling. On resize,
 keep a single selection visible without overriding deliberate scrolling.
 
-On phones with mixed targets, leave the relevant rows below the panel where
-possible. Avoid shrinking a monster row below 24 CSS pixels or below its
-original height on a smaller screen. Allow collapsing the picker to expose
+Moving the opponent's back row below the panel can push both hands
+behind other controls. When a mixed request includes that row or the
+opponent's hand, center the full board behind the picker. In portrait,
+use a compact header and artwork so the two back rows can flank the
+picker. Use the localized short spell/trap zone name on the tiles. Keep
+collapse available even on short screens where the rows do not clear it.
+Verify hand visibility, equal caption baselines and direct taps on both
+back rows at 390 × 762, then fold on a smaller phone.
+
+For other mixed targets on phones, leave the relevant rows below the
+panel where possible. Avoid shrinking a monster row below 24 CSS pixels
+or below its original height on a smaller screen. Allow collapsing the picker to expose
 the unscaled board when targets are far apart. The desktop picker can also
 be collapsed to expose the board. Keep the chain, inspector and actions
 available. Restore the board when the request ends.

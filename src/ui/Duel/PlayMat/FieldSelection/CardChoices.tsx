@@ -71,7 +71,7 @@ export function CardChoices({ kind }: CardChoicesProps) {
   if (!options) return null;
   const controls = duelSelection.controls(state.id);
   const other = new Set(field.other);
-  const effects = new Set(field.effects);
+  const effects = new Map(field.effects.map((index, i) => [index, i + 1]));
   const selectedIndices = new Set(state.selected);
   const { order, effectNumbers } = options.isChain
     ? groupEffects(options.selectables)
@@ -91,7 +91,7 @@ export function CardChoices({ kind }: CardChoicesProps) {
         {mandatory.map((card, index) => {
           const caption = choiceLabel(
             i18next.t("Duel:Mandatory"),
-            describeLocation(card.location),
+            describeLocation(card.location, true),
           );
           const label = `${caption} · ${
             card.meta.text.name || i18next.t("Duel:UnknownCard")
@@ -125,14 +125,13 @@ export function CardChoices({ kind }: CardChoicesProps) {
           const card = options.selectables[index];
           const inSlot = !dialog && effects.has(index);
           const effectNumber =
-            effectNumbers[index] ??
-            (inSlot ? field.effects.indexOf(index) + 1 : undefined);
+            effectNumbers[index] ?? (inSlot ? effects.get(index) : undefined);
           const effect = effectNumber
             ? i18next.t("Duel:Effect", { index: effectNumber })
             : undefined;
           const checked = selectedIndices.has(index);
           const selected = checked || (!dialog && !!card.selected);
-          const location = describeLocation(card.location);
+          const location = describeLocation(card.location, true);
           const name = card.meta.text.name || i18next.t("Duel:UnknownCard");
           const undo = card.selected && i18next.t("Duel:Undoable");
           const label = choiceLabel(

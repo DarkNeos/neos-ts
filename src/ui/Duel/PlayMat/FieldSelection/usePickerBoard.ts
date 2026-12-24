@@ -36,6 +36,13 @@ export function usePickerBoard(
 ) {
   const [touch, setTouch] = useState(isTouchDuel);
   const [crowded, setCrowded] = useState(false);
+  // Moving the opponent's back row or hand below the picker would push
+  // our hand behind the toolbar. Let those rows flank the picker instead.
+  const centered = slots.some(
+    ({ controller, zone }) =>
+      !isMe(controller) &&
+      (zone === ygopro.CardZone.SZONE || zone === ygopro.CardZone.HAND),
+  );
   const rows = slots.flatMap(targetRow);
   const first = Math.min(...rows);
   const last = Math.max(...rows);
@@ -50,7 +57,7 @@ export function usePickerBoard(
     const resize = () => {
       const mobile = isTouchDuel();
       setTouch(mobile);
-      if (!mobile || folded) return clear();
+      if (!mobile || folded || centered) return clear();
       const surface = document.body.getBoundingClientRect();
       const center = surface.top + surface.height / 2;
       const bottom = root.hasAttribute("data-duel-portrait")
@@ -81,6 +88,6 @@ export function usePickerBoard(
       observer.disconnect();
       clear();
     };
-  }, [picker, first, last, folded]);
-  return { touch, crowded };
+  }, [picker, first, last, folded, centered]);
+  return { touch, crowded: crowded || centered, centered };
 }

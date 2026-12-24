@@ -39,7 +39,7 @@ export const FieldSelection = () => {
         ].flatMap(({ location }) => (location ? [location] : []))
       : [];
   const [folded, setFolded] = useState(false);
-  const { touch, crowded } = usePickerBoard(
+  const { touch, crowded, centered } = usePickerBoard(
     gallery ? bar : null,
     slots,
     folded,
@@ -77,6 +77,7 @@ export const FieldSelection = () => {
       ref={setBar}
       className={classnames(styles.bar, {
         [styles.gallery]: expanded,
+        [styles.betweenRows]: expanded && centered,
       })}
       data-testid="field-selection"
       data-select-single={!!incremental}
