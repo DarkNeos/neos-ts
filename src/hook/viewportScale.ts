@@ -78,7 +78,9 @@ export function fitTargetRows(
   end: number,
   scale: number,
 ) {
-  const fitted = Math.min(scale, Math.max(1, end - start) / (last - first));
+  const fitted = Math.min(scale, (end - start) / (last - first));
+  // Offer the full field instead of shrinking a 120-unit row below 24px.
+  if (fitted < Math.min(scale, 24 / 120)) return null;
   return {
     zoom: fitted / scale,
     offset: (start - first * fitted) / scale,

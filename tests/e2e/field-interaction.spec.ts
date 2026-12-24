@@ -2722,9 +2722,16 @@ test.describe("small touch duels", () => {
     await choices.evaluate((el) => (el.scrollTop = el.scrollHeight));
     await expect(hand.last().locator("img")).toBeInViewport({ ratio: 1 });
     await hand.last().tap();
-    await expect(
-      hand.last().getByTestId("duel-select-card-mark"),
-    ).toBeInViewport();
+    const lastMark = hand.last().getByTestId("duel-select-card-mark");
+    await expect(lastMark).toBeInViewport({ ratio: 1 });
+    await target.tap();
+    await expect(field.getByTestId("duel-select-card-mark")).toBeInViewport({
+      ratio: 1,
+    });
+    await expect(field.locator("img")).toBeInViewport({ ratio: 1 });
+    await expect(progress).toHaveText("1 / 1");
+    await choices.evaluate((el) => (el.scrollTop = el.scrollHeight));
+    await hand.last().tap();
     await expect(target).toHaveAttribute("data-card-selected", "false");
     await expect(field).toHaveAttribute("aria-pressed", "false");
     await expect(progress).toHaveText("1 / 1");
@@ -2737,18 +2744,22 @@ test.describe("small touch duels", () => {
     );
     await centered();
     await expect(hand.last()).toHaveAttribute("aria-pressed", "true");
+    await expect(lastMark).toBeInViewport({ ratio: 1 });
+    await expect(hand.last().locator("img")).toBeInViewport({ ratio: 1 });
+    await page.screenshot({ path: info.outputPath("rotated.png") });
     await field.tap();
     await expect(target).toHaveAttribute("data-card-selected", "true");
     await target.tap();
     await expect(progress).toHaveText("0 / 1");
     await hand.last().tap();
-    await page.screenshot({ path: info.outputPath("rotated.png") });
     await page.setViewportSize({ width: 320, height: 480 });
     await expect(page.locator("html")).toHaveAttribute(
       "data-duel-portrait",
       "",
     );
     await centered();
+    await expect(lastMark).toBeInViewport({ ratio: 1 });
+    await expect(hand.last().locator("img")).toBeInViewport({ ratio: 1 });
     expect(await sent(page)).toEqual([]);
     await submit.tap();
     expect((await sent(page))[0].slice(3)).toEqual([1, 12]);
@@ -2856,6 +2867,52 @@ test.describe("small touch duels", () => {
       .toBe(true);
     await expectReadableInspector(page.locator(".duel-inspection-detail"), 23);
     await opponent.tap();
+    await page.getByTestId("field-selection-submit").tap();
+    expect((await sent(page))[0].slice(3)).toEqual([1, 2]);
+  });
+
+  test("a mixed picker can expose distant field rows at their normal size", async ({
+    page,
+  }, info) => {
+    await page.setViewportSize({ width: 320, height: 480 });
+    await setup(page);
+    await page.evaluate(async () => {
+      const { cardStore } = await import("/src/stores/index.ts");
+      const { ygopro } = await import("/src/api/index.ts");
+      const { SZONE, HAND } = ygopro.CardZone;
+      cardStore.inner.push(
+        window.__make("own", 2, 0, SZONE),
+        window.__make("opposing", 2, 1, SZONE),
+        window.__make("hand", 0, 0, HAND),
+      );
+    });
+    const own = card(page, "own");
+    const opposing = card(page, "opposing");
+    await opposing.tap({ trial: true });
+    const fullSize = await opposing.boundingBox();
+    const toggle = page.getByTestId("field-selection-toggle");
+    const choices = page.getByTestId("field-selection-choices");
+    await choose(page, "card", { ids: ["own", "hand", "opposing"] });
+    await expect(choices).toBeInViewport({ ratio: 1 });
+    await expect(toggle).toBeInViewport({ ratio: 1 });
+    await page.screenshot({ path: info.outputPath("crowded.png") });
+    await toggle.tap();
+    await expect(choices).toBeHidden();
+    await expect.poll(() => opposing.boundingBox()).toEqual(fullSize);
+    await page.screenshot({ path: info.outputPath("full-field.png") });
+    await own.tap();
+    await expect(choices).toBeVisible();
+    await expect(page.getByTestId("field-selection-progress")).toHaveText(
+      "1 / 1",
+    );
+    await toggle.tap();
+    await opposing.tap();
+    await expect(
+      choices
+        .getByTestId("field-selection-target")
+        .last()
+        .getByTestId("duel-select-card-mark"),
+    ).toBeInViewport({ ratio: 1 });
     await page.getByTestId("field-selection-submit").tap();
     expect((await sent(page))[0].slice(3)).toEqual([1, 2]);
   });

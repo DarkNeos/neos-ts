@@ -32,8 +32,10 @@ function targetRow(slot: Slot) {
 export function usePickerBoard(
   picker: HTMLDivElement | null,
   slots: readonly Slot[],
+  folded: boolean,
 ) {
   const [touch, setTouch] = useState(isTouchDuel);
+  const [crowded, setCrowded] = useState(false);
   const rows = slots.flatMap(targetRow);
   const first = Math.min(...rows);
   const last = Math.max(...rows);
@@ -48,19 +50,22 @@ export function usePickerBoard(
     const resize = () => {
       const mobile = isTouchDuel();
       setTouch(mobile);
-      if (!mobile) return clear();
+      if (!mobile || folded) return clear();
       const surface = document.body.getBoundingClientRect();
       const center = surface.top + surface.height / 2;
       const bottom = root.hasAttribute("data-duel-portrait")
         ? rail.getBoundingClientRect().top
         : surface.bottom;
-      const { zoom, offset } = fitTargetRows(
+      const fit = fitTargetRows(
         first,
         last,
-        picker.getBoundingClientRect().bottom - center + 8,
-        bottom - center - 6,
+        picker.getBoundingClientRect().bottom - center + 4,
+        bottom - center - 4,
         Number(root.style.getPropertyValue("--neos-adaptive-scale")) || 1,
       );
+      setCrowded(!fit);
+      if (!fit) return clear();
+      const { zoom, offset } = fit;
       root.style.setProperty("--picker-offset", offset + "px");
       root.style.setProperty("--picker-zoom", String(zoom));
     };
@@ -76,6 +81,6 @@ export function usePickerBoard(
       observer.disconnect();
       clear();
     };
-  }, [picker, first, last]);
-  return touch;
+  }, [picker, first, last, folded]);
+  return { touch, crowded };
 }

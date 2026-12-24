@@ -1,6 +1,11 @@
-import { CheckOutlined, LockOutlined } from "@ant-design/icons";
+import {
+  CheckOutlined,
+  DownOutlined,
+  LockOutlined,
+  UpOutlined,
+} from "@ant-design/icons";
 import classnames from "classnames";
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useSnapshot } from "valtio";
 
@@ -41,7 +46,40 @@ export const FieldSelection = () => {
           ...options.mustSelects.filter((_, i) => !required.has(i)),
         ].flatMap(({ location }) => (location ? [location] : []))
       : [];
-  const touch = usePickerBoard(gallery ? bar : null, slots);
+  const [folded, setFolded] = useState(false);
+  const { touch, crowded } = usePickerBoard(
+    gallery ? bar : null,
+    slots,
+    folded,
+  );
+  // A direct tap can select a card or ask which effect to use.
+  useLayoutEffect(
+    () => setFolded(false),
+    [state.id, state.selected, field.effects, touch],
+  );
+  const picked = useRef<HTMLButtonElement>(null);
+  const singlePick =
+    touch && !folded && options?.max === 1 ? state.selected[0] : undefined;
+  useLayoutEffect(() => {
+    const button = picked.current;
+    const list = button?.parentElement;
+    if (!button || !list) return;
+    // Field taps and rotation can leave the check mark offscreen. Only
+    // adjust on selection or layout changes, never while browsing the list.
+    const reveal = () => {
+      const top = button.offsetTop;
+      if (
+        top < list.scrollTop ||
+        top + button.offsetHeight > list.scrollTop + list.clientHeight
+      )
+        list.scrollTop = top;
+    };
+    const observer = new ResizeObserver(reveal);
+    observer.observe(list);
+    observer.observe(button);
+    reveal();
+    return () => observer.disconnect();
+  }, [singlePick, state.id]);
   useDecisionPriority(options);
   if (!options) return null;
   // The extra field thumbnails share the board's actions. Keep them out of
@@ -75,7 +113,9 @@ export const FieldSelection = () => {
   return (
     <div
       ref={setBar}
-      className={classnames(styles.bar, { [styles.gallery]: gallery })}
+      className={classnames(styles.bar, {
+        [styles.gallery]: gallery && !folded,
+      })}
       data-testid="field-selection"
       data-select-single={!!incremental}
       data-select-is-chain={!!options.isChain}
@@ -93,7 +133,18 @@ export const FieldSelection = () => {
       >
         {progress}
       </span>
-      {gallery && (
+      {gallery && touch && crowded && (
+        <Button
+          aria-expanded={!folded}
+          aria-label={i18next.t(
+            folded ? "WaitRoom:Expand" : "WaitRoom:Collapse",
+          )}
+          data-testid="field-selection-toggle"
+          icon={folded ? <UpOutlined /> : <DownOutlined />}
+          onClick={() => setFolded(!folded)}
+        />
+      )}
+      {gallery && !folded && (
         <div
           key={state.id}
           data-testid="field-selection-choices"
@@ -131,6 +182,7 @@ export const FieldSelection = () => {
             return (
               <Button
                 key={index}
+                ref={index === singlePick ? picked : undefined}
                 data-testid={
                   inSlot || other.has(index)
                     ? "duel-select-card-option"

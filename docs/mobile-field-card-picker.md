@@ -12,10 +12,16 @@ to the top of the right rail.
   progress and actions outside a vertically scrollable gallery. Use the
   existing YgoCard renderer, location labels, names and a check on the art.
   Preserve effect text, locked choices, unknown cards and the distinction
-  between two copies of one card.
+  between two copies of one card. Reveal the single selected card when
+  switching via the field or rotating the phone. Let players scroll freely
+  between these changes.
 - Keep actual field cards directly tappable. Reserve the area below the picker
   for the relevant rows of the live mat, leaving inspection and chain controls
   available. Measure the available space independently of scroll or selection.
+  Keep a 120-unit monster row at least 24 CSS pixels high, or at its
+  normal size if the viewport is even smaller. If the rows cannot fit,
+  allow collapsing the gallery into the usual action rail to expose
+  the full, unscaled field. Reopen on a field choice or an explicit tap.
   Restore the usual board framing as soon as the prompt ends.
 - Keep response indices, test IDs and request-bound controls. The same
   CardSelectionProcess receives both kinds of taps, owns legality, replaces
