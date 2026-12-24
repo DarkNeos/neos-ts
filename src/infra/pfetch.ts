@@ -216,6 +216,7 @@ async function fetchByRange(
     const end = Math.min(offset + chunkSize, bytes?.byteLength ?? Infinity) - 1;
     headers.set("Range", `bytes=${offset}-${end}`);
     let response: Response | undefined;
+    let chunk: Uint8Array<ArrayBuffer> | undefined;
     // 首段成功后沿用该源。后续分段只有在强 ETag 可供比对时才能换源。
     const alternate =
       !offset || (etag && /^"[\x21\x23-\x7e\x80-\xff]*"$/.test(etag))
@@ -269,6 +270,11 @@ async function fetchByRange(
             onSlowConnect: attempt === 0 && alternate ? "retry" : undefined,
           },
         );
+        // 服务器忽略 Range 时，响应体已经是完整文件。
+        if (response.status === 200) return response;
+        chunk = new Uint8Array(await response.arrayBuffer());
+        if (chunk.byteLength !== rangeEnd - offset + 1)
+          throw new InvalidRangeError(i18next.t("Errors:Partial"));
         source = target;
         break;
       } catch (error) {
@@ -281,20 +287,16 @@ async function fetchByRange(
             reportProgress,
             otherSource(target),
           );
+        // 备用源的无效分段不写入缓冲区，最后一次仍可向原地址重试。
         if (
           error instanceof ResourceVersionError ||
-          error instanceof InvalidRangeError ||
+          (error instanceof InvalidRangeError && target === source) ||
           attempt === 2
         )
           throw error;
       }
     }
-    if (!response) throw new Error(i18next.t("Errors:ChunkFailed"));
-    // 服务器忽略 Range 时，响应体已经是完整文件。
-    if (response.status === 200) return response;
-    const chunk = new Uint8Array(await response.arrayBuffer());
-    if (chunk.byteLength !== rangeEnd - offset + 1)
-      throw new Error(i18next.t("Errors:Partial"));
+    if (!response || !chunk) throw new Error(i18next.t("Errors:ChunkFailed"));
     if (!bytes) {
       bytes = new Uint8Array(total);
       responseHeaders = new Headers(response.headers);
@@ -336,12 +338,13 @@ async function fetchResource(
   const abort = () => controller.abort();
   externalSignal?.addEventListener("abort", abort, { once: true });
   if (externalSignal?.aborted) abort();
-  const timeout = setTimeout(abort, options?.timeoutMs ?? DEFAULT_TIMEOUT);
-  // 端口不可达时尽早换源。已收到响应头的大文件仍享有原来的下载时限。
+  const timeoutMs = options?.timeoutMs ?? DEFAULT_TIMEOUT;
+  const timeout = setTimeout(abort, timeoutMs);
+  // 最多等 8 秒，短请求为备用源保留一半时间。响应体仍沿用原时限。
   const connect = onSlowConnect
     ? setTimeout(
         onSlowConnect === "retry" ? abort : onSlowConnect,
-        CONNECT_TIMEOUT,
+        Math.min(CONNECT_TIMEOUT, timeoutMs / 2),
       )
     : undefined;
   try {

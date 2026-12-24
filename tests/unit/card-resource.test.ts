@@ -87,6 +87,79 @@ function segment(first: boolean, etag: string) {
   });
 }
 
+for (const responds of [true, false]) {
+  test(`a stalled version check shares its five-second deadline with a ${
+    responds ? "responsive" : "stalled"
+  } mirror`, async (t) => {
+    t.mock.timers.enable({ apis: ["setTimeout"] });
+    const version = "https://cards.example.test:444/version.txt";
+    const alternate = "https://backup.example.test/version.txt";
+    const calls: string[] = [];
+    const cancelled: string[] = [];
+    t.mock.method(
+      globalThis,
+      "fetch",
+      async (url: string, init: RequestInit) => {
+        calls.push(url);
+        if (responds && url === alternate) return new Response("1792173550");
+        return new Promise<Response>((_, reject) => {
+          init.signal!.addEventListener("abort", () => {
+            cancelled.push(url);
+            reject(new Error("aborted"));
+          });
+        });
+      },
+    );
+    const result = fetchCardResource(version, { timeoutMs: 5_000 });
+    t.mock.timers.tick(2_499);
+    assert.deepEqual(calls, [version]);
+    t.mock.timers.tick(1);
+    await Promise.resolve();
+    assert.deepEqual(calls, [version, alternate]);
+    if (responds) {
+      assert.equal(await (await result).text(), "1792173550");
+      assert.deepEqual(cancelled, [version]);
+    } else {
+      t.mock.timers.tick(2_499);
+      assert.deepEqual(cancelled, []);
+      t.mock.timers.tick(1);
+      await assert.rejects(result);
+      assert.deepEqual(cancelled, [version, alternate]);
+    }
+  });
+}
+
+for (const fault of ["offset", "truncated"]) {
+  test(`a mirror range error (${fault}) leaves the last attempt for the original source`, async (t) => {
+    const calls: string[] = [];
+    t.mock.method(
+      globalThis,
+      "fetch",
+      async (url: string, init: RequestInit) => {
+        const range = new Headers(init.headers).get("Range");
+        calls.push(url + " " + range);
+        if (calls.length === 2) throw new TypeError("connection lost");
+        if (url === mirror) {
+          if (fault === "offset") return segment(true, '"v1"');
+          return new Response("ef", {
+            status: 206,
+            headers: { "Content-Range": "bytes 4-7/8", ETag: '"v1"' },
+          });
+        }
+        return segment(range === "bytes=0-3", '"v1"');
+      },
+    );
+    const response = await fetchCardResource(primary, { chunkSize: 4 });
+    assert.equal(await response.text(), "abcdefgh");
+    assert.deepEqual(calls, [
+      primary + " bytes=0-3",
+      primary + " bytes=4-7",
+      mirror + " bytes=4-7",
+      primary + " bytes=4-7",
+    ]);
+  });
+}
+
 test("a stalled first connection switches once and keeps using the working source", async (t) => {
   t.mock.timers.enable({ apis: ["setTimeout"] });
   const calls: string[] = [];
