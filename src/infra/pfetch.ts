@@ -1,4 +1,9 @@
 import i18next from "./i18n.ts";
+
+const DEFAULT_TIMEOUT = 30_000;
+const PRIMARY = "https://cdn02.moecube.com:444/";
+const MIRROR = "https://cdncf.moecube.com/";
+
 interface FetchOptions {
   init?: RequestInit;
   progressCallback?: (progress: number) => void;
@@ -27,10 +32,31 @@ export class ResourceHttpError extends Error {
   }
 }
 
+/** 只为公开的卡库和配置启用备用源。自定义地址和其他请求沿用原下载方式。 */
+export function fetchCardResource(
+  url: string,
+  options?: Omit<FetchOptions, "init"> & {
+    init?: Pick<RequestInit, "cache" | "signal">;
+  },
+) {
+  const mirror = url.startsWith(PRIMARY)
+    ? MIRROR + url.slice(PRIMARY.length)
+    : undefined;
+  return download(url, options, mirror);
+}
+
 /** 下载完整资源并报告进度；分段模式下每段分别计时。 */
 export async function pfetch(
   input: RequestInfo,
   options?: FetchOptions,
+): Promise<Response> {
+  return download(input, options);
+}
+
+async function download(
+  input: RequestInfo,
+  options?: FetchOptions,
+  mirror?: string,
 ): Promise<Response> {
   const chunkSize = options?.chunkSize;
   let progress = 0;
@@ -48,7 +74,27 @@ export async function pfetch(
   if (chunkSize !== undefined) {
     if (!Number.isSafeInteger(chunkSize) || chunkSize <= 0)
       throw new Error(i18next.t("Errors:ChunkSize"));
-    response = await fetchByRange(input, options, chunkSize, reportProgress);
+    response = await fetchByRange(
+      input,
+      options,
+      chunkSize,
+      reportProgress,
+      mirror,
+    );
+  } else if (mirror) {
+    const deadline =
+      performance.now() + (options?.timeoutMs ?? DEFAULT_TIMEOUT);
+    try {
+      response = await fetchResource(input, options, reportLoaded, true);
+    } catch (error) {
+      const timeoutMs = deadline - performance.now();
+      if (options?.init?.signal?.aborted || timeoutMs <= 0) throw error;
+      response = await fetchResource(
+        mirror,
+        { ...options, timeoutMs },
+        reportLoaded,
+      );
+    }
   } else {
     response = await fetchResource(input, options, reportLoaded);
   }
@@ -61,6 +107,7 @@ async function fetchByRange(
   options: FetchOptions | undefined,
   chunkSize: number,
   reportProgress: (progress: number) => void,
+  mirror?: string,
 ): Promise<Response> {
   const request = input instanceof Request ? input : undefined;
   const headers = new Headers(options?.init?.headers ?? request?.headers);
@@ -68,6 +115,7 @@ async function fetchByRange(
   if (method.toUpperCase() !== "GET" || headers.has("range"))
     throw new Error(i18next.t("Errors:Range"));
 
+  let source = input;
   let offset = 0;
   let bytes: Uint8Array<ArrayBuffer> | undefined;
   let responseHeaders: Headers | undefined;
@@ -77,11 +125,18 @@ async function fetchByRange(
     const end = Math.min(offset + chunkSize, bytes?.byteLength ?? Infinity) - 1;
     headers.set("Range", `bytes=${offset}-${end}`);
     let response: Response | undefined;
-    // 只重试当前分段；用户主动取消后直接结束，避免重新发起已取消的下载。
+    // 首段成功后沿用该源。后续分段只有在强 ETag 可供比对时才能换源。
+    const alternate =
+      mirror && (!offset || (etag && /^"[^"]*"$/.test(etag)))
+        ? source === input
+          ? mirror
+          : input
+        : undefined;
     for (let attempt = 0; attempt < 3; attempt++) {
       try {
+        const target = attempt === 1 && alternate ? alternate : source;
         response = await fetchResource(
-          input,
+          target,
           { ...options, init: { ...options?.init, headers } },
           (loaded, partial) => {
             const range = partial.headers.get("content-range");
@@ -94,7 +149,9 @@ async function fetchByRange(
                 ((partial.status === 206 ? offset : 0) + loaded) / total,
               );
           },
+          attempt === 0 && !!alternate,
         );
+        source = target;
         break;
       } catch (error) {
         if (
@@ -114,7 +171,7 @@ async function fetchByRange(
     const encoding = response.headers.get("content-encoding");
     if (!range || (encoding && encoding !== "identity")) {
       // 跨域响应未开放 Content-Range，或返回了压缩表示时，重新完整下载。
-      return fetchResource(input, options, (loaded, full) => {
+      return fetchResource(source, options, (loaded, full) => {
         const total = Number(full.headers.get("content-length"));
         if (total > 0) reportProgress(loaded / total);
       });
@@ -169,6 +226,7 @@ async function fetchResource(
   input: RequestInfo,
   options: FetchOptions | undefined,
   reportLoaded: (loaded: number, response: Response) => void,
+  hasAlternate = false,
 ): Promise<Response> {
   const controller = new AbortController();
   const externalSignal =
@@ -177,12 +235,15 @@ async function fetchResource(
   const abort = () => controller.abort();
   externalSignal?.addEventListener("abort", abort, { once: true });
   if (externalSignal?.aborted) abort();
-  const timeout = setTimeout(abort, options?.timeoutMs ?? 30_000);
+  const timeout = setTimeout(abort, options?.timeoutMs ?? DEFAULT_TIMEOUT);
+  // 端口不可达时尽早换源。已收到响应头的大文件仍享有原来的下载时限。
+  const connect = hasAlternate ? setTimeout(abort, 8_000) : undefined;
   try {
     const response = await fetch(input, {
       ...options?.init,
       signal: controller.signal,
     });
+    clearTimeout(connect);
     if (!response.ok) throw new ResourceHttpError(response.status);
     const reader = response.body?.getReader();
     if (!reader) throw new Error(i18next.t("Errors:Empty"));
@@ -210,6 +271,7 @@ async function fetchResource(
     if (controller.signal.aborted) throw new Error(i18next.t("Errors:Timeout"));
     throw error;
   } finally {
+    clearTimeout(connect);
     clearTimeout(timeout);
     externalSignal?.removeEventListener("abort", abort);
   }

@@ -10,6 +10,10 @@ At 12:10 Bangkok time on December 11, 2026, the affected iPhone requested the or
 
 The MC operator manages the player-facing gateway. Configure it and any upstream CDN to revalidate HTML for `/`, `/match`, and other paths served by the SPA fallback. Check both the cache policy that the gateway uses internally and the header that reaches the browser. The same current HTML was served with a 2-hour lifetime on the player domain and a 10-minute lifetime on the asset CDN. When changing the policy, invalidate previously cached entry responses on all serving nodes. After a release, request the ordinary URL through the affected network and verify that it references the deployed build. A unique query string probes a different cache key and cannot establish that the ordinary URL has recovered.
 
+## Serve the build from the player origin
+
+Both production jobs use `npm run build:prod`, an alias of `npm run build`. Serve the objects under `neos/assets/` at `/assets/` and those under `neos/neos-assets/` at `/neos-assets/`. Keep these paths ahead of the HTML fallback. Verify the entry script, stylesheet, a lazy chunk and SQLite WASM on the player origin after deployment. See [cold starts](first-load.md) for the failure modes and the separate card data requests.
+
 ## Publish the files in dependency order
 
 The GitLab deploy job publishes to the existing MyCard object store. It serializes deployments and records the GitLab pipeline ID on the entry object. A late job skips publication if a newer pipeline has already published. The job accepts entries from before this metadata was introduced. A new pipeline for an intentional revert can publish normally.

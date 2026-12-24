@@ -1,6 +1,6 @@
 import { YGOProLFList, type YGOProLFListItem } from "ygopro-lflist-encode";
 
-import { pfetch } from "@/infra/pfetch";
+import { fetchCardResource } from "@/infra/pfetch";
 import { banlistStore, type DeckEnvironment } from "@/stores/banlistStore";
 
 import type { CardMeta } from "./cards";
@@ -45,7 +45,7 @@ export class Forbidden {
   }
 
   async init(url: string): Promise<void> {
-    this.load(await (await pfetch(url)).text());
+    this.load(await (await fetchCardResource(url)).text());
   }
 
   load(text: string) {

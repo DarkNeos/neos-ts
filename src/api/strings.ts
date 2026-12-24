@@ -1,7 +1,7 @@
 import { useConfig } from "@/config";
 import i18next from "@/infra/i18n";
 import { getCardResourceLocale } from "@/infra/language";
-import { pfetch } from "@/infra/pfetch";
+import { fetchCardResource } from "@/infra/pfetch";
 
 import { fetchCard, getCardStr } from "./cards";
 import { DESCRIPTION_LIMIT } from "./releasedCardCodeMap";
@@ -16,7 +16,7 @@ const prefix = locale === "zh-CN" ? "" : `${locale}:`;
 
 export async function initStrings() {
   const url = stringsUrl.replace("zh-CN", locale);
-  const strings = await (await pfetch(url)).text();
+  const strings = await (await fetchCardResource(url)).text();
 
   const lineIter = strings.split("\n");
   for (const line of lineIter) {

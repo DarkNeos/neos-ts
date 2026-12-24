@@ -2,7 +2,12 @@ import { get, set } from "idb-keyval";
 import { v4 as uuid } from "uuid";
 
 import i18next from "./i18n.ts";
-import { pfetch, ResourceHttpError, ResourceVersionError } from "./pfetch.ts";
+import {
+  fetchCardResource,
+  pfetch,
+  ResourceHttpError,
+  ResourceVersionError,
+} from "./pfetch.ts";
 
 interface CachedResource {
   bytes: ArrayBuffer | null;
@@ -126,7 +131,8 @@ async function downloadBinary(url: string, options: CachedBinaryOptions) {
   };
   let response: Response;
   try {
-    response = await pfetch(url, {
+    const download = options.database ? fetchCardResource : pfetch;
+    response = await download(url, {
       init,
       chunkSize: 5_000_000,
       progressCallback: options.progress,

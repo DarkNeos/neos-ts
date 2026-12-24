@@ -297,6 +297,52 @@ async function databaseRoutes(page: Page) {
   return { state, requests, release };
 }
 
+test("starts the release download before the prerelease version resolves", async ({
+  page,
+}) => {
+  const { requests } = await databaseRoutes(page);
+  const version = Promise.withResolvers<void>();
+  await page.route("**/version.txt", async (route) => {
+    await version.promise;
+    await route.fallback();
+  });
+  await page.goto("/", { waitUntil: "domcontentloaded" });
+  await expect
+    .poll(() => requests.some(({ file }) => file === "cards.cdb"))
+    .toBe(true);
+  expect(requests.some(({ file }) => file === "test-release.cdb")).toBe(false);
+  expect((await initializationState(page)).ready).toBe(false);
+  version.resolve();
+  await expect
+    .poll(async () => (await initializationState(page)).ready)
+    .toBe(true);
+  expect(
+    requests.find(({ file }) => file === "test-release.cdb")?.url,
+  ).toContain("?v=1792173550");
+});
+
+test("a cold lobby can initialize and search with the primary card CDN offline", async ({
+  page,
+}) => {
+  const { requests } = await databaseRoutes(page);
+  await page.route("https://cdn02.moecube.com:444/**", (route) =>
+    route.abort("failed"),
+  );
+  await page.goto("/match");
+  await expect
+    .poll(async () => (await initializationState(page)).ready)
+    .toBe(true);
+  expect(requests).toHaveLength(3);
+  for (const { url } of requests)
+    expect(new URL(url).origin).toBe("https://cdncf.moecube.com");
+  await searchReleaseCard(page);
+  await page.reload();
+  await expect
+    .poll(async () => (await initializationState(page)).ready)
+    .toBe(true);
+  expect(requests).toHaveLength(3);
+});
+
 test("initializes the app from card databases downloaded in 5 MB ranges", async ({
   page,
 }) => {

@@ -67,6 +67,12 @@ test("sign-in returns to the lobby and both home actions work after reload", asy
   page,
 }) => {
   await mockLobbyResources(page);
+  // Neither SSO nor authenticated lobby navigation needs a finished database.
+  const database = Promise.withResolvers<void>();
+  await page.route("**/cards.cdb", async (route) => {
+    await database.promise;
+    await route.fallback();
+  });
   // Simulate the provider returning a test identity through the regular SSO callback.
   const user = new URLSearchParams({
     id: "12345",
@@ -90,13 +96,21 @@ test("sign-in returns to the lobby and both home actions work after reload", asy
     await route.fulfill({ status: 302, headers: { location: callback.href } });
   });
   await page.goto("/", { waitUntil: "domcontentloaded" });
-  await page.getByRole("button", { name: "登录游戏" }).click();
+  const signIn = page.getByRole("button", { name: "登录游戏" });
+  await expect(signIn).toBeEnabled();
+  await signIn.click();
   await expect(page.getByRole("heading", { name: "决斗大厅" })).toBeVisible();
   await page.getByRole("link", { name: "主页" }).click();
   await expect(page.getByRole("button", { name: "开始游戏" })).toBeVisible();
   await page.reload({ waitUntil: "domcontentloaded" });
   await page.getByRole("button", { name: "开始游戏" }).click();
   await expect(page).toHaveURL(/\/match$/);
+  await expect(page.getByRole("heading", { name: "决斗大厅" })).toBeVisible();
+  expect(await page.evaluate(() => window.neosAgent?.status().loaded)).toBe(
+    false,
+  );
+  database.resolve();
+  await page.waitForFunction(() => window.neosAgent?.status().loaded);
   await expect(page.getByRole("button", { name: /MC竞技匹配/ })).toBeVisible();
   await expect(page.getByRole("button", { name: /MC娱乐匹配/ })).toBeVisible();
   await page.getByTestId("match-deck-select").click();

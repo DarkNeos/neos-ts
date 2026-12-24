@@ -33,7 +33,7 @@ export interface sqliteAction<T extends sqliteCmd> {
   initInfo?: {
     releaseDbUrl: string;
     preReleaseDbUrl: string;
-    preReleaseDbVersion?: string;
+    preReleaseDbVersion: Promise<string | undefined>;
     progressCallback?: (progress: number) => void; // 用于获取读取进度
   };
   payload?: {
@@ -139,10 +139,12 @@ function helper<T extends sqliteCmd>(action: sqliteAction<T>) {
           "release",
           info.releaseDbUrl.replace("zh-CN", locale),
         );
-        const preReleasePromise = download(
-          "prerelease",
-          info.preReleaseDbUrl.replace("zh-CN", locale),
-          info.preReleaseDbVersion,
+        const preReleasePromise = info.preReleaseDbVersion.then((version) =>
+          download(
+            "prerelease",
+            info.preReleaseDbUrl.replace("zh-CN", locale),
+            version,
+          ),
         );
 
         // 等 WASM 和两份数据库全部下载完成再替换，避免下载失败时只加载了其中一份。
