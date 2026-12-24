@@ -1707,6 +1707,37 @@ test.describe("deck editor tour", () => {
       ).toHaveAttribute("data-card-code", "1000001");
     });
 
+    test("keeps the next control tappable after removing a last copy in landscape", async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: 844, height: 390 });
+      await mockLibrary(page);
+      await openLibrary(page, [{ ...localDeck, main: [1000001, 1000002] }]);
+      await entry(page, "local:同名卡组")
+        .getByRole("button", { name: "同名卡组" })
+        .tap();
+      await start(page).tap();
+      await next(page).tap();
+      await next(page).tap();
+      await main(page).last().tap();
+      const remove = page.getByRole("button", { name: "从主卡组移除" });
+      await remove.tap();
+      await expect(remove).toBeDisabled();
+      const close = page.getByRole("button", { name: "关闭卡片详情" });
+      await pointsAt(page, close);
+      await close.tap();
+      await pointsAt(page, main(page));
+      await main(page).tap();
+      await expect(remove).toBeEnabled();
+      await next(page).tap();
+      await pointsAt(page, main(page));
+      await main(page).tap();
+      await pointsAt(page, close);
+      await close.tap();
+      await expect(highlights(page)).toHaveCount(2);
+      await main(page).tap({ trial: true });
+    });
+
     test("follows the inspector, import and publish menus, keeps edits and never writes on advance", async ({
       page,
     }) => {
@@ -1740,7 +1771,11 @@ test.describe("deck editor tour", () => {
       await remove.tap();
       await expect(main(page)).toHaveCount(1);
       await expect(remove).toBeDisabled();
+      const close = page.getByRole("button", { name: "关闭卡片详情" });
+      await pointsAt(page, close);
+      await close.tap();
       await pointsAt(page, main(page));
+      await main(page).tap({ trial: true });
       await next(page).tap();
       await pointsAt(page, main(page));
       await pointsAt(page, page.locator('[data-deck-zone="side"]'), 1);

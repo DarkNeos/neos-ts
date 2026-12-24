@@ -152,6 +152,7 @@
     "TouchAdd": "Tap a result, then tap + for the Main or Extra Deck to add one copy.",
     "Remove": "Remove a card",
     "RemoveHint": "Right-click a card in your deck to remove just that copy.",
+    "CloseInspector": "Close the card details here to return to your deck.",
     "TouchRemove": "Tap a card in your deck, then tap − for its zone to remove one copy.",
     "Move": "Move to the Side Deck",
     "MoveBlocked": "This card cannot move yet. If the Side Deck has 15 cards, remove one before dragging into the blue area.",

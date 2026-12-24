@@ -163,6 +163,7 @@ export const CardDetail: React.FC<{
       className={styles["btn-close"]}
       icon={<IconFont type="icon-side-bar-fill" size={16} />}
       type="text"
+      data-tour={open ? "detailClose" : undefined}
       aria-label={i18n("CloseDetails")}
       onClick={onClose}
     />

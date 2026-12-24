@@ -45,6 +45,10 @@ function targets(step: Step) {
   const touch = window.matchMedia(
     `${portraitDeckQuery}, (any-pointer: coarse)`,
   ).matches;
+  // Never point through a card inspector to a control underneath it.
+  const dismiss = control("detailClose");
+  if (dismiss && step !== "Remove" && step !== "Add")
+    return { target: dismiss, instruction: "CloseInspector" };
   switch (step) {
     case "Search":
       return { target: cardsTab ?? query };
@@ -54,10 +58,14 @@ function targets(step: Step) {
         ? find(`[data-card-source="search"][data-card-code="${code}"]`)
         : undefined;
       const plus = control("plus");
-      const unavailable =
-        control("limit") || (!example && find('[data-card-source="search"]'));
-      if (!cardsTab && !plus && unavailable)
-        return { target: control("limit") ?? query, instruction: "AtLimit" };
+      if (dismiss && !plus)
+        return {
+          target: dismiss,
+          hint: control("limit") ? "AtLimit" : undefined,
+          instruction: "CloseInspector",
+        };
+      if (!cardsTab && !plus && !example && find('[data-card-source="search"]'))
+        return { target: query, instruction: "AtLimit" };
       return {
         target: plus ?? cardsTab ?? example ?? query,
         hint: !example && !cardsTab && !plus ? "NoCards" : undefined,
@@ -68,9 +76,14 @@ function targets(step: Step) {
       const card = main ?? find("[data-deck-zone] [data-card-code]");
       const minus = find('[data-tour="minus"]:enabled');
       return {
-        target: minus ?? card ?? heading,
+        target: minus ?? dismiss ?? card ?? heading,
         hint: !card && !minus ? "Empty" : undefined,
-        instruction: touch ? "TouchRemove" : "RemoveHint",
+        instruction:
+          dismiss && !minus
+            ? "CloseInspector"
+            : touch
+            ? "TouchRemove"
+            : "RemoveHint",
       };
     }
     case "Move": {

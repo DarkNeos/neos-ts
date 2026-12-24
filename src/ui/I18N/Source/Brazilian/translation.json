@@ -152,6 +152,7 @@
     "TouchAdd": "Toque em uma carta e depois em + no Deck Principal ou Adicional para incluir uma cópia.",
     "Remove": "Remover uma carta",
     "RemoveHint": "Clique com o botão direito em uma carta do deck para remover só essa cópia.",
+    "CloseInspector": "Feche os detalhes da carta aqui para voltar ao deck.",
     "TouchRemove": "Toque em uma carta do deck e depois em − na área correspondente para remover uma cópia.",
     "Move": "Mover para o Deck Auxiliar",
     "MoveBlocked": "Ainda não é possível mover esta carta. Se o Deck Auxiliar já tem 15 cartas, remova uma antes de arrastar para a área azul.",
