@@ -56,7 +56,7 @@ export function HomeScreenGuide() {
         </Button>
       }
     >
-      <ol className={styles.steps}>
+      <ol className={styles.steps} role="list">
         {(["Share", "Home", "Confirm"] as const).map((step, index) => (
           <li key={step}>
             <span className={styles.number} aria-hidden="true">

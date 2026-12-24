@@ -25,7 +25,7 @@ test("keeps all three targets visible through rotation and restores sign-in on c
   );
   await page.goto("/", { waitUntil: "domcontentloaded" });
   const dialog = guide(page);
-  const steps = dialog.getByRole("listitem");
+  const steps = dialog.getByRole("list").getByRole("listitem");
   await expect(steps.locator("strong")).toHaveText([
     "打开分享菜单",
     "添加到主屏幕",
