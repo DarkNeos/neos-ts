@@ -5,7 +5,7 @@ import {
   UpOutlined,
 } from "@ant-design/icons";
 import classnames from "classnames";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useSnapshot } from "valtio";
 
@@ -25,6 +25,7 @@ import { usePanelBounds } from "../../usePanelBounds";
 import styles from "./index.module.scss";
 import { describeLocation } from "./location";
 import { usePickerBoard } from "./usePickerBoard";
+import { usePickerScroll } from "./usePickerScroll";
 
 function choiceLabel(...parts: (string | false | undefined)[]) {
   return parts.filter(Boolean).join(" · ");
@@ -58,31 +59,16 @@ export const FieldSelection = () => {
     () => setFolded(false),
     [state.id, field.fieldTapVersion, touch],
   );
-  const picked = useRef<HTMLButtonElement>(null);
+  const expanded = gallery && !folded;
   const singlePick =
-    gallery && !folded && options?.max === 1
+    expanded && options?.max === 1
       ? state.selected[0] ?? field.effects[0]
       : undefined;
-  useLayoutEffect(() => {
-    const button = picked.current;
-    const list = button?.parentElement;
-    if (!button || !list) return;
-    // Field taps and rotation can leave the check mark offscreen. Only
-    // adjust on selection or layout changes, never while browsing the list.
-    const reveal = () => {
-      const top = button.offsetTop;
-      if (
-        top < list.scrollTop ||
-        top + button.offsetHeight > list.scrollTop + list.clientHeight
-      )
-        list.scrollTop = top;
-    };
-    const observer = new ResizeObserver(reveal);
-    observer.observe(list);
-    observer.observe(button);
-    reveal();
-    return () => observer.disconnect();
-  }, [singlePick, state.id, field.fieldTapVersion]);
+  const { choices, picked, track } = usePickerScroll(
+    expanded ? state.id : undefined,
+    singlePick,
+    field.fieldTapVersion,
+  );
   useDecisionPriority(options);
   if (!options) return null;
   // The extra field thumbnails share the board's actions. Keep them out of
@@ -115,7 +101,7 @@ export const FieldSelection = () => {
     <div
       ref={setBar}
       className={classnames(styles.bar, {
-        [styles.gallery]: gallery && !folded,
+        [styles.gallery]: expanded,
       })}
       data-testid="field-selection"
       data-select-single={!!incremental}
@@ -148,6 +134,7 @@ export const FieldSelection = () => {
       {hasChoices && !folded && (
         <div
           key={state.id}
+          ref={choices}
           data-testid="field-selection-choices"
           className={styles.choices}
           aria-label={i18next.t("Duel:Choices")}
@@ -204,6 +191,7 @@ export const FieldSelection = () => {
                     ? "duel-select-card-option"
                     : "field-selection-target"
                 }
+                data-active-effect={inSlot || undefined}
                 data-card-response={card.response}
                 data-card-code={card.meta.id}
                 data-card-controller={card.location?.controller}
@@ -261,6 +249,17 @@ export const FieldSelection = () => {
               </Button>
             );
           })}
+        </div>
+      )}
+      {expanded && (
+        <div
+          ref={track}
+          data-testid="field-selection-scroll-track"
+          className={styles.track}
+          aria-hidden
+          hidden
+        >
+          <div />
         </div>
       )}
       {options.isChain &&

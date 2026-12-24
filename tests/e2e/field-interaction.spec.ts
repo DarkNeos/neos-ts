@@ -2711,6 +2711,25 @@ test.describe("small touch duels", () => {
     expect((await sent(page))[1].slice(3)).toEqual([8, 0, 0, 0]);
   });
 
+  test("a mixed field tap reveals both effects across the visible edge", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 762 });
+    await setup(page);
+    await offerSameSlotEffects(page, ["hand", "a", "b", "b", "d"]);
+    const choices = page.getByTestId("field-selection-choices");
+    const first = choices.locator('[data-card-response="2"] img');
+    const second = choices.locator('[data-card-response="3"] img');
+    await expect(first).toBeInViewport({ ratio: 1 });
+    await expect(second).not.toBeInViewport({ ratio: 1 });
+    await card(page, "b").tap();
+    await expect(first).toBeInViewport({ ratio: 1 });
+    await expect(second).toBeInViewport({ ratio: 1 });
+    await second.tap();
+    await page.getByTestId("field-selection-submit").tap();
+    expect((await sent(page))[0].slice(3)).toEqual([3, 0, 0, 0]);
+  });
+
   test("repeated same-slot taps reveal effects after scrolling or collapsing a mixed picker", async ({
     page,
   }, info) => {
@@ -2744,7 +2763,7 @@ test.describe("small touch duels", () => {
     );
     const art = second.locator("img");
     for (let i = 0; i < 2; i++) {
-      await choices.evaluate((el) => (el.scrollTop = el.scrollHeight));
+      await choices.evaluate((el) => (el.scrollLeft = el.scrollWidth));
       await expect(art).not.toBeInViewport();
       await target.tap();
       await expect(first.locator("img")).toBeInViewport({ ratio: 1 });
@@ -2800,7 +2819,18 @@ test.describe("small touch duels", () => {
       expect(Math.abs(box.y + box.height / 2 - height / 2)).toBeLessThan(1);
       expect(
         await choices.evaluate((el) => el.scrollWidth - el.clientWidth),
-      ).toBe(0);
+      ).toBeGreaterThan(width / 2);
+      expect(
+        await choices.evaluate(
+          (el) =>
+            new Set(
+              Array.from(
+                el.children,
+                (item) => item.getBoundingClientRect().top,
+              ),
+            ).size,
+        ),
+      ).toBe(1);
     };
     await expect(progress).toHaveText("0 / 1");
     await expect(hand).toHaveCount(12);
@@ -2808,6 +2838,25 @@ test.describe("small touch duels", () => {
     await expect(submit).toBeDisabled();
     await centered();
     const button = await submit.boundingBox();
+    const track = page.getByTestId("field-selection-scroll-track");
+    const position = () =>
+      track.evaluate((el) => {
+        const thumb = el.firstElementChild!.getBoundingClientRect();
+        const bar = el.getBoundingClientRect();
+        return (thumb.left - bar.left) / (bar.width - thumb.width);
+      });
+    await expect(track).toBeInViewport({ ratio: 1 });
+    await expect.poll(position).toBeCloseTo(0);
+    const next = choices.getByRole("button").nth(3).locator("img");
+    await expect(next).toBeInViewport({ ratio: 0.2 });
+    await expect(next).not.toBeInViewport({ ratio: 0.8 });
+    await choices.evaluate(
+      (el) => (el.scrollLeft = (el.scrollWidth - el.clientWidth) / 2),
+    );
+    await expect.poll(position).toBeCloseTo(0.5);
+    await expect(progress).toHaveText("0 / 1");
+    await choices.evaluate((el) => (el.scrollLeft = 0));
+    await expect.poll(position).toBeCloseTo(0);
     const art = hand.first().locator("img");
     await expect(art).toBeInViewport({ ratio: 1 });
     const rect = (await art.boundingBox())!;
@@ -2826,7 +2875,8 @@ test.describe("small touch duels", () => {
     await expect(field).toHaveAttribute("aria-pressed", "true");
     await expect(hand.first()).toHaveAttribute("aria-pressed", "false");
     await expect(progress).toHaveText("1 / 1");
-    await choices.evaluate((el) => (el.scrollTop = el.scrollHeight));
+    await choices.evaluate((el) => (el.scrollLeft = el.scrollWidth));
+    await expect.poll(position).toBeCloseTo(1);
     await expect(hand.last().locator("img")).toBeInViewport({ ratio: 1 });
     await hand.last().tap();
     const lastMark = hand.last().getByTestId("duel-select-card-mark");
@@ -2837,7 +2887,7 @@ test.describe("small touch duels", () => {
     });
     await expect(field.locator("img")).toBeInViewport({ ratio: 1 });
     await expect(progress).toHaveText("1 / 1");
-    await choices.evaluate((el) => (el.scrollTop = el.scrollHeight));
+    await choices.evaluate((el) => (el.scrollLeft = el.scrollWidth));
     await hand.last().tap();
     await expect(target).toHaveAttribute("data-card-selected", "false");
     await expect(field).toHaveAttribute("aria-pressed", "false");
@@ -2890,6 +2940,7 @@ test.describe("small touch duels", () => {
     for (const [width, height] of [
       [360, 560],
       [320, 480],
+      [320, 780],
       [460, 780],
       [390, 797],
     ]) {
@@ -2921,6 +2972,9 @@ test.describe("small touch duels", () => {
       await expect(submit).toBeInViewport({ ratio: 1 });
       const button = (await submit.boundingBox())!;
       const option = page.getByTestId("duel-select-card-option");
+      await expect(
+        page.getByTestId("field-selection-scroll-track"),
+      ).toBeHidden();
       await expect(option).toHaveText("我方墓地 1");
       await expect(option).toHaveAccessibleName(/我方墓地 1.*原卡名/);
       const panel = page.getByTestId("field-selection");

@@ -197,7 +197,7 @@
     scale: var(--picker-zoom, 1);
   }
 
-  // Keep the action row anchored. Only the card list scrolls when it wraps.
+  // Keep the action row anchored. Only the card row scrolls.
   .bar.gallery {
     --art-width: clamp(60px, 10.5dvh, 84px);
     position: fixed;
@@ -239,14 +239,39 @@
       order: 2;
       flex: 0 0 100%;
       display: flex;
-      flex-wrap: wrap;
+      container-type: inline-size;
       align-items: flex-start;
-      justify-content: center;
       max-width: none;
       max-height: calc(var(--art-width) / var(--card-ratio) + 36px);
-      overflow: hidden auto;
+      overflow: auto;
       overscroll-behavior: contain;
       padding: 2px;
+      scrollbar-width: none;
+      &::-webkit-scrollbar {
+        display: none;
+      }
+      // Auto margins center short lists without clipping the first card on overflow.
+      > button:first-child {
+        margin-inline-start: auto;
+      }
+      > button:last-child {
+        margin-inline-end: auto;
+      }
+      @container (width >= 260px) {
+        &:has(> button:nth-child(3):last-child) > button {
+          max-width: calc((100% - 12px) / 3);
+        }
+      }
+      // Leave part of the next card visible after three cards and three
+      // 6px gaps. Narrow landscapes have space for two full cards.
+      &:has(> button:nth-child(4)) > button {
+        width: calc((100% - 18px) / 3.4);
+      }
+      @container (width < 260px) {
+        &:has(> button:nth-child(3)) > button {
+          width: calc((100% - 12px) / 2.4);
+        }
+      }
       > button {
         position: relative;
         display: flex;
@@ -267,6 +292,22 @@
         > span:last-child {
           width: 100%;
         }
+      }
+    }
+    .track {
+      order: 3;
+      flex: 0 0 calc(100% - 4px);
+      height: 4px;
+      background: #a5dcff38;
+      border-radius: 2px;
+      pointer-events: none;
+      > div {
+        position: relative;
+        left: var(--thumb-left);
+        width: var(--thumb-width);
+        height: 100%;
+        background: var(--gold);
+        border-radius: inherit;
       }
     }
     .effectNumber {
