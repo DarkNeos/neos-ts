@@ -11,7 +11,6 @@ import i18next from "@/ui/I18N/resources";
 import { YgoCard } from "@/ui/Shared";
 
 import { showCardModal } from "../../Message/CardModal";
-import { isTouchDuel } from "../../useDecisionPriority";
 import styles from "./index.module.scss";
 import { describeLocation } from "./location";
 import { usePickerScroll } from "./usePickerScroll";
@@ -66,7 +65,7 @@ export function CardChoices({ kind }: CardChoicesProps) {
     gallery ? state.id : undefined,
     // Keep a partially visible dialog option under the mouse between
     // clicks. The current pick will still be revealed on resize.
-    dialog && !isTouchDuel() ? undefined : singlePick,
+    dialog ? undefined : singlePick,
     field.fieldTapVersion,
   );
   if (!options) return null;

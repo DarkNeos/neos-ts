@@ -1151,30 +1151,38 @@ test("a narrow desktop keeps the middle hand card clickable with a direct or col
   }
 });
 
-test("a desktop double click on a partial pile card submits that card once", async ({
-  page,
-}) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await setup(page);
-  const ids = await page.evaluate(async () => {
-    const { cardStore } = await import("/src/stores/index.ts");
-    const { ygopro } = await import("/src/api/index.ts");
-    const cards = Array.from({ length: 13 }, (_, i) =>
-      window.__make("pile" + i, i, 0, ygopro.CardZone.GRAVE),
-    );
-    cardStore.inner.push(...cards);
-    return cards.map((c) => c.uuid);
+for (const touch of [false, true]) {
+  test.describe(touch ? "touch with mouse" : "desktop mouse", () => {
+    test.use({ hasTouch: touch, isMobile: touch });
+    test("a double click on a partial pile card submits that card once", async ({
+      page,
+    }) => {
+      await page.setViewportSize(
+        touch ? { width: 844, height: 390 } : { width: 1440, height: 900 },
+      );
+      const index = touch ? 3 : 5;
+      await setup(page);
+      const ids = await page.evaluate(async () => {
+        const { cardStore } = await import("/src/stores/index.ts");
+        const { ygopro } = await import("/src/api/index.ts");
+        const cards = Array.from({ length: 13 }, (_, i) =>
+          window.__make("pile" + i, i, 0, ygopro.CardZone.GRAVE),
+        );
+        cardStore.inner.push(...cards);
+        return cards.map((c) => c.uuid);
+      });
+      await choose(page, "card", { ids });
+      const partial = page.getByTestId("duel-select-card-option").nth(index);
+      await expect(partial).toBeInViewport();
+      await expect(partial).not.toBeInViewport({ ratio: 1 });
+      const box = (await partial.boundingBox())!;
+      // Use a fixed screen coordinate. Locator clicks can scroll the button first.
+      await page.mouse.dblclick(box.x + 8, box.y + 24, { delay: 80 });
+      await expect.poll(() => sent(page)).toHaveLength(1);
+      expect((await sent(page))[0].slice(3)).toEqual([1, index]);
+    });
   });
-  await choose(page, "card", { ids });
-  const sixth = page.getByTestId("duel-select-card-option").nth(5);
-  await expect(sixth).toBeInViewport();
-  await expect(sixth).not.toBeInViewport({ ratio: 1 });
-  const box = (await sixth.boundingBox())!;
-  // Use a fixed screen coordinate. Locator clicks can scroll the button first.
-  await page.mouse.dblclick(box.x + 8, box.y + 24, { delay: 80 });
-  await expect.poll(() => sent(page)).toHaveLength(1);
-  expect((await sent(page))[0].slice(3)).toEqual([1, 5]);
-});
+}
 
 test("a targeted mandatory pile card retains both its target and lock", async ({
   page,
