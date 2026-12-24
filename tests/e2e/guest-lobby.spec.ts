@@ -1,6 +1,9 @@
 import { expect, type Page, test } from "@playwright/test";
 
+import { returningDeckEditor } from "./helpers/deckTour";
 import { mockLobbyResources, mockLobbySignIn } from "./helpers/lobbyResources";
+
+test.beforeEach(returningDeckEditor);
 
 const prompt = (page: Page) => page.getByRole("dialog", { name: "需要登录" });
 const picker = (page: Page) => page.getByTestId("match-deck-select");
@@ -119,7 +122,7 @@ test("guest cloud and queue prompts preserve edits and the selected local deck",
   );
   await expect(card).toHaveCount(1);
   await expect(prompt(page)).toHaveCount(0);
-  for (const label of [/我的云卡组/, /刷新云卡组/, /保存到云端/]) {
+  for (const label of [/我的云卡组/, /刷新云卡组/, /发布到卡组广场/]) {
     await page.getByRole("button", { name: label }).click();
     await dismiss(page, /云卡组/);
   }
@@ -127,9 +130,9 @@ test("guest cloud and queue prompts preserve edits and the selected local deck",
     .locator('[data-selected="true"][data-entry-id]')
     .getByRole("button", { name: "卡组操作" })
     .click();
-  await page.getByRole("menuitem", { name: /发布为公开云卡组/ }).click();
+  await page.getByRole("menuitem", { name: /发布到卡组广场/ }).click();
   await dismiss(page, /云卡组/);
-  await page.getByRole("button", { name: /MDPro在线卡组/ }).click();
+  await page.getByRole("button", { name: "卡组广场", exact: true }).click();
   const scope = page.getByTestId("mdpro-deck-scope");
   await scope.click();
   await page.getByRole("option", { name: "只显示我上传的卡组" }).click();
@@ -263,7 +266,7 @@ test.describe("phone guest navigation", () => {
     await expect(page.getByRole("button", { name: "开始游戏" })).toBeVisible();
     await navigate("组卡");
     await expect(nameInput(page)).toBeVisible();
-    await page.getByRole("button", { name: "保存到云端" }).tap();
+    await page.getByRole("button", { name: "发布到卡组广场" }).tap();
     await prompt(page).getByRole("button", { name: "关闭" }).tap();
     await expect(prompt(page)).toBeHidden();
     await navigate("匹配");
