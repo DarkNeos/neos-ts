@@ -263,20 +263,22 @@
   }
 }
 
-:global(html[data-duel-compact-tools]) {
+:global(html[data-duel-compact-tools]),
+:global(html[data-duel-portrait] .duel-right-rail:has(> [data-live-menu])) {
   .panel {
     margin: 0;
-    height: 40px;
+    height: var(--duel-toolbar-height);
+    font-size: calc(var(--duel-control-size) * 0.3);
   }
   .cards {
     padding: 0 2px;
   }
   .card {
-    min-height: 36px;
+    min-height: var(--duel-control-size);
     padding: 1px 3px;
   }
   .thumbnail {
-    width: 23px;
+    width: calc(var(--duel-control-size) * 0.63);
   }
   .heading {
     display: none;

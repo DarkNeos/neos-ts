@@ -260,14 +260,28 @@ html[data-duel-portrait] {
   );
 
   .duel-right-rail {
-    --duel-tools-height: 40px;
+    --duel-control-size: 36px;
+    --duel-toolbar-height: calc(var(--duel-control-size) + 4px);
+    --duel-tools-height: var(--duel-toolbar-height);
     max-height: var(--duel-lower-space);
+    &:has(> [data-live-menu]) {
+      // Two targets share the space below the hand. Reserve the selection
+      // padding and borders (8px), row gap (4px) and toolbar chrome (4px).
+      --duel-control-size: clamp(
+        36px,
+        min(10vw, (var(--duel-lower-space) - 16px) / 2),
+        44px
+      );
+      --duel-control-text: calc(var(--duel-control-size) / 3);
+      // Three icons, the translated two-line label and the gaps/borders.
+      --duel-menu-column: fit-content(calc(5.4 * var(--duel-control-size) + 14px));
+    }
     &:has(.duel-chain-panel) {
       --duel-tools-height: 104px;
     }
     .neos-btn {
       padding-inline: 7px;
-      font-size: 12px;
+      font-size: var(--duel-control-text, 12px);
     }
   }
   .duel-inspection-detail .neos-drawer-title {
@@ -285,24 +299,25 @@ html[data-duel-portrait] {
     }
   }
 
-  &[data-duel-compact-tools] {
-    // Share a 40px row with the toolbar on height-limited boards.
-    .duel-right-rail:has(.duel-chain-panel) {
-      --duel-tools-height: 40px;
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) min(45%, 128px);
-      align-content: end;
-      column-gap: 4px;
-      align-items: end;
-      > * {
-        grid-column: 1 / -1;
-      }
-      .duel-chain-panel {
-        grid-column: 1;
-      }
-      > :last-child {
-        grid-column: 2;
-      }
+  // Live controls share one row at every portrait height. Larger menus
+  // only need this arrangement when the hand leaves too little space.
+  &[data-duel-compact-tools] .duel-right-rail:has(.duel-chain-panel),
+  .duel-right-rail:has(> [data-live-menu]):has(.duel-chain-panel) {
+    --duel-tools-height: var(--duel-toolbar-height);
+    display: grid;
+    grid-template-columns:
+      minmax(0, 1fr) var(--duel-menu-column, min(45%, 128px));
+    align-content: end;
+    column-gap: 4px;
+    align-items: end;
+    > * {
+      grid-column: 1 / -1;
+    }
+    .duel-chain-panel {
+      grid-column: 1;
+    }
+    > :last-child {
+      grid-column: 2;
     }
   }
 }
@@ -366,8 +381,8 @@ html:is([data-duel-portrait], [data-duel-landscape]) {
     }
   }
   .duel-right-rail .neos-btn {
-    min-height: 36px;
-    min-width: 36px;
+    min-height: var(--duel-control-size, 36px);
+    min-width: var(--duel-control-size, 36px);
   }
   .duel-right-rail,
   .neos-drawer-body,

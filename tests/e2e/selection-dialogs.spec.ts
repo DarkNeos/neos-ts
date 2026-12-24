@@ -2156,9 +2156,12 @@ test.describe("touch duel decisions", () => {
             const toolbar = box('[data-testid="duel-toolbar"]');
             const phase = box('[data-testid="duel-phase-select"]');
             return (
-              chain.height >= 48 &&
+              (innerWidth < innerHeight
+                ? chain.height >= 40 &&
+                  chain.right <= toolbar.left &&
+                  Math.abs(chain.top - toolbar.top) < 1
+                : chain.height >= 48 && chain.bottom <= toolbar.top + 1) &&
               (chain.top >= picker.bottom - 1 || chain.right <= picker.left) &&
-              chain.bottom <= toolbar.top + 1 &&
               (picker.bottom < phase.top || picker.left > phase.right)
             );
           }),

@@ -73,6 +73,23 @@ test("portrait fits a larger field while leaving space for both tilted stacks", 
   assert.equal(short.scale, 0.2375);
 });
 
+test("tall phones give spare height to the reader after fitting the lower rows", () => {
+  for (const inset of [0, 34]) {
+    const { offsetY, scale } = fitViewport(
+      390,
+      844,
+      1000,
+      920,
+      0.3,
+      "portraitDuel",
+      inset,
+    );
+    const handBottom =
+      844 / 2 + offsetY + (FULL_HAND_DESIGN_HEIGHT * scale) / 2;
+    assert.equal(844 - handBottom - Math.max(8, inset), 156);
+  }
+});
+
 test("portrait reserves the safe inset with both a chain and field actions", () => {
   for (const [width, height] of [
     [320, 480],

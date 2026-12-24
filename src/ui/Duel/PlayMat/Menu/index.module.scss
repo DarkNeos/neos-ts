@@ -146,29 +146,35 @@
       align-self: flex-end;
       align-items: stretch;
       min-width: min-content;
-
-      > .caseButton {
-        flex-shrink: 1;
-        padding: 1px 2px;
-        border-radius: 10px;
-        line-height: 1.15;
-        text-wrap: balance;
-        overflow-wrap: anywhere;
-      }
     }
+  }
+}
+
+:global(html:is([data-duel-landscape], [data-duel-portrait])) {
+  .menu-container:has(> .surrender) > .caseButton {
+    flex-shrink: 1;
+    padding: 1px 2px;
+    border-radius: 10px;
+    line-height: 1.15;
+    text-wrap: balance;
+    overflow-wrap: anywhere;
   }
 }
 
 :global(html[data-duel-portrait]) {
   .menu-container {
     flex: none;
-    height: 40px;
+    height: var(--duel-toolbar-height);
     padding: 1px 3px;
     gap: 2px;
     flex-wrap: nowrap;
     overflow-x: auto;
     justify-content: safe flex-end;
     > * { flex-shrink: 0; }
+
+    &[data-live-menu] > :global(.neos-btn-icon-only) {
+      font-size: calc(var(--duel-control-size) * 0.4);
+    }
   }
 }
 
