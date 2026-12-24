@@ -2741,6 +2741,23 @@ test.describe("small touch duels", () => {
     await checkTools();
   });
 
+  test("a long diagnostic label fits the shared portrait toolbar", async ({
+    page,
+  }) => {
+    await page.addInitScript(() => localStorage.setItem("language", "br"));
+    await page.setViewportSize({ width: 375, height: 667 });
+    await setup(page, { diagnostics: true });
+    await page.evaluate(async () => {
+      const { matStore } = await import("/src/stores/index.ts");
+      matStore.chainCards = [{ code: 1000001, controller: 0, solved: false }];
+    });
+    await expect(page.getByTestId("duel-chain-card")).toBeInViewport();
+    const toolbar = page.getByTestId("duel-toolbar");
+    await expect(toolbar).toContainText("ID de diagnóstico");
+    for (const button of await toolbar.getByRole("button").all())
+      await expect(button).toBeInViewport({ ratio: 1 });
+  });
+
   test("portrait mixed choices keep submit in place as a check mark appears", async ({
     page,
   }) => {

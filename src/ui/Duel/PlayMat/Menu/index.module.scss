@@ -154,9 +154,9 @@
     > .menu-container > .surrender
   ) {
   // Size the shared column to the live controls, including the shielded
-  // surrender slot. At 190px three 36px icons, gaps and padding leave
-  // 68px for a two-line case label. Longer chains scroll independently.
-  --duel-menu-column: fit-content(max(190px, 50%));
+  // surrender slot. At 206px three 36px icons, gaps and padding leave
+  // 84px for a two-line case label. Longer chains scroll independently.
+  --duel-menu-column: fit-content(max(206px, 50%));
 }
 
 :global(html:is([data-duel-landscape], [data-duel-compact-tools])) {
