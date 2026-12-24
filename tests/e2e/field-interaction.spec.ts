@@ -2677,7 +2677,9 @@ test.describe("small touch duels", () => {
       const { matStore } = await import("/src/stores/index.ts");
       matStore.chainCards = [{ code: 1000001, controller: 0, solved: false }];
     });
+    await expect(card(page, "c")).toHaveAttribute("data-card-selectable", "true");
     await card(page, "c").tap();
+    await expect(card(page, "c")).toHaveAttribute("data-card-selected", "true");
     const toolbar = page.getByTestId("duel-toolbar");
     const link = page.getByTestId("duel-chain-card");
     const submit = page.getByTestId("field-selection-submit");
@@ -2693,9 +2695,11 @@ test.describe("small touch duels", () => {
         await toolbar.evaluate((el) => el.scrollWidth - el.clientWidth),
       ).toBe(0);
     };
+    const sizes = new Map<number, number>();
     for (const [width, height] of [
       [375, 667],
       [320, 568],
+      [390, 664],
       [390, 844],
       [844, 390],
       [375, 667],
@@ -2706,10 +2710,29 @@ test.describe("small touch duels", () => {
         "",
       );
       await checkTools();
+      if (width < height) {
+        const chain = (await page
+          .getByTestId("duel-chain-cards")
+          .boundingBox())!;
+        const tools = (await toolbar.boundingBox())!;
+        const chat = (await toolbar
+          .getByRole("button", { name: "聊天室" })
+          .boundingBox())!;
+        const confirm = (await submit.boundingBox())!;
+        expect(chain.y).toBeCloseTo(tools.y, 1);
+        expect(chain.height).toBeCloseTo(tools.height, 1);
+        expect(chain.x + chain.width).toBeLessThanOrEqual(tools.x);
+        expect(chat.height).toBeGreaterThanOrEqual(36);
+        expect(chat.width).toBeCloseTo(chat.height, 1);
+        expect(confirm.height).toBeCloseTo(chat.height, 1);
+        if (sizes.has(width)) expect(chat.height).toBe(sizes.get(width));
+        sizes.set(width, chat.height);
+      }
       await expect(link).toBeInViewport();
       await expect(progress).toHaveText("1 / 1");
       await expect(submit).toBeInViewport({ ratio: 1 });
     }
+    expect(sizes.get(390)! / sizes.get(375)!).toBeCloseTo(390 / 375, 2);
     for (const [button, drawer] of [
       [toolbar.getByRole("button", { name: "操作历史" }), ".duel-history"],
       [toolbar.getByRole("button", { name: "聊天室" }), ".duel-chat"],
@@ -2782,11 +2805,14 @@ test.describe("small touch duels", () => {
         "",
       );
       await expect
-        .poll(async () => (await toolbar.boundingBox())!.y)
-        .toBe(height - 48);
+        .poll(async () => {
+          const box = (await toolbar.boundingBox())!;
+          return box.y + box.height;
+        })
+        .toBeCloseTo(height - 8, 1);
       const originalY = (await toolbar.boundingBox())!.y;
       await choose(page, "card", { ids: ["a", "grave", "op"] });
-      // choose() resets the previous chain. Exercise both rail layouts.
+      // choose() resets the previous chain. Check both with and without a chain.
       if (width !== 360) {
         await page.evaluate(async () => {
           const { matStore } = await import("/src/stores/index.ts");
@@ -2797,9 +2823,8 @@ test.describe("small touch duels", () => {
         await expect(link).toBeInViewport({ ratio: 1 });
         const chain = (await link.boundingBox())!;
         const tools = (await toolbar.boundingBox())!;
-        if (width === 390)
-          expect(chain.y + chain.height).toBeLessThanOrEqual(tools.y);
-        else expect(chain.x + chain.width).toBeLessThanOrEqual(tools.x);
+        expect(chain.x + chain.width).toBeLessThanOrEqual(tools.x);
+        expect(chain.y).toBeCloseTo(tools.y, 1);
       }
       await expect(submit).toBeInViewport({ ratio: 1 });
       const button = (await submit.boundingBox())!;

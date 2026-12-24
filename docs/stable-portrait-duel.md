@@ -42,12 +42,12 @@ The life row uses smaller labels and less padding. Player hints scroll
 horizontally beside the name to keep the same height as they appear or
 disappear. A short portrait picker puts cancel and submit side by side so
 neither action requires scrolling. Questions and card effects
-use 13px text, and the lower controls use 12px with 36px tap targets. Short
+use 13px text, and the lower controls start at 12px with 36px tap targets. Short
 screens place the selection count beside the candidates so the check mark
-below the selected card remains visible. The chain shares the toolbar row
-when the gap below the hand envelope, excluding the safe inset, has less
-than 156px for the hand gap, field action, chain and toolbar. Reserve
-any extra bottom safe inset in both layouts. Off-field candidates scroll
+below the selected card remains visible. The [live toolbar](portrait-duel-toolbar.md)
+shares a row with the chain and scales with the viewport. Larger menus share
+that row when less than 156px remains below the hand envelope, excluding the
+safe inset. Spare height goes to the reader above the field. Off-field candidates scroll
 horizontally so a check mark cannot push the submit button onto another row.
 A notice during field selection uses the opposite edge of the field so the
 player can still confirm without moving their finger.

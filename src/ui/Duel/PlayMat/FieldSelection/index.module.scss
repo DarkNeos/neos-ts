@@ -155,7 +155,7 @@
     padding: 3px 6px;
     gap: 5px;
     margin-bottom: 4px;
-    font-size: 12px;
+    font-size: var(--duel-control-text, 12px);
     font-variant-numeric: tabular-nums;
     > button {
       flex: none;
@@ -169,6 +169,10 @@
       max-height: 100%;
       overflow-y: auto;
       overscroll-behavior: contain;
+    }
+    > span:first-child:has(~ .choices) {
+      flex: 0 1 auto;
+      max-width: 38%;
     }
     > span:empty {
       display: none;
