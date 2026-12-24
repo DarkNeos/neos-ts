@@ -74,6 +74,22 @@ export function placeCallout(
     { left, top: y(target.top - gap - height), edge: "bottom" },
     { left, top: y(target.bottom + gap), edge: "top" },
   ];
+  if (destination) {
+    // The gap between zones may be shorter than the panel. Try the space
+    // outside both zones before accepting a partially covered drop target.
+    candidates.push(
+      {
+        left,
+        top: y(Math.min(target.top, destination.top) - gap - height),
+        edge: "bottom",
+      },
+      {
+        left,
+        top: y(Math.max(target.bottom, destination.bottom) + gap),
+        edge: "top",
+      },
+    );
+  }
   // When space is tight, prefer a smaller overlap to covering the entire field.
   const overlap = (a: Rect, b: Rect) => {
     const part = intersection(a, b);

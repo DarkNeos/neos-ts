@@ -66,7 +66,7 @@ function targets(step: Step) {
     }
     case "Remove": {
       const card = main ?? find("[data-deck-zone] [data-card-code]");
-      const minus = find('[data-tour="minus"]:enabled') ?? control("minus");
+      const minus = find('[data-tour="minus"]:enabled');
       return {
         target: minus ?? card ?? heading,
         hint: !card && !minus ? "Empty" : undefined,
@@ -239,7 +239,6 @@ export function DeckTour({
     window.addEventListener("resize", reflow);
     window.visualViewport?.addEventListener("resize", schedule);
     window.visualViewport?.addEventListener("scroll", schedule);
-    next.current?.focus({ preventScroll: true });
     return () => {
       observer.disconnect();
       cancelAnimationFrame(frame);
@@ -254,6 +253,16 @@ export function DeckTour({
   const { screen, target, destination, paused, hint, instruction, menu } =
     layout;
   const [size, setSize] = useState({ width: 0, height: 0 });
+  const visiblePanel = !!size.width && !paused;
+  const focusedStep = useRef<Step>();
+  useLayoutEffect(() => {
+    // A hidden callout cannot receive focus. Leave focus restoration after a
+    // modal to the invoking control unless the player moved to another step.
+    if (visiblePanel && focusedStep.current !== step) {
+      next.current?.focus({ preventScroll: true });
+      focusedStep.current = step;
+    }
+  }, [step, visiblePanel]);
   useLayoutEffect(() => {
     const element = panel.current!;
     const resize = new ResizeObserver(() => {
@@ -329,7 +338,7 @@ export function DeckTour({
             onClick={() => onVisit()}
           />
         </header>
-        <p id="tour-body" aria-live="polite">
+        <p key={step} id="tour-body" aria-live="polite">
           {hint && t(hint)}
           {t(instruction ?? `${step}Hint`)}
         </p>

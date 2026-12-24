@@ -61,3 +61,14 @@ test("keeps a centered search field usable above a small phone keyboard", () => 
   assert.equal(compact.arrow?.edge, "bottom");
   assert.ok(compact.top + height < target.top);
 });
+
+test("uses space beyond the drop zone when the gap between targets is too small", () => {
+  const screen = { left: 0, top: 0, right: 390, bottom: 600 };
+  const source = { left: 150, top: 160, right: 200, bottom: 210 };
+  const side = { left: 0, top: 300, right: 390, bottom: 400 };
+  const size = { width: 324, height: 160 };
+  const panel = placeCallout(screen, size, source, side);
+  assert.ok(panel.top > side.bottom);
+  assert.ok(panel.top + size.height <= screen.bottom);
+  assert.equal(panel.arrow?.edge, "top");
+});

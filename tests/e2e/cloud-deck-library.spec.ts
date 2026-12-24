@@ -1739,6 +1739,8 @@ test.describe("deck editor tour", () => {
       await pointsAt(page, remove);
       await remove.tap();
       await expect(main(page)).toHaveCount(1);
+      await expect(remove).toBeDisabled();
+      await pointsAt(page, main(page));
       await next(page).tap();
       await pointsAt(page, main(page));
       await pointsAt(page, page.locator('[data-deck-zone="side"]'), 1);
@@ -1784,6 +1786,33 @@ test.describe("deck editor tour", () => {
       await expect(main(page)).toHaveAttribute("data-card-code", "1000002");
       expect(state.writes).toEqual([]);
     });
+  });
+
+  test("focuses the next action and starts each instruction at the top", async ({
+    page,
+  }) => {
+    await setup(page);
+    await expect(page.getByTestId("route-veil")).toBeHidden();
+    await expect(start(page)).toBeEnabled();
+    await start(page).focus();
+    await expect(start(page)).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(next(page)).toBeFocused();
+    // Constrain both paragraphs to one line to exercise their own scroller.
+    await page.addStyleTag({ content: "#tour-body { max-height: 12px; }" });
+    const body = page.locator("#tour-body");
+    await body.evaluate((el) => {
+      el.scrollTop = el.scrollHeight;
+    });
+    await expect
+      .poll(() => body.evaluate((el) => el.scrollTop))
+      .toBeGreaterThan(0);
+    await page.keyboard.press("Enter");
+    await expect(page.locator("#tour-title")).toHaveText("添加卡");
+    await expect(next(page)).toBeFocused();
+    await expect.poll(() => body.evaluate((el) => el.scrollTop)).toBe(0);
+    await page.keyboard.press("Escape");
+    await expect(start(page)).toBeFocused();
   });
 
   test("updates the move hint as a full Side Deck gains room", async ({
