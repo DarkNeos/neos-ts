@@ -242,7 +242,8 @@
       container-type: inline-size;
       align-items: flex-start;
       max-width: none;
-      max-height: calc(var(--art-width) / var(--card-ratio) + 36px);
+      // Allow a second line for long locations or an effect number.
+      max-height: calc(var(--art-width) / var(--card-ratio) + 52px);
       overflow: auto;
       overscroll-behavior: contain;
       padding: 2px;
@@ -266,6 +267,9 @@
       // 6px gaps. Narrow landscapes have space for two full cards.
       &:has(> button:nth-child(4)) > button {
         width: calc((100% - 18px) / 3.4);
+        .location {
+          font-size: clamp(11px, 4cqi, 12px);
+        }
       }
       @container (width < 260px) {
         &:has(> button:nth-child(3)) > button {
@@ -350,7 +354,7 @@
   .choices {
     max-height: min(
       var(--duel-surface-height) * 0.49,
-      var(--art-width) / var(--card-ratio) + 36px
+      var(--art-width) / var(--card-ratio) + 52px
     );
   }
 }

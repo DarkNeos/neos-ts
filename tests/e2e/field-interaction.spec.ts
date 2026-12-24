@@ -2845,6 +2845,8 @@ test.describe("small touch duels", () => {
         const bar = el.getBoundingClientRect();
         return (thumb.left - bar.left) / (bar.width - thumb.width);
       });
+    // The slot number must fit above the track even on a short phone.
+    await expect(field).toBeInViewport({ ratio: 1 });
     await expect(track).toBeInViewport({ ratio: 1 });
     await expect.poll(position).toBeCloseTo(0);
     const next = choices.getByRole("button").nth(3).locator("img");
@@ -2965,9 +2967,9 @@ test.describe("small touch duels", () => {
         await expect(link).toBeInViewport({ ratio: 1 });
         const chain = (await link.boundingBox())!;
         const tools = (await toolbar.boundingBox())!;
-        if (width === 390)
-          expect(chain.y + chain.height).toBeLessThanOrEqual(tools.y);
-        else expect(chain.x + chain.width).toBeLessThanOrEqual(tools.x);
+        if (await page.locator("html[data-duel-compact-tools]").count())
+          expect(chain.x + chain.width).toBeLessThanOrEqual(tools.x);
+        else expect(chain.y + chain.height).toBeLessThanOrEqual(tools.y);
       }
       await expect(submit).toBeInViewport({ ratio: 1 });
       const button = (await submit.boundingBox())!;
