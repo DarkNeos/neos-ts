@@ -18,7 +18,6 @@ import { proxy, useSnapshot } from "valtio";
 import { subscribeKey } from "valtio/utils";
 
 import { type CardMeta, forbidden, forbidden_408 } from "@/api";
-import { isExtraDeckCard } from "@/common";
 import { AudioActionType, changeScene } from "@/infra/audio";
 import {
   deckStore,
@@ -55,10 +54,12 @@ import { DeckDatabase } from "./DeckDatabase";
 import { DeckSelect } from "./DeckSelect";
 import styles from "./index.module.scss";
 import { editDeckStore } from "./store";
+import { useAddSearchCard } from "./useAddSearchCard";
 import {
   copyDeckToClipboard,
   downloadDeckAsYDK,
   editingDeckToIDeck,
+  primaryZone,
 } from "./utils";
 
 export const loader: LoaderFunction = async () => {
@@ -94,8 +95,11 @@ export const loader: LoaderFunction = async () => {
   return null;
 };
 
+const zoneHeadings = { main: "MainZone", extra: "ExtraZone", side: "SideZone" };
+
 export const selectedCard = proxy({
   id: 23995346,
+  fromSearch: false,
   open: false,
 });
 
@@ -310,13 +314,7 @@ export const DeckEditor: React.FC<{
 
   // 中键换区域与右键删除都携带索引，保证操作用户选中的同名卡副本。
   const handleSwitchCard = (type: Type, card: CardMeta, index?: number) => {
-    const cardType = card.data.type ?? 0;
-    const isSide = type === "side";
-    const targetType = isSide
-      ? isExtraDeckCard(cardType)
-        ? "extra"
-        : "main"
-      : "side";
+    const targetType = type === "side" ? primaryZone(card) : "side";
     const { result, reason } = editDeckStore.canAdd(card, targetType, type);
     if (result) {
       editDeckStore.remove(type, card, index);
@@ -328,6 +326,7 @@ export const DeckEditor: React.FC<{
 
   const showSelectedCard = (card: CardMeta) => {
     selectedCard.id = card.id;
+    selectedCard.fromSearch = false;
     selectedCard.open = true;
   };
 
@@ -516,9 +515,7 @@ export const DeckEditor: React.FC<{
           <DeckZone
             key={type}
             type={type}
-            heading={i18n(
-              { main: "MainZone", extra: "ExtraZone", side: "SideZone" }[type],
-            )}
+            heading={i18n(zoneHeadings[type])}
             cards={[...snapEditDeck[type]]}
             canAdd={editDeckStore.canAdd}
             onChange={(card, source, destination, sourceIndex) => {
@@ -551,12 +548,36 @@ export const DeckEditor: React.FC<{
 };
 
 const HigherCardDetail: React.FC = () => {
-  const { id, open } = useSnapshot(selectedCard);
+  const { id, open, fromSearch } = useSnapshot(selectedCard);
+  const { t } = useTranslation("BuildDeck");
+  const { message } = useFeedback();
+  const add = useAddSearchCard();
+  const close = () => (selectedCard.open = false);
+  const renderAddActions = (card: CardMeta) => {
+    const primary = primaryZone(card);
+    return ([primary, "side"] as const).map((type) => {
+      const zone = t(zoneHeadings[type]);
+      return (
+        <Button
+          key={type}
+          type={type === "side" ? "default" : "primary"}
+          onClick={() => {
+            if (!add(card, type)) return;
+            message.success(t("AddedToZone", { zone }));
+            close();
+          }}
+        >
+          {t("AddToZone", { zone })}
+        </Button>
+      );
+    });
+  };
   return (
     <CardDetail
       open={open}
       code={id}
-      onClose={() => (selectedCard.open = false)}
+      onClose={close}
+      renderFooter={fromSearch ? renderAddActions : undefined}
     />
   );
 };

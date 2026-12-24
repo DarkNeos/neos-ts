@@ -3,13 +3,13 @@ import { useTranslation } from "react-i18next";
 import { useSnapshot } from "valtio";
 
 import { CardMeta } from "@/api";
-import { isExtraDeckCard } from "@/common";
 import { banlistStore } from "@/stores/banlistStore";
-import { Pagination, useFeedback } from "@/ui/controls";
+import { Pagination } from "@/ui/controls";
 import { DeckCard, DeckCardMouseUpEvent, IconFont } from "@/ui/Shared";
 
 import { selectedCard } from "../..";
-import { editDeckStore } from "../../store";
+import { useAddSearchCard } from "../../useAddSearchCard";
+import { primaryZone } from "../../utils";
 import styles from "./index.module.scss";
 
 /** 搜索区的搜索结果，使用memo避免重复渲染 */
@@ -18,7 +18,7 @@ export const CardResults: React.FC<{
   scrollToTop: () => void;
 }> = memo(({ results, scrollToTop }) => {
   const { t } = useTranslation("CardDetails");
-  const { message } = useFeedback();
+  const add = useAddSearchCard();
   const { environment } = useSnapshot(banlistStore);
   const itemsPerPage = 196; // 每页显示的数据数量
   const [currentPage, setCurrentPage] = useState(1);
@@ -33,28 +33,8 @@ export const CardResults: React.FC<{
 
   const showSelectedCard = (card: CardMeta) => {
     selectedCard.id = card.id;
+    selectedCard.fromSearch = true;
     selectedCard.open = true;
-  };
-
-  const handleAddCardToMain = (card: CardMeta) => {
-    const cardType = card.data.type ?? 0;
-    const isExtraCard = isExtraDeckCard(cardType);
-    const type = isExtraCard ? "extra" : "main";
-    const { result, reason } = editDeckStore.canAdd(card, type, "search");
-    if (result) {
-      editDeckStore.add(type, card);
-    } else {
-      message.error(reason);
-    }
-  };
-
-  const handleAddCardToSide = (card: CardMeta) => {
-    const { result, reason } = editDeckStore.canAdd(card, "side", "search");
-    if (result) {
-      editDeckStore.add("side", card);
-    } else {
-      message.error(reason);
-    }
   };
 
   /** 中键和右键的加卡快捷操作通过 mouseup 处理，以兼容 Safari。 */
@@ -63,11 +43,11 @@ export const CardResults: React.FC<{
     switch (event.button) {
       // 中键
       case 1:
-        handleAddCardToSide(card);
+        add(card, "side");
         break;
       // 右键
       case 2:
-        handleAddCardToMain(card);
+        add(card, primaryZone(card));
         break;
       default:
         break;
@@ -78,7 +58,12 @@ export const CardResults: React.FC<{
     <>
       {results.length ? (
         <>
-          <div className={styles["search-cards"]}>
+          <div
+            className={styles["search-cards"]}
+            // The drag backend cancels native pans on the first touchmove.
+            // Events from a deck drag keep their original target outside this grid.
+            onTouchMoveCapture={(event) => event.stopPropagation()}
+          >
             {currentData.map((card) => (
               <DeckCard
                 value={card}

@@ -1,4 +1,10 @@
-import { expect, type Locator, type Page, test } from "@playwright/test";
+import {
+  type CDPSession,
+  expect,
+  type Locator,
+  type Page,
+  test as base,
+} from "@playwright/test";
 import initSqlJs from "sql.js";
 
 // 同名副本和多行主卡组共同覆盖按位置拖动，避免只按卡片密码操作。
@@ -14,7 +20,9 @@ const initialDeck = {
   side: [1000012, 1000013, 1000014],
 };
 type Zone = "main" | "extra" | "side";
+const test = base.extend<{ paginated: boolean }>({ paginated: false });
 let database: Buffer;
+let paginatedDatabase: Buffer;
 let preReleaseDatabase: Buffer;
 
 test.beforeAll(async () => {
@@ -42,10 +50,20 @@ test.beforeAll(async () => {
   db.run("INSERT INTO datas (id, type) VALUES (3000001, 2)");
   db.run("INSERT INTO texts VALUES (3000001, '短效果魔法', '抽1张卡。')");
   database = Buffer.from(db.export());
+  for (let id = 4000001; id <= 4000270; id++) {
+    db.run("INSERT INTO datas (id, type) VALUES (?, 1)", [id]);
+    db.run("INSERT INTO texts VALUES (?, ?, ?)", [
+      id,
+      `分页测试 ${id}`,
+      id === 4000239 ? "用于阅读滚动的卡片效果。".repeat(30) : "",
+    ]);
+  }
+  paginatedDatabase = Buffer.from(db.export());
   db.close();
 });
 
-test.beforeEach(async ({ page }) => {
+test.beforeEach(async ({ page, paginated }) => {
+  await page.route("**/ygopro-images-*/**", (route) => route.abort());
   await page.route("**/ygopro-super-pre/data/version.txt", (route) =>
     route.fulfill({ body: "1792173550" }),
   );
@@ -53,6 +71,8 @@ test.beforeEach(async ({ page }) => {
     route.fulfill({
       body: route.request().url().includes("test-release.cdb")
         ? preReleaseDatabase
+        : paginated
+        ? paginatedDatabase
         : database,
     }),
   );
@@ -388,6 +408,29 @@ test("an expanded rail and settings stay above open card details", async ({
   await expect(detail).toBeVisible();
 });
 
+async function swipeFrom(
+  session: CDPSession,
+  x: number,
+  y: number,
+  dx: number,
+  dy: number,
+) {
+  await session.send("Input.dispatchTouchEvent", {
+    type: "touchStart",
+    touchPoints: [{ x, y }],
+  });
+  for (let i = 1; i <= 8; i++) {
+    await session.send("Input.dispatchTouchEvent", {
+      type: "touchMove",
+      touchPoints: [{ x: x + (dx * i) / 8, y: y + (dy * i) / 8 }],
+    });
+  }
+  await session.send("Input.dispatchTouchEvent", {
+    type: "touchEnd",
+    touchPoints: [],
+  });
+}
+
 test.describe("phone card details", () => {
   test.use({
     viewport: { width: 320, height: 640 },
@@ -443,20 +486,7 @@ test.describe("phone card details", () => {
     const swipe = async (dx: number, dy: number) => {
       const x = box.x + box.width * 0.78;
       const y = box.y + box.height * 0.67;
-      await session.send("Input.dispatchTouchEvent", {
-        type: "touchStart",
-        touchPoints: [{ x, y }],
-      });
-      for (let i = 1; i <= 8; i++) {
-        await session.send("Input.dispatchTouchEvent", {
-          type: "touchMove",
-          touchPoints: [{ x: x + (dx * i) / 8, y: y + (dy * i) / 8 }],
-        });
-      }
-      await session.send("Input.dispatchTouchEvent", {
-        type: "touchEnd",
-        touchPoints: [],
-      });
+      await swipeFrom(session, x, y, dx, dy);
     };
     const effectTop = () =>
       effect.evaluate((el) => el.getBoundingClientRect().top);
@@ -521,6 +551,155 @@ test.describe("portrait deck search", () => {
     deviceScaleFactor: 3,
     isMobile: true,
     hasTouch: true,
+  });
+
+  test.describe("multiple pages", () => {
+    test.use({ paginated: true });
+    test("pans over cards, pages both ways and dismisses back to the same result", async ({
+      page,
+      context,
+    }) => {
+      const input = page.getByTestId("deck-search-input");
+      await input.fill("分页测试");
+      await input.press("Enter");
+      await input.blur();
+      const results = page.locator('[data-card-source="search"]');
+      const detail = page.getByTestId("deck-card-detail");
+      const current = page.locator('.neos-pagination [aria-current="page"]');
+      const session = await context.newCDPSession(page);
+      const swipe = async (target: Locator, dx: number, dy: number) => {
+        const rect = (await target.boundingBox())!;
+        await swipeFrom(
+          session,
+          rect.x + rect.width * 0.65,
+          rect.y + rect.height * 0.4,
+          dx,
+          dy,
+        );
+      };
+      const top = (el: Locator) =>
+        el.evaluate((node) => node.getBoundingClientRect().top);
+      await expect(results.first()).toHaveAttribute(
+        "data-card-code",
+        "4000001",
+      );
+      await results
+        .nth(12)
+        .evaluate((el) => el.scrollIntoView({ block: "center" }));
+      const before = await top(results.first());
+      await swipe(results.nth(12), 0, -175);
+      await expect.poll(() => top(results.first())).toBeLessThan(before - 50);
+      await expect(detail).toBeHidden();
+      for (const [name, number, first] of [
+        ["下一页", 2, 4000197],
+        ["上一页", 1, 4000001],
+        ["下一页", 2, 4000197],
+      ] as const) {
+        const button = page.getByRole("button", { name, exact: true });
+        await button.scrollIntoViewIfNeeded();
+        await expect(button).toBeInViewport();
+        await button.tap();
+        await expect(current).toHaveText(String(number));
+        await expect(results.first()).toHaveAttribute(
+          "data-card-code",
+          String(first),
+        );
+        await expect(results.first()).toBeInViewport();
+      }
+      const result = results.nth(42);
+      await result.evaluate((el) => el.scrollIntoView({ block: "center" }));
+      const position = await top(result);
+      const effect = detail.locator("section");
+      for (const direction of ["down", "left"]) {
+        await result.tap();
+        await expect(detail.getByTestId("deck-card-detail-name")).toHaveText(
+          "分页测试 4000239",
+        );
+        const body = effect.locator("..");
+        if (direction === "down") {
+          await swipe(body, 0, -160);
+          await expect
+            .poll(() => body.evaluate((el) => el.scrollTop))
+            .toBeGreaterThan(25);
+          await swipe(body, 0, 160);
+          await expect.poll(() => body.evaluate((el) => el.scrollTop)).toBe(0);
+          await expect(detail).toBeVisible();
+        }
+        // Freeze one intermediate frame to verify the direction before unmount.
+        await detail.evaluate((root) => {
+          root.addEventListener(
+            "animationstart",
+            (event) => {
+              const animation = (
+                event.target as HTMLElement
+              ).getAnimations()[0];
+              animation.pause();
+              animation.currentTime =
+                Number(animation.effect!.getTiming().duration) / 2;
+            },
+            { once: true },
+          );
+        });
+        const start = (await body.boundingBox())!;
+        await swipe(
+          body,
+          direction === "left" ? -145 : 0,
+          direction === "down" ? 110 : 0,
+        );
+        await expect
+          .poll(async () => {
+            const box = await body.boundingBox();
+            return (
+              box && [Math.sign(box.x - start.x), Math.sign(box.y - start.y)]
+            );
+          })
+          .toEqual(direction === "down" ? [0, 1] : [-1, 0]);
+        await detail.evaluate((root) =>
+          root
+            .getAnimations({ subtree: true })
+            .forEach((animation) => animation.play()),
+        );
+        await expect(detail).toBeHidden();
+        await expect(input).toHaveValue("分页测试");
+        await expect(current).toHaveText("2");
+        expect(await top(result)).toBeCloseTo(position);
+      }
+      for (const zone of ["main", "extra", "side"] as const) {
+        await expectOrder(page, zone, initialDeck[zone]);
+      }
+      await session.detach();
+    });
+  });
+
+  test("adds one search result to the selected zone and rejects a fourth copy", async ({
+    page,
+  }) => {
+    const detail = page.getByTestId("deck-card-detail");
+    const expected = { ...initialDeck };
+    for (const [code, type, name] of [
+      [1000001, "main", "添加到主卡组"],
+      [1000002, "side", "添加到副卡组"],
+      [2000001, "extra", "添加到额外卡组"],
+      [1000001, "side", "添加到副卡组"],
+    ] as const) {
+      await page
+        .locator(`[data-card-source="search"][data-card-code="${code}"]`)
+        .tap();
+      await detail.getByRole("button", { name }).tap();
+      if (code === 1000001 && type === "side") {
+        await expect(page.getByText("超过同名卡 3 张的上限")).toBeVisible();
+        await detail.getByRole("button", { name: "关闭卡片详情" }).tap();
+      } else {
+        expected[type] = [...expected[type], code];
+      }
+      await expect(detail).toBeHidden();
+      for (const zone of ["main", "extra", "side"] as const) {
+        await expectOrder(page, zone, expected[zone]);
+      }
+    }
+    await cards(page, "main").first().tap();
+    await expect(detail).toBeVisible();
+    await expect(detail.getByRole("button", { name: /添加到/ })).toHaveCount(0);
   });
 
   test("keeps the player's scale when searching before and after a pinch", async ({

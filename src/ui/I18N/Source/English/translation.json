@@ -144,6 +144,8 @@
     "ExtraZone": "Extra Deck",
     "SideZone": "Side Deck",
     "SideTouchHint": "Swipe to browse. Tap a card for details, then tap Move.",
+    "AddToZone": "Add to {{zone}}",
+    "AddedToZone": "Added to {{zone}}",
     "MoveToZone": "Move to {{zone}}",
     "Source": "Search source",
     "Search": "Search",

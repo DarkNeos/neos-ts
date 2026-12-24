@@ -144,6 +144,8 @@
     "ExtraZone": "额外卡组",
     "SideZone": "副卡组",
     "SideTouchHint": "滑动浏览，点卡查看详情，再点「移至」换卡",
+    "AddToZone": "添加到{{zone}}",
+    "AddedToZone": "已添加到{{zone}}",
     "MoveToZone": "移至{{zone}}",
     "Source": "搜索范围",
     "Search": "搜索",

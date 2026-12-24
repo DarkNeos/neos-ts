@@ -144,6 +144,8 @@
     "ExtraZone": "Deck Adicional",
     "SideZone": "Side Deck",
     "SideTouchHint": "Deslize para navegar. Toque na carta e depois em Mover.",
+    "AddToZone": "Adicionar ao {{zone}}",
+    "AddedToZone": "Carta adicionada ao {{zone}}",
     "MoveToZone": "Mover para {{zone}}",
     "Source": "Fonte da busca",
     "Search": "Pesquisar",

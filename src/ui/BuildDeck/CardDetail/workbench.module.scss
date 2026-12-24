@@ -70,6 +70,10 @@
 }
 
 .detail.compact {
+  position: fixed;
+  // The sheet owns its exit. Hiding the empty wrapper must not move it again.
+  transition: none;
+  transform: none;
   inset: auto 8px max(8px, env(safe-area-inset-bottom)) 8px;
 }
 .sheet {
@@ -83,8 +87,42 @@
   box-shadow: 0 -3px 14px #1d363832;
   touch-action: pan-y pinch-zoom;
   overflow-wrap: anywhere;
+  @media (orientation: landscape) {
+    max-height: 78dvh;
+  }
+  > footer {
+    display: flex;
+    gap: 8px;
+    padding: 6px 10px;
+    border-top: 1px solid var(--edge);
+    touch-action: pinch-zoom;
+    button {
+      flex: 1;
+      min-width: 0;
+      min-height: 44px;
+      height: auto;
+      padding: 4px;
+      white-space: normal;
+    }
+  }
+  &[data-exit] {
+    animation: dismiss 220ms ease-in forwards;
+    pointer-events: none;
+  }
+  &[data-exit="left"] {
+    --exit-offset: translateX(calc(-100% - 24px));
+  }
+  &[data-exit="down"] {
+    --exit-offset: translateY(calc(100% + 24px + env(safe-area-inset-bottom)));
+  }
+}
+@keyframes dismiss {
+  to {
+    transform: var(--exit-offset);
+  }
 }
 .sheetHeader {
+  touch-action: pinch-zoom;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -103,7 +141,7 @@
 }
 .sheetBody {
   overflow-y: auto;
-  overscroll-behavior-y: contain;
+  overscroll-behavior-y: none;
   padding: 10px 12px 12px;
 }
 .summary {

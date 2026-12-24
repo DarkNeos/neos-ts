@@ -144,6 +144,8 @@
     "ExtraZone": "EXデッキ",
     "SideZone": "サイドデッキ",
     "SideTouchHint": "スワイプで一覧を移動し、カードをタップして詳細を開き、移動先を選んで入れ替えます",
+    "AddToZone": "{{zone}}に追加",
+    "AddedToZone": "{{zone}}に追加しました",
     "MoveToZone": "{{zone}}に移動",
     "Source": "検索範囲",
     "Search": "検索",
