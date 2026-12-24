@@ -23,15 +23,15 @@ import {
 import { fetchStrings, Region } from "@/api/strings";
 import i18next from "@/infra/i18n";
 import { hasReleasedCard, isCardDatabaseReady } from "@/middleware/sqlite";
-import { ReplayImportSession } from "@/stores/replayImportSession";
+import {
+  type ReplayImportAdapter,
+  ReplayImportSession,
+} from "@/stores/replayImportSession";
 import { replayStore } from "@/stores/replayStore";
 import { initializeApp } from "@/ui/Layout/utils";
 import { connectSrvpro } from "@/ui/Match/util";
 
-export const replayImport = new ReplayImportSession<
-  ReplayDeck,
-  ReplayPlaybackInput
->({
+const adapter: ReplayImportAdapter<ReplayDeck, ReplayPlaybackInput> = {
   async prepare(data, mode, options) {
     let decks: ReplayDeck[] = [];
     let deckError = "";
@@ -117,4 +117,7 @@ export const replayImport = new ReplayImportSession<
       signal,
     });
   },
-});
+};
+
+export const createReplayImport = () => new ReplayImportSession(adapter);
+export const replayImport = createReplayImport();

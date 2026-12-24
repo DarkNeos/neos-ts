@@ -422,6 +422,10 @@
     "408": "Ambiente 408"
   },
   "ReplayModal": {
+    "InvalidLink": "Informe o link HTTPS completo do replay.",
+    "Downloading": "Baixando o replay",
+    "DownloadFailed": "Não foi possível baixar o replay. Confira o link e a conexão e verifique se o servidor permite que este site leia o arquivo.",
+    "PlaybackFailed": "Não foi possível reproduzir este replay. Verifique se o arquivo está completo e se o formato é compatível.",
     "TrainingSavedWithoutDecks": "O replay do treino foi salvo. O servidor não enviou os decks completos.",
     "SavePrevious": "Salvar replay do último duelo",
     "SaveReplay": "Salvar replay",
