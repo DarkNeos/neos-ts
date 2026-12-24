@@ -13,6 +13,7 @@ import {
 } from "@/middleware/socket";
 import { DuelResume } from "@/service/duelResume";
 import { pollSocketLooper } from "@/service/executor";
+import { isCustomAIRoom } from "@/service/room/aiMenu";
 import {
   matStore,
   placeStore,
@@ -340,6 +341,11 @@ export const connectSrvpro = async (
   roomStore.localPlayerName = params.player;
   roomStore.enteredWithoutCode = !replay && !params.passWd;
   roomStore.isSinglePlayer = params.singlePlayer ?? false;
+  roomStore.allowsRoomAI =
+    source === "custom" &&
+    !params.training &&
+    !params.singlePlayer &&
+    isCustomAIRoom(params.passWd);
   roomStore.deferDeckUpload = params.deferDeckUpload ?? false;
   connectionStore.set("initializing");
   let initialized = false;

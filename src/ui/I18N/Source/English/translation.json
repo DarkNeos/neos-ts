@@ -298,6 +298,11 @@
     "ShortDefence": "DEF"
   },
   "WaitRoom": {
+    "AddAI": "Add AI",
+    "SearchAI": "Search by character or deck",
+    "AIListUnavailable": "The AI list is unavailable on this server. Choose Random AI or type /ai followed by a name in chat.",
+    "AmbiguousAI": "No unique match",
+    "AddAIFailed": "Could not add AI. Check your connection and try again.",
     "RoomTitle": "Duel waiting room",
     "Teammate": "Teammate",
     "Duelists": "Duel seats",

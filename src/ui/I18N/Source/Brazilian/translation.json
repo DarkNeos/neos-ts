@@ -298,6 +298,11 @@
     "ShortDefence": "DEF"
   },
   "WaitRoom": {
+    "AddAI": "Adicionar IA",
+    "SearchAI": "Buscar por personagem ou deck",
+    "AIListUnavailable": "A lista de IAs deste servidor está indisponível. Escolha IA aleatória ou digite /ai seguido de um nome no chat.",
+    "AmbiguousAI": "Sem identificação única",
+    "AddAIFailed": "Não foi possível adicionar a IA. Verifique a conexão e tente novamente.",
     "RoomTitle": "Sala de preparação",
     "Teammate": "Parceiro",
     "Duelists": "Lugares de duelo",

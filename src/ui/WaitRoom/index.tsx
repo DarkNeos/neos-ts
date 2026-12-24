@@ -47,6 +47,7 @@ import { disconnectSession } from "@/ui/Match/util";
 import { IconFont } from "@/ui/Shared";
 import { DeckLibraryPicker } from "@/ui/Shared/DeckLibraryPicker";
 
+import { AddAI } from "./AddAI";
 import { Chat } from "./Chat";
 import styles from "./index.module.scss";
 import { Mora, MoraPopover, Tp, TpPopover } from "./Popover";
@@ -552,6 +553,7 @@ const Controller: React.FC<{ onDeckChange: () => void }> = ({
           </Avatar>
         )}
       </Button>
+      {snapRoom.canAddAI && <AddAI />}
     </div>
   );
 };

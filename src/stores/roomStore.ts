@@ -44,6 +44,7 @@ export class RoomStore implements NeosStore {
   // Repeated server prompts can have the same stage and options.
   choiceGeneration = 0;
   enteredWithoutCode = false;
+  allowsRoomAI = false;
   localPlayerName = ""; // Nickname sent in PLAYER_INFO for this connection.
   players: (Player | undefined)[] = Array.from({ length: 4 }).map(
     (_) => undefined,
@@ -58,6 +59,20 @@ export class RoomStore implements NeosStore {
   requestChoice(stage: RoomStage.HAND_SELECTING | RoomStage.TP_SELECTING) {
     if (this.stage === stage) this.choiceGeneration++;
     else this.stage = stage;
+  }
+
+  get canAddAI() {
+    if (
+      !this.allowsRoomAI ||
+      !this.joined ||
+      !this.isHost ||
+      this.stage !== RoomStage.WAITING ||
+      this.mode === null
+    )
+      return false;
+    const capacity =
+      this.mode === 2 ? 4 : this.mode === 0 || this.mode === 1 ? 2 : 0;
+    return this.players.filter(Boolean).length < capacity;
   }
 
   get localSeat(): number | undefined {
@@ -135,6 +150,7 @@ export class RoomStore implements NeosStore {
     this.deferDeckUpload = false;
     this.choiceGeneration = 0;
     this.enteredWithoutCode = false;
+    this.allowsRoomAI = false;
     this.observerCount = 0;
     this.isHost = false;
     this.selfType = SelfType.UNKNOWN;

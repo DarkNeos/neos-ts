@@ -1,0 +1,42 @@
+.picker {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+
+  p {
+    margin: 0;
+    color: var(--muted);
+    line-height: 1.6;
+  }
+
+  input {
+    font-size: 16px;
+  }
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  max-height: min(48dvh, 420px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  padding: 2px;
+
+  button {
+    flex: none;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    min-height: 44px;
+    gap: 4px 12px;
+    text-align: left;
+    overflow-wrap: anywhere;
+    padding: 9px 12px;
+
+    span {
+      color: var(--muted);
+      font-size: 13px;
+    }
+  }
+}

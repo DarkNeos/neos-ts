@@ -1,0 +1,46 @@
+# Adding an AI in a custom room
+
+Hosts currently have to remember both the chat command and an identifier accepted
+by the server. In the waiting room, offer one **Add AI** action while the host
+has a free seat. The server assigns the seat and owns the roster. The picker
+never edits the chat input, uploads a deck or changes ready state.
+
+## Room lifetime
+
+Classify the custom join at connection setup without storing the password.
+Exclude matchmaking, training, solo play, server menus and reserved random
+duel codes. Check the confirmed mode (two seats for single and match, four for
+tag), host flag, connection and waiting stage again at submission. Close the
+picker if eligibility is lost. A selection sends one ordinary chat packet on
+the original room connection. Random sends `/ai`. A named choice sends
+`/ai <identifier>`. Manual chat continues through the existing chat hook.
+
+## Public list
+
+[SRVPro2's B menu](https://github.com/purerosefallen/srvpro2/blob/9ff7ba15ed6b96ccb9832abb3e82d9193302a3b4/src/join-handlers/join-botlist.ts#L14-L45)
+uses the server's public WindBot list. Query the active WebSocket URL on demand
+with a separate short-lived stream and a neutral nickname. Never install it as
+a UI connection or dispatch its messages to the room, replay or diagnostics.
+408 accepts `/ai` but treats B as an ordinary room, so skip lookup there.
+
+[Menu navigation](https://github.com/purerosefallen/srvpro2/blob/9ff7ba15ed6b96ccb9832abb3e82d9193302a3b4/src/feats/menu-manager.ts#L103-L205)
+uses the same opcode as kicking a player. Require a host observer, the correct
+mode, ordered virtual slots, bot titles and explicit page markers before
+sending a next-page action on the query socket only. Reject unexpected packets,
+repeated pages and timeouts. Cancel on dismissal or room change. Never cache
+across openings. A failed lookup leaves random and manual commands available.
+
+Deduplicate overlapping final pages before resolving identifiers. Titles stop
+at 20 UTF-16 code units. Use the local solo catalog only to expand a uniquely
+matching display title. Prefer a complete, unique character name. For namesakes
+use a complete unambiguous deck ID. Disable choices that cannot be addressed
+safely under the [server's first-match rule](https://github.com/purerosefallen/srvpro2/blob/9ff7ba15ed6b96ccb9832abb3e82d9193302a3b4/src/feats/windbot/windbot-provider.ts#L83-L126).
+No protocol or replay format changes are needed.
+
+## Verification
+
+Exercise pagination, truncation, collisions and reserved codes in unit tests.
+In Chrome, drive custom joins, cancellation with a chat draft, seat changes,
+server replacement, failure and repeated clicks. Compare the visible choices
+against Koishi's live menu and check the seated opponent for random, named and
+manual commands in fresh rooms. Check touch layout and scrolling on iOS Safari.
