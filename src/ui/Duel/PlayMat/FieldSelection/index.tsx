@@ -38,20 +38,17 @@ export const FieldSelection = () => {
   const other = new Set(field.other);
   const required = new Set(field.mandatory);
   const mixed = !!(other.size || required.size);
-  const gallery = mixed || !!field.effects.length;
+  const hasChoices = mixed || !!field.effects.length;
   const slots =
-    options && gallery
+    options && mixed
       ? [
           ...options.selectables.filter((_, i) => !other.has(i)),
           ...options.mustSelects.filter((_, i) => !required.has(i)),
         ].flatMap(({ location }) => (location ? [location] : []))
       : [];
   const [folded, setFolded] = useState(false);
-  const { touch, crowded } = usePickerBoard(
-    gallery ? bar : null,
-    slots,
-    folded,
-  );
+  const { touch, crowded } = usePickerBoard(mixed ? bar : null, slots, folded);
+  const gallery = mixed && touch;
   // A direct tap can select a card or ask which effect to use.
   useLayoutEffect(
     () => setFolded(false),
@@ -59,7 +56,9 @@ export const FieldSelection = () => {
   );
   const picked = useRef<HTMLButtonElement>(null);
   const singlePick =
-    touch && !folded && options?.max === 1 ? state.selected[0] : undefined;
+    gallery && !folded && options?.max === 1
+      ? state.selected[0] ?? field.effects[0]
+      : undefined;
   useLayoutEffect(() => {
     const button = picked.current;
     const list = button?.parentElement;
@@ -84,12 +83,10 @@ export const FieldSelection = () => {
   if (!options) return null;
   // The extra field thumbnails share the board's actions. Keep them out of
   // the Agent's list of off-field responses.
-  const indices =
-    touch && mixed
-      ? [...options.selectables.keys()]
-      : [...field.effects, ...field.other];
-  const mandatory =
-    touch && mixed ? [...options.mustSelects.keys()] : field.mandatory;
+  const indices = gallery
+    ? [...options.selectables.keys()]
+    : [...field.effects, ...field.other];
+  const mandatory = gallery ? [...options.mustSelects.keys()] : field.mandatory;
   const controls = duelSelection.controls(state.id);
   const incremental = options.single;
   const cancelable = options.cancelable && !(incremental && options.finishable);
@@ -133,7 +130,7 @@ export const FieldSelection = () => {
       >
         {progress}
       </span>
-      {gallery && touch && crowded && (
+      {gallery && crowded && (
         <Button
           aria-expanded={!folded}
           aria-label={i18next.t(
@@ -144,7 +141,7 @@ export const FieldSelection = () => {
           onClick={() => setFolded(!folded)}
         />
       )}
-      {gallery && !folded && (
+      {hasChoices && !folded && (
         <div
           key={state.id}
           data-testid="field-selection-choices"
@@ -155,7 +152,7 @@ export const FieldSelection = () => {
             const card = options.mustSelects[index];
             return (
               <Button key={`must-${index}`} onClick={() => showCardModal(card)}>
-                {touch && (
+                {gallery && (
                   <>
                     <YgoCard
                       className={styles.art}
@@ -178,6 +175,9 @@ export const FieldSelection = () => {
           {indices.map((index) => {
             const card = options.selectables[index];
             const inSlot = field.effects.includes(index);
+            const effectNumber = field.effectNumbers[index];
+            const effect =
+              effectNumber && i18next.t("Duel:Effect", { index: effectNumber });
             const selected = !!card.selected || state.selected.includes(index);
             return (
               <Button
@@ -196,7 +196,7 @@ export const FieldSelection = () => {
                   card.location && ygopro.CardZone[card.location.zone]
                 }
                 aria-pressed={selected}
-                icon={!touch && selected && <CheckOutlined />}
+                icon={!gallery && selected && <CheckOutlined />}
                 type={selected ? "primary" : "default"}
                 disabled={!duelSelection.canChoose(index)}
                 onClick={() => {
@@ -206,7 +206,7 @@ export const FieldSelection = () => {
                   controls.pick(index);
                 }}
               >
-                {touch && (
+                {gallery && (
                   <YgoCard
                     className={styles.art}
                     code={card.meta.id}
@@ -215,7 +215,7 @@ export const FieldSelection = () => {
                     loading="lazy"
                   />
                 )}
-                {touch && selected && (
+                {gallery && selected && (
                   <span
                     className={styles.badge}
                     data-testid="duel-select-card-mark"
@@ -225,18 +225,20 @@ export const FieldSelection = () => {
                   </span>
                 )}
                 <span>
-                  {touch && !inSlot && (
+                  {gallery && (
                     <span className={styles.location}>
+                      {effect && (
+                        <strong className={styles.effectNumber}>
+                          {effect}
+                        </strong>
+                      )}
                       {describeLocation(card.location)}
                     </span>
                   )}
-                  {inSlot
-                    ? card.effectDesc ||
-                      i18next.t("Duel:Effect", {
-                        index: field.effects.indexOf(index) + 1,
-                      })
+                  {inSlot && !gallery
+                    ? card.effectDesc || effect
                     : [
-                        !touch && describeLocation(card.location),
+                        !gallery && describeLocation(card.location),
                         card.meta.text.name || i18next.t("Duel:UnknownCard"),
                         card.effectDesc,
                       ]

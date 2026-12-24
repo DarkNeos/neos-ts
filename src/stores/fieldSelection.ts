@@ -16,6 +16,7 @@ export const fieldSelection = proxy({
   other: [] as number[],
   mandatory: [] as number[],
   effects: [] as number[],
+  effectNumbers: [] as (number | undefined)[],
 });
 
 export function displayFieldSelection(
@@ -36,6 +37,16 @@ export function displayFieldSelection(
     indicesByCard.set(card.uuid, indices);
   });
 
+  // The mixed gallery can show several effects of one card before the
+  // player taps its slot. Number them in the same order as the slot menu.
+  const effectNumbers: (number | undefined)[] = [];
+  for (const indices of indicesByCard.values()) {
+    if (indices.length < 2) continue;
+    indices.forEach((index, i) => {
+      effectNumbers[index] = i + 1;
+    });
+  }
+
   const waiting = openCardSelection(container, options, {
     refresh: refreshCards,
     close() {
@@ -53,6 +64,7 @@ export function displayFieldSelection(
   ]
     .filter(Boolean)
     .join(" ");
+  fieldSelection.effectNumbers = effectNumbers;
   fieldSelection.other = cards.flatMap((card, index) => (card ? [] : [index]));
   fieldSelection.mandatory = mandatory.flatMap((card, index) =>
     card ? [] : [index],

@@ -14,7 +14,10 @@ to the top of the right rail.
   Preserve effect text, locked choices, unknown cards and the distinction
   between two copies of one card. Reveal the single selected card when
   switching via the field or rotating the phone. Let players scroll freely
-  between these changes.
+  between these changes. A field card offering several effects keeps its
+  per-card effect numbering in the gallery before and after a field tap.
+  Reuse the store's mapping of response indices to cards. A prompt with
+  only field targets continues to show its effect menu in the rail.
 - Keep actual field cards directly tappable. Reserve the area below the picker
   for the relevant rows of the live mat, leaving inspection and chain controls
   available. Measure the available space independently of scroll or selection.
