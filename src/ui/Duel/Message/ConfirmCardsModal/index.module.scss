@@ -40,39 +40,10 @@ body:has(.inspecting) :global(.duel-inspection-detail.duel-translucent-drawer) {
   border: 0;
   background: transparent;
   cursor: pointer;
-  perspective: 640px;
 
   &:focus-visible {
     outline: 2px solid var(--signal);
     outline-offset: 4px;
-  }
-}
-
-.flip {
-  display: grid;
-  pointer-events: none;
-  transform-style: preserve-3d;
-  animation: reveal ease-in-out;
-}
-
-.front,
-.back {
-  grid-area: 1 / 1;
-  backface-visibility: hidden;
-}
-
-.back {
-  transform: rotateY(180deg);
-}
-
-// Keep the backs visible during the dialog entrance.
-@keyframes reveal {
-  0%,
-  25% {
-    transform: rotateY(-180deg);
-  }
-  100% {
-    transform: rotateY(0);
   }
 }
 

@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { useSnapshot } from "valtio";
 
-import { duelAnimation, presentationDuration } from "@/infra/duelAnimation";
 import { revealState } from "@/service/duel/decisions";
 import { Button } from "@/ui/controls";
 import i18next from "@/ui/I18N/resources";
@@ -16,9 +15,6 @@ export const ConfirmCardsModal = () => {
   useEffect(() => () => revealState.request?.cancel(), []);
   const [inspecting, setInspecting] = useState<number>();
   const submit = request?.submit;
-  const animationDuration = `${presentationDuration(
-    duelAnimation.confirmBatch,
-  )}ms`;
   return (
     <NeosModal
       movable
@@ -63,10 +59,7 @@ export const ConfirmCardsModal = () => {
                 showCardModal(card);
               }}
             >
-              <div className={styles.flip} style={{ animationDuration }}>
-                <YgoCard code={card.meta.id} className={styles.front} />
-                <YgoCard isBack className={styles.back} />
-              </div>
+              <YgoCard code={card.meta.id} />
             </button>
           ))}
         </div>

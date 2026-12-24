@@ -7,7 +7,11 @@ import { callCardConfirm } from "@/ui/Duel/PlayMat/Card";
 
 import { offerFor } from "./agent/bridge";
 import { displayConfirmCardsModal } from "./decisions";
-import { retireRequest } from "./request";
+import { captureRequest, retireRequest } from "./request";
+
+const { DECK, EXTRA, GRAVE, REMOVED } = ygopro.CardZone;
+const isStack = (card: CardType) =>
+  [DECK, EXTRA, GRAVE, REMOVED].includes(card.location.zone);
 
 export default async (
   container: Container,
@@ -65,24 +69,44 @@ export default async (
     const isPlayer =
       context.matStore.selfType === FirstStrike ||
       context.matStore.selfType === SecondStrike;
-    // 顶部确认和带 skipPanel 的确认也按本条消息的张数决定展示方式。
-    if (targets.length > 3 && isPlayer && !replayStore.isReplay) {
+    const multiple = targets.length > 3;
+    const needsDialog = multiple && isPlayer && !replayStore.isReplay;
+    if (needsDialog) retireRequest(container);
+    const current = captureRequest(container);
+    const active = () =>
+      !controller.signal.aborted && !container.conn.isClosed() && current();
+
+    // 先按整条消息决定是否分组，最后不足五张的部分也一起翻。
+    const spread = multiple && targets.some(isStack);
+    const groupSize = spread ? 5 : needsDialog ? targets.length : 1;
+    for (let start = 0; start < targets.length; start += groupSize) {
+      if (!active()) return;
+      const group = targets.slice(start, start + groupSize);
       playEffect(AudioActionType.SOUND_REVEAL);
-      // 只等待本地确认，不向服务器发送选卡响应。
-      retireRequest(container);
+      await Promise.all(
+        group.map((target, index) =>
+          callCardConfirm(target.uuid, {
+            signal: controller.signal,
+            spread:
+              spread && isStack(target)
+                ? { index, count: group.length }
+                : undefined,
+          }),
+        ),
+      );
+      if (!needsDialog) {
+        for (const target of group) {
+          if (target.code === 0) target.meta = { id: 0, data: {}, text: {} };
+        }
+      }
+    }
+    // 所有组归位后只等待一次本地确认，不向服务器发送选卡响应。
+    if (needsDialog && active()) {
       await displayConfirmCardsModal(
         targets,
         offerFor(container),
         confirmCards.cards.map((card) => card.code),
       );
-    } else {
-      // 同一牌堆的卡片逐张展示，上一张收回后再展示下一张，避免重叠遮挡。
-      for (const target of targets) {
-        if (controller.signal.aborted || container.conn.isClosed()) break;
-        playEffect(AudioActionType.SOUND_REVEAL);
-        await callCardConfirm(target.uuid, { signal: controller.signal });
-        if (target.code === 0) target.meta = { id: 0, data: {}, text: {} };
-      }
     }
   } finally {
     unregister();

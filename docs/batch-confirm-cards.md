@@ -4,8 +4,8 @@ In a live duel, Kashtira Ogre (94392192) calls `Duel.ConfirmDecktop` on
 the opponent's deck before asking the player to banish one card. Kashtira
 Unicorn (68304193) calls `Duel.ConfirmCards` with the skip-panel flag on
 the opponent's Extra Deck. The adapter already maps both messages and
-Extra Deck top reveals to `confirm_cards`. The presentation handler currently
-excludes these variants from the local dialog, forcing sequential reveals.
+Extra Deck top reveals to `confirm_cards`. The original presentation handler
+excluded these variants from the local dialog, forcing sequential reveals.
 
 ## Behavior and ownership
 
@@ -25,17 +25,31 @@ excludes these variants from the local dialog, forcing sequential reveals.
 
 ## Group animation and touch layout
 
-Start all cards back-up as the dialog opens and rotate them together about
-their vertical axes. Animate inside each stable button so a tap still hits
-the intended card. Use the duel speed and show the faces immediately when
-animations are disabled. The visual effect never submits or delays a choice.
-A new request owns a new flip, even for the same cards.
+For a confirmation of at least four cards from a stack (main deck, Extra
+Deck, Graveyard or banishment), divide the message in order into groups
+of up to five. Twelve cards produce groups of five, five and two. Never
+apply the threshold again to the last group. Use this grouping during
+playback and observation too, with no local prompt. For a mixed message,
+keep the same order and group limit. A live non-stack confirmation of
+four or more cards animates the cards together in place.
+
+Use the same board springs as a single confirmation. Lift the actual cards
+from their source, spread the stack cards across their side of the mat,
+turn them together and restore each spring and its stacking order before
+the next group. Face-up cards make a full turn. Hands keep their angles.
+Board coordinates follow the camera as the phone rotates. Only after all
+groups return, show one static reading dialog in the original order.
+
+Run each group at the configured duel speed. A reset
+cancels the group. Check the request generation and connection again after
+the wait so a replacement session cannot receive an old dialog. Disabling
+motion skips the board presentation without skipping the reading step.
 
 Fit four cards in two pairs and five in centered rows of three and two on
 portrait phones. Fit one row across a landscape phone. Limit card size by
 both available width and dynamic viewport height, keeping Done outside the
-scrolling list. Use native scrolling to keep the animated elements mounted
-in place from the first frame. Rotate without changing the current request.
+scrolling list. Use native scrolling for longer lists. Rotate without changing
+the current request.
 When the player taps a card, put that detail drawer above the active dialog
 so it can be read and dismissed without acknowledging the reveal.
 
@@ -49,6 +63,9 @@ automatic observer and replay progress. Cover disabled animations, resets
 and ordinary hand confirmations. Run type checking, lint, build and the
 relevant Chrome regressions without changing replay checkpoints.
 
-Check synchronized back, edge and face frames and immediate faces with
-motion off. Exercise portrait and landscape touch layouts, including a
-rotation while waiting and the separate selection after Done.
+Check the actual board cards as they spread, turn face up and return.
+Check groups of five and the short final group for all four stack zones,
+automatic progression and a reset before the next group. With motion off,
+check that all faces are available immediately.
+Exercise portrait and landscape touch layouts, including a rotation
+while waiting and the separate selection after Done.

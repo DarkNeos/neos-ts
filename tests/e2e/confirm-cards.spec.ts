@@ -13,7 +13,7 @@ test.beforeAll(async () => {
     "CREATE TABLE datas (id INTEGER, type INTEGER, alias INTEGER DEFAULT 0); CREATE TABLE texts (id INTEGER, name TEXT, desc TEXT);",
   );
   const codes = [
-    ...Array.from({ length: 4 }, (_, i) => 1000001 + i),
+    ...Array.from({ length: 12 }, (_, i) => 1000001 + i),
     ...kashtiraReveals.flatMap((effect) => effect.codes),
   ];
   for (const [i, code] of codes.entries()) {
@@ -62,16 +62,19 @@ async function setup(page: Page, source = "custom") {
     );
     window.__sent = [];
     window.__closed = false;
-    initUIContainer({
-      isClosed: () => window.__closed,
-      close: () => {
-        window.__closed = true;
+    initUIContainer(
+      {
+        isClosed: () => window.__closed,
+        close: () => {
+          window.__closed = true;
+        },
+        ws: {
+          readyState: WebSocket.OPEN,
+          send: (data: Uint8Array) => window.__sent.push([...data]),
+        },
       },
-      ws: {
-        readyState: WebSocket.OPEN,
-        send: (data: Uint8Array) => window.__sent.push([...data]),
-      },
-    }, source);
+      source,
+    );
     matStore.selfType = ygopro.StocTypeChange.SelfType.PLAYER1;
     const make = (
       uuid: string,
@@ -215,6 +218,9 @@ test("four cards wait for local confirmation without sending a response", async 
 }, info) => {
   await setup(page);
   await page.evaluate(() => window.__startConfirm(4));
+  await expect(
+    page.locator('[data-card-zone="HAND"][data-card-confirming="true"]'),
+  ).toHaveCount(4);
   const modal = page.getByTestId("duel-confirm-cards-modal");
   await expect(modal).toBeVisible();
   await expect(page.getByTestId("duel-confirm-card")).toHaveCount(4);
@@ -241,18 +247,23 @@ async function startKashtira(
 ) {
   const { zone, codes, confirm, select } = effect;
   await page.evaluate(
-    async ({ zone, count, reveal, choice }) => {
+    async ({ zone, count }) => {
       const { cardStore } = await import("/src/stores/index.ts");
       const { ygopro } = await import("/src/api/index.ts");
       cardStore.inner = Array.from({ length: count }, (_, i) =>
         window.__makeCard(`opponent-${i}`, i, 1, ygopro.CardZone[zone]),
       );
+    },
+    { zone, count: codes.length },
+  );
+  // A real duel has a mounted stack before the effect is activated.
+  await expect(card(page, "opponent-0")).toBeVisible();
+  await page.evaluate(
+    ({ reveal, choice }) => {
       void window.__sendGame(Uint8Array.from(reveal));
       void window.__sendGame(Uint8Array.from(choice));
     },
     {
-      zone,
-      count: codes.length,
       reveal: [...Buffer.from(confirm, "hex")],
       choice: [...Buffer.from(select, "hex")],
     },
@@ -268,6 +279,10 @@ for (const effect of kashtiraReveals) {
     await startKashtira(page, effect);
     const cards = page.getByTestId("duel-confirm-card");
     const options = page.getByTestId("duel-select-card-option");
+    const spread = page.locator('[data-card-confirming="true"]');
+    await expect(spread).toHaveCount(codes.length);
+    await expect(cards).toHaveCount(0);
+    await expect(options).toHaveCount(0);
     await expect(cards).toHaveCount(codes.length);
     for (const [index, code] of codes.entries()) {
       await expect(cards.nth(index)).toHaveAttribute(
@@ -280,15 +295,6 @@ for (const effect of kashtiraReveals) {
     }
     await expect(page.locator('[data-card-confirming="true"]')).toHaveCount(0);
     await expect(options).toHaveCount(0);
-    await cards.evaluateAll((buttons) =>
-      Promise.all(
-        buttons.flatMap((button) =>
-          button
-            .getAnimations({ subtree: true })
-            .map((animation) => animation.finished),
-        ),
-      ),
-    );
     await page.screenshot({ path: info.outputPath("kashtira.png") });
     await page.getByTestId("duel-confirm-cards-finish").click();
     await expect(options).toHaveCount(codes.length);
@@ -373,12 +379,13 @@ for (const enabled of [true, false]) {
   test(`four deck-top cards wait for one acknowledgement (animations ${
     enabled ? "on" : "off"
   })`, async ({ page }) => {
+    await page.clock.install({ time: new Date("2026-10-23T00:00:00Z") });
     await setup(page);
-    // Freeze CSS time before the reveal so even a slow runner can sample the flip.
-    await page.addStyleTag({
-      content:
-        '[data-testid="duel-confirm-card"] * { animation-play-state: paused !important; }',
-    });
+    await page.clock.pauseAt(new Date("2026-10-23T00:01:00Z"));
+    const top = card(page, "deck-3");
+    const initial = await top.getAttribute("style");
+    const spread = page.locator('[data-card-confirming="true"]');
+    const cards = page.getByTestId("duel-confirm-card");
     await page.evaluate(async (enabled) => {
       const { settingStore } = await import(
         "/src/stores/settingStore/index.ts"
@@ -386,27 +393,37 @@ for (const enabled of [true, false]) {
       settingStore.saveAnimationConfig({ enabled });
       window.__startConfirm(4, true);
     }, enabled);
-    const cards = page.getByTestId("duel-confirm-card");
-    await expect(cards).toHaveCount(4);
-    const frames = await cards.evaluateAll((buttons) =>
-      buttons.map((button) => {
-        const [flip] = button.getAnimations({ subtree: true });
-        if (!flip) return [];
-        const effect = flip.effect as KeyframeEffect;
-        const duration = Number(effect.getTiming().duration);
-        return [0, 0.625, 1].map((fraction) => {
-          flip.currentTime = duration * fraction;
-          return new DOMMatrix(getComputedStyle(effect.target!).transform).m33;
-        });
-      }),
-    );
-    for (const frame of frames) {
-      if (enabled) {
-        expect(frame[0]).toBeCloseTo(-1);
-        expect(frame[1]).toBeCloseTo(0);
-        expect(frame[2]).toBeCloseTo(1);
-      } else expect(frame).toEqual([]);
+    if (enabled) {
+      await expect(spread).toHaveCount(4);
+      await expectCardFace(top, false);
+      await page.clock.runFor(200);
+      const angles = await spread
+        .locator('[class*="img-wrap"]')
+        .evaluateAll((elements) =>
+          elements.map(
+            (element) => new DOMMatrix(getComputedStyle(element).transform).m33,
+          ),
+        );
+      expect(angles).toHaveLength(4);
+      for (const angle of angles) expect(Math.abs(angle)).toBeLessThan(0.3);
+      await page.clock.runFor(350);
+      await expect(cards).toHaveCount(0);
+      let right = 0;
+      for (const index of [3, 2, 1, 0]) {
+        const target = card(page, `deck-${index}`);
+        await expectCardFace(target, true);
+        const box = (await target.boundingBox())!;
+        expect(box.x).toBeGreaterThan(right);
+        right = box.x + box.width;
+      }
+      await page.clock.runFor(650);
     }
+    await expect(cards).toHaveCount(4);
+    await expect(spread).toHaveCount(0);
+    await expect(top).toHaveAttribute("style", initial!);
+    await expectCardFace(top, false);
+    await expect(cards.locator("img")).toHaveCount(4);
+    await page.clock.resume();
     expect(await done(page)).toBe(false);
     await page.getByTestId("duel-confirm-cards-finish").click();
     await expect.poll(() => done(page)).toBe(true);
@@ -429,6 +446,158 @@ for (const enabled of [true, false]) {
     ).toEqual([3, 2, 1, 0]);
   });
 }
+
+async function prepareStack(page: Page, zone: string, count: number) {
+  await page.clock.install({ time: new Date("2026-10-23T00:00:00Z") });
+  await setup(page);
+  await page.evaluate(
+    async ({ zone, count }) => {
+      const { cardStore } = await import("/src/stores/index.ts");
+      const { ygopro } = await import("/src/api/index.ts");
+      cardStore.inner = Array.from({ length: count }, (_, i) => {
+        const c = window.__makeCard(`stack-${i}`, i, 1, ygopro.CardZone[zone]);
+        c.location.position =
+          zone === "GRAVE"
+            ? ygopro.CardPosition.FACEUP_ATTACK
+            : ygopro.CardPosition.FACEDOWN;
+        return c;
+      });
+      window.__startStack = () => {
+        const top = zone === "DECK" || zone === "EXTRA";
+        const header = top
+          ? [zone === "DECK" ? 30 : 42, 1, count]
+          : [31, 0, 0, count];
+        const message = new Uint8Array(header.length + 7 * count);
+        message.set(header);
+        const view = new DataView(message.buffer);
+        for (let i = 0; i < count; i++) {
+          const offset = header.length + 7 * i;
+          view.setUint32(offset, 1000001 + i, true);
+          // Wire locations are flags, not client zone indexes.
+          message.set(
+            [1, 1 << ygopro.CardZone[zone], count - i - 1],
+            offset + 4,
+          );
+        }
+        window.__confirmDone = false;
+        void window.__sendGame(message).then(() => {
+          window.__confirmDone = true;
+        });
+      };
+    },
+    { zone, count },
+  );
+  await expect(card(page, "stack-0")).toBeVisible();
+  await page.clock.pauseAt(new Date("2026-10-23T00:01:00Z"));
+  // Let every card finish its initial placement before the reveal.
+  await page.clock.runFor(400);
+}
+
+for (const [zone, count] of [
+  ["DECK", 12],
+  ["EXTRA", 6],
+  ["GRAVE", 8],
+  ["REMOVED", 10],
+] as const) {
+  test(`${zone} turns ${count} cards in groups of five before one confirmation`, async ({
+    page,
+  }) => {
+    await prepareStack(page, zone, count);
+    const active = page.locator('[data-card-confirming="true"]');
+    const dialog = page.getByTestId("duel-confirm-card");
+    await page.evaluate(() => window.__startStack());
+    for (let start = 0; start < count; start += 5) {
+      const size = Math.min(5, count - start);
+      await expect(active).toHaveCount(size);
+      if (zone === "GRAVE" && start === 0) {
+        await page.clock.runFor(200);
+        const middle = await active
+          .first()
+          .locator('[class*="img-wrap"]')
+          .evaluate((el) => new DOMMatrix(getComputedStyle(el).transform).m33);
+        expect(middle).toBeLessThan(-0.7);
+        await page.clock.runFor(320);
+      } else await page.clock.runFor(520);
+      await expect(dialog).toHaveCount(0);
+      const row = await active.evaluateAll((cards) =>
+        cards
+          .map((c) => {
+            const face = c.querySelector('[class*="img-wrap"]')!;
+            const { left, right } = face.getBoundingClientRect();
+            return {
+              code: Number(c.getAttribute("data-card-code")),
+              left,
+              right,
+              angle: new DOMMatrix(getComputedStyle(face).transform).m33,
+            };
+          })
+          .sort((a, b) => a.left - b.left),
+      );
+      expect(row).toHaveLength(size);
+      for (const [index, item] of row.entries()) {
+        expect(item.code).toBe(1000001 + start + index);
+        expect(item.angle).toBeCloseTo(1);
+        expect(item.left).toBeGreaterThan(row[index - 1]?.right ?? 0);
+      }
+      await page.clock.runFor(580);
+    }
+    await expect(active).toHaveCount(0);
+    await expect(dialog).toHaveCount(count);
+    expect(
+      await dialog.evaluateAll((cards) =>
+        cards.map((c) => Number(c.getAttribute("data-card-code"))),
+      ),
+    ).toEqual(Array.from({ length: count }, (_, i) => 1000001 + i));
+    await page.clock.resume();
+    await page.getByTestId("duel-confirm-cards-finish").click();
+    await expect.poll(() => done(page)).toBe(true);
+    expect(await page.evaluate(() => window.__sent)).toEqual([]);
+  });
+}
+
+for (const mode of ["watch", "replay"]) {
+  test(`${mode} turns a stack in groups and continues automatically`, async ({
+    page,
+  }) => {
+    await prepareStack(page, "DECK", 8);
+    await page.evaluate(async (mode) => {
+      const { matStore, replayStore } = await import("/src/stores/index.ts");
+      if (mode === "watch") matStore.selfType = 100;
+      else replayStore.isReplay = true;
+      window.__startStack();
+    }, mode);
+    const active = page.locator('[data-card-confirming="true"]');
+    await expect(active).toHaveCount(5);
+    await page.clock.runFor(1200);
+    await expect(active).toHaveCount(3);
+    await page.clock.runFor(1200);
+    await expect.poll(() => done(page)).toBe(true);
+    await expect(page.getByTestId("duel-confirm-cards-modal")).toBeHidden();
+    expect(await page.evaluate(() => window.__sent)).toEqual([]);
+  });
+}
+
+test("a reset during the board spread restores the stack without reopening a dialog", async ({
+  page,
+}) => {
+  await prepareStack(page, "DECK", 12);
+  const top = card(page, "stack-11");
+  const initial = await top.getAttribute("style");
+  await page.evaluate(() => window.__startStack());
+  const spread = page.locator('[data-card-confirming="true"]');
+  await expect(spread).toHaveCount(5);
+  await page.clock.runFor(200);
+  await page.evaluate(async () => {
+    const { resetDuelDialogs } = await import("/src/stores/duelDialogs.ts");
+    resetDuelDialogs();
+  });
+  await page.clock.runFor(1500);
+  await expect.poll(() => done(page)).toBe(true);
+  await expect(spread).toHaveCount(0);
+  await expect(top).toHaveAttribute("style", initial!);
+  await expect(page.getByTestId("duel-confirm-cards-modal")).toBeHidden();
+  expect(await page.evaluate(() => window.__sent)).toEqual([]);
+});
 
 test("consecutive two-card reveals stay separate and sequential", async ({
   page,
@@ -752,10 +921,16 @@ test("a local confirmation allows Agent acknowledgement without a network respon
   await expect(page.getByTestId("duel-confirm-cards-modal")).toBeVisible();
   await expect(page.getByTestId("agent-stop")).toBeVisible();
   expect(await done(page)).toBe(false);
-  expect(await page.evaluate(() => {
-    const s = window.__api.observe();
-    return [s.prompt, s.actions[0].description, window.__api.act({...s,actionId:s.actions[0].id})];
-  })).toEqual(["confirm","CONFIRM","submitted"]);
+  expect(
+    await page.evaluate(() => {
+      const s = window.__api.observe();
+      return [
+        s.prompt,
+        s.actions[0].description,
+        window.__api.act({ ...s, actionId: s.actions[0].id }),
+      ];
+    }),
+  ).toEqual(["confirm", "CONFIRM", "submitted"]);
   expect(await page.evaluate(() => window.__actions)).toEqual([
     { kind: "place", initiator: "agent", stage: "submit" },
     { kind: "confirm", initiator: "agent", stage: "submit" },
@@ -764,7 +939,9 @@ test("a local confirmation allows Agent acknowledgement without a network respon
   expect(await page.evaluate(() => window.__sent)).toHaveLength(1);
 });
 
-test("a local reveal can finish after the transport closes", async ({ page }) => {
+test("a local reveal can finish after the transport closes", async ({
+  page,
+}) => {
   await setup(page);
   await page.evaluate(() => window.__startConfirm(4));
   const finish = page.getByTestId("duel-confirm-cards-finish");
