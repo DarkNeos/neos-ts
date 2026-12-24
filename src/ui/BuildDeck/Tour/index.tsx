@@ -245,6 +245,8 @@ export function DeckTour({
     });
     document.addEventListener("scroll", schedule, true);
     document.addEventListener("animationend", schedule, true);
+    document.addEventListener("transitionend", schedule, true);
+    document.addEventListener("transitioncancel", schedule, true);
     const reflow = () => {
       current = null;
       schedule();
@@ -257,6 +259,8 @@ export function DeckTour({
       cancelAnimationFrame(frame);
       document.removeEventListener("scroll", schedule, true);
       document.removeEventListener("animationend", schedule, true);
+      document.removeEventListener("transitionend", schedule, true);
+      document.removeEventListener("transitioncancel", schedule, true);
       window.removeEventListener("resize", reflow);
       window.visualViewport?.removeEventListener("resize", schedule);
       window.visualViewport?.removeEventListener("scroll", schedule);

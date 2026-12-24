@@ -1965,6 +1965,30 @@ test.describe("deck editor tour", () => {
     expect(queries).toEqual([]);
   });
 
+  test("tracks the inspector close button after each desktop slide-in", async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await setup(page);
+    await start(page).click();
+    await search(page).fill("1000001");
+    await search(page).press("Enter");
+    await next(page).click();
+    const inspector = page.getByTestId("deck-card-detail");
+    const close = page.getByRole("button", { name: "关闭卡片详情" });
+    for (let i = 0; i < 3; i++) {
+      await pointsAt(page, result(page));
+      await result(page).click();
+      await expect(close).toBeVisible();
+      await inspector.evaluate(async (element) => {
+        await Promise.all(element.getAnimations().map((a) => a.finished));
+      });
+      await pointsAt(page, close);
+      await close.click();
+      await expect(inspector).toBeHidden();
+    }
+  });
+
   test("guides card edits, YDK import and filtering without losing the draft", async ({
     page,
   }) => {
