@@ -20,6 +20,7 @@ import { subscribeKey } from "valtio/utils";
 import { type CardMeta, forbidden, forbidden_408 } from "@/api";
 import { AudioActionType, changeScene } from "@/infra/audio";
 import {
+  accountStore,
   deckStore,
   type IDeck,
   initStore,
@@ -47,6 +48,7 @@ import {
 } from "@/ui/Shared";
 import { Type } from "@/ui/Shared/DeckZone";
 import { SaveReplayButton } from "@/ui/Shared/SaveReplayButton";
+import { useRequireLogin } from "@/ui/Shared/useRequireLogin";
 import { TrainingModal } from "@/ui/Training/TrainingModal";
 
 import { CardDetail } from "./CardDetail";
@@ -317,8 +319,10 @@ export const DeckEditor: React.FC<{
   onShuffle,
   onSort,
 }) => {
-  // 同步回写受控输入框，避免旧值打断中文输入法的组合输入。
   const { message } = useFeedback();
+  const { user } = useSnapshot(accountStore);
+  const requireLogin = useRequireLogin();
+  // 同步回写受控输入框，避免旧值打断中文输入法的组合输入。
   const snapEditDeck = useSnapshot(editDeckStore, { sync: true });
   const { environment: env, selected, revision } = useSnapshot(banlistStore);
   const selectedBanlist = env === "408" ? forbidden_408 : forbidden;
@@ -428,10 +432,23 @@ export const DeckEditor: React.FC<{
               disabled={loading}
               data-testid="deck-save"
               aria-label={cloud ? i18n("SaveToCloud") : i18n("SaveLocally")}
-              onClick={() => onSave()}
+              onClick={() => {
+                if (!cloud || requireLogin("EditorCloud")) onSave();
+              }}
             >
               {cloud ? i18n("SaveToCloud") : i18n("SaveLocally")}
             </Button>
+            {!cloud && !user && (
+              <Button
+                type="text"
+                size="small"
+                disabled={saving || loading}
+                aria-haspopup="dialog"
+                onClick={() => requireLogin("EditorCloud")}
+              >
+                {i18n("DeckSelect:PublishCloud")}
+              </Button>
+            )}
             {cloud && (
               <Button
                 type="text"

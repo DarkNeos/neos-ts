@@ -1,12 +1,9 @@
 import { ArrowRightOutlined } from "@ant-design/icons";
 import { useTranslation } from "react-i18next";
 import { LoaderFunction, useNavigate } from "react-router-dom";
-import { useSnapshot } from "valtio";
 
-import { getSSOSignInUrl } from "@/api";
 import { useConfig } from "@/config";
 import { AudioActionType, changeScene } from "@/infra/audio";
-import { accountStore } from "@/stores";
 
 import styles from "./index.module.scss";
 
@@ -19,7 +16,6 @@ export const loader: LoaderFunction = () => {
 
 export const Component: React.FC = () => {
   const { t } = useTranslation("Start");
-  const { user } = useSnapshot(accountStore);
   const navigate = useNavigate();
 
   return (
@@ -43,13 +39,9 @@ export const Component: React.FC = () => {
           <button
             type="button"
             className={styles.enter}
-            onClick={() =>
-              user
-                ? navigate("/match")
-                : location.replace(getSSOSignInUrl(`${location.origin}/match/`))
-            }
+            onClick={() => navigate("/match")}
           >
-            {user ? t("StartGame") : t("LoginToGame")}
+            {t("StartGame")}
             <ArrowRightOutlined aria-hidden="true" />
           </button>
         </div>

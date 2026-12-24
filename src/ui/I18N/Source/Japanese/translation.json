@@ -58,12 +58,19 @@
     "Back": "戻る",
     "Next": "次へ"
   },
+  "LoginPrompt": {
+    "Title": "ログインが必要です",
+    "Cloud": "マイクラウドデッキを利用するにはMyCardにログインしてください。",
+    "EditorCloud": "クラウドデッキを利用するにはMyCardにログインしてください。未保存の変更がある場合は、ログイン前に端末に保存してください。",
+    "Matchmaking": "MCマッチングに参加するにはMyCardにログインしてください。",
+    "SignIn": "ログイン",
+    "Later": "今はしない"
+  },
   "Start": {
     "Title": "遊戯王オンライン対戦",
     "Details": "デッキを組んでルームを作成したり、MyCardのランク戦で他のデュエリストと対戦したりできます。",
     "CompatibleClients": "対応クライアント",
-    "StartGame": "ゲーム開始",
-    "LoginToGame": "ログイン"
+    "StartGame": "ゲーム開始"
   },
   "Match": {
     "MatchFailed": "マッチングに失敗しました",
@@ -405,7 +412,6 @@
     "InvalidDeckFile": "{{- file}}を読み込めませんでした。形式を確認してください。",
     "ClipboardUnsupported": "このブラウザーはクリップボードAPIに対応していません",
     "PublishSuccess": "デッキ「{{- name}}」を公開しました",
-    "SignInToPublish": "デッキを公開するにはMyCardにログインしてください",
     "ActionFailed": "操作に失敗しました。もう一度お試しください",
     "LibraryCached": "{{- error}}。保存済みのデータを引き続き利用できます。",
     "Cancel": "キャンセル",
