@@ -10,7 +10,12 @@ to the top of the right rail.
 
 - Center the mixed picker on the phone's visible surface. Keep the hint,
   progress and actions outside a vertically scrollable gallery. Use the
-  existing YgoCard renderer, location labels, names and a check on the art.
+  existing YgoCard renderer, a location label and a check on the art.
+  A compact panel with matching side borders leaves more of the field
+  visible. Cap its width at 320 CSS pixels and scale the art with the
+  viewport height. Keep each name in the accessible button label and
+  the inspection view. Omit the name from the visible caption, including
+  for mandatory cards.
   Preserve effect text, locked choices, unknown cards and the distinction
   between two copies of one card. Reveal the single selected card when
   switching via the field or rotating the phone. Let players scroll freely
@@ -42,8 +47,10 @@ to the top of the right rail.
 
 Check layout boundaries in unit tests. In Chrome, exercise both orientations,
 a short portrait phone, a long list, same-name choices, and direct taps on
-both players' field cards. Check progress, markers, scroll, stable controls
-and the final wire response. Compare the same portrait viewport before and
-after activating Drytron Zeta Aldhibah in a live duel. Verify the last
-tribute reaches the graveyard and the summon proceeds. Repeat touch
-interactions in iOS Safari and check the production build.
+both players' field cards. Check the panel and thumbnail size, matching
+side borders, visible locations and accessible card names. Check progress,
+markers, scroll, stable controls and the final wire response. Compare the
+same portrait viewport before and after activating Drytron Zeta Aldhibah
+in a live duel. Verify the last tribute reaches the graveyard and the
+summon proceeds. Repeat touch interactions in iOS Safari and check the
+production build.

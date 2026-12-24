@@ -26,6 +26,10 @@ import styles from "./index.module.scss";
 import { describeLocation } from "./location";
 import { usePickerBoard } from "./usePickerBoard";
 
+function choiceLabel(...parts: (string | false | undefined)[]) {
+  return parts.filter(Boolean).join(" · ");
+}
+
 export const FieldSelection = () => {
   const field = useSnapshot(fieldSelection);
   const state = useSnapshot(duelSelection.state);
@@ -150,8 +154,19 @@ export const FieldSelection = () => {
         >
           {mandatory.map((index) => {
             const card = options.mustSelects[index];
+            const caption = choiceLabel(
+              i18next.t("Duel:Mandatory"),
+              describeLocation(card.location),
+            );
+            const label = `${caption} · ${
+              card.meta.text.name || i18next.t("Duel:UnknownCard")
+            }`;
             return (
-              <Button key={`must-${index}`} onClick={() => showCardModal(card)}>
+              <Button
+                key={`must-${index}`}
+                aria-label={gallery ? label : undefined}
+                onClick={() => showCardModal(card)}
+              >
                 {gallery && (
                   <>
                     <YgoCard
@@ -164,11 +179,7 @@ export const FieldSelection = () => {
                     </span>
                   </>
                 )}
-                <span>
-                  {i18next.t("Duel:Mandatory")} ·{" "}
-                  {describeLocation(card.location)} ·{" "}
-                  {card.meta.text.name || i18next.t("Duel:UnknownCard")}
-                </span>
+                <span>{gallery ? caption : label}</span>
               </Button>
             );
           })}
@@ -176,9 +187,14 @@ export const FieldSelection = () => {
             const card = options.selectables[index];
             const inSlot = field.effects.includes(index);
             const effectNumber = field.effectNumbers[index];
-            const effect =
-              effectNumber && i18next.t("Duel:Effect", { index: effectNumber });
+            const effect = effectNumber
+              ? i18next.t("Duel:Effect", { index: effectNumber })
+              : undefined;
             const selected = !!card.selected || state.selected.includes(index);
+            const location = describeLocation(card.location);
+            const name = card.meta.text.name || i18next.t("Duel:UnknownCard");
+            const undo = card.selected && i18next.t("Duel:Undoable");
+            const label = choiceLabel(location, name, card.effectDesc, undo);
             return (
               <Button
                 key={index}
@@ -195,6 +211,7 @@ export const FieldSelection = () => {
                 data-card-zone={
                   card.location && ygopro.CardZone[card.location.zone]
                 }
+                aria-label={gallery ? choiceLabel(effect, label) : undefined}
                 aria-pressed={selected}
                 icon={!gallery && selected && <CheckOutlined />}
                 type={selected ? "primary" : "default"}
@@ -232,19 +249,14 @@ export const FieldSelection = () => {
                           {effect}
                         </strong>
                       )}
-                      {describeLocation(card.location)}
+                      {location}
                     </span>
                   )}
-                  {inSlot && !gallery
-                    ? card.effectDesc || effect
-                    : [
-                        !gallery && describeLocation(card.location),
-                        card.meta.text.name || i18next.t("Duel:UnknownCard"),
-                        card.effectDesc,
-                      ]
-                        .filter(Boolean)
-                        .join(" · ")}
-                  {card.selected && ` · ${i18next.t("Duel:Undoable")}`}
+                  {gallery
+                    ? choiceLabel(card.effectDesc, undo)
+                    : inSlot
+                    ? choiceLabel(card.effectDesc || effect, undo)
+                    : label}
                 </span>
               </Button>
             );

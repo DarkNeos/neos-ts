@@ -199,12 +199,13 @@
 
   // Keep the action row anchored. Only the card list scrolls when it wraps.
   .bar.gallery {
-    --art-width: clamp(64px, 13dvh, 108px);
+    --art-width: clamp(60px, 10.5dvh, 84px);
     position: fixed;
     inset: 50% auto auto 50%;
     transform: translate(-50%, -50%);
     margin: 0;
-    width: min(440px, 100% - 16px);
+    width: min(320px, 100% - 20px);
+    border-inline-start: 1px solid var(--rim);
     height: auto;
     max-height: none;
     padding: 8px;
@@ -242,7 +243,7 @@
       align-items: flex-start;
       justify-content: center;
       max-width: none;
-      max-height: calc(var(--art-width) / var(--card-ratio) + 53px);
+      max-height: calc(var(--art-width) / var(--card-ratio) + 36px);
       overflow: hidden auto;
       overscroll-behavior: contain;
       padding: 2px;
@@ -297,8 +298,8 @@
 }
 
 :global(html[data-duel-landscape]) .bar.gallery {
-  width: min(460px, 100% - 2 * var(--duel-rail) - 8px);
-  --art-width: clamp(56px, 22dvh, 94px);
+  width: min(320px, 100% - 2 * var(--duel-rail) - 8px);
+  --art-width: clamp(56px, 19dvh, 80px);
   gap: 4px;
   padding: 5px;
   font-size: 12px;
@@ -308,7 +309,7 @@
   .choices {
     max-height: min(
       var(--duel-surface-height) * 0.49,
-      var(--art-width) / var(--card-ratio) + 56px
+      var(--art-width) / var(--card-ratio) + 36px
     );
   }
 }

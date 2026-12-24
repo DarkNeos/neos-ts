@@ -2883,7 +2883,9 @@ test.describe("small touch duels", () => {
     await page.evaluate(async () => {
       const { cardStore } = await import("/src/stores/index.ts");
       const { ygopro } = await import("/src/api/index.ts");
-      cardStore.inner.push(window.__make("grave", 0, 0, ygopro.CardZone.GRAVE));
+      const grave = window.__make("grave", 0, 0, ygopro.CardZone.GRAVE);
+      grave.code = 1000001;
+      cardStore.inner.push(grave);
     });
     for (const [width, height] of [
       [360, 560],
@@ -2919,6 +2921,19 @@ test.describe("small touch duels", () => {
       await expect(submit).toBeInViewport({ ratio: 1 });
       const button = (await submit.boundingBox())!;
       const option = page.getByTestId("duel-select-card-option");
+      await expect(option).toHaveText("我方墓地 1");
+      await expect(option).toHaveAccessibleName(/我方墓地 1.*原卡名/);
+      const panel = page.getByTestId("field-selection");
+      expect((await panel.boundingBox())!.width).toBeLessThanOrEqual(320);
+      expect(
+        (await option.locator("img").boundingBox())!.width,
+      ).toBeLessThanOrEqual(84);
+      expect(
+        await panel.evaluate((el) => {
+          const style = getComputedStyle(el);
+          return style.borderLeft === style.borderRight;
+        }),
+      ).toBe(true);
       await option.tap();
       await expect(option).toHaveAttribute("aria-pressed", "true");
       await expect(submit).toBeInViewport({ ratio: 1 });
