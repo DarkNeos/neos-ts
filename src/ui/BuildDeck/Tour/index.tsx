@@ -3,9 +3,7 @@ import { isEqual } from "lodash-es";
 import { type CSSProperties, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
-import { useSnapshot } from "valtio";
 
-import { mdproDeckStore } from "@/stores/mdproDeckStore";
 import { Button } from "@/ui/controls";
 
 import { portraitDeckQuery } from "../utils";
@@ -31,8 +29,8 @@ const control = (name: string) => find(`[data-tour="${name}"]`);
 const menuItem = (name: string) =>
   find(`.neos-dropdown:not(.neos-dropdown-hidden) [data-tour="${name}"]`);
 
-function targets(step: Step, onlyMine: boolean) {
-  const query = control("query")?.firstElementChild as HTMLElement | null;
+function targets(step: Step) {
+  const query = find('[data-tour="query"] > .neos-input-affix-wrapper');
   const main = find('[data-card-source="main"]:last-child');
   const heading = find('[data-deck-zone="main"] h2');
   const cardsTab = find('[data-tour="cards"][aria-pressed="false"]');
@@ -88,11 +86,8 @@ function targets(step: Step, onlyMine: boolean) {
     case "Find":
     case "Use": {
       const result = find('[data-testid="mdpro-online-deck"]');
-      if (onlyMine)
-        return {
-          target: decksTab ?? find('[data-testid="mdpro-deck-scope"]'),
-          hint: "Scope",
-        };
+      const personalScope = control("mine");
+      if (personalScope) return { target: personalScope, hint: "Scope" };
       if (step === "Find") return { target: decksTab ?? query };
       return {
         target: decksTab ?? result ?? query,
@@ -146,7 +141,6 @@ export function DeckTour({
 }) {
   const { t } = useTranslation("DeckTour");
   const index = steps.indexOf(step);
-  const { onlyMine } = useSnapshot(mdproDeckStore.state);
   const layer = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   const next = useRef<HTMLButtonElement>(null);
@@ -161,10 +155,7 @@ export function DeckTour({
       const paused = Array.from(
         document.querySelectorAll('.neos-modal[role="dialog"]'),
       ).some((dialog) => dialog.getClientRects().length);
-      const { target, destination, hint, instruction } = targets(
-        step,
-        onlyMine,
-      );
+      const { target, destination, hint, instruction } = targets(step);
       if (!paused && target && target !== current) {
         current = target;
         if (!target.closest('[role="menu"],[data-testid="deck-card-detail"]')) {
@@ -201,6 +192,7 @@ export function DeckTour({
         "class",
         "style",
         "data-tour-card",
+        "data-tour",
         "aria-pressed",
         "disabled",
       ],
@@ -224,7 +216,7 @@ export function DeckTour({
       window.visualViewport?.removeEventListener("resize", schedule);
       window.visualViewport?.removeEventListener("scroll", schedule);
     };
-  }, [step, onlyMine]);
+  }, [step]);
 
   const { screen, target, destination, paused, hint, instruction, menu } =
     layout;

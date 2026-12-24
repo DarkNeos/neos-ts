@@ -235,6 +235,7 @@ export const DeckDatabase: React.FC<{
           <Select
             title=""
             data-testid="mdpro-deck-scope"
+            data-tour={onlyMine ? "mine" : undefined}
             style={{ width: "100%" }}
             value={onlyMine ? "mine" : "all"}
             options={[
