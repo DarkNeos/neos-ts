@@ -5,7 +5,7 @@ import {
   RightOutlined,
   StarOutlined,
 } from "@ant-design/icons";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { isMobileSafari, isStandalone } from "@/infra/browser";
@@ -14,6 +14,36 @@ import { Modal } from "@/ui/controls";
 import styles from "./HomeScreenGuide.module.scss";
 
 const steps = ["Share", "Home", "Confirm"] as const;
+const seenKey = "neos.homeScreenGuide.seen";
+
+export function useHomeScreenGuide(pathname: string) {
+  const available = isMobileSafari(navigator) && !isStandalone();
+  const [open, setOpen] = useState(false);
+  const seen = useRef(false);
+
+  useEffect(() => {
+    if (available && pathname === "/" && !seen.current) {
+      try {
+        seen.current = localStorage.getItem(seenKey) === "1";
+      } catch {
+        // A blocked read leaves the in-memory flag in charge.
+      }
+    }
+    setOpen(available && pathname === "/" && !seen.current);
+  }, [available, pathname]);
+
+  useEffect(() => {
+    if (!open || seen.current) return;
+    seen.current = true;
+    try {
+      localStorage.setItem(seenKey, "1");
+    } catch {
+      // The dialog still works if Safari refuses the write.
+    }
+  }, [open]);
+
+  return { available, open, setOpen };
+}
 
 function SafariIcon({ share }: { share: boolean }) {
   return (
@@ -40,17 +70,19 @@ function SafariIcon({ share }: { share: boolean }) {
   );
 }
 
-export function HomeScreenGuide() {
+interface HomeScreenGuideProps {
+  onClose: () => void;
+}
+
+export function HomeScreenGuide({ onClose }: HomeScreenGuideProps) {
   const { t } = useTranslation("HomeScreenGuide");
-  const [index, setIndex] = useState(() =>
-    isMobileSafari(navigator) && !isStandalone() ? 0 : steps.length,
-  );
+  const [index, setIndex] = useState(0);
   const next = useRef<HTMLButtonElement>(null);
   const step = steps[index];
-  if (!step) return null;
-
-  const dismiss = () => setIndex(steps.length);
-  const advance = () => setIndex(index + 1);
+  const advance = () => {
+    if (step === "Confirm") onClose();
+    else setIndex(index + 1);
+  };
   const action = t(step === "Confirm" ? "Dismiss" : "Next");
 
   return (
@@ -62,7 +94,7 @@ export function HomeScreenGuide() {
       className={styles.guide}
       wrapClassName={styles[step]}
       maskStyle={{ background: "rgba(3, 9, 21, 0.68)" }}
-      onCancel={dismiss}
+      onCancel={onClose}
       closable={false}
       footer={null}
     >
@@ -76,7 +108,7 @@ export function HomeScreenGuide() {
           type="button"
           className={styles.close}
           aria-label={t("Controls:Close")}
-          onClick={dismiss}
+          onClick={onClose}
         >
           <CloseOutlined aria-hidden="true" />
         </button>

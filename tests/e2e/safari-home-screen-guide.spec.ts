@@ -7,6 +7,15 @@ const landscape = { width: 734, height: 320 };
 const guide = (page: Page) =>
   page.getByRole("dialog", { name: "添加到主屏幕，全屏畅玩" });
 
+const fullscreen = (page: Page) =>
+  page.getByRole("button", { name: "全屏", exact: true });
+
+async function navigateHome(page: Page) {
+  await page.getByRole("button", { name: "导航菜单" }).tap();
+  await page.getByRole("menuitem", { name: "主页" }).tap();
+  await expect(page.getByRole("button", { name: "登录游戏" })).toBeEnabled();
+}
+
 test.use({
   viewport: portrait,
   userAgent: devices["iPhone 15"].userAgent,
@@ -15,6 +24,84 @@ test.use({
 });
 test.beforeEach(async ({ page }) => {
   await mockLobbyResources(page);
+});
+
+test("remembers the first display even on reload and restarts from the header", async ({
+  page,
+}) => {
+  await page.goto("/", { waitUntil: "domcontentloaded" });
+  const dialog = guide(page);
+  await expect(dialog).toBeVisible();
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await expect(page.getByRole("button", { name: "登录游戏" })).toBeEnabled();
+  await expect(dialog).toHaveCount(0);
+
+  for (const size of [portrait, landscape, { width: 320, height: 480 }]) {
+    await page.setViewportSize(size);
+    await expect(fullscreen(page)).toBeInViewport({ ratio: 1 });
+    await fullscreen(page).tap();
+    await expect(dialog.getByText("演示 1 / 3")).toBeVisible();
+    await dialog.getByRole("button", { name: "下一步", exact: true }).tap();
+    await expect(dialog.getByText("演示 2 / 3")).toBeVisible();
+    await dialog.getByRole("button", { name: "关闭" }).tap();
+    await expect(dialog).toBeHidden();
+  }
+});
+
+test("does not auto-open in the lobby and returns to a quiet home after dismissal", async ({
+  page,
+}) => {
+  await page.goto("/match", { waitUntil: "domcontentloaded" });
+  await expect(page.getByRole("heading", { name: "决斗大厅" })).toBeVisible();
+  const dialog = guide(page);
+  await expect(dialog).toHaveCount(0);
+  await navigateHome(page);
+  await dialog.getByRole("button", { name: "关闭" }).tap();
+  await page.goBack();
+  await expect(page.getByRole("heading", { name: "决斗大厅" })).toBeVisible();
+  await navigateHome(page);
+  await expect(dialog).toHaveCount(0);
+  await page.getByRole("button", { name: "账号菜单" }).tap();
+  await page.getByRole("menuitem", { name: "全屏" }).tap();
+  await expect(dialog.getByText("演示 1 / 3")).toBeVisible();
+});
+
+test("the iPad rail reopens a completed guide", async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await page.goto("/", { waitUntil: "domcontentloaded" });
+  const dialog = guide(page);
+  for (const action of ["下一步", "下一步", "知道了"]) {
+    await dialog.getByRole("button", { name: action, exact: true }).tap();
+  }
+  await expect(dialog).toBeHidden();
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await expect(page.getByRole("button", { name: "登录游戏" })).toBeEnabled();
+  await expect(dialog).toHaveCount(0);
+  await fullscreen(page).tap();
+  await expect(dialog.getByText("演示 1 / 3")).toBeVisible();
+});
+
+test("keeps manual replay available if the guide preference cannot be saved", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const save = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (key, value) {
+      if (key === "neos.homeScreenGuide.seen")
+        throw new DOMException("Quota", "QuotaExceededError");
+      save.call(this, key, value);
+    };
+  });
+  await page.goto("/match", { waitUntil: "domcontentloaded" });
+  await navigateHome(page);
+  const dialog = guide(page);
+  await dialog.getByRole("button", { name: "关闭" }).tap();
+  await page.goBack();
+  await expect(page.getByRole("heading", { name: "决斗大厅" })).toBeVisible();
+  await navigateHome(page);
+  await expect(dialog).toHaveCount(0);
+  await fullscreen(page).tap();
+  await expect(dialog.getByText("演示 1 / 3")).toBeVisible();
 });
 
 test("shows a single anchored example, preserving each step through rotation", async ({
@@ -113,8 +200,31 @@ for (const mode of ["navigator", "display-mode", "chrome"]) {
     await page.goto("/", { waitUntil: "domcontentloaded" });
     await expect(page.getByRole("button", { name: "登录游戏" })).toBeEnabled();
     await expect(guide(page)).toHaveCount(0);
+    await expect(fullscreen(page)).toHaveCount(0);
+    expect(
+      await page.evaluate(() =>
+        localStorage.getItem("neos.homeScreenGuide.seen"),
+      ),
+    ).toBeNull();
   });
 }
+
+test("retains native fullscreen on desktop browsers", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.addInitScript((userAgent) => {
+    Object.defineProperty(navigator, "userAgent", { value: userAgent });
+    Element.prototype.requestFullscreen = async function () {
+      this.setAttribute("data-requested-fullscreen", "true");
+    };
+  }, devices["Desktop Chrome"].userAgent);
+  await page.goto("/", { waitUntil: "domcontentloaded" });
+  await fullscreen(page).click();
+  await expect(page.locator("html")).toHaveAttribute(
+    "data-requested-fullscreen",
+    "true",
+  );
+  await expect(guide(page)).toHaveCount(0);
+});
 
 test("keeps all controls reachable on short phones", async ({ page }) => {
   await page.goto("/", { waitUntil: "domcontentloaded" });
