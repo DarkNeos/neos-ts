@@ -42,10 +42,11 @@ export type CardResourceFetcher = (
 
 /** 只接受 HTTPS 源地址，不将路径前缀、用户信息或查询参数当作换源规则。 */
 function httpsOrigin(value: string) {
+  // URL 会修复缺失的斜杠、折叠点路径。先限定原文只能包含主机、可选端口和末尾斜杠。
+  if (!/^https:\/\/(?:\[[a-f0-9:.]+\]|[^\s:/\\?#@]+)(?::\d+)?\/?$/i.test(value))
+    return;
   try {
-    const url = new URL(value);
-    if (url.protocol === "https:" && url.href === url.origin + "/")
-      return url.origin;
+    return new URL(value).origin;
   } catch {
     // 错误的映射不影响其他来源。
   }

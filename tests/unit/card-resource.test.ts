@@ -59,6 +59,35 @@ test("an empty or invalid map disables failover without blocking the original re
   }
 });
 
+for (const side of ["source", "target"]) {
+  test(`URL normalization cannot turn a malformed mirror ${side} into an origin`, async (t) => {
+    const calls: string[] = [];
+    t.mock.method(globalThis, "fetch", async (url: string) => {
+      calls.push(url);
+      throw new TypeError("offline");
+    });
+    const source = "https://cards.example.test:444";
+    const target = "https://backup.example.test";
+    const host = new URL(side === "source" ? source : target).host;
+    for (const invalid of [
+      "https:/" + host,
+      "https:///" + host,
+      "https://" + host + "/assets/..",
+      "https://" + host + "/%2e",
+      "https://" + host + "\\",
+      "https://@" + host,
+      "https://" + host + ":",
+      "https://" + host + "/\n",
+    ]) {
+      const fetch = createCardResourceFetcher(
+        side === "source" ? { [invalid]: target } : { [source]: invalid },
+      );
+      await assert.rejects(fetch(primary));
+      assert.deepEqual(calls.splice(0), [primary], invalid);
+    }
+  });
+}
+
 test("unlisted, credentialed and relative URLs never go to a configured mirror", async (t) => {
   const calls: string[] = [];
   t.mock.method(globalThis, "fetch", async (url: string) => {
