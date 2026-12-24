@@ -29,7 +29,8 @@ export const DeckLibraryPicker = ({
   const { message } = useFeedback();
   const { t } = useTranslation("DeckSelect");
   const inputId = useId();
-  const value = snap.selectedEntry?.id ?? (snap.selectedId || undefined);
+  // Keep the picker controlled even when the cloud action is its only option.
+  const value = snap.selectedEntry?.id ?? (snap.selectedId || null);
   return (
     <div className={styles.field}>
       <label htmlFor={inputId}>{title}</label>

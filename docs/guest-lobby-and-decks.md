@@ -13,13 +13,15 @@ display name still replaces the library and invalidates stale selections.
 A shared UI hook returns the current user or shows a localized, dismissible
 confirmation through the existing feedback provider. Only its sign-in action starts MyCard SSO, with
 the same /match/ callback as the account menu. Cancel, Escape and the close
-button leave the page mounted. No operation is queued for automatic retry.
+button leave the page mounted. Browser navigation dismisses the prompt when
+its owner unmounts. No operation is queued for automatic retry.
 SSO navigates away, so tell players to save local edits before leaving.
 
 ## Protected actions
 
 - In the lobby, give guests an explicit My cloud decks choice in the picker.
   Keep it separate from real entry IDs and intercept it before selection.
+  Keep an empty picker controlled so repeated attempts still show the prompt.
   The waiting room shares this picker and must not gain an SSO exit mid-game.
   Guard both MC queues before setting loading state or fetching a secret.
 - In the editor, guard the personal group, refresh, personal MDPro filter and

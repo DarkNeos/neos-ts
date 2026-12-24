@@ -57,6 +57,46 @@ test("guests can enter from home and reload either route", async ({ page }) => {
   expect(requests).toEqual([]);
 });
 
+test("going back from a matchmaking prompt leaves home usable", async ({
+  page,
+}) => {
+  const requests = await watchGuestRequests(page);
+  await page.goto("/", { waitUntil: "domcontentloaded" });
+  const start = page.getByRole("button", { name: "开始游戏" });
+  await start.click();
+  await page.getByRole("button", { name: "MC竞技匹配" }).click();
+  await expect(prompt(page)).toBeVisible();
+  await page.goBack();
+  await expect(start).toBeVisible();
+  await expect(prompt(page)).toHaveCount(0);
+  await start.click();
+  await expect(picker(page)).toBeVisible();
+  expect(requests).toEqual([]);
+});
+
+test("an empty library never selects the guest cloud action", async ({
+  page,
+}) => {
+  const requests = await watchGuestRequests(page);
+  await page.goto("/build", { waitUntil: "domcontentloaded" });
+  await expect(nameInput(page)).toHaveValue("Drytron");
+  for (const name of ["Hero", "Sky Striker Ace", "Drytron"]) {
+    const row = page.locator(`[data-entry-id="local:${name}"]`);
+    await row.getByRole("button", { name: "卡组操作" }).click();
+    await page.getByRole("menuitem", { name: /删除本地卡组$/ }).click();
+    await expect(row).toHaveCount(0);
+  }
+  await page.getByRole("link", { name: "匹配", exact: true }).click();
+  await expect(picker(page)).toContainText("选择卡组");
+  for (let attempt = 0; attempt < 2; attempt++) {
+    await picker(page).click();
+    await page.getByRole("option", { name: "我的云卡组" }).click();
+    await dismiss(page, /云卡组/);
+    await expect(picker(page)).toContainText("选择卡组");
+  }
+  expect(requests).toEqual([]);
+});
+
 test("guest cloud and queue prompts preserve edits and the selected local deck", async ({
   page,
 }) => {
