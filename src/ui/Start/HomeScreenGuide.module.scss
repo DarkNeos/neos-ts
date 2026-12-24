@@ -1,144 +1,251 @@
 .guide:global(.neos-modal) {
-  --side: max(12px, env(safe-area-inset-left), env(safe-area-inset-right));
-  --end: max(12px, env(safe-area-inset-top), env(safe-area-inset-bottom));
-  max-width: min(460px, calc(100% - 2 * var(--side)));
-
-  :global(.neos-modal-content) {
-    max-height: calc(100dvh - 2 * var(--end));
-    background-color: #0c203bf2;
-  }
-  :global(.neos-modal-close) {
-    width: 44px;
-    height: 44px;
-    top: 8px;
-    right: 8px;
-  }
-  :global(.neos-btn) {
-    min-height: 44px;
-    width: 100%;
-    font-size: 16px;
-  }
-}
-
-.steps {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  font-size: 15px;
-  line-height: 1.45;
+  --side: max(14px, env(safe-area-inset-left), env(safe-area-inset-right));
+  --end: max(10px, env(safe-area-inset-top), env(safe-area-inset-bottom));
+  --add: 88px;
+  --inset: 10px;
+  max-width: calc(100% - 2 * var(--side));
+  color: #152238;
+  color-scheme: light;
   overflow-wrap: anywhere;
 
-  li {
-    display: grid;
-    align-items: center;
-    grid-template-columns: auto 1fr auto;
-    gap: 10px;
-    padding: 16px 0;
-    & + li {
-      border-top: 1px solid var(--edge);
+  :global(.neos-modal-header) {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+  :global(.neos-modal-content) {
+    max-height: none;
+    overflow: visible;
+    background: none;
+    border: 0;
+    box-shadow: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  :global(.neos-modal-body) {
+    display: flex;
+    flex-direction: var(--direction, column-reverse);
+    gap: var(--gap, 16px);
+    overflow: visible;
+  }
+}
+.guide {
+  button {
+    cursor: pointer;
+    border: none;
+    background: none;
+    font: inherit;
+    color: inherit;
+    min-height: 44px;
+    padding: 0;
+    &:focus-visible {
+      outline: 3px solid #165dda;
+      outline-offset: -3px;
     }
   }
-  strong {
-    font-size: 17px;
+}
+
+.callout {
+  position: relative;
+  background: white;
+  box-shadow: 0 8px 32px #02071840;
+  border-radius: 14px;
+  padding: 16px 18px 12px;
+  font-size: 15px;
+  line-height: 1.45;
+
+  h2 {
+    margin: 0 28px 6px 0;
+    font-size: 18px;
     font-weight: 700;
+    line-height: 1.3;
   }
   p {
-    margin: 4px 0 0;
-    color: var(--muted);
+    color: #455167;
+    margin: 0 0 12px;
+  }
+  .close {
+    position: absolute;
+    right: 3px;
+    top: 4px;
+    width: 44px;
+    color: #576478;
+    border-radius: 50%;
   }
 }
-.number {
-  display: grid;
-  place-items: center;
-  color: var(--signal);
-  border: 1px solid var(--signal);
-  border-radius: 50%;
-  width: 26px;
-  height: 26px;
-  font-weight: 700;
+.pointer {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  width: 16px;
+  height: 16px;
+  transform: translate(-50%, -50%) rotate(45deg);
+  background: white;
+  border-radius: 2px;
 }
+.progress {
+  margin-right: auto;
+  font-size: 13px;
+  font-weight: 400;
+  color: #576478;
+  font-variant-numeric: tabular-nums;
+}
+.actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 12px;
+  color: #1c5dcc;
+  font-weight: 600;
+  button {
+    min-width: 48px;
+    border-radius: 9px;
+  }
+  .next {
+    background: #1965db;
+    color: white;
+    min-width: 86px;
+    padding: 0 12px;
+  }
+}
+
+// Clip the overlay to the illustrated system controls. Leave one live cutout.
 .example {
   display: flex;
   align-items: center;
-  gap: 5px;
-  color: var(--gold);
-  font-size: 23px;
-  > span:last-child {
-    display: grid;
-    place-items: center;
-    min-width: 46px;
-    min-height: 46px;
-    padding: 0 7px;
-    white-space: nowrap;
-    color: #0757c9;
-    background: #f5faff;
-    border-radius: 13px;
-    border: 2px solid var(--gold);
-    box-shadow: 0 0 14px #ffda8238;
-    font-weight: 700;
-    font-size: 15px;
+  border-radius: 18px;
+  padding: 6px var(--inset);
+  background: #f6f8fc;
+  color: #172338;
+  font-size: 16px;
+  overflow: hidden;
+  > span {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 44px;
+  }
+  .target {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    box-sizing: border-box;
+    padding: 0 12px;
+    background: white;
+    border-radius: 11px;
+    box-shadow:
+      0 0 0 2px white,
+      0 0 0 400px #050e2199;
   }
 }
-
-@media (min-width: 560px) and (orientation: landscape) {
-  .guide:global(.neos-modal) {
-    max-width: calc(100% - 2 * var(--side));
-    :global(.neos-modal-body) {
-      padding: 6px 10px;
-    }
-    :global(.neos-modal-footer) {
-      padding: 6px 14px;
-    }
-    :global(.neos-btn) {
-      width: 148px;
-    }
-  }
-  .steps {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    font-size: 14px;
-    li {
-      padding: 0 8px;
-      grid-template-columns: auto 1fr;
-      align-content: start;
-      gap: 6px;
-      & + li {
-        border-top: none;
-        border-left: 1px solid var(--edge);
-      }
-      .instruction {
-        grid-column: 1 / -1;
-      }
-    }
-    strong {
-      font-size: 16px;
-    }
-  }
+.Share {
   .example {
-    grid-area: 1 / 2;
-    justify-self: end;
+    justify-content: space-around;
+    color: #0763d7;
+    font-size: 21px;
+    border-radius: 28px;
+    > span {
+      width: 32px;
+      justify-content: center;
+    }
+  }
+  .tabs {
+    &::before,
+    &::after {
+      content: "";
+      position: absolute;
+      width: 16px;
+      height: 16px;
+      border: 1.7px solid currentColor;
+      border-radius: 4px;
+      transform: translate(-3px, -3px);
+    }
+    &::after {
+      background: #f6f8fc;
+      transform: translate(2px, 2px);
+    }
+  }
+}
+.Home .example {
+  flex-direction: column;
+  align-items: stretch;
+  > span {
+    padding: 0 12px;
+    svg {
+      font-size: 24px;
+    }
+  }
+}
+.Confirm {
+  .example {
+    justify-content: space-between;
+    font-size: 15px;
+    font-weight: 600;
+  }
+  .target {
+    &:focus-visible {
+      outline-color: white;
+    }
+    padding: 0 4px;
+    flex: 0 0 var(--add);
+    justify-content: center;
+    border-radius: 24px;
+    background: #0863da;
+    color: white;
+  }
+  .pointer {
+    left: calc(100% - var(--inset) - var(--add) / 2);
   }
 }
 
-// Keep the header close control and give short Safari viewports the full list.
-@media (max-height: 310px), (max-width: 360px) {
-  .guide:global(.neos-modal) :global(.neos-modal-footer) {
+// Keep the toolbar next to the bottom on phones and move it up on rotation.
+@media (orientation: portrait) {
+  .Share {
+    --direction: column;
+    .guide {
+      margin-bottom: max(var(--end), 6dvh);
+    }
+    .pointer {
+      top: 100%;
+    }
+  }
+}
+.Confirm .guide {
+  margin-top: max(var(--end), 9dvh);
+}
+@media (orientation: landscape) {
+  .Share .guide {
+    margin-top: max(var(--end), 6dvh);
+    margin-right: max(var(--side), 8vw);
+  }
+  .Confirm .guide {
+    margin-left: max(var(--side), 8vw);
+  }
+}
+@media (max-height: 350px) {
+  .guide {
+    --gap: 13px;
+    .callout {
+      font-size: 14px;
+      padding: 10px 16px 8px;
+      h2 {
+        font-size: 16px;
+        margin-bottom: 4px;
+      }
+      p {
+        margin-bottom: 4px;
+      }
+    }
+
+    .close {
+      top: 0;
+    }
+  }
+}
+@media (max-height: 282px) {
+  .Home .example > span {
     display: none;
-  }
-}
-
-@media (max-height: 560px) and (max-width: 559px) {
-  .guide:global(.neos-modal) :global(.neos-modal-body) {
-    padding: 6px 10px;
-  }
-  .steps {
-    font-size: 14px;
-    li {
-      gap: 6px;
-      padding: 6px 0;
-    }
-    strong {
-      font-size: 16px;
-    }
   }
 }

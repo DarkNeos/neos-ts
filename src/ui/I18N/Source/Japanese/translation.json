@@ -44,14 +44,19 @@
   },
   "HomeScreenGuide": {
     "Title": "Neos をホーム画面に追加",
-    "Share": "共有を開く",
-    "ShareHint": "Safari で共有ボタンか「…」→「共有」をタップします。",
+    "Share": "共有",
+    "ShareHint": "Safari の共有ボタンをタップ。見当たらない場合は「…」から「共有」を選びます。",
     "Home": "ホーム画面に追加",
-    "HomeHint": "メニューを上にスワイプして選びます。",
+    "HomeHint": "共有メニューを上にスワイプし、「ホーム画面に追加」をタップします。",
     "Confirm": "追加を確認",
     "ConfirmHint": "「Web アプリとして開く」があればオンにし、「追加」をタップします。",
     "Add": "追加",
-    "Dismiss": "わかりました"
+    "Dismiss": "わかりました",
+    "Favorite": "お気に入りに追加",
+    "Demo": "デモ {{step}} / {{total}}",
+    "Example": "{{target}}の例、{{action}}",
+    "Back": "戻る",
+    "Next": "次へ"
   },
   "Start": {
     "Title": "遊戯王オンライン対戦",

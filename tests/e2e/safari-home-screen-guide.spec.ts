@@ -17,7 +17,41 @@ test.beforeEach(async ({ page }) => {
   await mockLobbyResources(page);
 });
 
-test("keeps all three targets visible through rotation and restores sign-in on close", async ({
+test("shows a single anchored example, preserving each step through rotation", async ({
+  page,
+}) => {
+  await page.goto("/", { waitUntil: "domcontentloaded" });
+  const dialog = guide(page);
+  const target = dialog.getByRole("button", { name: /示意/ });
+  const pointer = dialog.getByTestId("guide-pointer");
+  const names = ["共享", "添加到主屏幕", "添加"];
+
+  for (const [index, name] of names.entries()) {
+    await expect(target).toHaveCount(1);
+    const action = index === 2 ? "知道了" : "下一步";
+    await expect(target).toHaveAccessibleName(name + "示意，" + action);
+    const next = dialog.getByRole("button", { name: action, exact: true });
+    for (const size of [portrait, landscape, portrait]) {
+      await page.setViewportSize(size);
+      await expect(dialog.getByText(`演示 ${index + 1} / 3`)).toBeVisible();
+      for (const control of [dialog, pointer, target, next]) {
+        await expect(control).toBeInViewport({ ratio: 1 });
+      }
+      const a = (await pointer.boundingBox())!;
+      const b = (await target.boundingBox())!;
+      expect(Math.abs(a.x + a.width / 2 - b.x - b.width / 2)).toBeLessThan(2);
+      const below = index === 0 && size === portrait;
+      const gap = below ? b.y - a.y - a.height : a.y - b.y - b.height;
+      expect(gap).toBeGreaterThanOrEqual(0);
+      expect(gap).toBeLessThan(16);
+    }
+    if (index === 1) await target.tap();
+    else await next.tap();
+  }
+  await expect(dialog).toBeHidden();
+});
+
+test("goes back to Share, then dismisses mid-tour and restores sign-in", async ({
   page,
 }) => {
   await page.route("https://accounts.moecube.com/signin?*", (route) =>
@@ -25,34 +59,18 @@ test("keeps all three targets visible through rotation and restores sign-in on c
   );
   await page.goto("/", { waitUntil: "domcontentloaded" });
   const dialog = guide(page);
-  const steps = dialog.getByRole("list").getByRole("listitem");
-  await expect(steps.locator("strong")).toHaveText([
-    "打开分享菜单",
-    "添加到主屏幕",
-    "确认添加",
-  ]);
-  const close = dialog.getByRole("button", { name: "关闭" });
-  for (const size of [portrait, landscape, portrait]) {
-    await page.setViewportSize(size);
-    for (const control of [
-      close,
-      dialog.getByRole("button", { name: "知道了" }),
-      ...(await steps.all()),
-    ])
-      await expect(control).toBeInViewport({ ratio: 1 });
-    for (const step of await steps.all()) {
-      const arrow = step.locator(".anticon-arrow-right");
-      const target = arrow.locator("+ span");
-      await expect(target).toBeInViewport({ ratio: 1 });
-      const a = (await arrow.boundingBox())!;
-      const b = (await target.boundingBox())!;
-      expect(a.x + a.width).toBeLessThanOrEqual(b.x);
-      expect(Math.abs(a.y + a.height / 2 - (b.y + b.height / 2))).toBeLessThan(
-        2,
-      );
-    }
-  }
-  await close.tap();
+  const back = dialog.getByRole("button", { name: "上一步" });
+  const example = dialog.getByRole("button", { name: /示意/ });
+  await example.tap();
+  await example.tap();
+  await expect(dialog.getByRole("heading")).toHaveText("确认添加");
+  await back.tap();
+  await expect(dialog.getByRole("heading")).toHaveText("添加到主屏幕");
+  await back.tap();
+  await expect(back).toHaveCount(0);
+  await expect(dialog.getByRole("heading")).toHaveText("将 Neos 添加到主屏幕");
+  await dialog.getByRole("button", { name: "下一步", exact: true }).tap();
+  await dialog.getByRole("button", { name: "关闭" }).tap();
   await expect(dialog).toBeHidden();
   await page.getByRole("button", { name: "登录游戏" }).tap();
   await expect(page).toHaveURL(/^https:\/\/accounts\.moecube\.com\/signin\?/);
@@ -68,7 +86,8 @@ test("dismisses in landscape for a signed-in player and stays off the lobby", as
   await page.goto("/?sso=" + encodeURIComponent(login), {
     waitUntil: "domcontentloaded",
   });
-  await guide(page).getByRole("button", { name: "知道了" }).tap();
+  await expect(guide(page)).toBeVisible();
+  await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "开始游戏" }).tap();
   await expect(page.getByRole("heading", { name: "决斗大厅" })).toBeVisible();
   await expect(guide(page)).toHaveCount(0);
@@ -95,18 +114,22 @@ for (const mode of ["navigator", "display-mode", "chrome"]) {
   });
 }
 
-test("keeps close and the last instruction visible on short phones", async ({
-  page,
-}) => {
-  await page.setViewportSize({ width: 320, height: 480 });
+test("keeps all controls reachable on short phones", async ({ page }) => {
   await page.goto("/", { waitUntil: "domcontentloaded" });
   const dialog = guide(page);
-  const close = dialog.getByRole("button", { name: "关闭" });
-  const last = dialog.getByRole("listitem").last();
-  await expect(last).toBeInViewport({ ratio: 1 });
-  await page.setViewportSize({ width: 568, height: 260 });
-  await expect(last).toBeInViewport({ ratio: 1 });
-  await expect(close).toBeInViewport({ ratio: 1 });
-  await close.tap();
+  const example = dialog.getByRole("button", { name: /示意/ });
+  for (let i = 0; i < 3; i++) {
+    for (const size of [
+      { width: 320, height: 480 },
+      { width: 568, height: 260 },
+    ]) {
+      await page.setViewportSize(size);
+      await expect(dialog).toBeInViewport({ ratio: 1 });
+      for (const button of await dialog.getByRole("button").all()) {
+        await expect(button).toBeInViewport({ ratio: 1 });
+      }
+    }
+    await example.tap();
+  }
   await expect(dialog).toBeHidden();
 });
