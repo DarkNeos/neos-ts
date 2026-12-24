@@ -138,7 +138,8 @@ export const Card: React.FC<CardProps> = React.memo((props) => {
   }, [api, outsideSequence, classFocus]);
 
   const [glowing, setGrowing] = useState(false);
-  const [confirming, setConfirming] = useState(false);
+  const [confirmation, setConfirmation] = useState<ConfirmOptions>();
+  const confirming = !!confirmation;
   const [shuffling, setShuffling] = useState(false);
   const [overlayAnimation, setOverlayAnimation] =
     useState<MoveOptions["overlayAnimation"]>();
@@ -233,11 +234,11 @@ export const Card: React.FC<CardProps> = React.memo((props) => {
       register(Task.Confirm, async (options?: ConfirmOptions) => {
         await addToAnimation(async () => {
           if (options?.signal?.aborted) return;
-          setConfirming(true);
+          setConfirmation(options ?? {});
           try {
             await confirm({ card, api, options });
           } finally {
-            setConfirming(false);
+            setConfirmation(undefined);
           }
         });
       }),
@@ -506,10 +507,11 @@ export const Card: React.FC<CardProps> = React.memo((props) => {
           /* 有可操作选项或者已被选中*/
           [styles.glowing]: glowing || snap.selectInfo.selected,
           [styles.shining]: snap.selectInfo.selectable, // 可以被选中
-          [styles["confirm-opponent-hand"]]:
-            (confirming || classFocus || knownHand) &&
-            location.zone === HAND &&
-            !container.context.matStore.isMe(location.controller),
+          [styles["confirm-opponent"]]:
+            !container.context.matStore.isMe(location.controller) &&
+            ((location.zone === HAND &&
+              (confirming || classFocus || knownHand)) ||
+              !!confirmation?.spread),
         })}
         style={
           {

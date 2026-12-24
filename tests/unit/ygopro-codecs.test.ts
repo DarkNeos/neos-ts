@@ -10,6 +10,8 @@ import { build } from "esbuild";
 import * as wire from "ygopro-msg-encode";
 import { readYrp3dPackets } from "ygopro-yrp3d-encode";
 
+import { kashtiraReveals } from "../helpers/kashtira.ts";
+
 const root = fileURLToPath(new URL("../../", import.meta.url));
 // 打包适配层，保留项目的路径别名。
 const { outputFiles } = await build({
@@ -812,6 +814,21 @@ test("a deck-top confirmation follows a known same-slot move", () => {
   assert.equal(confirm_cards.is_decktop, true);
   assert.equal(confirm_cards.cards[0].code, move.code);
   assert.equal(confirm_cards.cards[0].sequence, move.to.sequence);
+});
+
+test("Kashtira reveals preserve deck-top and skip-panel flags and candidate indexes", () => {
+  for (const { zone, confirm, select, codes, response } of kashtiraReveals) {
+    const { confirm_cards } = game(Buffer.from(confirm, "hex"));
+    const { select_card } = game(Buffer.from(select, "hex"));
+    assert.equal(confirm_cards.is_decktop, zone === "DECK" ? true : undefined);
+    assert.equal(confirm_cards.skipPanel, zone === "EXTRA" ? true : undefined);
+    assert.deepEqual(
+      confirm_cards.cards.map((card: { code: number }) => card.code),
+      codes,
+    );
+    assert.equal(select_card.cards[response].code, codes[2]);
+    assert.equal(select_card.cards[response].response, response);
+  }
 });
 
 test("reads optional places, debug messages, tag counts, chain links and both extra monster zones", () => {
