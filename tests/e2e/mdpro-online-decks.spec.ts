@@ -85,7 +85,7 @@ async function openOnlineDecks(page: Page) {
     history.pushState({}, "", "/build");
     dispatchEvent(new PopStateEvent("popstate"));
   });
-  await page.getByRole("button", { name: /MDPro在线卡组/ }).click();
+  await page.getByRole("button", { name: "卡组广场", exact: true }).click();
 }
 
 async function showMine(page: Page) {

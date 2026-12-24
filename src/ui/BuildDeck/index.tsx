@@ -9,7 +9,7 @@ import {
   UndoOutlined,
 } from "@ant-design/icons";
 import { HTML5toTouch } from "rdndmb-html5-to-touch";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useDragDropManager } from "react-dnd";
 import { DndProvider } from "react-dnd-multi-backend";
 import { useTranslation } from "react-i18next";
@@ -54,6 +54,7 @@ import { DeckDatabase } from "./DeckDatabase";
 import { DeckSelect } from "./DeckSelect";
 import styles from "./index.module.scss";
 import { editDeckStore } from "./store";
+import { DeckTour, type Step, steps } from "./Tour";
 import { useAddCard } from "./useAddCard";
 import {
   copyDeckToClipboard,
@@ -113,6 +114,20 @@ Component.displayName = "Build";
 
 const Workbench = () => {
   const dragDrop = useDragDropManager();
+  const [step, setStep] = useState<Step>();
+  const [showDecks, setShowDecks] = useState(false);
+  const startButton = useRef<HTMLButtonElement>(null);
+  const visit = (next?: Step) => {
+    if (next) {
+      selectedCard.open = false;
+      if (next === "Search" || next === "Add" || next === "Filter")
+        setShowDecks(false);
+      if (next === "Find" || next === "Use") setShowDecks(true);
+    } else {
+      startButton.current?.focus({ preventScroll: true });
+    }
+    setStep(next);
+  };
   const snapDecks = useSnapshot(deckStore);
   const { progress } = useSnapshot(initStore.sqlite);
   const {
@@ -189,6 +204,7 @@ const Workbench = () => {
     <section
       className={styles.studio}
       data-native-pinch-zoom
+      data-tour-step={step}
       onTouchMoveCapture={(event) => {
         if (event.touches.length < 2) return;
         // Two fingers on different cards each look like one target touch to
@@ -199,6 +215,15 @@ const Workbench = () => {
     >
       <header className={styles.masthead}>
         <h1>{i18n("StudioTitle")}</h1>
+        <Button
+          ref={startButton}
+          disabled={progress !== 1}
+          aria-expanded={!!step}
+          icon={<QuestionCircleOutlined />}
+          onClick={() => visit(step ? undefined : steps[0])}
+        >
+          {i18n("DeckTour:Start")}
+        </Button>
       </header>
       <div className={styles.layout}>
         <div className={styles.sider}>
@@ -249,7 +274,11 @@ const Workbench = () => {
                 />
               </div>
               <div className={styles.select}>
-                <DeckDatabase />
+                <DeckDatabase
+                  showMdproDecks={showDecks}
+                  setShowMdproDecks={setShowDecks}
+                  guideAdd={step === "Add"}
+                />
               </div>
             </>
           ) : (
@@ -259,6 +288,7 @@ const Workbench = () => {
           )}
         </div>
       </div>
+      {step && <DeckTour step={step} onVisit={visit} />}
     </section>
   );
 };
@@ -556,6 +586,7 @@ const CardQuantities = ({ card }: { card: CardMeta }) => {
       <div key={type} role="group" aria-label={zone}>
         <span>{zone}</span>
         <Button
+          data-tour="minus"
           aria-label={t("RemoveFromZone", { zone })}
           disabled={!count}
           onClick={() => {
@@ -571,6 +602,7 @@ const CardQuantities = ({ card }: { card: CardMeta }) => {
         <output aria-label={zone}>{count}</output>
         <Button
           type="primary"
+          data-tour="plus"
           aria-label={t("AddToZone", { zone })}
           onClick={() => add(card, type)}
         >

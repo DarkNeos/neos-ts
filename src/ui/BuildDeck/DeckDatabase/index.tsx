@@ -35,7 +35,11 @@ import { CardResults } from "./CardResults";
 import { DeckResults } from "./DeckResults";
 
 /** 卡片库，选择卡片加入正在编辑的卡组 */
-export const DeckDatabase: React.FC = () => {
+export const DeckDatabase: React.FC<{
+  showMdproDecks: boolean;
+  setShowMdproDecks: (show: boolean) => void;
+  guideAdd: boolean;
+}> = ({ showMdproDecks, setShowMdproDecks, guideAdd }) => {
   const [filterOpen, setFilterOpen] = useState(false);
   const filterButton = useRef<HTMLButtonElement>(null);
   const closeFilter = () => {
@@ -83,7 +87,6 @@ export const DeckDatabase: React.FC = () => {
   const sortRef = useRef<(a: CardMeta, b: CardMeta) => number>(defaultSort);
   const [sortEdited, setSortEdited] = useState(false);
 
-  const [showMdproDecks, setShowMdproDecks] = useState(false);
   const { onlyMine, total } = useSnapshot(mdproDeckStore.state);
   const searchWord = showMdproDecks ? deckQuery : cardQuery;
   const setSearchWord = showMdproDecks ? setDeckQuery : setCardQuery;
@@ -175,6 +178,7 @@ export const DeckDatabase: React.FC = () => {
       >
         <button
           type="button"
+          data-tour="cards"
           aria-pressed={!showMdproDecks}
           onClick={() => setShowMdproDecks(false)}
         >
@@ -183,6 +187,7 @@ export const DeckDatabase: React.FC = () => {
         </button>
         <button
           type="button"
+          data-tour="decks"
           aria-pressed={showMdproDecks}
           onClick={() => setShowMdproDecks(true)}
         >
@@ -190,7 +195,10 @@ export const DeckDatabase: React.FC = () => {
           {i18n("MDProOnlineDeck")}
         </button>
       </div>
-      <div className={`${styles.title} ${styles["database-title"]}`}>
+      <div
+        data-tour="query"
+        className={`${styles.title} ${styles["database-title"]}`}
+      >
         <Input
           ref={keywordInput}
           data-testid="deck-search-input"
@@ -244,6 +252,7 @@ export const DeckDatabase: React.FC = () => {
                 ? "text"
                 : "primary"
             }
+            data-tour="filter"
             ref={filterButton}
             icon={<FilterOutlined />}
             onClick={() => setFilterOpen(true)}
@@ -294,7 +303,11 @@ export const DeckDatabase: React.FC = () => {
         {showMdproDecks ? (
           <DeckResults />
         ) : (
-          <CardResults results={searchCardResult} scrollToTop={scrollToTop} />
+          <CardResults
+            guideAdd={guideAdd}
+            results={searchCardResult}
+            scrollToTop={scrollToTop}
+          />
         )}
       </ScrollableArea>
     </div>

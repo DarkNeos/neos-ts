@@ -1,0 +1,325 @@
+import { CloseOutlined } from "@ant-design/icons";
+import { isEqual } from "lodash-es";
+import { type CSSProperties, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { useTranslation } from "react-i18next";
+import { useSnapshot } from "valtio";
+
+import { mdproDeckStore } from "@/stores/mdproDeckStore";
+import { Button } from "@/ui/controls";
+
+import { portraitDeckQuery } from "../utils";
+import styles from "./index.module.scss";
+import { intersection, placeCallout, type Rect } from "./placement";
+
+export const steps = [
+  "Search",
+  "Add",
+  "Remove",
+  "Move",
+  "Import",
+  "Filter",
+  "Publish",
+  "Find",
+  "Use",
+] as const;
+export type Step = (typeof steps)[number];
+
+const find = (selector: string) =>
+  document.querySelector<HTMLElement>(selector);
+const control = (name: string) => find(`[data-tour="${name}"]`);
+const menuItem = (name: string) =>
+  find(`.neos-dropdown:not(.neos-dropdown-hidden) [data-tour="${name}"]`);
+
+function targets(step: Step, onlyMine: boolean) {
+  const query = control("query")?.firstElementChild as HTMLElement | null;
+  const main = find('[data-card-source="main"]:last-child');
+  const heading = find('[data-deck-zone="main"] h2');
+  const cardsTab = find('[data-tour="cards"][aria-pressed="false"]');
+  const decksTab = find('[data-tour="decks"][aria-pressed="false"]');
+  const touch = window.matchMedia(
+    `${portraitDeckQuery}, (any-pointer: coarse)`,
+  ).matches;
+  switch (step) {
+    case "Search":
+      return { target: cardsTab ?? query };
+    case "Add": {
+      const code = find("[data-tour-card]")?.dataset.tourCard;
+      const example =
+        code && find(`[data-card-source="search"][data-card-code="${code}"]`);
+      const card = example || find('[data-card-source="search"]');
+      return {
+        target: control("plus") ?? cardsTab ?? card ?? query,
+        hint: !card && !cardsTab ? "NoCards" : undefined,
+        instruction: touch ? "TouchAdd" : "AddHint",
+      };
+    }
+    case "Remove": {
+      const card = main ?? find("[data-deck-zone] [data-card-code]");
+      const minus = find('[data-tour="minus"]:enabled') ?? control("minus");
+      return {
+        target: minus ?? card ?? heading,
+        hint: !card && !minus ? "Empty" : undefined,
+        instruction: touch ? "TouchRemove" : "RemoveHint",
+      };
+    }
+    case "Move":
+      return {
+        target: main ?? heading,
+        destination: find('[data-deck-zone="side"]'),
+        hint: main ? undefined : "Empty",
+      };
+    case "Import":
+      return {
+        target: menuItem("file") ?? find('[data-testid="deck-library-add"]'),
+      };
+    case "Filter":
+      return { target: cardsTab ?? control("filter") };
+    case "Publish": {
+      const actions =
+        menuItem("publish") ??
+        find('[data-selected="true"] [data-tour="actions"]') ??
+        control("actions");
+      return {
+        target: actions ?? find('[data-testid="deck-library-local"] button'),
+        hint: actions ? undefined : "NoLocal",
+      };
+    }
+    case "Find":
+    case "Use": {
+      const result = find('[data-testid="mdpro-online-deck"]');
+      if (onlyMine)
+        return {
+          target: decksTab ?? find('[data-testid="mdpro-deck-scope"]'),
+          hint: "Scope",
+        };
+      if (step === "Find") return { target: decksTab ?? query };
+      return {
+        target: decksTab ?? result ?? query,
+        hint: result ? undefined : "NoDecks",
+      };
+    }
+  }
+}
+
+function viewport() {
+  const view = window.visualViewport;
+  const left = view?.offsetLeft ?? 0;
+  const top = view?.offsetTop ?? 0;
+  return {
+    left,
+    top,
+    right: left + (view?.width ?? innerWidth),
+    bottom: top + (view?.height ?? innerHeight),
+  };
+}
+
+function visible(element: HTMLElement | null | undefined, screen: Rect) {
+  if (!element) return;
+  let rect = intersection(element.getBoundingClientRect(), screen);
+  for (const parent of [
+    element.closest("[data-overlayscrollbars-viewport]"),
+    element.closest("[data-native-pinch-zoom]"),
+  ]) {
+    if (rect && parent)
+      rect = intersection(rect, parent.getBoundingClientRect());
+  }
+  return rect;
+}
+
+interface Layout {
+  screen: Rect;
+  target?: Rect;
+  destination?: Rect;
+  hint?: string;
+  instruction?: string;
+  menu?: Rect;
+  paused?: boolean;
+}
+
+export function DeckTour({
+  step,
+  onVisit,
+}: {
+  step: Step;
+  onVisit: (next?: Step) => void;
+}) {
+  const { t } = useTranslation("DeckTour");
+  const index = steps.indexOf(step);
+  const { onlyMine } = useSnapshot(mdproDeckStore.state);
+  const layer = useRef<HTMLDivElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  const next = useRef<HTMLButtonElement>(null);
+  const [layout, setLayout] = useState<Layout>(() => ({ screen: viewport() }));
+
+  useLayoutEffect(() => {
+    let current: HTMLElement | null = null;
+    let frame = 0;
+    const update = () => {
+      const screen = viewport();
+      // A blocking dialog owns focus and dismissal until the player finishes the action.
+      const paused = Array.from(
+        document.querySelectorAll('.neos-modal[role="dialog"]'),
+      ).some((dialog) => dialog.getClientRects().length);
+      const { target, destination, hint, instruction } = targets(
+        step,
+        onlyMine,
+      );
+      if (!paused && target && target !== current) {
+        current = target;
+        if (!target.closest('[role="menu"],[data-testid="deck-card-detail"]')) {
+          target.scrollIntoView({ block: "center", inline: "nearest" });
+          destination?.scrollIntoView({ block: "nearest", inline: "nearest" });
+        }
+      }
+      const value = {
+        menu: visible(target?.closest('[role="menu"]'), screen),
+        instruction,
+        screen,
+        target: visible(target, screen),
+        destination: visible(destination, screen),
+        hint,
+        paused,
+      };
+      setLayout((previous) => (isEqual(previous, value) ? previous : value));
+    };
+    const schedule = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(update);
+    };
+    update();
+    // Results, inspector buttons and portal menus can arrive after this step starts.
+    const observer = new MutationObserver((records) => {
+      if (records.some((record) => !layer.current?.contains(record.target)))
+        schedule();
+    });
+    observer.observe(document.body, {
+      subtree: true,
+      childList: true,
+      attributes: true,
+      attributeFilter: [
+        "class",
+        "style",
+        "data-tour-card",
+        "aria-pressed",
+        "disabled",
+      ],
+    });
+    document.addEventListener("scroll", schedule, true);
+    document.addEventListener("animationend", schedule, true);
+    const reflow = () => {
+      current = null;
+      schedule();
+    };
+    window.addEventListener("resize", reflow);
+    window.visualViewport?.addEventListener("resize", schedule);
+    window.visualViewport?.addEventListener("scroll", schedule);
+    next.current?.focus({ preventScroll: true });
+    return () => {
+      observer.disconnect();
+      cancelAnimationFrame(frame);
+      document.removeEventListener("scroll", schedule, true);
+      document.removeEventListener("animationend", schedule, true);
+      window.removeEventListener("resize", reflow);
+      window.visualViewport?.removeEventListener("resize", schedule);
+      window.visualViewport?.removeEventListener("scroll", schedule);
+    };
+  }, [step, onlyMine]);
+
+  const { screen, target, destination, paused, hint, instruction, menu } =
+    layout;
+  const [size, setSize] = useState({ width: 0, height: 0 });
+  useLayoutEffect(() => {
+    const element = panel.current!;
+    const resize = new ResizeObserver(() => {
+      setSize({ width: element.offsetWidth, height: element.offsetHeight });
+    });
+    resize.observe(element);
+    return () => resize.disconnect();
+  }, []);
+  useLayoutEffect(() => {
+    const escape = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !paused && !event.defaultPrevented)
+        onVisit();
+    };
+    document.addEventListener("keydown", escape);
+    return () => document.removeEventListener("keydown", escape);
+  }, [onVisit, paused]);
+
+  const { left, top, arrow } = placeCallout(
+    screen,
+    size,
+    menu ?? target,
+    destination,
+  );
+  return createPortal(
+    <div ref={layer} className={styles.layer} hidden={paused}>
+      {[target, destination].map(
+        (box, i) =>
+          box && (
+            <div
+              key={i}
+              className={styles.highlight}
+              aria-hidden
+              data-testid="tour-highlight"
+              data-destination={i === 1}
+              style={{
+                left: box.left - 3,
+                top: box.top - 3,
+                width: box.right - box.left + 6,
+                height: box.bottom - box.top + 6,
+              }}
+            />
+          ),
+      )}
+      <div
+        className={styles.callout}
+        role="dialog"
+        aria-labelledby="tour-title"
+        aria-describedby="tour-body"
+        ref={panel}
+        style={{
+          left,
+          top,
+          width: Math.min(324, screen.right - screen.left - 24),
+          maxHeight: screen.bottom - screen.top - 24,
+          visibility: size.width ? "visible" : "hidden",
+        }}
+      >
+        {arrow && (
+          <span
+            className={styles.arrow}
+            data-edge={arrow.edge}
+            style={{ "--offset": `${arrow.offset}px` } as CSSProperties}
+          />
+        )}
+        <header>
+          <h2 id="tour-title">{t(step)}</h2>
+          <Button
+            type="text"
+            icon={<CloseOutlined />}
+            aria-label={t("Close")}
+            onClick={() => onVisit()}
+          />
+        </header>
+        <p id="tour-body" aria-live="polite">
+          {hint && t(hint)}
+          {t(instruction ?? `${step}Hint`)}
+        </p>
+        <footer>
+          <span aria-live="polite">
+            {t("Progress", { current: index + 1, total: steps.length })}
+          </span>
+          <Button
+            type="primary"
+            ref={next}
+            onClick={() => onVisit(steps[index + 1])}
+          >
+            {t(index === steps.length - 1 ? "Finish" : "Next")}
+          </Button>
+        </footer>
+      </div>
+    </div>,
+    document.body,
+  );
+}

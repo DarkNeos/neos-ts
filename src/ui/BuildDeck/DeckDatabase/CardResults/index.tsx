@@ -8,15 +8,17 @@ import { Pagination } from "@/ui/controls";
 import { DeckCard, DeckCardMouseUpEvent, IconFont } from "@/ui/Shared";
 
 import { selectedCard } from "../..";
+import { editDeckStore } from "../../store";
 import { useAddCard } from "../../useAddCard";
 import { primaryZone } from "../../utils";
 import styles from "./index.module.scss";
 
 /** 搜索区的搜索结果，使用memo避免重复渲染 */
 export const CardResults: React.FC<{
+  guideAdd: boolean;
   results: CardMeta[];
   scrollToTop: () => void;
-}> = memo(({ results, scrollToTop }) => {
+}> = memo(({ guideAdd, results, scrollToTop }) => {
   const { t } = useTranslation("CardDetails");
   const add = useAddCard();
   const { environment } = useSnapshot(banlistStore);
@@ -30,6 +32,12 @@ export const CardResults: React.FC<{
   const startIndex = (currentPage - 1) * itemsPerPage;
   const endIndex = startIndex + itemsPerPage;
   const currentData = results.slice(startIndex, endIndex);
+
+  const example = guideAdd
+    ? currentData.find(
+        (card) => editDeckStore.canAdd(card, "main", "search").result,
+      )
+    : undefined;
 
   const showSelectedCard = (card: CardMeta) => {
     selectedCard.id = card.id;
@@ -59,6 +67,7 @@ export const CardResults: React.FC<{
         <>
           <p className={styles.touchHint}>{t("BuildDeck:TouchCardHint")}</p>
           <div
+            data-tour-card={example?.id}
             className={styles["search-cards"]}
             // The drag backend cancels native pans on the first touchmove.
             // Events from a deck drag keep their original target outside this grid.

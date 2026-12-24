@@ -425,3 +425,16 @@
     padding-inline: 8px;
   }
 }
+
+// Keep the guide and its small icon targets tappable while using a phone.
+@media (any-pointer: coarse) {
+  .masthead button {
+    min-height: 44px;
+  }
+  .studio[data-tour-step="Import"] [data-testid="deck-library-add"],
+  .studio[data-tour-step="Publish"] [data-tour="actions"],
+  .studio[data-tour-step="Filter"] [data-tour="filter"] {
+    min-width: 40px;
+    min-height: 40px;
+  }
+}

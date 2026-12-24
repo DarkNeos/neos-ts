@@ -1,0 +1,33 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+
+import {
+  intersection,
+  placeCallout,
+} from "../../src/ui/BuildDeck/Tour/placement.ts";
+
+const box = { width: 320, height: 160 };
+
+test("keeps both ends of a move clear and points at the source", () => {
+  const screen = { left: 0, top: 0, right: 1100, bottom: 540 };
+  const source = { left: 422, top: 220, right: 476, bottom: 300 };
+  const side = { left: 420, top: 305, right: 893, bottom: 465 };
+  const position = placeCallout(screen, box, source, side);
+  assert.equal(position.arrow?.edge, "right");
+  assert.ok(position.left + box.width < source.left);
+  assert.equal(position.top + position.arrow.offset, 260);
+});
+
+test("fits the visible part of a scrolled phone and ignores clipped controls", () => {
+  const screen = { left: 24, top: 84, right: 386, bottom: 575 };
+  const field = { left: 2, top: 510, right: 384, bottom: 600 };
+  const clipped = intersection(screen, field);
+  assert.deepEqual(clipped, { ...field, left: 24, bottom: 575 });
+  const p = placeCallout(screen, box, clipped);
+  assert.equal(p.arrow?.edge, "bottom");
+  assert.ok(p.top >= screen.top && p.top + box.height < field.top);
+  assert.ok(p.left >= screen.left && p.left + box.width <= screen.right);
+  const hidden = intersection(screen, { ...field, top: 575 });
+  assert.equal(hidden, undefined);
+  assert.equal(placeCallout(screen, box, hidden).arrow, undefined);
+});

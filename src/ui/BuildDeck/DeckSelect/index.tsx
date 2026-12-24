@@ -189,6 +189,7 @@ export const DeckSelect: React.FC<{
       onClick: createNewDeck,
     },
     {
+      "data-tour": "file",
       label: `${i18n("ImportFromLocalFile")}`,
       icon: <FileAddOutlined />,
       onClick: showUploadModal,
@@ -451,6 +452,7 @@ export const DeckSelect: React.FC<{
                             },
                             {
                               key: "upload",
+                              "data-tour": "publish",
                               label: i18n("PublishCloud"),
                               icon: <UploadOutlined />,
                               onClick: () =>
@@ -526,6 +528,7 @@ export const DeckSelect: React.FC<{
                               <Button
                                 type="text"
                                 size="small"
+                                data-tour={isCloud ? undefined : "actions"}
                                 aria-label={i18n("BuildDeck:DeckActions")}
                                 icon={<MoreOutlined />}
                               />
