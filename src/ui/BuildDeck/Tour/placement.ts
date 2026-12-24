@@ -15,6 +15,17 @@ export function intersection(a: Rect, b: Rect) {
     : undefined;
 }
 
+// WebKit pans the fixed layer when the keyboard appears. Client rects
+// then have a different origin from the coordinates of its children.
+export function inLayer(rect: Rect, origin: Pick<Rect, "top" | "left">): Rect {
+  return {
+    left: rect.left - origin.left,
+    right: rect.right - origin.left,
+    top: rect.top - origin.top,
+    bottom: rect.bottom - origin.top,
+  };
+}
+
 const clamp = (n: number, low: number, high: number) =>
   Math.max(low, Math.min(n, high));
 

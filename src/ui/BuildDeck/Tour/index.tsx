@@ -8,7 +8,7 @@ import { Button } from "@/ui/controls";
 
 import { portraitDeckQuery } from "../utils";
 import styles from "./index.module.scss";
-import { intersection, placeCallout, type Rect } from "./placement";
+import { inLayer, intersection, placeCallout, type Rect } from "./placement";
 
 export const steps = [
   "Search",
@@ -109,15 +109,25 @@ function viewport() {
   };
 }
 
-function visible(element: HTMLElement | null | undefined, screen: Rect) {
+function visible(
+  element: HTMLElement | null | undefined,
+  screen: Rect,
+  origin: Rect,
+) {
   if (!element) return;
-  let rect = intersection(element.getBoundingClientRect(), screen);
+  let rect = intersection(
+    inLayer(element.getBoundingClientRect(), origin),
+    screen,
+  );
   for (const parent of [
     element.closest("[data-overlayscrollbars-viewport]"),
     element.closest("[data-native-pinch-zoom]"),
   ]) {
     if (rect && parent)
-      rect = intersection(rect, parent.getBoundingClientRect());
+      rect = intersection(
+        rect,
+        inLayer(parent.getBoundingClientRect(), origin),
+      );
   }
   return rect;
 }
@@ -151,6 +161,7 @@ export function DeckTour({
     let frame = 0;
     const update = () => {
       const screen = viewport();
+      const origin = layer.current!.getBoundingClientRect();
       // A blocking dialog owns focus and dismissal until the player finishes the action.
       const paused = Array.from(
         document.querySelectorAll('.neos-modal[role="dialog"]'),
@@ -164,11 +175,11 @@ export function DeckTour({
         }
       }
       const value = {
-        menu: visible(target?.closest('[role="menu"]'), screen),
+        menu: visible(target?.closest('[role="menu"]'), screen, origin),
         instruction,
         screen,
-        target: visible(target, screen),
-        destination: visible(destination, screen),
+        target: visible(target, screen, origin),
+        destination: visible(destination, screen, origin),
         hint,
         paused,
       };
@@ -266,6 +277,7 @@ export function DeckTour({
       )}
       <div
         className={styles.callout}
+        data-compact={screen.bottom - screen.top < 450}
         role="dialog"
         aria-labelledby="tour-title"
         aria-describedby="tour-body"

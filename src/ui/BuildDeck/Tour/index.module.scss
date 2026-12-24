@@ -64,6 +64,14 @@
   footer button {
     min-width: 86px;
   }
+  &[data-compact="true"] {
+    gap: 4px;
+    padding-block: 6px;
+    font-size: 13px;
+    header button {
+      margin-block: -8px;
+    }
+  }
   @media (any-pointer: coarse) {
     button {
       min-height: 44px;

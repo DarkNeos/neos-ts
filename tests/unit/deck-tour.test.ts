@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import {
+  inLayer,
   intersection,
   placeCallout,
 } from "../../src/ui/BuildDeck/Tour/placement.ts";
@@ -30,4 +31,20 @@ test("fits the visible part of a scrolled phone and ignores clipped controls", (
   const hidden = intersection(screen, { ...field, top: 575 });
   assert.equal(hidden, undefined);
   assert.equal(placeCallout(screen, box, hidden).arrow, undefined);
+});
+
+test("aligns the search field when iOS pans the fixed layer over the keyboard", () => {
+  const screen = { left: 0, top: 197, right: 402, bottom: 573 };
+  const client = { left: 20, top: 167, right: 382, bottom: 207 };
+  const origin = { left: 0, top: -197 };
+  const target = inLayer(client, origin);
+  assert.deepEqual(intersection(target, screen), {
+    left: 20,
+    top: 364,
+    right: 382,
+    bottom: 404,
+  });
+  const p = placeCallout(screen, { width: 324, height: 136 }, target);
+  assert.equal(p.arrow?.edge, "bottom");
+  assert.ok(p.top >= screen.top && p.top + 136 + origin.top < client.top);
 });
