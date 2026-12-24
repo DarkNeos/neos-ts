@@ -59,9 +59,9 @@ test("a real seat, out-of-order slot, invalid navigation or loop cannot turn pag
   assert.throws(() => new AIMenu(4).enter(3, "下一页"));
   assert.throws(() => page(new AIMenu(4), ["上一页", ...bots]));
   assert.equal(page(menu, [...bots, "Next Page"]), "next");
-  assert.throws(() =>
-    page(menu, ["Previous Page", "A - a", "B - b", "Next Page"]),
-  );
+  const middle = ["Previous Page", "A - a", "B - b", "Next Page"];
+  assert.equal(page(menu, middle), "next");
+  assert.throws(() => page(menu, middle));
 });
 
 test("the snapshot can expand a title but cannot add opponents or supply a command", () => {
@@ -142,4 +142,37 @@ test("a partial separator can hide the entire deck after a name containing a das
     assert.equal(unknown.identifier, undefined);
     assert.equal(after.identifier, undefined);
   }
+});
+
+test("a long name can hide some or all of the separator in an otherwise valid menu", () => {
+  for (const length of [18, 19, 20, 21]) {
+    const title = ("N".repeat(length) + " - Alice").slice(0, 20);
+    const rows = page(new AIMenu(4), [
+      "Bob - Green",
+      title,
+      "Alice - Blue",
+      "",
+    ]);
+    assert.ok(Array.isArray(rows));
+    const [bob, unknown, after] = resolveRoomAIs(rows, []);
+    assert.equal(bob.identifier, "Bob");
+    assert.equal(unknown.name, "N".repeat(Math.min(length, 20)));
+    assert.equal(unknown.identifier, undefined);
+    assert.equal(after.identifier, undefined);
+  }
+  const long = "N".repeat(20);
+  assert.throws(() => page(new AIMenu(4), [long, long, long, "下一页"]));
+});
+
+test("overlapping clipped titles are not a repeated page", () => {
+  const menu = new AIMenu(4);
+  const same = "Twin - 1234567890123";
+  assert.equal(page(menu, ["Bob - Green", same, same, "下一页"]), "next");
+  assert.equal(page(menu, ["上一页", same, same, "下一页"]), "next");
+  const rows = page(menu, ["上一页", same, "Alice - Blue", "Tom - Red"]);
+  assert.ok(Array.isArray(rows));
+  assert.deepEqual(
+    resolveRoomAIs(rows, []).map((bot) => bot.identifier),
+    ["Bob", undefined, "Alice", "Tom"],
+  );
 });

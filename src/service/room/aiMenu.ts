@@ -37,6 +37,10 @@ const titleLimit = 20;
 
 function splitTitle(title: string) {
   const separator = title.indexOf(" - ");
+  if (separator === -1 && title.length === titleLimit) {
+    const name = title.replace(/ -?$/, "");
+    if (name.trim()) return { name, deck: "" };
+  }
   if (separator <= 0 || title.length > titleLimit) return;
   const name = title.slice(0, separator);
   const deck = title.slice(separator + 3);
@@ -44,11 +48,12 @@ function splitTitle(title: string) {
   return { name, deck };
 }
 
-// A separator inside the name may be followed by only the first one or
-// two characters of the real separator. The whole deck is then unknown.
-function endsAtSeparator(title: string) {
+// Even a separator inside the name may precede a partially visible real
+// separator. When the entire deck is missing it could match any later ID.
+function couldHideEntireDeck(title: string) {
   return (
-    title.length === titleLimit && (title.endsWith(" ") || title.endsWith(" -"))
+    title.length === titleLimit &&
+    (!title.includes(" - ") || title.endsWith(" ") || title.endsWith(" -"))
   );
 }
 
@@ -56,7 +61,7 @@ function endsAtSeparator(title: string) {
 // after any separator, even if no characters of that deck fit on screen.
 function couldMaskDeck(title: string, id: string) {
   if (title.length !== titleLimit) return false;
-  if (endsAtSeparator(title)) return true;
+  if (couldHideEntireDeck(title)) return true;
   for (
     let i = title.indexOf(" - ");
     i !== -1;
@@ -87,7 +92,7 @@ export function resolveRoomAIs(
     // page boundary we cannot tell that collision from a repeated last row.
     if (
       !deck.trim() ||
-      endsAtSeparator(title) ||
+      couldHideEntireDeck(title) ||
       (clipped && counts.get(title)! > 1) ||
       title.indexOf(" - ") !== title.lastIndexOf(" - ")
     ) {
@@ -128,6 +133,7 @@ export function resolveRoomAIs(
 export class AIMenu {
   private slots: string[] = [];
   private titles: string[] = [];
+  private readonly seenPages = new Set<string>();
 
   private readonly size: 2 | 4;
 
@@ -146,12 +152,20 @@ export class AIMenu {
     const prev = page[0] === "上一页" || page[0] === "Previous Page";
     const next = page[3] === "下一页" || page[3] === "Next Page";
     if (prev === first) throw new Error("Unexpected AI menu navigation");
+    // Identical title prefixes can cross a page boundary. Only a repeated
+    // page, including its navigation slots, looks like a paging loop.
+    const signature = JSON.stringify(page);
+    if (this.seenPages.has(signature)) throw new Error("Repeated AI menu page");
+    this.seenPages.add(signature);
     if (prev) page.shift();
     if (next) page.pop();
     if (first && !next && page.at(-1) === "") page.pop();
-    if (!page.every(splitTitle)) throw new Error("Not an AI menu");
-    if (next && page.every((title) => this.titles.includes(title)))
-      throw new Error("Repeated AI menu page");
+    // Long player names alone are insufficient evidence to start paging.
+    if (
+      !page.every(splitTitle) ||
+      (first && !page.some((title) => title.includes(" - ")))
+    )
+      throw new Error("Not an AI menu");
     this.titles.push(...page);
     return next ? "next" : this.titles;
   }

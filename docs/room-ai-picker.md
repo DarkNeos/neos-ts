@@ -30,8 +30,11 @@ a UI connection or dispatch its messages to the room, replay or diagnostics.
 [Menu navigation](https://github.com/purerosefallen/srvpro2/blob/9ff7ba15ed6b96ccb9832abb3e82d9193302a3b4/src/feats/menu-manager.ts#L103-L205)
 uses the same opcode as kicking a player. Require a host observer, the correct
 mode, ordered virtual slots, bot titles and explicit page markers before
-sending a next-page action on the query socket only. Reject unexpected packets,
-repeated pages and timeouts. Cancel on dismissal or room change. Never cache
+sending a next-page action on the query socket only. Require at least one
+visible name/deck separator on the first page. Keep clipped names without a
+visible separator disabled in an otherwise valid menu. Reject unexpected
+packets, repeated whole pages (including navigation slots) and timeouts.
+Cancel on dismissal or room change. Never cache
 across openings. A failed lookup leaves random and manual commands available.
 
 Count identical titles before merging overlapping pages. Titles stop at 20
