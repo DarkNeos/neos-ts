@@ -1,6 +1,7 @@
 import i18next from "./i18n.ts";
 
 const DEFAULT_TIMEOUT = 30_000;
+const CONNECT_TIMEOUT = 8_000;
 const PRIMARY = "https://cdn02.moecube.com:444/";
 const MIRROR = "https://cdncf.moecube.com/";
 
@@ -95,13 +96,38 @@ async function fetchComplete(
   };
 
   if (!alternate) return fetchResource(input, options, reportLoaded);
-  const deadline = performance.now() + (options?.timeoutMs ?? DEFAULT_TIMEOUT);
+
+  // 完整请求共享截止时间。连接慢时保留主请求，避免备用源故障导致误报失败。
+  const group = new AbortController();
+  const cancel = () => group.abort();
+  const caller = options?.init?.signal;
+  if (caller?.aborted) cancel();
+  caller?.addEventListener("abort", cancel, { once: true });
+  const timeout = setTimeout(cancel, options?.timeoutMs ?? DEFAULT_TIMEOUT);
+  const shared = {
+    ...options,
+    init: { ...options?.init, signal: group.signal },
+  };
   try {
-    return await fetchResource(input, options, reportLoaded, true);
+    let startAlternate!: () => void;
+    const pending = new Promise<void>((resolve) => {
+      startAlternate = resolve;
+    });
+    const first = fetchResource(input, shared, reportLoaded, startAlternate);
+    first.catch(startAlternate);
+    const second = pending.then(() => {
+      if (group.signal.aborted) throw new Error(i18next.t("Errors:Timeout"));
+      return fetchResource(alternate, shared, reportLoaded);
+    });
+    return await Promise.any([first, second]);
   } catch (error) {
-    const timeoutMs = deadline - performance.now();
-    if (options?.init?.signal?.aborted || timeoutMs <= 0) throw error;
-    return fetchResource(alternate, { ...options, timeoutMs }, reportLoaded);
+    // 保留原有错误类型，调用方可据此判断 HTTP 状态和重试策略。
+    if (error instanceof AggregateError) throw error.errors[0];
+    throw error;
+  } finally {
+    clearTimeout(timeout);
+    caller?.removeEventListener("abort", cancel);
+    cancel();
   }
 }
 
@@ -151,7 +177,7 @@ async function fetchByRange(
                 ((partial.status === 206 ? offset : 0) + loaded) / total,
               );
           },
-          attempt === 0 && !!alternate,
+          attempt === 0 && alternate ? "retry" : undefined,
         );
         source = target;
         break;
@@ -226,7 +252,7 @@ async function fetchResource(
   input: RequestInfo,
   options: FetchOptions | undefined,
   reportLoaded: (loaded: number, response: Response) => void,
-  hasAlternate = false,
+  onSlowConnect?: "retry" | (() => void),
 ): Promise<Response> {
   const controller = new AbortController();
   const externalSignal =
@@ -237,7 +263,12 @@ async function fetchResource(
   if (externalSignal?.aborted) abort();
   const timeout = setTimeout(abort, options?.timeoutMs ?? DEFAULT_TIMEOUT);
   // 端口不可达时尽早换源。已收到响应头的大文件仍享有原来的下载时限。
-  const connect = hasAlternate ? setTimeout(abort, 8_000) : undefined;
+  const connect = onSlowConnect
+    ? setTimeout(
+        onSlowConnect === "retry" ? abort : onSlowConnect,
+        CONNECT_TIMEOUT,
+      )
+    : undefined;
   try {
     const response = await fetch(input, {
       ...options?.init,

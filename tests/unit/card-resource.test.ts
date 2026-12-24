@@ -141,3 +141,63 @@ test("aborting a card request prevents failover, and generic and custom URLs sta
   await assert.rejects(fetchCardResource(other));
   assert.deepEqual(calls, [primary, primary, other]);
 });
+
+test("a slow primary can still finish if the alternate is unavailable", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const calls: string[] = [];
+  t.mock.method(globalThis, "fetch", async (url: string, init: RequestInit) => {
+    calls.push(url);
+    if (url === mirror) throw new TypeError("mirror unavailable");
+    return new Promise<Response>((resolve, reject) => {
+      init.signal!.addEventListener("abort", () =>
+        reject(new Error("aborted")),
+      );
+      setTimeout(() => resolve(new Response("complete")), 10_000);
+    });
+  });
+  const download = fetchCardResource(primary);
+  t.mock.timers.tick(8_000);
+  await Promise.resolve();
+  assert.deepEqual(calls, [primary, mirror]);
+  t.mock.timers.tick(2_000);
+  assert.equal(await (await download).text(), "complete");
+});
+
+for (const reason of ["mirror wins", "caller aborts", "deadline expires"]) {
+  test(`a slow complete download cancels outstanding requests when the ${reason}`, async (t) => {
+    t.mock.timers.enable({ apis: ["setTimeout"] });
+    const controller = new AbortController();
+    const aborted: string[] = [];
+    const calls: string[] = [];
+    t.mock.method(
+      globalThis,
+      "fetch",
+      async (url: string, init: RequestInit) => {
+        calls.push(url);
+        if (url === mirror && reason === "mirror wins")
+          return new Response("alternate");
+        return new Promise<Response>((_, reject) => {
+          init.signal!.addEventListener("abort", () => {
+            aborted.push(url);
+            reject(new Error("aborted"));
+          });
+        });
+      },
+    );
+    const download = fetchCardResource(primary, {
+      init: { signal: controller.signal },
+    });
+    t.mock.timers.tick(8_000);
+    await Promise.resolve();
+    assert.deepEqual(calls, [primary, mirror]);
+    if (reason === "mirror wins") {
+      assert.equal(await (await download).text(), "alternate");
+      assert.deepEqual(aborted, [primary]);
+    } else {
+      if (reason === "caller aborts") controller.abort();
+      else t.mock.timers.tick(22_000);
+      await assert.rejects(download);
+      assert.deepEqual(aborted, [primary, mirror]);
+    }
+  });
+}
