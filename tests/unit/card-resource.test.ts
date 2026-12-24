@@ -189,6 +189,39 @@ for (const fault of ["offset", "truncated"]) {
   });
 }
 
+test("a stalled range mirror yields to a final full-timeout attempt on the original source", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const calls: string[] = [];
+  const signals: AbortSignal[] = [];
+  t.mock.method(globalThis, "fetch", async (url: string, init: RequestInit) => {
+    calls.push(url + " " + new Headers(init.headers).get("Range"));
+    const signal = init.signal!;
+    signals.push(signal);
+    if (calls.length === 1) throw new TypeError("offline");
+    return new Promise<Response>((resolve, reject) => {
+      signal.addEventListener("abort", () => reject(new Error("timeout")));
+      if (url === primary)
+        setTimeout(() => resolve(new Response("abcd")), 29_999);
+    });
+  });
+
+  const download = fetchCardResource(primary, { chunkSize: 4 });
+  await new Promise<void>((resolve) => setImmediate(resolve));
+  t.mock.timers.tick(7_999);
+  assert.equal(signals[1].aborted, false);
+  t.mock.timers.tick(1);
+  await new Promise<void>((resolve) => setImmediate(resolve));
+  assert.equal(signals[1].aborted, true);
+  assert.deepEqual(calls, [
+    primary + " bytes=0-3",
+    mirror + " bytes=0-3",
+    primary + " bytes=0-3",
+  ]);
+  t.mock.timers.tick(29_999);
+  assert.equal(signals[2].aborted, false);
+  assert.equal(await (await download).text(), "abcd");
+});
+
 test("a stalled first connection switches once and keeps using the working source", async (t) => {
   t.mock.timers.enable({ apis: ["setTimeout"] });
   const calls: string[] = [];

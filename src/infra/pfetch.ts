@@ -2,6 +2,7 @@ import i18next from "./i18n.ts";
 
 const DEFAULT_TIMEOUT = 30_000;
 const CONNECT_TIMEOUT = 8_000;
+const RANGE_ATTEMPTS = 3;
 
 interface FetchOptions {
   init?: RequestInit;
@@ -255,7 +256,8 @@ async function fetchByRange(
       if (partial.headers.get("last-modified") !== lastModified)
         throw new ResourceVersionError("last_modified");
     };
-    for (let attempt = 0; attempt < 3; attempt++) {
+    for (let attempt = 0; attempt < RANGE_ATTEMPTS; attempt++) {
+      const lastAttempt = attempt === RANGE_ATTEMPTS - 1;
       const target = attempt === 1 && alternate ? alternate : source;
       try {
         response = await fetchResource(
@@ -268,7 +270,7 @@ async function fetchByRange(
           },
           {
             checkHeaders,
-            onSlowConnect: attempt === 0 && alternate ? "retry" : undefined,
+            onSlowConnect: !lastAttempt && alternate ? "retry" : undefined,
           },
         );
         // 服务器忽略 Range 时，响应体已经是完整文件。
@@ -292,7 +294,7 @@ async function fetchByRange(
         if (
           error instanceof ResourceVersionError ||
           (error instanceof InvalidRangeError && target === source) ||
-          attempt === 2
+          lastAttempt
         )
           throw error;
       }
