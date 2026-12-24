@@ -345,6 +345,14 @@ test.describe("touch confirmations", () => {
             76,
           );
         }
+        await cards.first().tap();
+        const detail = page.getByTestId("duel-card-detail");
+        await expect(detail).toHaveAttribute(
+          "data-card-code",
+          String(effect.codes[0]),
+        );
+        await page.locator(".duel-inspection-detail .neos-drawer-close").tap();
+        await expect(detail).toBeHidden();
         await expect(finish).toBeInViewport({ ratio: 1 });
         expect((await finish.boundingBox())!.height).toBeGreaterThanOrEqual(44);
       }

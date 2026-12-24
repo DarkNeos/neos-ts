@@ -1,3 +1,14 @@
+// Only details opened from this confirmation may receive taps above its mask.
+body:has(.inspecting) :global(.duel-inspection-detail.duel-translucent-drawer) {
+  z-index: 1101;
+}
+
+.scroll {
+  max-height: 50dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
 .cards {
   --columns: 6;
   --card-limit: 6.25rem;

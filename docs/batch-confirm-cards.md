@@ -34,7 +34,10 @@ A new request owns a new flip, even for the same cards.
 Fit four cards in two pairs and five in centered rows of three and two on
 portrait phones. Fit one row across a landscape phone. Limit card size by
 both available width and dynamic viewport height, keeping Done outside the
-scrolling list. Rotate the device without changing the current request.
+scrolling list. Use native scrolling to keep the animated elements mounted
+in place from the first frame. Rotate without changing the current request.
+When the player taps a card, put that detail drawer above the active dialog
+so it can be read and dismissed without acknowledging the reveal.
 
 ## Verification
 
