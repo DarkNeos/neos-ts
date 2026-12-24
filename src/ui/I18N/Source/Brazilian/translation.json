@@ -58,12 +58,19 @@
     "Back": "Voltar",
     "Next": "Próximo"
   },
+  "LoginPrompt": {
+    "Title": "Login necessário",
+    "Cloud": "Entre no MyCard para acessar seus decks na nuvem.",
+    "EditorCloud": "Entre no MyCard para usar decks na nuvem. Salve as alterações localmente antes de entrar.",
+    "Matchmaking": "Entre no MyCard para buscar uma partida no MC.",
+    "SignIn": "Entrar",
+    "Later": "Agora não"
+  },
   "Start": {
     "Title": "Duelos de Yu-Gi-Oh! online",
     "Details": "Monte um Deck, crie uma sala ou enfrente outros duelistas no ranking MyCard.",
     "CompatibleClients": "Clientes compatíveis",
-    "StartGame": "Iniciar jogo",
-    "LoginToGame": "Entrar no jogo"
+    "StartGame": "Iniciar jogo"
   },
   "Match": {
     "CheckServerConfiguration": "O servidor selecionado não está configurado. Verifique as configurações do servidor.",
@@ -373,7 +380,6 @@
     "InvalidDeckFile": "Não foi possível ler “{{- file}}”. Verifique o formato do arquivo.",
     "ClipboardUnsupported": "Este navegador não oferece acesso à área de transferência",
     "PublishSuccess": "Deck “{{- name}}” publicado",
-    "SignInToPublish": "Entre no MyCard para publicar um deck.",
     "ActionFailed": "A ação falhou. Tente novamente.",
     "LibraryCached": "{{- error}}. Os decks em cache continuam disponíveis.",
     "Cancel": "Cancelar",

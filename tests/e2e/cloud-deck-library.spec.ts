@@ -195,6 +195,8 @@ test.describe("touch deck library", () => {
       page,
       browserName,
     }) => {
+      // Compare list geometry independently of the route shutter and entrance animation.
+      await page.emulateMedia({ reducedMotion: "reduce" });
       await page.setViewportSize(viewport);
       await mockLibrary(page);
       await page.route("**/sync/12345/nodel", (route) =>
@@ -262,10 +264,9 @@ test.describe("touch deck library", () => {
       }
       await expect(rows.nth(1)).toBeInViewport({ ratio: 1 });
       await expect(rows.last()).toBeInViewport({ ratio: 1 });
-      await rows.last().getByRole("button", { name: names[2] }).tap();
-      await expect(
-        page.locator("header").getByText(names[2], { exact: true }),
-      ).toBeVisible();
+      const last = rows.last().getByRole("button", { name: names[2] });
+      await last.tap();
+      await expect(last).toHaveAttribute("aria-pressed", "true");
       await expect(nameInput(page)).toHaveValue(names[2]);
       await expect(
         cloudGroup.getByRole("button", { name: /我的云卡组/ }),
@@ -1372,9 +1373,8 @@ test("switching accounts isolates cached decks, preferences and in-flight respon
     (await import("/src/stores/index.ts")).accountStore.logout(),
   );
   await expect(entry(page, "cloud:54321:other")).toHaveCount(0);
-  await expect(page.getByTestId("deck-library-cloud")).toContainText(
-    "登录萌卡",
-  );
+  await page.getByRole("button", { name: /我的云卡组/ }).click();
+  await expect(page.getByRole("dialog", { name: "需要登录" })).toBeVisible();
 });
 
 test("summary-only decks fetch and refresh content, retain it on failure and fall back locally after deletion", async ({

@@ -8,7 +8,7 @@ taller than a short viewport on first open.
 Give each popup SVG a fixed square flex slot and keep the route labels on
 one line. Scope both rules to Layout's menu so desktop sizing and other
 dropdowns stay unchanged. Layout still owns route availability and React
-Router navigation. Guests retain the disabled Match and Deck Building items.
+Router navigation. Guests can open both Match and Deck Building.
 
 On first open in Chinese at 390 × 844 and 844 × 390, check icon bounds,
 single-line text and visibility without scrolling. Use the lobby login
