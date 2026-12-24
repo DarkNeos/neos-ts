@@ -96,13 +96,28 @@
     padding: 6px 10px;
     border-top: 1px solid var(--edge);
     touch-action: pinch-zoom;
-    button {
+    > div {
+      display: grid;
       flex: 1;
       min-width: 0;
+      grid-template-columns: 44px minmax(24px, 48px) 44px;
+      justify-content: center;
+      align-items: center;
+      text-align: center;
+      gap: 4px 0;
+      font: 650 13px/1.25 system-ui;
+      > span {
+        grid-column: 1 / -1;
+      }
+    }
+    output {
+      font: 750 18px/1 system-ui;
+      font-variant-numeric: tabular-nums;
+    }
+    button {
       min-height: 44px;
-      height: auto;
-      padding: 4px;
-      white-space: normal;
+      padding: 0;
+      font-size: 22px;
     }
   }
   &[data-exit] {

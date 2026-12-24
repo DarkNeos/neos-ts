@@ -671,35 +671,76 @@ test.describe("portrait deck search", () => {
     });
   });
 
-  test("adds one search result to the selected zone and rejects a fourth copy", async ({
+  test("edits both quantities in place without reordering duplicates or exceeding the copy limit", async ({
     page,
   }) => {
     const detail = page.getByTestId("deck-card-detail");
-    const expected = { ...initialDeck };
-    for (const [code, type, name] of [
-      [1000001, "main", "添加到主卡组"],
-      [1000002, "side", "添加到副卡组"],
-      [2000001, "extra", "添加到额外卡组"],
-      [1000001, "side", "添加到副卡组"],
-    ] as const) {
-      await page
-        .locator(`[data-card-source="search"][data-card-code="${code}"]`)
-        .tap();
-      await detail.getByRole("button", { name }).tap();
-      if (code === 1000001 && type === "side") {
-        await expect(page.getByText("超过同名卡 3 张的上限")).toBeVisible();
-        await detail.getByRole("button", { name: "关闭卡片详情" }).tap();
-      } else {
-        expected[type] = [...expected[type], code];
-      }
-      await expect(detail).toBeHidden();
-      for (const zone of ["main", "extra", "side"] as const) {
-        await expectOrder(page, zone, expected[zone]);
-      }
-    }
-    await cards(page, "main").first().tap();
-    await expect(detail).toBeVisible();
-    await expect(detail.getByRole("button", { name: /添加到/ })).toHaveCount(0);
+    const main = detail.getByRole("group", { name: "主卡组" });
+    const side = detail.getByRole("group", { name: "副卡组" });
+    const close = detail.getByRole("button", { name: "关闭卡片详情" });
+    const check = async (mainCount: number, sideCount: number) => {
+      await expect(main.locator("output")).toHaveText(String(mainCount));
+      await expect(side.locator("output")).toHaveText(String(sideCount));
+    };
+    await page
+      .locator('[data-card-source="search"][data-card-code="1000001"]')
+      .tap();
+    await check(2, 0);
+    await expect(
+      side.getByRole("button", { name: "从副卡组移除" }),
+    ).toBeDisabled();
+    await main.getByRole("button", { name: "添加到主卡组" }).tap();
+    await check(3, 0);
+    await expectOrder(page, "main", [...initialDeck.main, 1000001]);
+    await expectOrder(page, "side", initialDeck.side);
+    await expectOrder(page, "extra", initialDeck.extra);
+    await side.getByRole("button", { name: "添加到副卡组" }).tap();
+    await expect(page.getByText("超过同名卡 3 张的上限")).toBeVisible();
+    await check(3, 0);
+    await main.getByRole("button", { name: "从主卡组移除" }).tap();
+    await check(2, 0);
+    await expectOrder(page, "main", initialDeck.main);
+    await close.tap();
+
+    await page
+      .locator('[data-card-source="search"][data-card-code="1000002"]')
+      .tap();
+    await check(1, 0);
+    await side.getByRole("button", { name: "添加到副卡组" }).tap();
+    await check(1, 1);
+    await expectOrder(page, "main", initialDeck.main);
+    await expectOrder(page, "side", [...initialDeck.side, 1000002]);
+    await expectOrder(page, "extra", initialDeck.extra);
+    await close.tap();
+    await cards(page, "side").last().tap();
+    await check(1, 1);
+    await side.getByRole("button", { name: "从副卡组移除" }).tap();
+    await check(1, 0);
+    await expectOrder(page, "side", initialDeck.side);
+  });
+
+  test("routes Extra Deck monsters and enforces Side Deck capacity independently", async ({
+    page,
+  }) => {
+    const fullSide = Array.from({ length: 15 }, (_, i) => 1000003 + i);
+    await page.evaluate(async (codes) => {
+      const { fetchCard } = await import("/src/api/index.ts");
+      const { editDeckStore } = await import("/src/ui/BuildDeck/store.ts");
+      editDeckStore.side = codes.map(fetchCard);
+    }, fullSide);
+    const detail = page.getByTestId("deck-card-detail");
+    await page
+      .locator('[data-card-source="search"][data-card-code="2000001"]')
+      .tap();
+    await detail.getByRole("button", { name: "添加到副卡组" }).tap();
+    await expect(page.getByText("超过 15 张的上限")).toBeVisible();
+    await expectOrder(page, "side", fullSide);
+    await detail.getByRole("button", { name: "添加到额外卡组" }).tap();
+    await expectOrder(page, "extra", [...initialDeck.extra, 2000001]);
+    await expectOrder(page, "main", initialDeck.main);
+    await detail.getByRole("button", { name: "从额外卡组移除" }).tap();
+    await expectOrder(page, "extra", initialDeck.extra);
+    await expectOrder(page, "side", fullSide);
   });
 
   test("keeps the player's scale when searching before and after a pinch", async ({

@@ -8,7 +8,7 @@ import { Pagination } from "@/ui/controls";
 import { DeckCard, DeckCardMouseUpEvent, IconFont } from "@/ui/Shared";
 
 import { selectedCard } from "../..";
-import { useAddSearchCard } from "../../useAddSearchCard";
+import { useAddCard } from "../../useAddCard";
 import { primaryZone } from "../../utils";
 import styles from "./index.module.scss";
 
@@ -18,7 +18,7 @@ export const CardResults: React.FC<{
   scrollToTop: () => void;
 }> = memo(({ results, scrollToTop }) => {
   const { t } = useTranslation("CardDetails");
-  const add = useAddSearchCard();
+  const add = useAddCard();
   const { environment } = useSnapshot(banlistStore);
   const itemsPerPage = 196; // 每页显示的数据数量
   const [currentPage, setCurrentPage] = useState(1);
@@ -33,7 +33,6 @@ export const CardResults: React.FC<{
 
   const showSelectedCard = (card: CardMeta) => {
     selectedCard.id = card.id;
-    selectedCard.fromSearch = true;
     selectedCard.open = true;
   };
 
@@ -58,6 +57,7 @@ export const CardResults: React.FC<{
     <>
       {results.length ? (
         <>
+          <p className={styles.touchHint}>{t("BuildDeck:TouchCardHint")}</p>
           <div
             className={styles["search-cards"]}
             // The drag backend cancels native pans on the first touchmove.
@@ -78,6 +78,7 @@ export const CardResults: React.FC<{
           {results.length > itemsPerPage && (
             <div style={{ textAlign: "center", padding: "0.625rem 0 1.25rem" }}>
               <Pagination
+                className={styles.pages}
                 current={currentPage}
                 onChange={(page) => {
                   setCurrentPage(page);

@@ -54,7 +54,7 @@ import { DeckDatabase } from "./DeckDatabase";
 import { DeckSelect } from "./DeckSelect";
 import styles from "./index.module.scss";
 import { editDeckStore } from "./store";
-import { useAddSearchCard } from "./useAddSearchCard";
+import { useAddCard } from "./useAddCard";
 import {
   copyDeckToClipboard,
   downloadDeckAsYDK,
@@ -99,7 +99,6 @@ const zoneHeadings = { main: "MainZone", extra: "ExtraZone", side: "SideZone" };
 
 export const selectedCard = proxy({
   id: 23995346,
-  fromSearch: false,
   open: false,
 });
 
@@ -326,7 +325,6 @@ export const DeckEditor: React.FC<{
 
   const showSelectedCard = (card: CardMeta) => {
     selectedCard.id = card.id;
-    selectedCard.fromSearch = false;
     selectedCard.open = true;
   };
 
@@ -547,37 +545,50 @@ export const DeckEditor: React.FC<{
   );
 };
 
-const HigherCardDetail: React.FC = () => {
-  const { id, open, fromSearch } = useSnapshot(selectedCard);
+const CardQuantities = ({ card }: { card: CardMeta }) => {
+  const deck = useSnapshot(editDeckStore);
   const { t } = useTranslation("BuildDeck");
-  const { message } = useFeedback();
-  const add = useAddSearchCard();
-  const close = () => (selectedCard.open = false);
-  const renderAddActions = (card: CardMeta) => {
-    const primary = primaryZone(card);
-    return ([primary, "side"] as const).map((type) => {
-      const zone = t(zoneHeadings[type]);
-      return (
+  const add = useAddCard();
+  return ([primaryZone(card), "side"] as const).map((type) => {
+    const zone = t(zoneHeadings[type]);
+    const count = deck[type].filter((copy) => copy.id === card.id).length;
+    return (
+      <div key={type} role="group" aria-label={zone}>
+        <span>{zone}</span>
         <Button
-          key={type}
-          type={type === "side" ? "default" : "primary"}
+          aria-label={t("RemoveFromZone", { zone })}
+          disabled={!count}
           onClick={() => {
-            if (!add(card, type)) return;
-            message.success(t("AddedToZone", { zone }));
-            close();
+            // Undo the newest copy first, preserving the order of earlier copies.
+            const index = editDeckStore[type]
+              .map((copy) => copy.id)
+              .lastIndexOf(card.id);
+            editDeckStore.remove(type, card, index);
           }}
         >
-          {t("AddToZone", { zone })}
+          −
         </Button>
-      );
-    });
-  };
+        <output aria-label={zone}>{count}</output>
+        <Button
+          type="primary"
+          aria-label={t("AddToZone", { zone })}
+          onClick={() => add(card, type)}
+        >
+          +
+        </Button>
+      </div>
+    );
+  });
+};
+
+const HigherCardDetail: React.FC = () => {
+  const { id, open } = useSnapshot(selectedCard);
   return (
     <CardDetail
       open={open}
       code={id}
-      onClose={close}
-      renderFooter={fromSearch ? renderAddActions : undefined}
+      onClose={() => (selectedCard.open = false)}
+      renderFooter={(card) => <CardQuantities card={card} />}
     />
   );
 };
