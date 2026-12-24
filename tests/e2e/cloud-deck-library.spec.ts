@@ -266,10 +266,10 @@ test.describe("touch deck library", () => {
       await expect(rows.nth(1)).toBeInViewport({ ratio: 1 });
       await expect(rows.last()).toBeInViewport({ ratio: 1 });
       await rows.last().getByRole("button", { name: names[2] }).tap();
+      await expect(rows.last()).toHaveAttribute("data-selected", "true");
       await expect(
-        page.locator("header").getByText(names[2], { exact: true }),
-      ).toBeVisible();
-      await expect(nameInput(page)).toHaveValue(names[2]);
+        page.getByTestId("deck-editor-header").getByRole("textbox"),
+      ).toHaveValue(names[2]);
       await expect(
         cloudGroup.getByRole("button", { name: /我的云卡组/ }),
       ).toHaveAttribute("aria-expanded", "true");
@@ -1753,6 +1753,36 @@ test.describe("deck editor tour", () => {
       await expect(main(page)).toHaveAttribute("data-card-code", "1000002");
       expect(state.writes).toEqual([]);
     });
+  });
+
+  test("keeps personal search terms private and follows manual tab changes", async ({
+    page,
+  }) => {
+    await setup(page);
+    const plaza = page.getByRole("button", { name: "卡组广场", exact: true });
+    const scope = page.getByTestId("mdpro-deck-scope");
+    await plaza.click();
+    await scope.click();
+    await page.getByText("只显示我上传的卡组", { exact: true }).click();
+    await search(page).fill("私人搜索");
+    await search(page).press("Enter");
+    const queries: string[] = [];
+    page.on("request", (request) => {
+      if (request.url().includes("/deck/list?")) queries.push(request.url());
+    });
+    await start(page).click();
+    await pointsAt(page, search(page));
+    await plaza.click();
+    await pointsAt(
+      page,
+      page.getByRole("button", { name: "卡片数据库", exact: true }),
+    );
+    for (let i = 1; i <= 7; i++) await next(page).click();
+    await pointsAt(page, scope);
+    await expect(search(page)).toHaveValue("私人搜索");
+    await next(page).click();
+    await pointsAt(page, scope);
+    expect(queries).toEqual([]);
   });
 
   test("guides card edits, YDK import and filtering without losing the draft", async ({
