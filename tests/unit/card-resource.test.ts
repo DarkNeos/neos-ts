@@ -269,6 +269,21 @@ for (const reason of ["mirror wins", "caller aborts", "deadline expires"]) {
 }
 
 for (const status of [200, 206]) {
+  test(`a config download without a mirror rejects partial HTTP ${status} responses`, async (t) => {
+    const fetch = createCardResourceFetcher({});
+    const version = "https://cards.example.test:444/version.txt";
+    const calls: string[] = [];
+    t.mock.method(globalThis, "fetch", async (url: string) => {
+      calls.push(url);
+      return new Response("17921", {
+        status,
+        headers: status === 200 ? { "Content-Range": "bytes 0-4/10" } : {},
+      });
+    });
+    await assert.rejects(fetch(version));
+    assert.deepEqual(calls, [version]);
+  });
+
   test(`a partial primary response (HTTP ${status}) cannot win a full download`, async (t) => {
     const calls: string[] = [];
     t.mock.method(globalThis, "fetch", async (url: string) => {

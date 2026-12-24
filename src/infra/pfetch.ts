@@ -76,7 +76,7 @@ export function createCardResourceFetcher(
     } catch {
       // 相对地址仍由 fetch 按页面地址解析。
     }
-    return download(url, options, mirror);
+    return download(url, options, { mirror });
   };
 }
 
@@ -91,7 +91,7 @@ export async function pfetch(
 async function download(
   input: RequestInfo,
   options?: FetchOptions,
-  mirror?: string,
+  card?: { mirror?: string },
 ): Promise<Response> {
   const chunkSize = options?.chunkSize;
   let progress = 0;
@@ -109,13 +109,27 @@ async function download(
       options,
       chunkSize,
       reportProgress,
-      mirror,
+      card?.mirror,
     );
+  } else if (card) {
+    response = await fetchComplete(input, options, reportProgress, card.mirror);
   } else {
-    response = await fetchComplete(input, options, reportProgress, mirror);
+    // 通用 pfetch 允许调用方自行指定 Range，不要求返回整包。
+    response = await fetchResource(
+      input,
+      options,
+      byteProgress(reportProgress),
+    );
   }
   options?.progressCallback?.(1);
   return response;
+}
+
+function byteProgress(reportProgress: (progress: number) => void) {
+  return (loaded: number, response: Response) => {
+    const total = Number(response.headers.get("content-length")) || 0;
+    if (total > 0) reportProgress(loaded / total);
+  };
 }
 
 async function fetchComplete(
@@ -124,20 +138,14 @@ async function fetchComplete(
   reportProgress: (progress: number) => void,
   alternate?: RequestInfo,
 ): Promise<Response> {
-  const reportLoaded = (loaded: number, response: Response) => {
-    const total = Number(response.headers.get("content-length")) || 0;
-    if (total > 0) reportProgress(loaded / total);
-  };
-
+  const reportLoaded = byteProgress(reportProgress);
   const checkComplete = (response: Response) => {
     if (response.status !== 200 || response.headers.has("content-range"))
       throw new Error(i18next.t("Errors:Partial"));
   };
-  // 单源分段退回整包时同样不能接受局部响应。普通 pfetch 仍允许调用方自行指定 Range。
   if (!alternate)
     return fetchResource(input, options, reportLoaded, {
-      checkHeaders:
-        options?.chunkSize !== undefined ? checkComplete : undefined,
+      checkHeaders: checkComplete,
     });
 
   // 完整请求共享截止时间。连接慢时保留主请求，避免备用源故障导致误报失败。
@@ -203,6 +211,7 @@ async function fetchByRange(
   let responseHeaders: Headers | undefined;
   let etag: string | null = null;
   let lastModified: string | null = null;
+  const reportLoaded = byteProgress(reportProgress);
   do {
     const end = Math.min(offset + chunkSize, bytes?.byteLength ?? Infinity) - 1;
     headers.set("Range", `bytes=${offset}-${end}`);
@@ -253,10 +262,7 @@ async function fetchByRange(
           (loaded, partial) => {
             if (partial.status === 206)
               reportProgress((offset + loaded) / total);
-            else {
-              const size = Number(partial.headers.get("content-length"));
-              if (size > 0) reportProgress(loaded / size);
-            }
+            else reportLoaded(loaded, partial);
           },
           {
             checkHeaders,
