@@ -312,6 +312,13 @@ $hover-ease: cubic-bezier(0.16, 0.84, 0.24, 1);
   color: #eef5f2;
   @include glass.pane(16px);
   border-left: 3px solid var(--gold);
+  text-decoration: none;
+  &:hover {
+    border-color: var(--gold);
+  }
+  &:focus-visible {
+    @include lobby.focus;
+  }
   &::before {
     content: "";
     position: absolute;
