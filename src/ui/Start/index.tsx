@@ -1,4 +1,4 @@
-import { ArrowRightOutlined, LoadingOutlined } from "@ant-design/icons";
+import { ArrowRightOutlined } from "@ant-design/icons";
 import { useTranslation } from "react-i18next";
 import { LoaderFunction, useNavigate } from "react-router-dom";
 import { useSnapshot } from "valtio";
@@ -6,7 +6,7 @@ import { useSnapshot } from "valtio";
 import { getSSOSignInUrl } from "@/api";
 import { useConfig } from "@/config";
 import { AudioActionType, changeScene } from "@/infra/audio";
-import { accountStore, initStore } from "@/stores";
+import { accountStore } from "@/stores";
 
 import styles from "./index.module.scss";
 
@@ -20,7 +20,6 @@ export const loader: LoaderFunction = () => {
 export const Component: React.FC = () => {
   const { t } = useTranslation("Start");
   const { user } = useSnapshot(accountStore);
-  const { progress } = useSnapshot(initStore.sqlite);
   const navigate = useNavigate();
 
   return (
@@ -44,8 +43,6 @@ export const Component: React.FC = () => {
           <button
             type="button"
             className={styles.enter}
-            disabled={progress !== 1}
-            aria-busy={progress !== 1}
             onClick={() =>
               user
                 ? navigate("/match")
@@ -53,14 +50,7 @@ export const Component: React.FC = () => {
             }
           >
             {user ? t("StartGame") : t("LoginToGame")}
-            {progress === 1 ? (
-              <ArrowRightOutlined aria-hidden="true" />
-            ) : (
-              <span className={styles.progress}>
-                <LoadingOutlined aria-hidden="true" />
-                {Math.floor(progress * 100)}%
-              </span>
-            )}
+            <ArrowRightOutlined aria-hidden="true" />
           </button>
         </div>
       </div>

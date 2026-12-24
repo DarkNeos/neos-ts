@@ -3,6 +3,8 @@ import { createHash } from "node:crypto";
 import { expect, type Page, test } from "@playwright/test";
 import initSqlJs from "sql.js";
 
+import config from "../../neos.config.json";
+
 const resourceUrl = "/download-test.bin";
 
 async function download(page: Page, chunkSize = 4) {
@@ -296,6 +298,126 @@ async function databaseRoutes(page: Page) {
   );
   return { state, requests, release };
 }
+
+test("starts the release download before the prerelease version resolves", async ({
+  page,
+}) => {
+  const { requests } = await databaseRoutes(page);
+  const version = Promise.withResolvers<void>();
+  await page.route("**/version.txt", async (route) => {
+    await version.promise;
+    await route.fallback();
+  });
+  await page.goto("/", { waitUntil: "domcontentloaded" });
+  await expect
+    .poll(() => requests.some(({ file }) => file === "cards.cdb"))
+    .toBe(true);
+  expect(requests.some(({ file }) => file === "test-release.cdb")).toBe(false);
+  expect((await initializationState(page)).ready).toBe(false);
+  version.resolve();
+  await expect
+    .poll(async () => (await initializationState(page)).ready)
+    .toBe(true);
+  expect(
+    requests.find(({ file }) => file === "test-release.cdb")?.url,
+  ).toContain("?v=1792173550");
+});
+
+test("card database and configuration requests use the mirror selected by the active environment", async ({
+  page,
+}) => {
+  const { requests } = await databaseRoutes(page);
+  const source = new URL(config.releaseResource.cdb).origin;
+  const target = "https://test-mirror.example.test";
+  const resourceMirrors = { [source + "/"]: target + "/" };
+  await page.route("**/neos.config.json*", (route) =>
+    route.fulfill({
+      contentType: "application/javascript",
+      body: "export default " + JSON.stringify({ ...config, resourceMirrors }),
+    }),
+  );
+  const paths = new Set<string>();
+  page.on("request", (request) => {
+    const url = new URL(request.url());
+    if (url.origin === target) paths.add(url.pathname + url.search);
+  });
+  await page.route(source + "/**", (route) => route.abort("failed"));
+  await page.goto("/match");
+  await expect
+    .poll(async () => (await initializationState(page)).ready)
+    .toBe(true);
+  expect(requests).toHaveLength(3);
+  for (const { url } of requests) expect(new URL(url).origin).toBe(target);
+  for (const url of [
+    config.stringsUrl,
+    config.releaseResource.lflist,
+    config.env408Resource.lflist,
+    config.preReleaseResource.version,
+    config.preReleaseResource.config + "?v=1792173550",
+  ]) {
+    const { pathname, search } = new URL(url);
+    expect(paths.has(pathname + search)).toBe(true);
+  }
+});
+
+test("a cold lobby can initialize and search with the primary card CDN offline", async ({
+  page,
+}) => {
+  const { requests } = await databaseRoutes(page);
+  await page.route("https://cdn02.moecube.com:444/**", (route) =>
+    route.abort("failed"),
+  );
+  await page.goto("/match");
+  await expect
+    .poll(async () => (await initializationState(page)).ready)
+    .toBe(true);
+  expect(requests).toHaveLength(3);
+  for (const { url } of requests)
+    expect(new URL(url).origin).toBe("https://cdncf.moecube.com");
+  await searchReleaseCard(page);
+  await page.reload();
+  await expect
+    .poll(async () => (await initializationState(page)).ready)
+    .toBe(true);
+  expect(requests).toHaveLength(3);
+});
+
+test("neither MC queue accepts a match before recovery, and recovery never queues automatically", async ({
+  page,
+}) => {
+  const { state } = await databaseRoutes(page);
+  state.mismatch = "etag";
+  const queues: string[] = [];
+  await page.route("**/accounts/authUser", (route) =>
+    route.fulfill({ json: { u16Secret: 123 } }),
+  );
+  await page.route("**/ygopro/match?*", (route) => {
+    queues.push(new URL(route.request().url()).searchParams.get("arena")!);
+    return route.fulfill({ status: 503 });
+  });
+  const login = Buffer.from(
+    "id=42&external_id=42&username=Test&token=fixture",
+  ).toString("base64");
+  await page.goto("/match/?sso=" + encodeURIComponent(login));
+  const retry = page.getByRole("button", { name: "重新加载资源" });
+  await expect(retry).toBeVisible();
+  const athletic = page.getByRole("button", { name: /MC竞技匹配/ });
+  const entertain = page.getByRole("button", { name: /MC娱乐匹配/ });
+  for (const button of [athletic, entertain]) {
+    await expect(button).toBeDisabled();
+    await button.evaluate((element: HTMLButtonElement) => element.click());
+  }
+  expect(queues).toEqual([]);
+  state.mismatch = false;
+  await retry.click();
+  await expect(athletic).toBeEnabled();
+  await expect(entertain).toBeEnabled();
+  expect(queues).toEqual([]);
+  await athletic.click();
+  await expect.poll(() => queues).toEqual(["athletic"]);
+  await entertain.click();
+  await expect.poll(() => queues).toEqual(["athletic", "entertain"]);
+});
 
 test("initializes the app from card databases downloaded in 5 MB ranges", async ({
   page,

@@ -40,7 +40,7 @@ npm run deploy
 
 部署命令会先执行 `npm run build`，再上传 `dist`。生产构建读取
 `neos.config.prod.json`，并包含 `neos-assets` 下的 WebAssembly、图片和音频。
-不要使用 `build:prod`，该命令保留了原站的 CDN 路径。
+原站 CI 的 `build:prod` 也使用这套站内资源路径。
 
 测试站示例域名为 `neos-beta.example.com`，实际部署使用本地的
 `wrangler.beta.jsonc`，通过 `npm run deploy:beta` 部署。

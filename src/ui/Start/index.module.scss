@@ -179,7 +179,7 @@
     );
     transform: translateX(-110%);
   }
-  &:not(:disabled):hover {
+  &:hover {
     background: #ffecb9;
     &::before {
       transform: translateX(110%);
@@ -199,15 +199,6 @@
     padding: 5px;
     transition: transform 0.3s cubic-bezier(0.16, 0.84, 0.24, 1);
   }
-}
-.progress {
-  display: flex;
-  align-items: center;
-  gap: 3px;
-  font-size: 12px;
-}
-.enter:disabled {
-  cursor: progress;
 }
 @media (max-width: 767px) {
   .hero {

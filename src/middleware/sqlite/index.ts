@@ -12,6 +12,7 @@ import { CardData, CardMeta, CardText } from "@/api/cards";
 import { CardSources } from "@/api/ocgcore/cardSources";
 import { TYPE_LINK } from "@/common";
 import { pfetch } from "@/infra";
+import { fetchCardResource } from "@/infra/cardResource";
 import i18next from "@/infra/i18n";
 import { getCardResourceLocale } from "@/infra/language";
 import { cachedBinary, type CardDatabase } from "@/infra/resourceCache";
@@ -33,7 +34,7 @@ export interface sqliteAction<T extends sqliteCmd> {
   initInfo?: {
     releaseDbUrl: string;
     preReleaseDbUrl: string;
-    preReleaseDbVersion?: string;
+    preReleaseDbVersion: Promise<string | undefined>;
     progressCallback?: (progress: number) => void; // 用于获取读取进度
   };
   payload?: {
@@ -121,6 +122,7 @@ function helper<T extends sqliteCmd>(action: sqliteAction<T>) {
           version?: string,
         ) =>
           cachedBinary(url, {
+            download: fetchCardResource,
             database,
             version,
             progress: action.initInfo?.progressCallback,
@@ -139,10 +141,12 @@ function helper<T extends sqliteCmd>(action: sqliteAction<T>) {
           "release",
           info.releaseDbUrl.replace("zh-CN", locale),
         );
-        const preReleasePromise = download(
-          "prerelease",
-          info.preReleaseDbUrl.replace("zh-CN", locale),
-          info.preReleaseDbVersion,
+        const preReleasePromise = info.preReleaseDbVersion.then((version) =>
+          download(
+            "prerelease",
+            info.preReleaseDbUrl.replace("zh-CN", locale),
+            version,
+          ),
         );
 
         // 等 WASM 和两份数据库全部下载完成再替换，避免下载失败时只加载了其中一份。

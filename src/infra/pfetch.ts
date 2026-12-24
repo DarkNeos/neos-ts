@@ -1,4 +1,9 @@
 import i18next from "./i18n.ts";
+
+const DEFAULT_TIMEOUT = 30_000;
+const CONNECT_TIMEOUT = 8_000;
+const RANGE_ATTEMPTS = 3;
+
 interface FetchOptions {
   init?: RequestInit;
   progressCallback?: (progress: number) => void;
@@ -27,10 +32,68 @@ export class ResourceHttpError extends Error {
   }
 }
 
+type CardFetchOptions = Omit<FetchOptions, "init"> & {
+  init?: Pick<RequestInit, "cache" | "signal">;
+};
+
+export type CardResourceFetcher = (
+  url: string,
+  options?: CardFetchOptions,
+) => Promise<Response>;
+
+/** 只接受 HTTPS 源地址，不将路径前缀、用户信息或查询参数当作换源规则。 */
+function httpsOrigin(value: string) {
+  // URL 会修复缺失的斜杠、折叠点路径。先限定原文只能包含主机、可选端口和末尾斜杠。
+  if (!/^https:\/\/(?:\[[a-f0-9:.]+\]|[^\s:/\\?#@]+)(?::\d+)?\/?$/i.test(value))
+    return;
+  try {
+    return new URL(value).origin;
+  } catch {
+    // 错误的映射不影响其他来源。
+  }
+}
+
+export function createCardResourceFetcher(
+  resourceMirrors: Readonly<Record<string, string>>,
+): CardResourceFetcher {
+  const mirrors = new Map<string, string>();
+  for (const [from, to] of Object.entries(resourceMirrors)) {
+    const source = httpsOrigin(from);
+    const target = httpsOrigin(to);
+    if (source && target && source !== target) mirrors.set(source, target);
+  }
+
+  return (url, options) => {
+    let mirror: string | undefined;
+    try {
+      const source = new URL(url);
+      const target = mirrors.get(source.origin);
+      if (
+        target &&
+        source.protocol === "https:" &&
+        !source.username &&
+        !source.password
+      )
+        mirror = target + source.pathname + source.search + source.hash;
+    } catch {
+      // 相对地址仍由 fetch 按页面地址解析。
+    }
+    return download(url, options, { mirror });
+  };
+}
+
 /** 下载完整资源并报告进度；分段模式下每段分别计时。 */
 export async function pfetch(
   input: RequestInfo,
   options?: FetchOptions,
+): Promise<Response> {
+  return download(input, options);
+}
+
+async function download(
+  input: RequestInfo,
+  options?: FetchOptions,
+  card?: { mirror?: string },
 ): Promise<Response> {
   const chunkSize = options?.chunkSize;
   let progress = 0;
@@ -39,28 +102,102 @@ export async function pfetch(
     progress = Math.max(progress, Math.min(value, 0.99));
     options?.progressCallback?.(progress);
   };
-  const reportLoaded = (loaded: number, response: Response) => {
-    const total = Number(response.headers.get("content-length")) || 0;
-    if (total > 0) reportProgress(loaded / total);
-  };
-
   let response: Response;
   if (chunkSize !== undefined) {
     if (!Number.isSafeInteger(chunkSize) || chunkSize <= 0)
       throw new Error(i18next.t("Errors:ChunkSize"));
-    response = await fetchByRange(input, options, chunkSize, reportProgress);
+    response = await fetchByRange(
+      input,
+      options,
+      chunkSize,
+      reportProgress,
+      card?.mirror,
+    );
+  } else if (card) {
+    response = await fetchComplete(input, options, reportProgress, card.mirror);
   } else {
-    response = await fetchResource(input, options, reportLoaded);
+    // 通用 pfetch 允许调用方自行指定 Range，不要求返回整包。
+    response = await fetchResource(
+      input,
+      options,
+      byteProgress(reportProgress),
+    );
   }
   options?.progressCallback?.(1);
   return response;
 }
+
+function byteProgress(reportProgress: (progress: number) => void) {
+  return (loaded: number, response: Response) => {
+    const total = Number(response.headers.get("content-length")) || 0;
+    if (total > 0) reportProgress(loaded / total);
+  };
+}
+
+async function fetchComplete(
+  input: RequestInfo,
+  options: FetchOptions | undefined,
+  reportProgress: (progress: number) => void,
+  alternate?: RequestInfo,
+): Promise<Response> {
+  const reportLoaded = byteProgress(reportProgress);
+  const checkComplete = (response: Response) => {
+    if (response.status !== 200 || response.headers.has("content-range"))
+      throw new Error(i18next.t("Errors:Partial"));
+  };
+  if (!alternate)
+    return fetchResource(input, options, reportLoaded, {
+      checkHeaders: checkComplete,
+    });
+
+  // 完整请求共享截止时间。连接慢时保留主请求，避免备用源故障导致误报失败。
+  const group = new AbortController();
+  const cancel = () => group.abort();
+  const caller = options?.init?.signal;
+  if (caller?.aborted) cancel();
+  caller?.addEventListener("abort", cancel, { once: true });
+  const timeout = setTimeout(cancel, options?.timeoutMs ?? DEFAULT_TIMEOUT);
+  const shared = {
+    ...options,
+    init: { ...options?.init, signal: group.signal },
+  };
+  try {
+    let startAlternate!: () => void;
+    const pending = new Promise<void>((resolve) => {
+      startAlternate = resolve;
+    });
+    const complete = (source: RequestInfo, onSlowConnect?: () => void) =>
+      fetchResource(source, shared, reportLoaded, {
+        onSlowConnect,
+        checkHeaders: checkComplete,
+      });
+    const first = complete(input, startAlternate);
+    first.catch(startAlternate);
+    const second = pending.then(() => {
+      if (group.signal.aborted) throw new Error(i18next.t("Errors:Timeout"));
+      return complete(alternate);
+    });
+    return await Promise.any([first, second]);
+  } catch (error) {
+    // 保留原有错误类型，调用方可据此判断 HTTP 状态和重试策略。
+    if (error instanceof AggregateError) throw error.errors[0];
+    throw error;
+  } finally {
+    clearTimeout(timeout);
+    caller?.removeEventListener("abort", cancel);
+    cancel();
+  }
+}
+
+class FullDownloadRequired extends Error {}
+class InvalidRangeError extends Error {}
 
 async function fetchByRange(
   input: RequestInfo,
   options: FetchOptions | undefined,
   chunkSize: number,
   reportProgress: (progress: number) => void,
+  mirror?: string,
 ): Promise<Response> {
   const request = input instanceof Request ? input : undefined;
   const headers = new Headers(options?.init?.headers ?? request?.headers);
@@ -68,86 +205,106 @@ async function fetchByRange(
   if (method.toUpperCase() !== "GET" || headers.has("range"))
     throw new Error(i18next.t("Errors:Range"));
 
+  let source = input;
+  const otherSource = (current: RequestInfo) =>
+    current === input ? mirror : input;
   let offset = 0;
   let bytes: Uint8Array<ArrayBuffer> | undefined;
   let responseHeaders: Headers | undefined;
   let etag: string | null = null;
   let lastModified: string | null = null;
+  const reportLoaded = byteProgress(reportProgress);
   do {
     const end = Math.min(offset + chunkSize, bytes?.byteLength ?? Infinity) - 1;
     headers.set("Range", `bytes=${offset}-${end}`);
     let response: Response | undefined;
-    // 只重试当前分段；用户主动取消后直接结束，避免重新发起已取消的下载。
-    for (let attempt = 0; attempt < 3; attempt++) {
+    let chunk: Uint8Array<ArrayBuffer> | undefined;
+    // 首段成功后沿用该源。后续分段只有在强 ETag 可供比对时才能换源。
+    const alternate =
+      !offset || (etag && /^"[\x21\x23-\x7e\x80-\xff]*"$/.test(etag))
+        ? otherSource(source)
+        : undefined;
+    let rangeEnd = 0;
+    let total = 0;
+    const checkHeaders = (partial: Response) => {
+      const contentRange = partial.headers.get("content-range");
+      if (partial.status === 200 && contentRange === null) return;
+      const range = contentRange?.match(/^bytes (\d+)-(\d+)\/(\d+)$/);
+      const encoding = partial.headers.get("content-encoding");
+      if (
+        partial.status !== 206 ||
+        !range ||
+        (encoding && encoding !== "identity")
+      )
+        throw new FullDownloadRequired();
+      const start = Number(range[1]);
+      rangeEnd = Number(range[2]);
+      total = Number(range[3]);
+      if (
+        !Number.isSafeInteger(total) ||
+        start !== offset ||
+        rangeEnd < start ||
+        rangeEnd > end ||
+        rangeEnd >= total
+      )
+        throw new InvalidRangeError(i18next.t("Errors:Partial"));
+      if (!bytes) return;
+      // 在读取下一段之前核对版本，不记录实际响应头。
+      if (total !== bytes.byteLength) throw new ResourceVersionError("length");
+      if (partial.headers.get("etag") !== etag)
+        throw new ResourceVersionError("etag");
+      if (partial.headers.get("last-modified") !== lastModified)
+        throw new ResourceVersionError("last_modified");
+    };
+    for (let attempt = 0; attempt < RANGE_ATTEMPTS; attempt++) {
+      const lastAttempt = attempt === RANGE_ATTEMPTS - 1;
+      const target = attempt === 1 && alternate ? alternate : source;
       try {
         response = await fetchResource(
-          input,
+          target,
           { ...options, init: { ...options?.init, headers } },
           (loaded, partial) => {
-            const range = partial.headers.get("content-range");
-            const total =
-              partial.status === 206
-                ? Number(range?.match(/\/(\d+)$/)?.[1])
-                : Number(partial.headers.get("content-length"));
-            if (total > 0)
-              reportProgress(
-                ((partial.status === 206 ? offset : 0) + loaded) / total,
-              );
+            if (partial.status === 206)
+              reportProgress((offset + loaded) / total);
+            else reportLoaded(loaded, partial);
+          },
+          {
+            checkHeaders,
+            onSlowConnect: !lastAttempt && alternate ? "retry" : undefined,
           },
         );
+        // 服务器忽略 Range 时，响应体已经是完整文件。
+        if (response.status === 200) return response;
+        chunk = new Uint8Array(await response.arrayBuffer());
+        if (chunk.byteLength !== rangeEnd - offset + 1)
+          throw new InvalidRangeError(i18next.t("Errors:Partial"));
+        source = target;
         break;
       } catch (error) {
+        if ((options?.init?.signal ?? request?.signal)?.aborted) throw error;
+        // 响应头已表明无法拼接时，丢弃分段，直接改用完整请求。
+        if (error instanceof FullDownloadRequired)
+          return fetchComplete(
+            target,
+            options,
+            reportProgress,
+            otherSource(target),
+          );
+        // 只有能安全换源时才重试无效分段，版本变化仍交给整包恢复。
         if (
-          (options?.init?.signal ?? request?.signal)?.aborted ||
-          attempt === 2
+          error instanceof ResourceVersionError ||
+          (error instanceof InvalidRangeError && !alternate) ||
+          lastAttempt
         )
           throw error;
       }
     }
-    if (!response) throw new Error(i18next.t("Errors:ChunkFailed"));
-    // 服务器忽略 Range 时，响应体已经是完整文件。
-    if (response.status === 200) return response;
-
-    const range = response.headers
-      .get("content-range")
-      ?.match(/^bytes (\d+)-(\d+)\/(\d+)$/);
-    const encoding = response.headers.get("content-encoding");
-    if (!range || (encoding && encoding !== "identity")) {
-      // 跨域响应未开放 Content-Range，或返回了压缩表示时，重新完整下载。
-      return fetchResource(input, options, (loaded, full) => {
-        const total = Number(full.headers.get("content-length"));
-        if (total > 0) reportProgress(loaded / total);
-      });
-    }
-
-    const [, startText, endText, totalText] = range;
-    const start = Number(startText);
-    const rangeEnd = Number(endText);
-    const total = Number(totalText);
-    const chunk = new Uint8Array(await response.arrayBuffer());
-    if (
-      response.status !== 206 ||
-      !Number.isSafeInteger(total) ||
-      start !== offset ||
-      rangeEnd < start ||
-      rangeEnd > end ||
-      rangeEnd >= total ||
-      chunk.byteLength !== rangeEnd - start + 1
-    )
-      throw new Error(i18next.t("Errors:Partial"));
-
+    if (!response || !chunk) throw new Error(i18next.t("Errors:ChunkFailed"));
     if (!bytes) {
       bytes = new Uint8Array(total);
       responseHeaders = new Headers(response.headers);
       etag = response.headers.get("etag");
       lastModified = response.headers.get("last-modified");
-    } else {
-      // 只记录首个不一致的字段名，不携带实际响应头。
-      if (total !== bytes.byteLength) throw new ResourceVersionError("length");
-      if (response.headers.get("etag") !== etag)
-        throw new ResourceVersionError("etag");
-      if (response.headers.get("last-modified") !== lastModified)
-        throw new ResourceVersionError("last_modified");
     }
     bytes.set(chunk, offset);
     offset += chunk.byteLength;
@@ -169,6 +326,13 @@ async function fetchResource(
   input: RequestInfo,
   options: FetchOptions | undefined,
   reportLoaded: (loaded: number, response: Response) => void,
+  {
+    onSlowConnect,
+    checkHeaders,
+  }: {
+    onSlowConnect?: "retry" | (() => void);
+    checkHeaders?: (response: Response) => void;
+  } = {},
 ): Promise<Response> {
   const controller = new AbortController();
   const externalSignal =
@@ -177,13 +341,29 @@ async function fetchResource(
   const abort = () => controller.abort();
   externalSignal?.addEventListener("abort", abort, { once: true });
   if (externalSignal?.aborted) abort();
-  const timeout = setTimeout(abort, options?.timeoutMs ?? 30_000);
+  const timeoutMs = options?.timeoutMs ?? DEFAULT_TIMEOUT;
+  const timeout = setTimeout(abort, timeoutMs);
+  // 最多等 8 秒，短请求为备用源保留一半时间。响应体仍沿用原时限。
+  const connect = onSlowConnect
+    ? setTimeout(
+        onSlowConnect === "retry" ? abort : onSlowConnect,
+        Math.min(CONNECT_TIMEOUT, timeoutMs / 2),
+      )
+    : undefined;
   try {
     const response = await fetch(input, {
       ...options?.init,
       signal: controller.signal,
     });
-    if (!response.ok) throw new ResourceHttpError(response.status);
+    clearTimeout(connect);
+    // 无效的响应头已足以判定失败，不让停滞的响应体耗尽切换来源的时间。
+    try {
+      if (!response.ok) throw new ResourceHttpError(response.status);
+      checkHeaders?.(response);
+    } catch (error) {
+      void response.body?.cancel().catch(() => undefined);
+      throw error;
+    }
     const reader = response.body?.getReader();
     if (!reader) throw new Error(i18next.t("Errors:Empty"));
     const chunks: Uint8Array[] = [];
@@ -210,6 +390,7 @@ async function fetchResource(
     if (controller.signal.aborted) throw new Error(i18next.t("Errors:Timeout"));
     throw error;
   } finally {
+    clearTimeout(connect);
     clearTimeout(timeout);
     externalSignal?.removeEventListener("abort", abort);
   }
