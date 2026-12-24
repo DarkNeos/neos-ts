@@ -1,0 +1,144 @@
+.guide:global(.neos-modal) {
+  --side: max(12px, env(safe-area-inset-left), env(safe-area-inset-right));
+  --end: max(12px, env(safe-area-inset-top), env(safe-area-inset-bottom));
+  max-width: min(460px, calc(100% - 2 * var(--side)));
+
+  :global(.neos-modal-content) {
+    max-height: calc(100dvh - 2 * var(--end));
+    background-color: #0c203bf2;
+  }
+  :global(.neos-modal-close) {
+    width: 44px;
+    height: 44px;
+    top: 8px;
+    right: 8px;
+  }
+  :global(.neos-btn) {
+    min-height: 44px;
+    width: 100%;
+    font-size: 16px;
+  }
+}
+
+.steps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 15px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+
+  li {
+    display: grid;
+    align-items: center;
+    grid-template-columns: auto 1fr auto;
+    gap: 10px;
+    padding: 16px 0;
+    & + li {
+      border-top: 1px solid var(--edge);
+    }
+  }
+  strong {
+    font-size: 17px;
+    font-weight: 700;
+  }
+  p {
+    margin: 4px 0 0;
+    color: var(--muted);
+  }
+}
+.number {
+  display: grid;
+  place-items: center;
+  color: var(--signal);
+  border: 1px solid var(--signal);
+  border-radius: 50%;
+  width: 26px;
+  height: 26px;
+  font-weight: 700;
+}
+.example {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--gold);
+  font-size: 23px;
+  > span:last-child {
+    display: grid;
+    place-items: center;
+    min-width: 46px;
+    min-height: 46px;
+    padding: 0 7px;
+    white-space: nowrap;
+    color: #0757c9;
+    background: #f5faff;
+    border-radius: 13px;
+    border: 2px solid var(--gold);
+    box-shadow: 0 0 14px #ffda8238;
+    font-weight: 700;
+    font-size: 15px;
+  }
+}
+
+@media (min-width: 560px) and (orientation: landscape) {
+  .guide:global(.neos-modal) {
+    max-width: calc(100% - 2 * var(--side));
+    :global(.neos-modal-body) {
+      padding: 6px 10px;
+    }
+    :global(.neos-modal-footer) {
+      padding: 6px 14px;
+    }
+    :global(.neos-btn) {
+      width: 148px;
+    }
+  }
+  .steps {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    font-size: 14px;
+    li {
+      padding: 0 8px;
+      grid-template-columns: auto 1fr;
+      align-content: start;
+      gap: 6px;
+      & + li {
+        border-top: none;
+        border-left: 1px solid var(--edge);
+      }
+      .instruction {
+        grid-column: 1 / -1;
+      }
+    }
+    strong {
+      font-size: 16px;
+    }
+  }
+  .example {
+    grid-area: 1 / 2;
+    justify-self: end;
+  }
+}
+
+// Keep the header close control and give short Safari viewports the full list.
+@media (max-height: 310px), (max-width: 360px) {
+  .guide:global(.neos-modal) :global(.neos-modal-footer) {
+    display: none;
+  }
+}
+
+@media (max-height: 560px) and (max-width: 559px) {
+  .guide:global(.neos-modal) :global(.neos-modal-body) {
+    padding: 6px 10px;
+  }
+  .steps {
+    font-size: 14px;
+    li {
+      gap: 6px;
+      padding: 6px 0;
+    }
+    strong {
+      font-size: 16px;
+    }
+  }
+}

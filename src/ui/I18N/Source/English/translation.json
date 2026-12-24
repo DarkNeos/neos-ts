@@ -42,6 +42,17 @@
     "Fullscreen": "Fullscreen",
     "SystemSettings": "System Settings"
   },
+  "HomeScreenGuide": {
+    "Title": "Add Neos to your Home Screen",
+    "Share": "Open Share",
+    "ShareHint": "Tap Share in Safari. If it’s hidden, tap … then Share.",
+    "Home": "Add to Home Screen",
+    "HomeHint": "Swipe up in the share sheet and tap this option.",
+    "Confirm": "Confirm",
+    "ConfirmHint": "Leave Open as Web App on if shown, then tap Add.",
+    "Add": "Add",
+    "Dismiss": "Got it"
+  },
   "Start": {
     "Title": "Yu-Gi-Oh! Online Duels",
     "Details": "Build a deck, open a room or face other duelists on the MyCard ladder.",

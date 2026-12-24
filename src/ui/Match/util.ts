@@ -4,6 +4,7 @@ import type { ReplayPlaybackInput } from "@/api/ocgcore/replay";
 import { getUIContainer, initUIContainer } from "@/container/compat";
 import type { SessionSource } from "@/container/sessionSource";
 import { WebSocketStream } from "@/infra";
+import { isStandalone } from "@/infra/browser";
 import { beginLive, bindLive, failLive, leaveLive } from "@/infra/diagnostics";
 import {
   initReplaySocket,
@@ -75,11 +76,7 @@ function canResume(session: LiveSession) {
 export function backgroundSession() {
   if (!live || connectionStore.phase !== "connected" || !canResume(live))
     return;
-  if (
-    !window.matchMedia("(display-mode: standalone)").matches &&
-    !("standalone" in navigator && navigator.standalone)
-  )
-    return;
+  if (!isStandalone()) return;
   live.background = true;
   live.returnedAt = undefined;
 }

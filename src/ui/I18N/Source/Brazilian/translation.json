@@ -42,6 +42,17 @@
     "Fullscreen": "Tela cheia",
     "SystemSettings": "Configurações do sistema"
   },
+  "HomeScreenGuide": {
+    "Title": "Adicionar Neos à Tela de Início",
+    "Share": "Compartilhar",
+    "ShareHint": "No Safari, toque no ícone ou em … e em Compartilhar.",
+    "Home": "Adicionar à Tela de Início",
+    "HomeHint": "Deslize o menu para cima e toque nesta opção.",
+    "Confirm": "Confirmar",
+    "ConfirmHint": "Mantenha “Abrir como App da Web” ativo e toque em Adicionar.",
+    "Add": "Adicionar",
+    "Dismiss": "Entendi"
+  },
   "Start": {
     "Title": "Duelos de Yu-Gi-Oh! online",
     "Details": "Monte um Deck, crie uma sala ou enfrente outros duelistas no ranking MyCard.",

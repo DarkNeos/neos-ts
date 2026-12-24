@@ -42,6 +42,17 @@
     "Fullscreen": "全画面表示",
     "SystemSettings": "システム設定"
   },
+  "HomeScreenGuide": {
+    "Title": "Neos をホーム画面に追加",
+    "Share": "共有を開く",
+    "ShareHint": "Safari で共有ボタンか「…」→「共有」をタップします。",
+    "Home": "ホーム画面に追加",
+    "HomeHint": "メニューを上にスワイプして選びます。",
+    "Confirm": "追加を確認",
+    "ConfirmHint": "「Web アプリとして開く」があればオンにし、「追加」をタップします。",
+    "Add": "追加",
+    "Dismiss": "わかりました"
+  },
   "Start": {
     "Title": "遊戯王オンライン対戦",
     "Details": "デッキを組んでルームを作成したり、MyCardのランク戦で他のデュエリストと対戦したりできます。",

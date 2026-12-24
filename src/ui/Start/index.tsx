@@ -8,6 +8,7 @@ import { useConfig } from "@/config";
 import { AudioActionType, changeScene } from "@/infra/audio";
 import { accountStore, initStore } from "@/stores";
 
+import { HomeScreenGuide } from "./HomeScreenGuide";
 import styles from "./index.module.scss";
 
 const { assetsPath } = useConfig();
@@ -25,6 +26,7 @@ export const Component: React.FC = () => {
 
   return (
     <div className={styles.page}>
+      <HomeScreenGuide />
       <div className={styles.hero}>
         <div className={styles.art} aria-hidden="true">
           <img
