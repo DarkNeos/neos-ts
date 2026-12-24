@@ -7,8 +7,8 @@ import { useTranslation } from "react-i18next";
 import { Button } from "@/ui/controls";
 
 import { editDeckStore } from "../store";
-import { portraitDeckQuery } from "../utils";
-import { rememberDeckTour } from "./firstVisit";
+import { compactDeckQuery } from "../utils";
+import { hasSeenDeckTour, rememberDeckTour } from "./firstVisit";
 import styles from "./index.module.scss";
 import {
   inLayer,
@@ -43,9 +43,7 @@ function targets(step: Step) {
   const heading = find('[data-deck-zone="main"] h2');
   const cardsTab = find('[data-tour="cards"][aria-pressed="false"]');
   const decksTab = find('[data-tour="decks"][aria-pressed="false"]');
-  const touch = window.matchMedia(
-    `${portraitDeckQuery}, (any-pointer: coarse)`,
-  ).matches;
+  const touch = window.matchMedia(compactDeckQuery).matches;
   // Never point through a card inspector to a control underneath it.
   const dismiss = control("detailClose");
   if (dismiss && step !== "Remove" && step !== "Add")
@@ -145,8 +143,10 @@ function visible(
   element: HTMLElement | null | undefined,
   screen: Rect,
   origin: Rect,
+  measured: Set<Element>,
 ) {
   if (!element) return;
+  measured.add(element);
   let rect = intersection(
     inLayer(element.getBoundingClientRect(), origin),
     screen,
@@ -155,6 +155,7 @@ function visible(
     element.closest("[data-overlayscrollbars-viewport]"),
     element.closest("[data-native-pinch-zoom]"),
   ]) {
+    if (parent) measured.add(parent);
     if (rect && parent)
       rect = intersection(
         rect,
@@ -176,21 +177,25 @@ interface Layout {
 
 export function DeckTour({
   step,
+  automatic,
   onVisit,
 }: {
   step: Step;
-  onVisit: (next?: Step) => void;
+  automatic: boolean;
+  onVisit: (next?: Step, automatic?: boolean) => void;
 }) {
   const { t } = useTranslation("DeckTour");
   const index = steps.indexOf(step);
   const layer = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   const next = useRef<HTMLButtonElement>(null);
+  const focusedStep = useRef<Step>();
   const [layout, setLayout] = useState<Layout>(() => ({ screen: viewport() }));
 
   useLayoutEffect(() => {
     let current: HTMLElement | null = null;
     let frame = 0;
+    let observed = new Set<Element>();
     const update = () => {
       const screen = viewport();
       const origin = layer.current!.getBoundingClientRect();
@@ -201,6 +206,12 @@ export function DeckTour({
         Array.from(
           document.querySelectorAll('.neos-modal[role="dialog"]'),
         ).some((dialog) => dialog.getClientRects().length);
+      // Another tab may have shown the guide while this page was covered.
+      // Cancel before scrolling the editor or moving keyboard focus.
+      if (!paused && automatic && !focusedStep.current && hasSeenDeckTour()) {
+        onVisit(undefined, true);
+        return;
+      }
       const { target, destination, hint, instruction } = targets(step);
       if (!paused && target && target !== current) {
         current = target;
@@ -213,21 +224,36 @@ export function DeckTour({
             ?.scrollIntoView({ block: "nearest", inline: "nearest" });
         }
       }
+      const measured = new Set<Element>();
       const value = {
-        menu: visible(target?.closest('[role="menu"]'), screen, origin),
+        menu: visible(
+          target?.closest('[role="menu"]'),
+          screen,
+          origin,
+          measured,
+        ),
         instruction,
         screen,
-        target: visible(target, screen, origin),
-        destination: visible(destination, screen, origin),
+        target: visible(target, screen, origin, measured),
+        destination: visible(destination, screen, origin, measured),
         hint,
         paused,
       };
+      // Fonts and images can resize an anchor or its clipping viewport
+      // without changing the DOM. Only subscribe while it is in use.
+      for (const element of observed)
+        if (!measured.has(element)) resize.unobserve(element);
+      for (const element of measured)
+        if (!observed.has(element))
+          resize.observe(element, { box: "border-box" });
+      observed = measured;
       setLayout((previous) => (isEqual(previous, value) ? previous : value));
     };
     const schedule = () => {
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(update);
     };
+    const resize = new ResizeObserver(schedule);
     update();
     // Results, inspector buttons and portal menus can arrive after this step starts.
     const observer = new MutationObserver((records) => {
@@ -260,6 +286,7 @@ export function DeckTour({
     window.visualViewport?.addEventListener("resize", schedule);
     window.visualViewport?.addEventListener("scroll", schedule);
     return () => {
+      resize.disconnect();
       observer.disconnect();
       cancelAnimationFrame(frame);
       document.removeEventListener("scroll", schedule, true);
@@ -270,13 +297,12 @@ export function DeckTour({
       window.visualViewport?.removeEventListener("resize", schedule);
       window.visualViewport?.removeEventListener("scroll", schedule);
     };
-  }, [step]);
+  }, [step, automatic, onVisit]);
 
   const { screen, target, destination, paused, hint, instruction, menu } =
     layout;
   const [size, setSize] = useState({ width: 0, height: 0 });
   const visiblePanel = !!size.width && !paused;
-  const focusedStep = useRef<Step>();
   useLayoutEffect(() => {
     // A hidden callout cannot receive focus. Leave focus restoration after a
     // modal to the invoking control unless the player moved to another step.

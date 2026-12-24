@@ -121,19 +121,20 @@ Component.displayName = "Build";
 
 const Workbench = () => {
   const dragDrop = useDragDropManager();
-  const [step, setStep] = useState<Step>();
+  const [tour, setTour] = useState<{ step: Step; automatic: boolean }>();
+  const step = tour?.step;
   const [showDecks, setShowDecks] = useState(false);
   const startButton = useRef<HTMLButtonElement>(null);
-  const visit = useCallback((next?: Step) => {
+  const visit = useCallback((next?: Step, automatic = false) => {
     if (next) {
       selectedCard.open = false;
       if (next === "Search" || next === "Add" || next === "Filter")
         setShowDecks(false);
       if (next === "Find" || next === "Use") setShowDecks(true);
-    } else {
+    } else if (!automatic) {
       startButton.current?.focus({ preventScroll: true });
     }
-    setStep(next);
+    setTour(next ? { step: next, automatic } : undefined);
   }, []);
   const snapDecks = useSnapshot(deckStore);
   const { progress } = useSnapshot(initStore.sqlite);
@@ -152,7 +153,7 @@ const Workbench = () => {
   }, [progress]);
 
   useEffect(() => {
-    if (progress === 1 && !hasSeenDeckTour()) visit(steps[0]);
+    if (progress === 1 && !hasSeenDeckTour()) visit(steps[0], true);
   }, [progress, visit]);
 
   const selectEntry = async (id: string) => {
@@ -314,7 +315,7 @@ const Workbench = () => {
           )}
         </div>
       </div>
-      {step && <DeckTour step={step} onVisit={visit} />}
+      {tour && <DeckTour {...tour} onVisit={visit} />}
     </section>
   );
 };

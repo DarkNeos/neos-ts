@@ -12,6 +12,8 @@ import { type IDeck } from "@/stores";
 export const portraitDeckQuery =
   "(max-width: 767px) and (orientation: portrait)";
 
+export const compactDeckQuery = `${portraitDeckQuery}, (any-pointer: coarse)`;
+
 export function primaryZone(card: CardMeta) {
   return isExtraDeckCard(card.data.type ?? 0) ? "extra" : "main";
 }

@@ -130,6 +130,65 @@ test("waits for the database and remembers a visible tour even when reloading mi
   await expect(start(page)).toBeFocused();
 });
 
+test("cancels a pending automatic start if another tab has shown the tour", async ({
+  page,
+  context,
+}) => {
+  await mockLobbyResources(page);
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  const now = Date.now();
+  await page.clock.install({ time: now });
+  await page.clock.pauseAt(now + 1000);
+  await page.goto("/build", { waitUntil: "domcontentloaded" });
+  await expect(title(page)).toBeAttached();
+  await expect(first(page)).toBeHidden();
+  const other = await context.newPage();
+  await mockLobbyResources(other);
+  await other.emulateMedia({ reducedMotion: "reduce" });
+  await other.goto("/build");
+  await expect(title(other)).toBeAttached();
+  await page.clock.runFor(100);
+  await expect(first(other)).toBeVisible();
+  await other.close();
+  await page.clock.resume();
+  await expect(page.getByTestId("site-entrance")).toBeHidden();
+  await expectQuietEditor(page);
+  await expect(start(page)).not.toBeFocused();
+  await start(page).click();
+  await expect(first(page)).toBeVisible();
+});
+
+test("tracks a resized search field without a DOM change", async ({ page }) => {
+  await mockLobbyResources(page);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/build");
+  await expect(first(page)).toBeVisible();
+  const target = page.locator(
+    '[data-tour="query"] > .neos-input-affix-wrapper',
+  );
+  const highlight = page.getByTestId("tour-highlight");
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+  });
+  const width = (await target.boundingBox())!.width - 64;
+  await target.evaluate((_, next) => {
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync(
+      `[data-tour="query"] > .neos-input-affix-wrapper { max-width: ${next}px !important; }`,
+    );
+    document.adoptedStyleSheets.push(sheet);
+  }, width);
+  await expect
+    .poll(async () => Math.abs((await target.boundingBox())!.width - width))
+    .toBeLessThan(1);
+  await expect
+    .poll(
+      async () => Math.abs((await highlight.boundingBox())!.width - width - 6),
+      { timeout: 3500 },
+    )
+    .toBeLessThan(1);
+});
+
 test("keeps the search field focused when Escape cancels IME composition", async ({
   page,
 }) => {

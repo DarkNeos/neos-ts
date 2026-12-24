@@ -1,6 +1,6 @@
 # A guided tour of the deck editor
 
-The shortcuts tooltip covers only a few mouse gestures. A player entering /build also needs to find the library, filters and public decks without losing a draft. On the first visit to /build in a browser profile, start a nine-step tour when the card database is ready. The header button always allows another run. Next advances even when a target is empty or offline. Close, Escape and Finish leave the editor usable.
+The shortcuts tooltip covers only a few mouse gestures. A player entering /build also needs to find the library, filters and public decks without losing a draft. On the first visit to /build in a browser profile, start a nine-step tour when the card database is ready. If another tab shows it during the opening curtain, skip the pending automatic start. The header button always allows another run. Next advances even when a target is empty or offline. Close, Escape and Finish leave the editor usable.
 
 ## First visit
 
