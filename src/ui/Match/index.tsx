@@ -13,7 +13,7 @@ import {
 } from "@ant-design/icons";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { LoaderFunction, useNavigate } from "react-router-dom";
+import { Link, LoaderFunction, useNavigate } from "react-router-dom";
 import { useSnapshot } from "valtio";
 
 import {
@@ -60,7 +60,8 @@ export const loader: LoaderFunction = () => {
 export const Component: React.FC = () => {
   const { message } = useFeedback();
   const requireLogin = useRequireLogin();
-  const { selectedDeck } = useSnapshot(deckLibraryStore);
+  const { selectedEntry } = useSnapshot(deckLibraryStore);
+  const selectedDeck = selectedEntry?.deck;
   const { joined } = useSnapshot(roomStore);
   const { ready, loading } = useSnapshot(initStore);
   const { phase: connectionPhase } = useSnapshot(connectionStore);
@@ -336,41 +337,45 @@ export const Component: React.FC = () => {
             />
           </div>
           {selectedDeck && (
-            <section
-              className={styles.deckShelf}
-              aria-label={i18n("SelectedDeck")}
-            >
-              <div className={styles.deckIdentity}>
-                <h2>{selectedDeck.deckName}</h2>
-              </div>
-              <dl className={styles.counts}>
-                {(["main", "extra", "side"] as const).map((section) => (
-                  <div key={section}>
-                    <dt>{i18n(`AIDeckZone_${section}`)}</dt>
-                    <dd>{selectedDeck[section].length}</dd>
-                  </div>
-                ))}
-              </dl>
-              <div className={styles.cards} aria-hidden="true">
-                {[...new Set([...selectedDeck.extra, ...selectedDeck.main])]
-                  .slice(0, 4)
-                  .map((code) => (
-                    <img
-                      key={code}
-                      src={getCardImgUrl(code)}
-                      loading="lazy"
-                      decoding="async"
-                      alt=""
-                      onError={(e) => {
-                        if (
-                          e.currentTarget.getAttribute("src") !==
-                          getCardImgUrl(0, true)
-                        )
-                          e.currentTarget.src = getCardImgUrl(0, true);
-                      }}
-                    />
+            <section aria-label={i18n("SelectedDeck")}>
+              <Link
+                className={styles.deckShelf}
+                to="/build"
+                state={{ editDeckId: selectedEntry.id }}
+                aria-label={`${i18n("DeckEdit")} ${selectedDeck.deckName}`}
+              >
+                <div className={styles.deckIdentity}>
+                  <h2>{selectedDeck.deckName}</h2>
+                </div>
+                <dl className={styles.counts}>
+                  {(["main", "extra", "side"] as const).map((section) => (
+                    <div key={section}>
+                      <dt>{i18n(`AIDeckZone_${section}`)}</dt>
+                      <dd>{selectedDeck[section].length}</dd>
+                    </div>
                   ))}
-              </div>
+                </dl>
+                <div className={styles.cards} aria-hidden="true">
+                  {[...new Set([...selectedDeck.extra, ...selectedDeck.main])]
+                    .slice(0, 4)
+                    .map((code) => (
+                      <img
+                        key={code}
+                        src={getCardImgUrl(code)}
+                        loading="lazy"
+                        decoding="async"
+                        alt=""
+                        onError={(e) => {
+                          if (
+                            e.currentTarget.getAttribute("src") !==
+                            getCardImgUrl(0, true)
+                          )
+                            e.currentTarget.src = getCardImgUrl(0, true);
+                        }}
+                      />
+                    ))}
+                </div>
+              </Link>
             </section>
           )}
         </div>
