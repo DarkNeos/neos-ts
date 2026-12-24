@@ -139,6 +139,9 @@ test("a new server loads only its own menu and disambiguates identical character
   await expect(page.getByText("Old")).toBeVisible();
   await page.getByRole("button", { name: "关闭" }).click();
   await add(page).click();
+  await expect(page.getByText("Old")).toBeVisible();
+  expect(menus).toHaveLength(1);
+  await page.getByRole("button", { name: "刷新 AI 名单" }).click();
   await expect.poll(() => menus.length).toBe(2);
   await page.getByRole("button", { name: "关闭" }).click();
   await page.getByRole("button", { name: "退出房间" }).click();
@@ -172,6 +175,9 @@ test("reserved random codes have no action and 408 skips B", async ({
   await enter(page, "party", "408环境");
   await add(page).click();
   await expect(page.getByText(/无法获取这个服务器/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "刷新 AI 名单" })).toHaveCount(
+    0,
+  );
   await page.getByRole("button", { name: "随机 AI" }).click();
   await expect.poll(() => chats).toContain("/ai");
   expect(menus).toEqual([]);
@@ -213,4 +219,125 @@ test("opponents keep their deck labels nearby and wrap on narrow screens", async
   await expect
     .poll(layout)
     .toEqual({ sameRow: false, adjacent: true, fits: true });
+});
+
+test("a complete menu survives a reload, expires after a day and can be refreshed", async ({
+  page,
+}) => {
+  let lookups = 0;
+  const { chats } = await rooms(page, (socket) => {
+    const name = ["First", "Second", "Third"][lookups++];
+    socket.send(
+      Buffer.concat([join(0), role(23), seat(name + " - Red", 0), seat("", 1)]),
+    );
+  });
+  const now = Date.now();
+  const hour = 60 * 60 * 1000;
+  await page.clock.setFixedTime(new Date(now));
+  const close = page.getByRole("button", { name: "关闭" });
+  await enter(page);
+  await add(page).click();
+  await expect(page.getByText("First")).toBeVisible();
+  await close.click();
+  await page.getByRole("button", { name: "退出房间" }).click();
+  await expect(page).toHaveURL(/\/match/);
+  await page.reload();
+  await enter(page, "next-room");
+  await page.clock.setFixedTime(new Date(now + 23 * hour));
+  await add(page).click();
+  await expect(page.getByText("First")).toBeVisible();
+  expect(lookups).toBe(1);
+  await close.click();
+  await page.clock.setFixedTime(new Date(now + 24 * hour));
+  await add(page).click();
+  await expect(page.getByText("Second")).toBeVisible();
+  await page.getByRole("button", { name: "刷新 AI 名单" }).click();
+  await expect(page.getByText("Third")).toBeVisible();
+  await close.click();
+  await add(page).click();
+  await page.getByText("Third").click();
+  await expect.poll(() => chats).toEqual(["/ai Third"]);
+  expect(lookups).toBe(3);
+});
+
+test("aborted and failed menus are retried and cached collisions stay disabled", async ({
+  page,
+}) => {
+  const menus: WebSocketRoute[] = [];
+  const same = "Twin - 1234567890123";
+  const { kicks } = await rooms(page, (socket) => {
+    menus.push(socket);
+    if (menus.length === 1) {
+      socket.send(
+        Buffer.concat([
+          join(2),
+          role(23),
+          ...["Old - Red", same, same, "下一页"].map(seat),
+        ]),
+      );
+    } else if (menus.length === 2) {
+      socket.send(Buffer.concat([join(0), role(16)]));
+    } else {
+      socket.send(
+        Buffer.concat([join(0), role(23), seat(same, 0), seat(same, 1)]),
+      );
+    }
+  });
+  const close = page.getByRole("button", { name: "关闭" });
+  await enter(page);
+  await add(page).click();
+  await expect.poll(() => kicks.length).toBe(1);
+  await close.click();
+  await add(page).click();
+  await expect(page.getByText(/无法获取这个服务器/)).toBeVisible();
+  await close.click();
+  for (let i = 0; i < 2; i++) {
+    await add(page).click();
+    await expect(page.getByRole("button", { name: /Twin/ })).toBeDisabled();
+    await expect(page.getByText("Old")).toHaveCount(0);
+    await close.click();
+  }
+  expect(menus).toHaveLength(3);
+});
+
+test("corrupt or unavailable storage does not prevent a live lookup", async ({
+  page,
+}) => {
+  let lookups = 0;
+  await rooms(page, (socket) => {
+    socket.send(
+      Buffer.concat([
+        join(0),
+        role(23),
+        seat("Bot" + ++lookups + " - Deck", 0),
+        seat("", 1),
+      ]),
+    );
+  });
+  await enter(page);
+  const close = page.getByRole("button", { name: "关闭" });
+  await add(page).click();
+  await expect(page.getByText("Bot1")).toBeVisible();
+  await close.click();
+  await page.evaluate(() => {
+    const key = Object.keys(localStorage).find((key) =>
+      key.startsWith("neos-room-ai-v1:"),
+    )!;
+    localStorage.setItem(
+      key,
+      JSON.stringify({ savedAt: Date.now(), titles: ["bad"] }),
+    );
+  });
+  await add(page).click();
+  await expect(page.getByText("Bot2")).toBeVisible();
+  await close.click();
+  await page.evaluate(() => {
+    const fail = () => {
+      throw new DOMException("Blocked", "SecurityError");
+    };
+    Object.defineProperty(window, "localStorage", { get: fail });
+  });
+  await add(page).click();
+  await expect(page.getByText("Bot3")).toBeVisible();
+  expect(lookups).toBe(3);
 });

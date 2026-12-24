@@ -13,10 +13,15 @@
 
 .toolbar {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  grid-auto-columns: auto;
   gap: 10px;
   min-height: 40px;
 
+  :global(.neos-btn-icon-only) {
+    min-width: 40px;
+  }
   :global(.neos-input-prefix) {
     color: var(--muted);
   }

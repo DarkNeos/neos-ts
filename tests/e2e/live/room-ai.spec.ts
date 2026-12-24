@@ -20,14 +20,17 @@ test("Koishi lists public opponents and seats one AI per command", async ({
   const commands: string[] = [];
   const titles: string[] = [];
   const pageTurns: number[] = [];
+  let menuConnections = 0;
   page.on("websocket", (socket) => {
     let menu = false;
     socket.on("framesent", ({ payload }) => {
       if (!Buffer.isBuffer(payload)) return;
-      if (payload[2] === YGOProCtosJoinGame.identifier)
+      if (payload[2] === YGOProCtosJoinGame.identifier) {
         menu =
           new YGOProCtosJoinGame().fromPayload(payload.subarray(3)).pass ===
           "B";
+        if (menu) menuConnections++;
+      }
       if (payload[2] === YGOProCtosKick.identifier)
         pageTurns.push(
           menu ? new YGOProCtosKick().fromPayload(payload.subarray(3)).pos : -1,
@@ -46,7 +49,7 @@ test("Koishi lists public opponents and seats one AI per command", async ({
           const { name } = new YGOProStocHsPlayerEnter().fromPayload(
             packet.exData,
           );
-          if (name.includes(" - ")) titles.push(name);
+          if (name.includes(" - ") || name.length === 20) titles.push(name);
         }
       }
     });
@@ -65,10 +68,12 @@ test("Koishi lists public opponents and seats one AI per command", async ({
       await chat.press("Enter");
     } else {
       await chat.fill("保留草稿");
+      const started = Date.now();
       await add.click();
       if (named) {
         const list = page.getByTestId("room-ai-list");
         await expect(list).toBeVisible({ timeout: 25000 });
+        const coldMs = Date.now() - started;
         const observed = await list
           .getByRole("button")
           .evaluateAll((rows) =>
@@ -103,10 +108,16 @@ test("Koishi lists public opponents and seats one AI per command", async ({
         await expect(opponent).toHaveAttribute("data-player-name", "");
         expect(commands).toEqual([]);
         await page.screenshot({ path: info.outputPath("cancel.png") });
+        const reopened = Date.now();
         await add.click();
+        await expect(list).toBeVisible();
+        console.log("Menu load (ms)", {
+          cold: coldMs,
+          cached: Date.now() - reopened,
+        });
         await page
           .getByRole("button", { name: /伊芙·墨菲.*Toadally Awesome/ })
-          .click({ timeout: 25000 });
+          .click();
       } else {
         await page.getByRole("button", { name: "随机 AI" }).click();
       }
@@ -120,6 +131,7 @@ test("Koishi lists public opponents and seats one AI per command", async ({
     await expect(add).toBeHidden();
     expect(commands).toEqual([command]);
     expect(pageTurns).not.toContain(-1);
+    expect(menuConnections).toBe(1);
     console.log(
       action,
       commands,

@@ -1,4 +1,9 @@
-import { RobotOutlined, SearchOutlined, SwapOutlined } from "@ant-design/icons";
+import {
+  ReloadOutlined,
+  RobotOutlined,
+  SearchOutlined,
+  SwapOutlined,
+} from "@ant-design/icons";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useSnapshot } from "valtio";
@@ -6,6 +11,7 @@ import { useSnapshot } from "valtio";
 import { sendChat } from "@/api";
 import { useConfig } from "@/config";
 import { currentUIContainer, getUIContainer } from "@/container/compat";
+import { normalizeWebSocketAddress } from "@/infra/stream";
 import { queryRoomAIs } from "@/middleware/roomAI";
 import type { RoomAI } from "@/service/room/aiMenu";
 import { roomStore } from "@/stores";
@@ -21,7 +27,8 @@ export function AddAI() {
   const container = getUIContainer();
   const [owner, setOwner] = useState<typeof container>();
   const server = useConfig().servers.find(
-    ({ ip, port }) => container.conn.ws.url === `wss://${ip}:${port}/`,
+    ({ ip, port }) =>
+      container.conn.ws.url === normalizeWebSocketAddress(`${ip}:${port}`),
   );
   if (phase !== "connected" || server?.name.startsWith("mycard-")) return null;
 
@@ -62,6 +69,7 @@ function AIPicker({
   const { t } = useTranslation("WaitRoom");
   const { message } = useFeedback();
   const [bots, setBots] = useState<RoomAI[] | null>();
+  const [refresh, setRefresh] = useState(0);
   const [search, setSearch] = useState("");
   const submitted = useRef(false);
 
@@ -71,7 +79,7 @@ function AIPicker({
       return;
     }
     const request = new AbortController();
-    queryRoomAIs(url, request.signal).then(
+    queryRoomAIs(url, request.signal, refresh > 0).then(
       (list) => {
         if (!request.signal.aborted) setBots(list);
       },
@@ -80,7 +88,7 @@ function AIPicker({
       },
     );
     return () => request.abort();
-  }, [url]);
+  }, [url, refresh]);
 
   const choose = (bot?: RoomAI) => {
     if (submitted.current || (bot && !bot.identifier)) return;
@@ -108,6 +116,18 @@ function AIPicker({
             onChange={(event) => setSearch(event.target.value)}
             allowClear
           />
+          {url && (
+            <Button
+              icon={<ReloadOutlined />}
+              aria-label={t("RefreshAI")}
+              title={t("RefreshAI")}
+              loading={bots === undefined}
+              onClick={() => {
+                setBots(undefined);
+                setRefresh((n) => n + 1);
+              }}
+            />
+          )}
           <Button
             type="primary"
             icon={<SwapOutlined />}

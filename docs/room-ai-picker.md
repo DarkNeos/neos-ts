@@ -34,8 +34,25 @@ sending a next-page action on the query socket only. Require at least one
 visible name/deck separator on the first page. Keep clipped names without a
 visible separator disabled in an otherwise valid menu. Reject unexpected
 packets, repeated whole pages (including navigation slots) and timeouts.
-Cancel on dismissal or room change. Never cache
-across openings. A failed lookup leaves random and manual commands available.
+Cancel on dismissal or room change. A failed lookup leaves random and manual
+commands available.
+
+## Cache and refresh
+
+Reading all 29 pages on Koishi takes multiple seconds. Reuse a complete public
+menu for 24 hours across dialog openings, rooms and browser reloads. Key the
+browser cache by the connected WebSocket URL, including the path. Keep the
+original ordered titles with duplicates so that the current resolver can
+recheck ambiguities and expand deck labels on every read. Never persist room
+passwords, player names, or executable chat commands.
+
+On a miss, expiry, invalid entry or unavailable storage, use the same isolated
+lookup. Only save a validated final result, never a partial or aborted query.
+Reading a cache entry does not renew its lifetime. The refresh button bypasses
+the cache so a player can get a server change before the day is up. Keep the
+last successful entry if that attempt fails. 408 skips the cache and lookup.
+
+## Selection
 
 Count identical titles before merging overlapping pages. Titles stop at 20
 UTF-16 code units. A repeated title at that limit could conceal different
@@ -56,6 +73,8 @@ No protocol or replay format changes are needed.
 
 Exercise pagination, truncation, collisions and reserved codes in unit tests.
 In Chrome, drive custom joins, cancellation with a chat draft, seat changes,
-server replacement, failure and repeated clicks. Compare the visible choices
+server replacement, failure and repeated clicks. Count menu connections on a
+cold open, a warm reopen, a page reload and an explicit refresh. Exercise cache
+expiry, unavailable storage and cancellation. Compare the visible choices
 against Koishi's live menu and check the seated opponent for random, named and
 manual commands in fresh rooms. Check touch layout and scrolling on iOS Safari.

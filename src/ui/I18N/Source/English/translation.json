@@ -299,6 +299,7 @@
   },
   "WaitRoom": {
     "AddAI": "Add AI",
+    "RefreshAI": "Refresh AI list",
     "SearchAI": "Search by character or deck",
     "AIListUnavailable": "The AI list is unavailable on this server. Choose Random AI or type /ai followed by a name in chat.",
     "AmbiguousAI": "No unique match",

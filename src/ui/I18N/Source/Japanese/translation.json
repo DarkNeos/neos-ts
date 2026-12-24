@@ -299,6 +299,7 @@
   },
   "WaitRoom": {
     "AddAI": "AIを追加",
+    "RefreshAI": "AIリストを更新",
     "SearchAI": "キャラ名またはデッキで検索",
     "AIListUnavailable": "このサーバーのAI一覧を取得できません。ランダムを選ぶか、チャットで /ai の後に名前を入力してください。",
     "AmbiguousAI": "一意に特定できません",

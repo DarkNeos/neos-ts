@@ -7,9 +7,53 @@ import { WebSocketStream } from "@/infra/stream";
 import handleSocketOpen from "@/service/onSocketOpen";
 import { AIMenu, resolveRoomAIs } from "@/service/room/aiMenu";
 
+const menuLifetime = 24 * 60 * 60 * 1000;
+
+function cachedRoomAIs(key: string) {
+  try {
+    const saved = JSON.parse(localStorage.getItem(key) ?? "null");
+    if (!saved || !Number.isSafeInteger(saved.savedAt)) return;
+    const age = Date.now() - saved.savedAt;
+    if (age < 0 || age >= menuLifetime) return;
+    const titles: unknown = saved.titles;
+    if (
+      Array.isArray(titles) &&
+      titles.length &&
+      titles.every((title) => typeof title === "string")
+    ) {
+      // Keep duplicate titles and recheck identifiers with the current resolver.
+      return resolveRoomAIs(titles, aiBots);
+    }
+  } catch {
+    // A corrupt or unavailable cache is a miss.
+  }
+}
+
+export async function queryRoomAIs(
+  url: string,
+  signal: AbortSignal,
+  refresh = false,
+) {
+  const key = "neos-room-ai-v1:" + url;
+  if (!refresh) {
+    const cached = cachedRoomAIs(key);
+    if (cached) return cached;
+  }
+
+  const titles = await fetchMenu(url, signal);
+  signal.throwIfAborted();
+  const bots = resolveRoomAIs(titles, aiBots);
+  try {
+    localStorage.setItem(key, JSON.stringify({ savedAt: Date.now(), titles }));
+  } catch {
+    // Storage limits must not prevent using a successful server response.
+  }
+  return bots;
+}
+
 // Do not use initSocket or sendSocketData here. Failure of this auxiliary
 // connection must never terminate the live session or touch its recording.
-export async function queryRoomAIs(url: string, signal: AbortSignal) {
+async function fetchMenu(url: string, signal: AbortSignal) {
   const conn = new WebSocketStream(url, (stream) =>
     handleSocketOpen(stream, url, "NeosMenu", "B"),
   );
@@ -47,7 +91,7 @@ export async function queryRoomAIs(url: string, signal: AbortSignal) {
       if (result === "next") {
         conn.ws.send(encodeCtos({ msg: "ctos_hs_kick", pos: 3 }));
       } else if (result) {
-        return resolveRoomAIs(result, aiBots);
+        return result;
       }
     }
     throw new Error("AI menu unavailable");

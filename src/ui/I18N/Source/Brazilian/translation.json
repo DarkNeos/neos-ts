@@ -299,6 +299,7 @@
   },
   "WaitRoom": {
     "AddAI": "Adicionar IA",
+    "RefreshAI": "Atualizar lista de IAs",
     "SearchAI": "Buscar por personagem ou deck",
     "AIListUnavailable": "A lista de IAs deste servidor está indisponível. Escolha IA aleatória ou digite /ai seguido de um nome no chat.",
     "AmbiguousAI": "Sem identificação única",
