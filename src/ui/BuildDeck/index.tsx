@@ -625,7 +625,7 @@ const CardQuantities = ({ card }: { card: CardMeta }) => {
     const zone = t(zoneHeadings[type]);
     const count = deck[type].filter((copy) => copy.id === card.id).length;
     return (
-      <div key={type} role="group" aria-label={zone}>
+      <div key={type} role="group" aria-label={zone} data-tour-zone={type}>
         <span>{zone}</span>
         <Button
           data-tour="minus"

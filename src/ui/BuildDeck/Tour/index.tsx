@@ -37,7 +37,7 @@ const control = (name: string) => find(`[data-tour="${name}"]`);
 const menuItem = (name: string) =>
   find(`.neos-dropdown:not(.neos-dropdown-hidden) [data-tour="${name}"]`);
 
-function targets(step: Step) {
+function targets(step: Step, addingFirstCard: boolean) {
   const query = find('[data-tour="query"] > .neos-input-affix-wrapper');
   const main = find('[data-card-source="main"]:last-child');
   const cardsTab = find('[data-tour="cards"][aria-pressed="false"]');
@@ -45,7 +45,31 @@ function targets(step: Step) {
   const touch = window.matchMedia(compactDeckQuery).matches;
   // Never point through a card inspector to a control underneath it.
   const dismiss = control("detailClose");
-  if (dismiss && step !== "Remove" && step !== "Add")
+  const removable =
+    step === "Remove"
+      ? main ?? find("[data-deck-zone] [data-card-code]")
+      : main;
+  if ((step === "Remove" || step === "Move") && !removable) {
+    if (!dismiss)
+      return {
+        target: cardsTab ?? query,
+        instruction: "Empty",
+        needsCard: true,
+      };
+    // An inspector opened from search can fill the empty deck. An inspector
+    // left open after removing the last copy should offer Close instead.
+    if (addingFirstCard) {
+      const plus = find('[data-tour-zone="main"] [data-tour="plus"]');
+      return {
+        target: plus ?? dismiss,
+        instruction: plus ? "Empty" : "CloseInspector",
+        hint: !plus && control("limit") ? "AtLimit" : undefined,
+        needsCard: true,
+      };
+    }
+    return { target: dismiss, instruction: "CloseInspector" };
+  }
+  if (dismiss && step !== "Remove" && step !== "Add" && step !== "Move")
     return { target: dismiss, instruction: "CloseInspector" };
   switch (step) {
     case "Search":
@@ -71,12 +95,9 @@ function targets(step: Step) {
       };
     }
     case "Remove": {
-      const card = main ?? find("[data-deck-zone] [data-card-code]");
-      if (!card && !dismiss)
-        return { target: cardsTab ?? query, instruction: "Empty" };
       const minus = find('[data-tour="minus"]:enabled');
       return {
-        target: minus ?? dismiss ?? card,
+        target: minus ?? dismiss ?? removable,
         instruction:
           dismiss && !minus
             ? "CloseInspector"
@@ -86,15 +107,22 @@ function targets(step: Step) {
       };
     }
     case "Move": {
-      if (!main) return { target: cardsTab ?? query, instruction: "Empty" };
       const card = editDeckStore.main.at(-1);
+      const blocked =
+        card && !editDeckStore.canAdd(card, "side", "main").result;
+      if (dismiss) {
+        const minus = blocked
+          ? find('[data-tour-zone="side"] [data-tour="minus"]:enabled')
+          : null;
+        return {
+          target: minus ?? dismiss,
+          instruction: minus ? "MoveBlocked" : "CloseInspector",
+        };
+      }
       return {
         target: main,
         destination: find('[data-deck-zone="side"]'),
-        instruction:
-          card && !editDeckStore.canAdd(card, "side", "main").result
-            ? "MoveBlocked"
-            : undefined,
+        instruction: blocked ? "MoveBlocked" : undefined,
       };
     }
     case "Import":
@@ -195,6 +223,7 @@ export function DeckTour({
   useLayoutEffect(() => {
     let current: HTMLElement | null = null;
     let frame = 0;
+    let addingFirstCard = false;
     let observed = new Set<Element>();
     const update = () => {
       const screen = viewport();
@@ -212,7 +241,11 @@ export function DeckTour({
         onVisit(undefined, true);
         return;
       }
-      const { target, destination, hint, instruction } = targets(step);
+      const { target, destination, hint, instruction, needsCard } = targets(
+        step,
+        addingFirstCard,
+      );
+      addingFirstCard = !!needsCard;
       if (!paused && target && target !== current) {
         current = target;
         if (!target.closest('[role="menu"],[data-testid="deck-card-detail"]')) {
@@ -268,6 +301,7 @@ export function DeckTour({
         "class",
         "style",
         "data-tour-card",
+        "data-tour-zone",
         "data-tour",
         "aria-pressed",
         "disabled",
@@ -335,13 +369,11 @@ export function DeckTour({
   }, [onVisit, paused]);
 
   const width = Math.min(324, screen.right - screen.left - 24);
-  const maxHeight = panelHeight(screen, width, menu ?? target, destination);
-  const { left, top, arrow } = placeCallout(
-    screen,
-    size,
-    menu ?? target,
-    destination,
-  );
+  // On a short screen keep the indicated item tappable even when the whole menu cannot fit.
+  const anchor = target ?? menu;
+  const avoid = destination ?? (target ? menu : undefined);
+  const maxHeight = panelHeight(screen, width, anchor, avoid);
+  const { left, top, arrow } = placeCallout(screen, size, anchor, avoid);
   // Keep the fixed origin measurable while a dialog pans Safari's viewport.
   return createPortal(
     <div
@@ -404,7 +436,7 @@ export function DeckTour({
           id="tour-body"
           aria-live="polite"
         >
-          {hint && t(hint)}
+          {hint && `${t(hint).trimEnd()} `}
           {t(instruction ?? `${step}Hint`)}
         </p>
         <footer>

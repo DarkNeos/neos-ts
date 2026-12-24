@@ -139,3 +139,14 @@ test("leaves a full-width field clear in a 220px keyboard viewport", () => {
   assert.equal(height, 60);
   assert.ok(panel.top >= 12 && panel.top + height < field.top);
 });
+
+test("keeps a menu item clear even if the rest of the menu fills the screen", () => {
+  const screen = { left: 0, top: 0, right: 390, bottom: 220 };
+  const item = { left: 110, top: 34, right: 375, bottom: 74 };
+  const menu = { left: 110, top: 0, right: 375, bottom: 220 };
+  const width = 324;
+  const height = panelHeight(screen, width, item, menu);
+  const panel = placeCallout(screen, { width, height }, item, menu);
+  assert.ok(panel.top >= item.bottom);
+  assert.ok(panel.top + height <= screen.bottom);
+});

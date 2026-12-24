@@ -1698,8 +1698,56 @@ test.describe("deck editor tour", () => {
         );
         await expect(highlights(page)).toHaveCount(1);
         await pointsAt(page, search(page));
-        await search(page).tap({ trial: true });
+        await search(page).fill("1000001");
+        await page.getByTestId("deck-search-submit").tap();
+        await result(page).tap();
+        const plus = page.getByRole("button", { name: "添加到主卡组" });
+        await pointsAt(page, plus);
+        await plus.tap();
+        await expect(main(page)).toHaveCount(1);
+        if (title === "移除卡") {
+          const minus = page.getByRole("button", { name: "从主卡组移除" });
+          await pointsAt(page, minus);
+          await minus.tap();
+          await expect(main(page)).toHaveCount(0);
+        }
+        const close = page.getByRole("button", { name: "关闭卡片详情" });
+        await pointsAt(page, close);
+        await close.tap();
       }
+      await pointsAt(page, main(page));
+      await expect(highlights(page)).toHaveCount(2);
+    });
+
+    test("guides a touch player to free a Side Deck slot before moving", async ({
+      page,
+    }) => {
+      await mockLibrary(page);
+      await openLibrary(page, [
+        { ...localDeck, side: Array(15).fill(1000001) },
+      ]);
+      await entry(page, "local:同名卡组")
+        .getByRole("button", { name: "同名卡组" })
+        .tap();
+      await start(page).tap();
+      for (let i = 0; i < 3; i++) await next(page).tap();
+      const side = page.locator('[data-card-source="side"]');
+      await expect(page.locator("#tour-body")).toContainText(
+        "若已满请先移除一张",
+      );
+      await side.first().tap();
+      const minus = page.getByRole("button", { name: "从副卡组移除" });
+      await pointsAt(page, minus);
+      await minus.tap();
+      await expect(side).toHaveCount(14);
+      const close = page.getByRole("button", { name: "关闭卡片详情" });
+      await pointsAt(page, close);
+      await close.tap();
+      await pointsAt(page, main(page));
+      await expect(highlights(page)).toHaveCount(2);
+      await expect(page.locator("#tour-body")).toContainText(
+        "按住主卡组中的卡",
+      );
     });
 
     test("keeps both drag targets reachable with a full Extra Deck and multiple side rows", async ({
