@@ -235,29 +235,37 @@ test("four cards wait for local confirmation without sending a response", async 
   expect(await page.evaluate(() => window.__sent)).toEqual([]);
 });
 
+async function startKashtira(
+  page: Page,
+  effect: (typeof kashtiraReveals)[number],
+) {
+  const { zone, codes, confirm, select } = effect;
+  await page.evaluate(
+    async ({ zone, count, reveal, choice }) => {
+      const { cardStore } = await import("/src/stores/index.ts");
+      const { ygopro } = await import("/src/api/index.ts");
+      cardStore.inner = Array.from({ length: count }, (_, i) =>
+        window.__makeCard(`opponent-${i}`, i, 1, ygopro.CardZone[zone]),
+      );
+      void window.__sendGame(Uint8Array.from(reveal));
+      void window.__sendGame(Uint8Array.from(choice));
+    },
+    {
+      zone,
+      count: codes.length,
+      reveal: [...Buffer.from(confirm, "hex")],
+      choice: [...Buffer.from(select, "hex")],
+    },
+  );
+}
+
 for (const effect of kashtiraReveals) {
-  const { name, zone, confirm, select, codes, response } = effect;
+  const { name, codes, response } = effect;
   test(`${name} shows one ordered reveal before the separate banish prompt`, async ({
     page,
   }, info) => {
     await setup(page);
-    await page.evaluate(
-      async ({ zone, count, reveal, choice }) => {
-        const { cardStore } = await import("/src/stores/index.ts");
-        const { ygopro } = await import("/src/api/index.ts");
-        cardStore.inner = Array.from({ length: count }, (_, i) =>
-          window.__makeCard(`opponent-${i}`, i, 1, ygopro.CardZone[zone]),
-        );
-        void window.__sendGame(Uint8Array.from(reveal));
-        void window.__sendGame(Uint8Array.from(choice));
-      },
-      {
-        zone,
-        count: codes.length,
-        reveal: [...Buffer.from(confirm, "hex")],
-        choice: [...Buffer.from(select, "hex")],
-      },
-    );
+    await startKashtira(page, effect);
     const cards = page.getByTestId("duel-confirm-card");
     const options = page.getByTestId("duel-select-card-option");
     await expect(cards).toHaveCount(codes.length);
@@ -266,10 +274,21 @@ for (const effect of kashtiraReveals) {
         "data-card-code",
         String(code),
       );
-      await expect(cards.nth(index).locator("img")).toBeVisible();
+      await expect(
+        cards.nth(index).locator(`img[src*="/${code}."]`),
+      ).toBeVisible();
     }
     await expect(page.locator('[data-card-confirming="true"]')).toHaveCount(0);
     await expect(options).toHaveCount(0);
+    await cards.evaluateAll((buttons) =>
+      Promise.all(
+        buttons.flatMap((button) =>
+          button
+            .getAnimations({ subtree: true })
+            .map((animation) => animation.finished),
+        ),
+      ),
+    );
     await page.screenshot({ path: info.outputPath("kashtira.png") });
     await page.getByTestId("duel-confirm-cards-finish").click();
     await expect(options).toHaveCount(codes.length);
@@ -288,11 +307,70 @@ for (const effect of kashtiraReveals) {
   });
 }
 
+test.describe("touch confirmations", () => {
+  test.use({
+    hasTouch: true,
+    isMobile: true,
+    viewport: { width: 390, height: 744 },
+  });
+
+  for (const effect of kashtiraReveals) {
+    test(`${effect.name} stays readable when rotating before Done`, async ({
+      page,
+    }) => {
+      await setup(page);
+      await startKashtira(page, effect);
+      const cards = page.getByTestId("duel-confirm-card");
+      const finish = page.getByTestId("duel-confirm-cards-finish");
+      await expect(cards).toHaveCount(effect.codes.length);
+      for (const [width, height, columns] of [
+        [390, 744, Math.ceil(effect.codes.length / 2)],
+        [844, 326, effect.codes.length],
+        [568, 258, effect.codes.length],
+      ]) {
+        await page.setViewportSize({ width, height });
+        await expect
+          .poll(() =>
+            cards.evaluateAll((buttons) => {
+              const row = buttons[0].getBoundingClientRect().top;
+              return buttons.filter(
+                (b) => b.getBoundingClientRect().top === row,
+              ).length;
+            }),
+          )
+          .toBe(columns);
+        for (const button of await cards.all()) {
+          await expect(button).toBeInViewport({ ratio: 0.99 });
+          expect((await button.boundingBox())!.width).toBeGreaterThanOrEqual(
+            76,
+          );
+        }
+        await expect(finish).toBeInViewport({ ratio: 1 });
+        expect((await finish.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      }
+      await finish.tap();
+      const options = page.getByTestId("duel-select-card-option");
+      await expect(options).toHaveCount(effect.codes.length);
+      expect(await page.evaluate(() => window.__sent)).toEqual([]);
+      await options.last().tap();
+      await page.getByTestId("duel-select-card-submit").tap();
+      expect(await page.evaluate(() => window.__sent)).toEqual([
+        [3, 0, 1, 1, effect.codes.length - 1],
+      ]);
+    });
+  }
+});
+
 for (const enabled of [true, false]) {
   test(`four deck-top cards wait for one acknowledgement (animations ${
     enabled ? "on" : "off"
   })`, async ({ page }) => {
     await setup(page);
+    // Freeze CSS time before the reveal so even a slow runner can sample the flip.
+    await page.addStyleTag({
+      content:
+        '[data-testid="duel-confirm-card"] * { animation-play-state: paused !important; }',
+    });
     await page.evaluate(async (enabled) => {
       const { settingStore } = await import(
         "/src/stores/settingStore/index.ts"
@@ -300,7 +378,27 @@ for (const enabled of [true, false]) {
       settingStore.saveAnimationConfig({ enabled });
       window.__startConfirm(4, true);
     }, enabled);
-    await expect(page.getByTestId("duel-confirm-card")).toHaveCount(4);
+    const cards = page.getByTestId("duel-confirm-card");
+    await expect(cards).toHaveCount(4);
+    const frames = await cards.evaluateAll((buttons) =>
+      buttons.map((button) => {
+        const [flip] = button.getAnimations({ subtree: true });
+        if (!flip) return [];
+        const effect = flip.effect as KeyframeEffect;
+        const duration = Number(effect.getTiming().duration);
+        return [0, 0.625, 1].map((fraction) => {
+          flip.currentTime = duration * fraction;
+          return new DOMMatrix(getComputedStyle(effect.target!).transform).m33;
+        });
+      }),
+    );
+    for (const frame of frames) {
+      if (enabled) {
+        expect(frame[0]).toBeCloseTo(-1);
+        expect(frame[1]).toBeCloseTo(0);
+        expect(frame[2]).toBeCloseTo(1);
+      } else expect(frame).toEqual([]);
+    }
     expect(await done(page)).toBe(false);
     await page.getByTestId("duel-confirm-cards-finish").click();
     await expect.poll(() => done(page)).toBe(true);

@@ -9,6 +9,7 @@ export const duelAnimation = {
   drawStagger: 60,
   reveal: { enter: 150, hold: 300, leave: 150 },
   confirm: { enter: 100, hold: 800, leave: 100 },
+  confirmBatch: 800,
   summon: { normal: 120, special: 220, typed: 320, token: 100 },
   overlay: { absorb: 290, fade: 60, stagger: 20 },
   deckShuffle: 800,

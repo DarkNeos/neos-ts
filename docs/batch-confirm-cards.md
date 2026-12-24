@@ -23,6 +23,19 @@ excludes these variants from the local dialog, forcing sequential reveals.
   request with the server's candidate indexes. Keep the existing Agent
   acknowledgement, dialog reset and cancellation behavior.
 
+## Group animation and touch layout
+
+Start all cards back-up as the dialog opens and rotate them together about
+their vertical axes. Animate inside each stable button so a tap still hits
+the intended card. Use the duel speed and show the faces immediately when
+animations are disabled. The visual effect never submits or delays a choice.
+A new request owns a new flip, even for the same cards.
+
+Fit four cards in two pairs and five in centered rows of three and two on
+portrait phones. Fit one row across a landscape phone. Limit card size by
+both available width and dynamic viewport height, keeping Done outside the
+scrolling list. Rotate the device without changing the current request.
+
 ## Verification
 
 Check the effect messages against the local duel engine and exercise the
@@ -32,3 +45,7 @@ sole response, three sequential flips, two distinct two-card reveals, and
 automatic observer and replay progress. Cover disabled animations, resets
 and ordinary hand confirmations. Run type checking, lint, build and the
 relevant Chrome regressions without changing replay checkpoints.
+
+Check synchronized back, edge and face frames and immediate faces with
+motion off. Exercise portrait and landscape touch layouts, including a
+rotation while waiting and the separate selection after Done.

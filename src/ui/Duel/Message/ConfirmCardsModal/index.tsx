@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { useSnapshot } from "valtio";
 
+import { duelAnimation, presentationDuration } from "@/infra/duelAnimation";
 import { revealState } from "@/service/duel/decisions";
 import { Button } from "@/ui/controls";
 import i18next from "@/ui/I18N/resources";
@@ -14,12 +15,16 @@ export const ConfirmCardsModal = () => {
   const { request, cards } = useSnapshot(revealState);
   useEffect(() => () => revealState.request?.cancel(), []);
   const submit = request?.submit;
+  const animationDuration = `${presentationDuration(
+    duelAnimation.confirmBatch,
+  )}ms`;
   return (
     <NeosModal
       movable
       title={i18next.t("Duel:ConfirmCards", { count: cards.length })}
       open={!!request}
-      width="38.25rem"
+      className={styles.modal}
+      width="var(--confirm-width, 38.25rem)"
       closable={false}
       keyboard={false}
       footer={
@@ -32,8 +37,13 @@ export const ConfirmCardsModal = () => {
         </Button>
       }
     >
-      <ScrollableArea maxHeight="50vh">
-        <div className={styles.cards} data-testid="duel-confirm-cards-modal">
+      <ScrollableArea maxHeight="50dvh">
+        <div
+          key={request?.id}
+          className={styles.cards}
+          data-count={cards.length}
+          data-testid="duel-confirm-cards-modal"
+        >
           {cards.map((card) => (
             <button
               type="button"
@@ -47,7 +57,10 @@ export const ConfirmCardsModal = () => {
               }
               onClick={() => showCardModal(card)}
             >
-              <YgoCard code={card.meta.id} />
+              <div className={styles.flip} style={{ animationDuration }}>
+                <YgoCard code={card.meta.id} className={styles.front} />
+                <YgoCard isBack className={styles.back} />
+              </div>
             </button>
           ))}
         </div>
