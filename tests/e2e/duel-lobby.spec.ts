@@ -317,7 +317,11 @@ test("Japanese lobby, deck filter and replay controls use localized labels", asy
   ).toBeVisible();
   const search = page.getByTestId("deck-search-input");
   await search.fill("青眼");
-  await page.getByRole("button", { name: "クリア", exact: true }).click();
+  await page
+    .locator(".neos-input-affix-wrapper")
+    .filter({ has: search })
+    .getByRole("button", { name: "クリア", exact: true })
+    .click();
   await expect(search).toHaveValue("");
   await page
     .getByRole("button", { name: /絞り込み/ })
@@ -846,11 +850,15 @@ test("Enter follows account links once from the row and from its anchor", async 
   });
   const labels = ["个人中心", "萌卡社区", "决斗数据库"];
   for (const [index, name] of labels.entries()) {
+    // Reopening under a stationary pointer may not fire a new mouseenter.
+    await page.mouse.move(0, 0);
     await trigger.press("Enter");
     const row = page.getByRole("menuitem", { name });
     const first = page.getByRole("menuitem", { name: labels[0] });
-    // Start on the row itself. Arrow navigation moves focus to the nested links.
-    await first.focus();
+    // Tab enters the active row. Arrow navigation moves focus to the nested links.
+    await first.hover();
+    await expect(first).toHaveClass(/neos-dropdown-menu-item-active/);
+    await page.keyboard.press("Tab");
     await expect(first).toBeFocused();
     for (let n = 1; n <= index; n++) {
       await page.keyboard.press("ArrowDown");
