@@ -1097,35 +1097,44 @@ test("mixed targets keep both same-name field copies and the grave candidate at 
   expect((await sent(page))[0].slice(3)).toEqual([1, 1]);
 });
 
-async function offerSameSlotEffects(page: Page, mixed: boolean) {
-  await page.evaluate(async (mixed) => {
-    const { ygopro } = await import("/src/api/index.ts");
-    const { getUIContainer } = await import("/src/container/compat.ts");
-    const { cardStore, matStore, ChainSetting } = await import(
-      "/src/stores/index.ts"
-    );
-    const { default: chain } = await import("/src/service/duel/selectChain.ts");
-    matStore.chainSetting = ChainSetting.CHAIN_AVAILABLE;
-    if (mixed)
-      cardStore.inner.push(window.__make("hand", 0, 0, ygopro.CardZone.HAND));
-    const candidates = ["b", mixed ? "hand" : "a", "b"].map((id, i) => {
-      const card = cardStore.inner.find((c) => c.uuid === id);
-      return {
-        code: card.code,
-        location: card.location,
-        response: [5, 2, 8][i],
-        forced: true,
-      };
-    });
-    void chain(getUIContainer(), { chains: candidates, special_count: 0 });
-  }, mixed);
+async function offerSameSlotEffects(
+  page: Page,
+  ids: string[],
+  responses: number[] = [],
+) {
+  await page.evaluate(
+    async ({ ids, responses }) => {
+      const { ygopro } = await import("/src/api/index.ts");
+      const { getUIContainer } = await import("/src/container/compat.ts");
+      const { cardStore, matStore, ChainSetting } = await import(
+        "/src/stores/index.ts"
+      );
+      const { default: chain } = await import(
+        "/src/service/duel/selectChain.ts"
+      );
+      matStore.chainSetting = ChainSetting.CHAIN_AVAILABLE;
+      if (ids.includes("hand"))
+        cardStore.inner.push(window.__make("hand", 0, 0, ygopro.CardZone.HAND));
+      const candidates = ids.map((id, i) => {
+        const card = cardStore.inner.find((c) => c.uuid === id);
+        return {
+          code: card.code,
+          location: card.location,
+          response: responses[i] ?? i,
+          forced: true,
+        };
+      });
+      void chain(getUIContainer(), { chains: candidates, special_count: 0 });
+    },
+    { ids, responses },
+  );
 }
 
 test("same-slot chain effects keep their individual response when switching between field copies", async ({
   page,
 }) => {
   await setup(page);
-  await offerSameSlotEffects(page, false);
+  await offerSameSlotEffects(page, ["b", "a", "b"], [5, 2, 8]);
   const field = page.getByTestId("field-selection");
   const submit = field.getByTestId("field-selection-submit");
   await expect(field.getByTestId("field-selection-cancel")).toHaveCount(0);
@@ -2676,7 +2685,7 @@ test.describe("small touch duels", () => {
     const submit = page.getByTestId("field-selection-submit");
     const first = choices.locator('[data-card-response="5"]');
     const second = choices.locator('[data-card-response="8"]');
-    await offerSameSlotEffects(page, false);
+    await offerSameSlotEffects(page, ["b", "a", "b"], [5, 2, 8]);
     await target.tap();
     await expect(first).toHaveText("效果 1");
     await expect(second).toHaveText("效果 2");
@@ -2685,7 +2694,7 @@ test.describe("small touch duels", () => {
     await first.tap();
     await submit.tap();
     expect((await sent(page))[0].slice(3)).toEqual([5, 0, 0, 0]);
-    await offerSameSlotEffects(page, true);
+    await offerSameSlotEffects(page, ["b", "hand", "b"], [5, 2, 8]);
     await expect(choices.locator("img")).toHaveCount(3);
     await expect(first).toContainText("效果 1");
     await expect(second).toContainText("效果 2");
@@ -2700,6 +2709,57 @@ test.describe("small touch duels", () => {
     await page.screenshot({ path: info.outputPath("same-slot.png") });
     await submit.tap();
     expect((await sent(page))[1].slice(3)).toEqual([8, 0, 0, 0]);
+  });
+
+  test("repeated same-slot taps reveal effects after scrolling or collapsing a mixed picker", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 762 });
+    await setup(page);
+    const hands = await page.evaluate(async () => {
+      const { cardStore } = await import("/src/stores/index.ts");
+      const { ygopro } = await import("/src/api/index.ts");
+      const { SZONE, HAND } = ygopro.CardZone;
+      const cards = Array.from({ length: 12 }, (_, i) =>
+        window.__make("hand-" + i, i, 0, HAND),
+      );
+      cardStore.inner.push(
+        window.__make("own", 2, 0, SZONE),
+        window.__make("opposing", 2, 1, SZONE),
+        ...cards,
+      );
+      return cards.map((c) => c.uuid);
+    });
+    await offerSameSlotEffects(page, [
+      "own",
+      hands[0],
+      "own",
+      "opposing",
+      ...hands.slice(1),
+    ]);
+    const choices = page.getByTestId("field-selection-choices");
+    const toggle = page.getByTestId("field-selection-toggle");
+    const target = card(page, "own");
+    const second = choices.locator('[data-card-response="2"]');
+    const art = second.locator("img");
+    for (let i = 0; i < 2; i++) {
+      await choices.evaluate((el) => (el.scrollTop = el.scrollHeight));
+      await expect(art).not.toBeInViewport();
+      await target.tap();
+      await expect(art).toBeInViewport({ ratio: 1 });
+    }
+    await art.tap();
+    await page.setViewportSize({ width: 320, height: 480 });
+    for (let i = 0; i < 2; i++) {
+      await toggle.tap();
+      await expect(choices).toBeHidden();
+      await target.tap();
+      await expect(second.getByTestId("duel-select-card-mark")).toBeInViewport({
+        ratio: 1,
+      });
+    }
+    await page.getByTestId("field-selection-submit").tap();
+    expect((await sent(page))[0].slice(3)).toEqual([2, 0, 0, 0]);
   });
 
   test("a centered mixed picker scrolls through same-name hand cards and submits the last tap", async ({

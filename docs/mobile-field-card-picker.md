@@ -18,6 +18,9 @@ to the top of the right rail.
   per-card effect numbering in the gallery before and after a field tap.
   Reuse the store's mapping of response indices to cards. A prompt with
   only field targets continues to show its effect menu in the rail.
+  Track direct field taps separately from selection changes. Tapping
+  the same multi-effect card again should reveal its choices even when
+  the response indices and the selected card have not changed.
 - Keep actual field cards directly tappable. Reserve the area below the picker
   for the relevant rows of the live mat, leaving inspection and chain controls
   available. Measure the available space independently of scroll or selection.

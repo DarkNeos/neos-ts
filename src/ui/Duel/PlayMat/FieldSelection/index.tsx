@@ -52,7 +52,7 @@ export const FieldSelection = () => {
   // A direct tap can select a card or ask which effect to use.
   useLayoutEffect(
     () => setFolded(false),
-    [state.id, state.selected, field.effects, touch],
+    [state.id, field.fieldTapVersion, touch],
   );
   const picked = useRef<HTMLButtonElement>(null);
   const singlePick =
@@ -78,7 +78,7 @@ export const FieldSelection = () => {
     observer.observe(button);
     reveal();
     return () => observer.disconnect();
-  }, [singlePick, state.id]);
+  }, [singlePick, state.id, field.fieldTapVersion]);
   useDecisionPriority(options);
   if (!options) return null;
   // The extra field thumbnails share the board's actions. Keep them out of
