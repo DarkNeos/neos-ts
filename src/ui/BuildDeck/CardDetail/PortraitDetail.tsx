@@ -1,11 +1,18 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 
+import { useLobbyMotion } from "@/hook/useLobbyMotion";
 import type { DescriptionsProps } from "@/ui/controls";
 
-import { isDismissGesture, isReadingGesture } from "./swipe";
+import {
+  type DismissDirection,
+  dismissDirection,
+  isReadingGesture,
+} from "./swipe";
 import styles from "./workbench.module.scss";
 
 interface Props {
+  inline: boolean;
+  footer?: React.ReactNode;
   artwork: React.ReactNode;
   title: React.ReactNode;
   actions: React.ReactNode;
@@ -15,6 +22,8 @@ interface Props {
 }
 
 export function PortraitDetail({
+  inline,
+  footer,
   artwork,
   title,
   actions,
@@ -22,7 +31,16 @@ export function PortraitDetail({
   effects,
   onClose,
 }: Props) {
-  const start = useRef<{ x: number; y: number } | null>(null);
+  const motion = useLobbyMotion();
+  const body = useRef<HTMLDivElement>(null);
+  const [exit, setExit] = useState<DismissDirection>();
+  useEffect(() => {
+    // Disabling animations mid-exit cancels the CSS animation without an end event.
+    if (exit && !motion) onClose();
+  }, [exit, motion, onClose]);
+  const start = useRef<{ x: number; y: number; canPullDown: boolean } | null>(
+    null,
+  );
   useEffect(() => {
     // The second finger may land on the exposed list and lift before the first moves.
     const cancelOnAdditionalTouch = (event: TouchEvent) => {
@@ -38,10 +56,22 @@ export function PortraitDetail({
   return (
     <div
       className={styles.sheet}
-      onTouchStart={({ touches }) => {
+      data-exit={exit}
+      onAnimationEnd={(event) => {
+        if (exit && event.target === event.currentTarget) onClose();
+      }}
+      onTouchStart={({ touches, target }) => {
         start.current =
-          touches.length === 1
-            ? { x: touches[0].clientX, y: touches[0].clientY }
+          !exit && touches.length === 1
+            ? {
+                x: touches[0].clientX,
+                y: touches[0].clientY,
+                // Long landscape titles scroll independently of the effect.
+                canPullDown:
+                  !inline &&
+                  (body.current?.scrollTop ?? 0) <= 0 &&
+                  !(target instanceof Element && target.scrollTop > 0),
+              }
             : null;
       }}
       onTouchMove={({ touches }) => {
@@ -51,6 +81,7 @@ export function PortraitDetail({
           isReadingGesture(
             touches[0].clientX - start.current.x,
             touches[0].clientY - start.current.y,
+            start.current.canPullDown,
           )
         ) {
           start.current = null;
@@ -62,11 +93,16 @@ export function PortraitDetail({
         start.current = null;
         if (!origin || event.touches.length) return;
         const touch = event.changedTouches[0];
-        if (
-          isDismissGesture(touch.clientX - origin.x, touch.clientY - origin.y)
-        ) {
-          event.preventDefault();
+        const direction = dismissDirection(
+          touch.clientX - origin.x,
+          touch.clientY - origin.y,
+          origin.canPullDown,
+        );
+        if (!direction) return;
+        if (inline || !motion) {
           onClose();
+        } else {
+          setExit(direction);
         }
       }}
     >
@@ -74,7 +110,7 @@ export function PortraitDetail({
         {title}
         {actions}
       </header>
-      <div className={styles.sheetBody}>
+      <div className={styles.sheetBody} ref={body}>
         <div className={styles.summary}>
           {artwork}
           <dl className={styles.facts}>
@@ -93,6 +129,7 @@ export function PortraitDetail({
           </section>
         ))}
       </div>
+      {footer && <footer>{footer}</footer>}
     </div>
   );
 }

@@ -18,7 +18,6 @@ import { proxy, useSnapshot } from "valtio";
 import { subscribeKey } from "valtio/utils";
 
 import { type CardMeta, forbidden, forbidden_408 } from "@/api";
-import { isExtraDeckCard } from "@/common";
 import { AudioActionType, changeScene } from "@/infra/audio";
 import {
   deckStore,
@@ -55,10 +54,12 @@ import { DeckDatabase } from "./DeckDatabase";
 import { DeckSelect } from "./DeckSelect";
 import styles from "./index.module.scss";
 import { editDeckStore } from "./store";
+import { useAddCard } from "./useAddCard";
 import {
   copyDeckToClipboard,
   downloadDeckAsYDK,
   editingDeckToIDeck,
+  primaryZone,
 } from "./utils";
 
 export const loader: LoaderFunction = async () => {
@@ -93,6 +94,8 @@ export const loader: LoaderFunction = async () => {
 
   return null;
 };
+
+const zoneHeadings = { main: "MainZone", extra: "ExtraZone", side: "SideZone" };
 
 export const selectedCard = proxy({
   id: 23995346,
@@ -310,13 +313,7 @@ export const DeckEditor: React.FC<{
 
   // 中键换区域与右键删除都携带索引，保证操作用户选中的同名卡副本。
   const handleSwitchCard = (type: Type, card: CardMeta, index?: number) => {
-    const cardType = card.data.type ?? 0;
-    const isSide = type === "side";
-    const targetType = isSide
-      ? isExtraDeckCard(cardType)
-        ? "extra"
-        : "main"
-      : "side";
+    const targetType = type === "side" ? primaryZone(card) : "side";
     const { result, reason } = editDeckStore.canAdd(card, targetType, type);
     if (result) {
       editDeckStore.remove(type, card, index);
@@ -516,9 +513,7 @@ export const DeckEditor: React.FC<{
           <DeckZone
             key={type}
             type={type}
-            heading={i18n(
-              { main: "MainZone", extra: "ExtraZone", side: "SideZone" }[type],
-            )}
+            heading={i18n(zoneHeadings[type])}
             cards={[...snapEditDeck[type]]}
             canAdd={editDeckStore.canAdd}
             onChange={(card, source, destination, sourceIndex) => {
@@ -550,6 +545,42 @@ export const DeckEditor: React.FC<{
   );
 };
 
+const CardQuantities = ({ card }: { card: CardMeta }) => {
+  const deck = useSnapshot(editDeckStore);
+  const { t } = useTranslation("BuildDeck");
+  const add = useAddCard();
+  return ([primaryZone(card), "side"] as const).map((type) => {
+    const zone = t(zoneHeadings[type]);
+    const count = deck[type].filter((copy) => copy.id === card.id).length;
+    return (
+      <div key={type} role="group" aria-label={zone}>
+        <span>{zone}</span>
+        <Button
+          aria-label={t("RemoveFromZone", { zone })}
+          disabled={!count}
+          onClick={() => {
+            // Undo the newest copy first, preserving the order of earlier copies.
+            const index = editDeckStore[type]
+              .map((copy) => copy.id)
+              .lastIndexOf(card.id);
+            editDeckStore.remove(type, card, index);
+          }}
+        >
+          −
+        </Button>
+        <output aria-label={zone}>{count}</output>
+        <Button
+          type="primary"
+          aria-label={t("AddToZone", { zone })}
+          onClick={() => add(card, type)}
+        >
+          +
+        </Button>
+      </div>
+    );
+  });
+};
+
 const HigherCardDetail: React.FC = () => {
   const { id, open } = useSnapshot(selectedCard);
   return (
@@ -557,6 +588,7 @@ const HigherCardDetail: React.FC = () => {
       open={open}
       code={id}
       onClose={() => (selectedCard.open = false)}
+      renderFooter={(card) => <CardQuantities card={card} />}
     />
   );
 };

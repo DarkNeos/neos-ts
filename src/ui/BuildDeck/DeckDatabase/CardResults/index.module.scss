@@ -15,3 +15,24 @@
   justify-content: center;
   align-items: center;
 }
+
+.touchHint {
+  display: none;
+}
+@media (any-pointer: coarse) {
+  .touchHint {
+    display: block;
+    margin: 0;
+    padding: 8px 10px 2px;
+    color: var(--muted);
+    font: 13px/1.4 system-ui;
+  }
+  nav.pages button {
+    min-height: 44px;
+    font-size: 14px;
+    &:first-child,
+    &:last-child {
+      min-width: 44px;
+    }
+  }
+}
