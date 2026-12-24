@@ -1151,6 +1151,69 @@ test("a narrow desktop keeps the middle hand card clickable with a direct or col
   }
 });
 
+test("a desktop double click on a partial pile card submits that card once", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await setup(page);
+  const ids = await page.evaluate(async () => {
+    const { cardStore } = await import("/src/stores/index.ts");
+    const { ygopro } = await import("/src/api/index.ts");
+    const cards = Array.from({ length: 13 }, (_, i) =>
+      window.__make("pile" + i, i, 0, ygopro.CardZone.GRAVE),
+    );
+    cardStore.inner.push(...cards);
+    return cards.map((c) => c.uuid);
+  });
+  await choose(page, "card", { ids });
+  const sixth = page.getByTestId("duel-select-card-option").nth(5);
+  await expect(sixth).toBeInViewport();
+  await expect(sixth).not.toBeInViewport({ ratio: 1 });
+  const box = (await sixth.boundingBox())!;
+  // Use a fixed screen coordinate. Locator clicks can scroll the button first.
+  await page.mouse.dblclick(box.x + 8, box.y + 24, { delay: 80 });
+  await expect.poll(() => sent(page)).toHaveLength(1);
+  expect((await sent(page))[0].slice(3)).toEqual([1, 5]);
+});
+
+test("a targeted mandatory pile card retains both its target and lock", async ({
+  page,
+}) => {
+  await setup(page);
+  await page.evaluate(async () => {
+    const { cardStore } = await import("/src/stores/index.ts");
+    const { ygopro } = await import("/src/api/index.ts");
+    const required = window.__make("must", 0, 0, ygopro.CardZone.GRAVE);
+    required.targeted = true;
+    cardStore.inner.push(
+      required,
+      window.__make("other", 1, 0, ygopro.CardZone.GRAVE),
+    );
+  });
+  await choose(page, "sum", {
+    ids: ["other"],
+    must: ["must"],
+    values: [{ level1: 1 }],
+    level_sum: 2,
+  });
+  const required = page.getByTestId("duel-select-card-mandatory-option");
+  await expect(required.locator('[data-icon="lock"]')).toBeVisible();
+  await expect(required.locator('img[src$="targeted.png"]')).toBeVisible();
+});
+
+test("non-chain same-slot options without descriptions stay numbered", async ({
+  page,
+}) => {
+  await setup(page);
+  await choose(page, "card", { ids: ["a", "a"] });
+  await card(page, "a").click();
+  const choices = page.getByTestId("duel-select-card-option");
+  await expect(choices).toHaveText(["效果 1", "效果 2"]);
+  await choices.last().click();
+  await page.getByTestId("field-selection-submit").click();
+  expect((await sent(page))[0].slice(3)).toEqual([1, 1]);
+});
+
 test("desktop mixed gallery shows images and locations and scrolls to the last response", async ({
   page,
 }, info) => {

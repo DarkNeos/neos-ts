@@ -11,6 +11,7 @@ import i18next from "@/ui/I18N/resources";
 import { YgoCard } from "@/ui/Shared";
 
 import { showCardModal } from "../../Message/CardModal";
+import { isTouchDuel } from "../../useDecisionPriority";
 import styles from "./index.module.scss";
 import { describeLocation } from "./location";
 import { usePickerScroll } from "./usePickerScroll";
@@ -63,7 +64,9 @@ export function CardChoices({ kind }: CardChoicesProps) {
       : undefined;
   const { choices, picked, track } = usePickerScroll(
     gallery ? state.id : undefined,
-    singlePick,
+    // Keep a partially visible dialog option under the mouse between
+    // clicks. The current pick will still be revealed on resize.
+    dialog && !isTouchDuel() ? undefined : singlePick,
     field.fieldTapVersion,
   );
   if (!options) return null;
@@ -109,6 +112,7 @@ export function CardChoices({ kind }: CardChoicesProps) {
                   "neos-choice neos-choice-checked",
                 )}
                 code={card.meta.id}
+                targeted={card.targeted}
                 loading="lazy"
               />
               <span className={styles.badge} aria-hidden>
@@ -121,7 +125,9 @@ export function CardChoices({ kind }: CardChoicesProps) {
         {indices.map((index) => {
           const card = options.selectables[index];
           const inSlot = !dialog && effects.has(index);
-          const effectNumber = effectNumbers[index];
+          const effectNumber =
+            effectNumbers[index] ??
+            (inSlot ? field.effects.indexOf(index) + 1 : undefined);
           const effect = effectNumber
             ? i18next.t("Duel:Effect", { index: effectNumber })
             : undefined;

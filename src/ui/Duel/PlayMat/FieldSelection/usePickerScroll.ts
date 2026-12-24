@@ -36,11 +36,11 @@ export function usePickerScroll(
 
     // Move only on a new choice, a direct field tap or a layout change.
     // Scrolling by hand must leave the current selection alone.
-    const button = picked.current;
     const effects = list.querySelectorAll<HTMLButtonElement>(
       "[data-active-effect]",
     );
     const reveal = () => {
+      const button = picked.current;
       if (button) {
         let first = button;
         let last = button;
