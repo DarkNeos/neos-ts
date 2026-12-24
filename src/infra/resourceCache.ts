@@ -3,7 +3,7 @@ import { v4 as uuid } from "uuid";
 
 import i18next from "./i18n.ts";
 import {
-  fetchCardResource,
+  type CardResourceFetcher,
   pfetch,
   ResourceHttpError,
   ResourceVersionError,
@@ -34,6 +34,7 @@ interface CachedBinaryOptions {
   cacheSlot?: "replay-scripts";
   signal?: AbortSignal;
   database?: CardDatabase;
+  download?: CardResourceFetcher;
   progress?: (progress: number) => void;
   validate?: (
     bytes: ArrayBuffer,
@@ -131,7 +132,7 @@ async function downloadBinary(url: string, options: CachedBinaryOptions) {
   };
   let response: Response;
   try {
-    const download = options.database ? fetchCardResource : pfetch;
+    const download = options.download ?? pfetch;
     response = await download(url, {
       init,
       chunkSize: 5_000_000,

@@ -12,6 +12,7 @@ import { CardData, CardMeta, CardText } from "@/api/cards";
 import { CardSources } from "@/api/ocgcore/cardSources";
 import { TYPE_LINK } from "@/common";
 import { pfetch } from "@/infra";
+import { fetchCardResource } from "@/infra/cardResource";
 import i18next from "@/infra/i18n";
 import { getCardResourceLocale } from "@/infra/language";
 import { cachedBinary, type CardDatabase } from "@/infra/resourceCache";
@@ -121,6 +122,7 @@ function helper<T extends sqliteCmd>(action: sqliteAction<T>) {
           version?: string,
         ) =>
           cachedBinary(url, {
+            download: fetchCardResource,
             database,
             version,
             progress: action.initInfo?.progressCallback,

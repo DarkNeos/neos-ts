@@ -1,9 +1,9 @@
-import { type fetchCardResource, pfetch } from "./pfetch";
+import { type CardResourceFetcher, pfetch } from "./pfetch";
 
 /** 版本检查失败时沿用资源原有的缓存策略。 */
 export async function readResourceVersion(
   url: string,
-  download: typeof fetchCardResource = pfetch,
+  download: CardResourceFetcher = pfetch,
 ): Promise<string | undefined> {
   try {
     const response = await download(url, {

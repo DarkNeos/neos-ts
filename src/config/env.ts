@@ -13,9 +13,14 @@ type Equal<X, Y> = (<T>() => T extends X ? 1 : 2) extends <T>() => T extends Y
 
 type Expect<T extends true> = T;
 
-/**
- * 确保两个json文件的结构一致，不一致会报错
- */
-type _ = Expect<Equal<typeof NeosDevConfig, typeof NeosProdConfig>>;
+// 镜像的域名是配置数据，开发与生产环境可以有不同的映射。
+type ConfigShape<T extends { resourceMirrors: Record<string, string> }> = Omit<
+  T,
+  "resourceMirrors"
+> & { resourceMirrors: Record<string, string> };
+
+type _ = Expect<
+  Equal<ConfigShape<typeof NeosDevConfig>, ConfigShape<typeof NeosProdConfig>>
+>;
 
 export const envConfig = DEV ? NeosDevConfig : NeosProdConfig;

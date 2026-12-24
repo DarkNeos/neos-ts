@@ -2,15 +2,80 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
-  fetchCardResource,
+  createCardResourceFetcher,
   pfetch,
   ResourceHttpError,
   ResourceVersionError,
 } from "../../src/infra/pfetch.ts";
 
 const path = "/ygopro-database/zh-CN/cards.cdb?v=123";
-const primary = "https://cdn02.moecube.com:444" + path;
-const mirror = "https://cdncf.moecube.com" + path;
+const primary = "https://cards.example.test:444" + path;
+const mirror = "https://backup.example.test" + path;
+const fetchCardResource = createCardResourceFetcher({
+  "https://cards.example.test:444/": "https://backup.example.test/",
+});
+
+test("the configured origin selects the mirror and preserves the resource path and query", async (t) => {
+  const fetch = createCardResourceFetcher({
+    "https://a.example.test/": "https://first.example.test/",
+    "https://a.example.test:444/": "https://second.example.test:8443/",
+  });
+  const suffix = "/fr-FR/cards.cdb?v=42&locale=fr%2DFR";
+  const calls: string[] = [];
+  t.mock.method(globalThis, "fetch", async (url: string) => {
+    calls.push(url);
+    if (url.startsWith("https://a.example.test"))
+      throw new TypeError("offline");
+    return new Response("ok");
+  });
+  await fetch("https://a.example.test" + suffix);
+  await fetch("https://a.example.test:444" + suffix);
+  assert.deepEqual(calls, [
+    "https://a.example.test" + suffix,
+    "https://first.example.test" + suffix,
+    "https://a.example.test:444" + suffix,
+    "https://second.example.test:8443" + suffix,
+  ]);
+});
+
+test("an empty or invalid map disables failover without blocking the original request", async (t) => {
+  const calls: string[] = [];
+  t.mock.method(globalThis, "fetch", async (url: string) => {
+    calls.push(url);
+    throw new TypeError("offline");
+  });
+  for (const target of [
+    "",
+    "not a URL",
+    "http://example.test/",
+    "https://example.test/sub/",
+    "https://cards.example.test:444/",
+  ]) {
+    const fetch = createCardResourceFetcher(
+      target ? { "https://cards.example.test:444/": target } : {},
+    );
+    await assert.rejects(fetch(primary));
+    assert.deepEqual(calls.splice(0), [primary]);
+  }
+});
+
+test("unlisted, credentialed and relative URLs never go to a configured mirror", async (t) => {
+  const calls: string[] = [];
+  t.mock.method(globalThis, "fetch", async (url: string) => {
+    calls.push(url);
+    throw new TypeError("offline");
+  });
+  for (const url of [
+    "https://cards.example.test" + path,
+    "https://cards.example.test.evil.test:444" + path,
+    "https://person@cards.example.test:444" + path,
+    "blob:" + primary,
+    path,
+  ]) {
+    await assert.rejects(fetchCardResource(url));
+    assert.deepEqual(calls.splice(0), [url]);
+  }
+});
 
 function segment(first: boolean, etag: string) {
   return new Response(first ? "abcd" : "efgh", {

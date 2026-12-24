@@ -1,7 +1,7 @@
 import { useConfig } from "@/config";
+import { fetchCardResource } from "@/infra/cardResource";
 import i18next from "@/infra/i18n";
 import { getCardResourceLocale } from "@/infra/language";
-import { fetchCardResource } from "@/infra/pfetch";
 
 import { fetchCard, getCardStr } from "./cards";
 import { DESCRIPTION_LIMIT } from "./releasedCardCodeMap";

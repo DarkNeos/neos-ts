@@ -3,6 +3,8 @@ import { createHash } from "node:crypto";
 import { expect, type Page, test } from "@playwright/test";
 import initSqlJs from "sql.js";
 
+import config from "../../neos.config.json";
+
 const resourceUrl = "/download-test.bin";
 
 async function download(page: Page, chunkSize = 4) {
@@ -319,6 +321,43 @@ test("starts the release download before the prerelease version resolves", async
   expect(
     requests.find(({ file }) => file === "test-release.cdb")?.url,
   ).toContain("?v=1792173550");
+});
+
+test("card database and configuration requests use the mirror selected by the active environment", async ({
+  page,
+}) => {
+  const { requests } = await databaseRoutes(page);
+  const source = new URL(config.releaseResource.cdb).origin;
+  const target = "https://test-mirror.example.test";
+  const resourceMirrors = { [source + "/"]: target + "/" };
+  await page.route("**/neos.config.json*", (route) =>
+    route.fulfill({
+      contentType: "application/javascript",
+      body: "export default " + JSON.stringify({ ...config, resourceMirrors }),
+    }),
+  );
+  const paths = new Set<string>();
+  page.on("request", (request) => {
+    const url = new URL(request.url());
+    if (url.origin === target) paths.add(url.pathname + url.search);
+  });
+  await page.route(source + "/**", (route) => route.abort("failed"));
+  await page.goto("/match");
+  await expect
+    .poll(async () => (await initializationState(page)).ready)
+    .toBe(true);
+  expect(requests).toHaveLength(3);
+  for (const { url } of requests) expect(new URL(url).origin).toBe(target);
+  for (const url of [
+    config.stringsUrl,
+    config.releaseResource.lflist,
+    config.env408Resource.lflist,
+    config.preReleaseResource.version,
+    config.preReleaseResource.config + "?v=1792173550",
+  ]) {
+    const { pathname, search } = new URL(url);
+    expect(paths.has(pathname + search)).toBe(true);
+  }
 });
 
 test("a cold lobby can initialize and search with the primary card CDN offline", async ({

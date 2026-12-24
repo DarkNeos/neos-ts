@@ -8,8 +8,8 @@ import {
   setCookie,
 } from "@/api";
 import { useConfig } from "@/config";
+import { fetchCardResource } from "@/infra/cardResource";
 import { reportInitializationError } from "@/infra/diagnostics";
-import { fetchCardResource } from "@/infra/pfetch";
 import { readResourceVersion } from "@/infra/resourceVersion";
 import sqliteMiddleWare, { sqliteCmd } from "@/middleware/sqlite";
 import { accountStore, deckStore, initStore, type User } from "@/stores";
@@ -65,8 +65,8 @@ export const initDeck = async () => {
 export const initForbidden = async () => {
   if (!initStore.forbidden) {
     await Promise.all([
-      forbidden.init(releaseResource.lflist),
-      forbidden_408.init(env408Resource.lflist),
+      forbidden.init(releaseResource.lflist, fetchCardResource),
+      forbidden_408.init(env408Resource.lflist, fetchCardResource),
     ]);
     initStore.forbidden = true;
   }

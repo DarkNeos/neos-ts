@@ -1,5 +1,5 @@
 import { useConfig } from "@/config";
-import { fetchCardResource } from "@/infra/pfetch";
+import { fetchCardResource } from "@/infra/cardResource";
 
 const {
   preReleaseResource: { config },

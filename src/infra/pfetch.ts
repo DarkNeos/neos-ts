@@ -2,8 +2,6 @@ import i18next from "./i18n.ts";
 
 const DEFAULT_TIMEOUT = 30_000;
 const CONNECT_TIMEOUT = 8_000;
-const PRIMARY = "https://cdn02.moecube.com:444/";
-const MIRROR = "https://cdncf.moecube.com/";
 
 interface FetchOptions {
   init?: RequestInit;
@@ -33,17 +31,53 @@ export class ResourceHttpError extends Error {
   }
 }
 
-/** 只为公开的卡库和配置启用备用源。自定义地址和其他请求沿用原下载方式。 */
-export function fetchCardResource(
+type CardFetchOptions = Omit<FetchOptions, "init"> & {
+  init?: Pick<RequestInit, "cache" | "signal">;
+};
+
+export type CardResourceFetcher = (
   url: string,
-  options?: Omit<FetchOptions, "init"> & {
-    init?: Pick<RequestInit, "cache" | "signal">;
-  },
-) {
-  const mirror = url.startsWith(PRIMARY)
-    ? MIRROR + url.slice(PRIMARY.length)
-    : undefined;
-  return download(url, options, mirror);
+  options?: CardFetchOptions,
+) => Promise<Response>;
+
+/** 只接受 HTTPS 源地址，不将路径前缀、用户信息或查询参数当作换源规则。 */
+function httpsOrigin(value: string) {
+  try {
+    const url = new URL(value);
+    if (url.protocol === "https:" && url.href === url.origin + "/")
+      return url.origin;
+  } catch {
+    // 错误的映射不影响其他来源。
+  }
+}
+
+export function createCardResourceFetcher(
+  resourceMirrors: Readonly<Record<string, string>>,
+): CardResourceFetcher {
+  const mirrors = new Map<string, string>();
+  for (const [from, to] of Object.entries(resourceMirrors)) {
+    const source = httpsOrigin(from);
+    const target = httpsOrigin(to);
+    if (source && target && source !== target) mirrors.set(source, target);
+  }
+
+  return (url, options) => {
+    let mirror: string | undefined;
+    try {
+      const source = new URL(url);
+      const target = mirrors.get(source.origin);
+      if (
+        target &&
+        source.protocol === "https:" &&
+        !source.username &&
+        !source.password
+      )
+        mirror = target + source.pathname + source.search + source.hash;
+    } catch {
+      // 相对地址仍由 fetch 按页面地址解析。
+    }
+    return download(url, options, mirror);
+  };
 }
 
 /** 下载完整资源并报告进度；分段模式下每段分别计时。 */
