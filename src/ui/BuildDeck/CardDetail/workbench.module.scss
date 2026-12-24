@@ -74,7 +74,8 @@
   // The sheet owns its exit. Hiding the empty wrapper must not move it again.
   transition: none;
   transform: none;
-  inset: auto 8px max(8px, env(safe-area-inset-bottom)) 8px;
+  inset: auto 8px max(8px, env(safe-area-inset-bottom))
+    calc(8px + var(--lobby-rail, 0px));
 }
 .sheet {
   display: flex;
@@ -87,6 +88,10 @@
   box-shadow: 0 -3px 14px #1d363832;
   touch-action: pan-y pinch-zoom;
   overflow-wrap: anywhere;
+  // Wide lobby layouts scale the entire root, including this fixed inspector.
+  @media (min-width: 768px) {
+    zoom: calc(1 / var(--neos-adaptive-scale));
+  }
   @media (orientation: landscape) {
     max-height: 78dvh;
   }
@@ -125,7 +130,7 @@
     pointer-events: none;
   }
   &[data-exit="left"] {
-    --exit-offset: translateX(calc(-100% - 24px));
+    --exit-offset: translateX(calc(-100% - 24px - var(--lobby-rail, 0px)));
   }
   &[data-exit="down"] {
     --exit-offset: translateY(calc(100% + 24px + env(safe-area-inset-bottom)));

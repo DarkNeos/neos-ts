@@ -446,8 +446,33 @@ test.describe("phone card details", () => {
     await result.tap();
     const detail = page.getByTestId("deck-card-detail");
     await expect(detail).toBeInViewport({ ratio: 0.99 });
-    await page.setViewportSize({ width: 667, height: 375 });
-    await expect(detail).toBeInViewport({ ratio: 0.99 });
+    for (const [width, height] of [
+      [667, 375],
+      [844, 390],
+    ]) {
+      await page.setViewportSize({ width, height });
+      await expect(detail).toBeInViewport({ ratio: 0.99 });
+      await expect
+        .poll(async () => {
+          const add = await detail
+            .getByRole("button", { name: "添加到主卡组" })
+            .boundingBox();
+          return Math.round(add?.height ?? 0);
+        })
+        .toBeGreaterThanOrEqual(44);
+      if (width >= 768) {
+        // The navigation rail transitions from the full-width portrait header.
+        await expect
+          .poll(async () => {
+            const rail = (await page
+              .getByRole("navigation")
+              .first()
+              .boundingBox())!;
+            return (await detail.boundingBox())!.x - rail.x - rail.width;
+          })
+          .toBeGreaterThanOrEqual(0);
+      }
+    }
     await detail.getByRole("button", { name: "关闭卡片详情" }).tap();
     await expect(detail).toBeHidden();
   });
