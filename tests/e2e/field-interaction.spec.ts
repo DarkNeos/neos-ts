@@ -1446,6 +1446,30 @@ test("same-slot effects in a pile retain their numbers and responses in both pic
   }
 });
 
+test("the Agent selects the intended card in a densely overlapping hand", async ({
+  page,
+}) => {
+  await setup(page);
+  await page.evaluate(async () => {
+    const { cardStore } = await import("/src/stores/index.ts");
+    const { ygopro } = await import("/src/api/index.ts");
+    for (let i = 0; i < 21; i++)
+      cardStore.inner.push(window.__make("h" + i, i, 0, ygopro.CardZone.HAND));
+  });
+  await choose(page, "card", { ids: ["h10", "h11"] });
+  await expect(card(page, "h10")).toHaveAttribute("role", "button");
+  const actions = await collectPrivateActions(page, await observeDuel(page));
+  const target = actions.find((action) =>
+    action.selector?.includes('data-card-uuid="h10"'),
+  );
+  expect(target).toBeDefined();
+  await executePrivateAction(page, target!, {
+    dryRun: false,
+    actionTimeoutMs: 3000,
+  } as Parameters<typeof executePrivateAction>[2]);
+  expect((await sent(page))[0].slice(3)).toEqual([1, 0]);
+});
+
 test("one incremental Agent click cannot confirm the next prompt", async ({
   page,
 }) => {

@@ -29,8 +29,9 @@ location cannot be clicked individually.
 For repeated chain effects, group by controller, zone, sequence and material
 index, including cards in a pile. Keep the original candidate number in
 the accessible label. Each button still references its own response.
-The browser Agent collapses the gallery before clicking a physical card,
-so a covered target remains reachable without a second action for its image.
+The browser Agent uses the keyboard action on a physical card. Its center
+can be covered by the gallery or a neighboring hand card. The gallery
+image of a physical card does not add another action.
 
 The existing CardSelectionProcess owns selection, legality, cancellation,
 response indices and cleanup. Neither changing presentation nor scrolling

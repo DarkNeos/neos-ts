@@ -70,16 +70,12 @@ export async function executePrivateAction(
       const target = page
         .locator(requiredActionValue(action.selector, action.kind, "selector"))
         .last();
-      // The centered gallery can cover a physical card. A board click
-      // reopens it for the next selection or for that card's effect menu.
-      if (await target.and(page.getByTestId("duel-card")).isVisible()) {
-        await clickIfVisible(
-          page,
-          '[data-testid="field-selection-toggle"][aria-expanded="true"]',
-          config,
-        );
-      }
-      await target.click({ timeout: config.actionTimeoutMs });
+      // The picker or an overlapping hand card can cover a physical
+      // card's center. Use its existing keyboard action in either case.
+      const timeout = config.actionTimeoutMs;
+      if (await target.and(page.getByTestId("duel-card")).isVisible())
+        await target.press("Enter", { timeout });
+      else await target.click({ timeout });
       if (incremental) break;
       await clickIfVisible(
         page,
