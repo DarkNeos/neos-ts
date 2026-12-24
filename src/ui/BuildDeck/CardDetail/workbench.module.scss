@@ -89,11 +89,8 @@
   touch-action: pan-y pinch-zoom;
   overflow-wrap: anywhere;
   // Wide lobby layouts scale the entire root, including this fixed inspector.
-  @media (min-width: 768px) {
+  @media (min-width: 768px) and (orientation: portrait) {
     zoom: calc(1 / var(--neos-adaptive-scale));
-  }
-  @media (orientation: landscape) {
-    max-height: 78dvh;
   }
   > footer {
     display: flex;
@@ -221,23 +218,49 @@
 }
 
 @media (orientation: landscape) {
-  .compact:not(.inline) {
+  .detail.compact:not(.inline) {
+    // Limit the fixed wrapper too, so uncovered results can receive taps.
+    right: auto;
+    @media (min-width: 768px) {
+      // Safari scales text inconsistently under CSS zoom. Cancel the lobby
+      // transform on the wrapper so the sheet can still animate independently.
+      top: calc(8px / var(--neos-adaptive-scale));
+      bottom: auto;
+      transform-origin: top left;
+      transform: scale(calc(1 / var(--neos-adaptive-scale)));
+      width: min(53vw, 460px);
+      height: calc(100dvh - 8px - var(--sheet-bottom));
+    }
     @media (max-width: 767px) {
-      .sheet {
-        max-height: min(
-          78dvh,
-          100dvh - var(--header-height) - var(--sheet-bottom)
-        );
+      top: calc(var(--header-height) + 6px);
+      width: min(100% - 16px, clamp(320px, 58%, 420px));
+    }
+    .sheet {
+      height: 100%;
+      max-height: none;
+      border: 1px solid var(--edge);
+      border-radius: 12px;
+      box-shadow: 4px 6px 20px #020b1b66;
+      overflow: hidden;
+    }
+    .sheetHeader {
+      background: linear-gradient(110deg, #22457b99, transparent);
+      font-size: 16px;
+      > span {
+        max-height: 2.6em;
+        overflow-y: auto;
+        touch-action: pan-y pinch-zoom;
       }
     }
     .sheetBody {
+      flex: 1;
       display: grid;
-      grid-template-columns: clamp(68px, 26dvh, 136px) minmax(0, 1fr);
+      grid-template-columns: clamp(66px, 26dvh, 122px) minmax(0, 1fr);
       // Keep the facts and up to two effects beside the same artwork.
       grid-template-rows: max-content max-content auto;
       align-items: start;
-      column-gap: 14px;
-      @media (max-height: 330px) {
+      column-gap: 12px;
+      @media (max-height: 330px) and (max-width: 767px) {
         padding-block: 5px;
         grid-template-columns: 21dvh minmax(0, 1fr);
       }
@@ -253,18 +276,42 @@
     .facts {
       display: flex;
       flex-wrap: wrap;
-      gap: 3px 16px;
+      gap: 3px 12px;
+      font-size: 13px;
     }
     .effect {
-      margin-top: 6px;
+      margin-top: 8px;
+      > div {
+        font:
+          14px/1.55 system-ui,
+          sans-serif;
+      }
     }
-    @media (min-width: 540px) {
-      .sheet > footer > div {
-        grid-template-columns: minmax(0, max-content) 44px minmax(24px, 48px) 44px;
+    .sheet > footer {
+      flex: none;
+      gap: 0;
+      padding: 2px 4px;
+      background: #22457b33;
+      > div {
+        grid-template-columns: minmax(0, max-content) 44px 20px 44px;
+        font-size: 12px;
         > span {
           grid-column: auto;
-          margin-right: 12px;
         }
+        + div {
+          border-left: 1px solid var(--edge);
+        }
+      }
+      output {
+        font-size: 16px;
+      }
+      button {
+        // Paint a 30px control inside the full 44px target.
+        border: 7px solid transparent;
+        border-radius: 15px;
+        background-clip: padding-box;
+        box-shadow: inset 0 0 0 1px #e0f2ff30;
+        font-size: 18px;
       }
     }
   }

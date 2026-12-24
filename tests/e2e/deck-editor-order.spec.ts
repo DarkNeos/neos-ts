@@ -505,12 +505,52 @@ test.describe("phone card details", () => {
           nav.y + nav.height,
         );
       }
+      const panel = (await detail.boundingBox())!;
+      expect(panel.x + panel.width).toBeLessThan(width * 0.65);
       for (const button of await detail.locator("footer button").all()) {
         await expect(button).toBeInViewport({ ratio: 0.99 });
+        const target = (await button.boundingBox())!;
+        expect(Math.round(target.width)).toBeGreaterThanOrEqual(44);
+        expect(Math.round(target.height)).toBeGreaterThanOrEqual(44);
       }
     }
     await detail.getByRole("button", { name: "添加到副卡组" }).tap();
     await expectOrder(page, "side", [...initialDeck.side, 3000001]);
+  });
+
+  test("keeps the results tappable next to the landscape inspector", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 844, height: 390 });
+    const detail = page.getByTestId("deck-card-detail");
+    const result = (code: number) =>
+      page.locator(`[data-card-source="search"][data-card-code="${code}"]`);
+    const first = result(1000001);
+    const second = result(1000002);
+    await first.tap();
+    const main = detail.getByRole("group", { name: "主卡组" });
+    const side = detail.getByRole("group", { name: "副卡组" });
+    await expect(main.locator("output")).toHaveText("2");
+    const panel = (await detail.boundingBox())!;
+    expect(panel.x + panel.width).toBeLessThan((await first.boundingBox())!.x);
+    await side.getByRole("button", { name: "添加到副卡组" }).tap();
+    await expect(side.locator("output")).toHaveText("1");
+
+    await second.tap();
+    await expect(detail).toHaveAttribute("data-card-code", "1000002");
+    await expect(main.locator("output")).toHaveText("1");
+    await expect(side.locator("output")).toHaveText("0");
+    await first.tap();
+    await expect(side.locator("output")).toHaveText("1");
+    await side.getByRole("button", { name: "从副卡组移除" }).tap();
+    await expectOrder(page, "side", initialDeck.side);
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(detail).toBeInViewport({ ratio: 0.99 });
+    const sheet = (await detail.boundingBox())!;
+    expect(sheet.width).toBeGreaterThan(350);
+    expect(sheet.y).toBeGreaterThan(400);
+    await expect(main.locator("output")).toHaveText("2");
   });
 
   test("a touchscreen with a fine primary pointer still offers quantity controls", async ({
