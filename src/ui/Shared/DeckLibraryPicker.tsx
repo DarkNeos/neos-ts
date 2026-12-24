@@ -8,24 +8,40 @@ import { Button, Select, useFeedback } from "@/ui/controls";
 
 import styles from "./DeckLibraryPicker.module.scss";
 
+const GUEST_CLOUD = "guest-cloud";
+
 export const DeckLibraryPicker = ({
   title,
   testId,
   disabled,
   style,
   onSelected,
+  onGuestCloud,
 }: {
   title: string;
   testId: string;
   disabled?: boolean;
   style?: CSSProperties;
   onSelected?: () => void;
+  onGuestCloud?: () => void;
 }) => {
   const snap = useSnapshot(deckLibraryStore);
   const { message } = useFeedback();
   const { t } = useTranslation("DeckSelect");
   const inputId = useId();
   const value = snap.selectedEntry?.id ?? (snap.selectedId || undefined);
+  const { entries, pinned } = snap;
+  const groups = (["cloud", "local"] as const)
+    .map((source) => ({
+      label: t(source === "cloud" ? "CloudGroup" : "LocalGroup"),
+      options: entries
+        .filter((entry) => entry.source === source)
+        .map((entry) => ({
+          value: entry.id,
+          label: `${pinned.includes(entry.id) ? "★ " : ""}${entry.deckName}`,
+        })),
+    }))
+    .filter((group) => group.options.length);
   return (
     <div className={styles.field}>
       <label htmlFor={inputId}>{title}</label>
@@ -45,20 +61,14 @@ export const DeckLibraryPicker = ({
         loading={snap.loading || snap.restoring || !!snap.selectingId}
         placeholder={t("Choose")}
         suffixIcon={<DownOutlined aria-hidden />}
-        options={(["cloud", "local"] as const)
-          .map((source) => ({
-            label: t(source === "cloud" ? "CloudGroup" : "LocalGroup"),
-            options: snap.entries
-              .filter((entry) => entry.source === source)
-              .map((entry) => ({
-                value: entry.id,
-                label: `${snap.pinned.includes(entry.id) ? "★ " : ""}${
-                  entry.deckName
-                }`,
-              })),
-          }))
-          .filter((group) => group.options.length)}
+        options={[
+          ...groups,
+          ...(onGuestCloud && snap.accountId === undefined
+            ? [{ value: GUEST_CLOUD, label: t("CloudGroup") }]
+            : []),
+        ]}
         onChange={async (id) => {
+          if (id === GUEST_CLOUD) return onGuestCloud?.();
           try {
             const deck = await deckLibraryStore.select(String(id), "play");
             if (deck) onSelected?.();

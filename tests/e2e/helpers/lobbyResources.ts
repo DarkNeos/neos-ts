@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 import { localReplayResources } from "../../helpers/localReplayResources";
 
 export async function mockLobbyResources(page: Page) {
@@ -27,4 +27,30 @@ export async function mockLobbyResources(page: Page) {
       },
     }),
   );
+}
+
+export async function mockLobbySignIn(page: Page) {
+  // Simulate the provider returning a test identity through the regular SSO callback.
+  const user = new URLSearchParams({
+    id: "12345",
+    external_id: "12345",
+    username: "lobby-test",
+    name: "Lobby test",
+    token: "fixture",
+  });
+  await page.route("https://accounts.moecube.com/signin?*", async (route) => {
+    const payload = new URL(route.request().url()).searchParams.get("sso")!;
+    const callback = new URL(
+      new URLSearchParams(Buffer.from(payload, "base64").toString()).get(
+        "return_sso_url",
+      )!,
+    );
+    expect(callback.origin).toBe(new URL(page.url()).origin);
+    expect(callback.pathname).toBe("/match/");
+    callback.searchParams.set(
+      "sso",
+      Buffer.from(user.toString()).toString("base64"),
+    );
+    await route.fulfill({ status: 302, headers: { location: callback.href } });
+  });
 }

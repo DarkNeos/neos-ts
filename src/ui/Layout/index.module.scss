@@ -70,16 +70,16 @@
     transition: transform 0.38s cubic-bezier(0.16, 0.84, 0.24, 1);
   }
   &:global(.active),
-  &:not(.disabled):hover {
+  &:hover {
     color: var(--ink-light);
     &::after {
       transform: none;
     }
   }
-  &:not(.disabled):hover .routeIcon svg {
+  &:hover .routeIcon svg {
     transform: translateX(2px) scale(1.06);
   }
-  &:not(.disabled):active .routeIcon svg {
+  &:active .routeIcon svg {
     transform: scale(0.94);
     transition-duration: 0.08s;
   }
@@ -94,10 +94,6 @@
     @media (prefers-reduced-motion: no-preference) {
       animation: railMarker 0.24s cubic-bezier(0.16, 0.84, 0.24, 1) both;
     }
-  }
-  &.disabled {
-    color: #b9bdbc;
-    cursor: not-allowed;
   }
 }
 .routeIcon {

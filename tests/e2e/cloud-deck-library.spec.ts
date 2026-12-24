@@ -1372,9 +1372,8 @@ test("switching accounts isolates cached decks, preferences and in-flight respon
     (await import("/src/stores/index.ts")).accountStore.logout(),
   );
   await expect(entry(page, "cloud:54321:other")).toHaveCount(0);
-  await expect(page.getByTestId("deck-library-cloud")).toContainText(
-    "登录萌卡",
-  );
+  await page.getByRole("button", { name: /我的云卡组/ }).click();
+  await expect(page.getByRole("dialog", { name: "需要登录" })).toBeVisible();
 });
 
 test("summary-only decks fetch and refresh content, retain it on failure and fall back locally after deletion", async ({

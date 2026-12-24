@@ -58,12 +58,19 @@
     "Back": "上一步",
     "Next": "下一步"
   },
+  "LoginPrompt": {
+    "Title": "需要登录",
+    "Cloud": "使用个人云卡组需要登录萌卡账号。",
+    "EditorCloud": "使用云卡组需要登录萌卡账号。若有未保存的修改，请先保存到本地再登录。",
+    "Matchmaking": "参加 MC 匹配需要登录萌卡账号。",
+    "SignIn": "去登录",
+    "Later": "暂不登录"
+  },
   "Start": {
     "Title": "游戏王在线对战",
     "Details": "组建卡组，创建房间，或在萌卡天梯与其他决斗者交手。",
     "CompatibleClients": "兼容客户端",
-    "StartGame": "开始游戏",
-    "LoginToGame": "登录游戏"
+    "StartGame": "开始游戏"
   },
   "Match": {
     "MatchFailed": "匹配失败T_T",
@@ -370,7 +377,6 @@
     "InvalidDeckFile": "{{- file}}解析失败，请检查格式是否正确。",
     "ClipboardUnsupported": "浏览器不支持 Clipboard API",
     "PublishSuccess": "上传在线卡组<{{- name}}>成功!",
-    "SignInToPublish": "需要先登录萌卡账号才能上传在线卡组！",
     "ActionFailed": "操作失败，请重试",
     "LibraryCached": "{{- error}}。当前显示缓存，可继续使用。",
     "Cancel": "取消",
