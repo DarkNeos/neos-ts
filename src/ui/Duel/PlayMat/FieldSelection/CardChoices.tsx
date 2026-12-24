@@ -21,7 +21,7 @@ function choiceLabel(...parts: (string | false | undefined)[]) {
 
 // A stack can offer several effects from the same card, just like a field
 // slot. Preserve the original candidate indices when displaying them together.
-function groupEffects(cards: readonly CardSelectionOption[]) {
+function groupEffects(cards: readonly Pick<CardSelectionOption, "location">[]) {
   const groups = new Map<string | number, number[]>();
   cards.forEach(({ location }, index) => {
     const key = location
