@@ -354,6 +354,124 @@ async function assertEditorPreserved(page: Page) {
   });
 }
 
+async function startExtraDeckTraining(page: Page) {
+  const extra = [...Array<number>(14).fill(1000002), 1000005];
+  const sessions = await mockServer(page, { extraSize: extra.length });
+  await openEditor(page, { ...currentDeck, extra });
+  await connectTraining(page);
+  const session = sessions[0];
+  session.socket.send(packet(STOC_SELECT_HAND));
+  await expect(page.getByTestId("duel-toolbar")).toBeVisible();
+
+  const query = Buffer.alloc(extra.length * 12);
+  extra.forEach((code, i) => {
+    query.writeUInt32LE(12, i * 12);
+    query.writeUInt32LE(1, i * 12 + 4); // QUERY_CODE
+    query.writeUInt32LE(code, i * 12 + 8);
+  });
+  session.socket.send(
+    Buffer.concat([
+      packet(STOC_GAME_MSG, [MSG_UPDATE_DATA, 0, 0x40, ...query]),
+      packet(STOC_GAME_MSG, [MSG_DRAW, 0, 1, 0x41, 0x42, 0x0f, 0]),
+      packet(STOC_GAME_MSG, [MSG_DRAW, 1, 1, 0, 0, 0, 0]),
+    ]),
+  );
+
+  const stack = page.locator(
+    '[data-testid="duel-card"][data-card-controller="0"][data-card-zone="EXTRA"][data-card-sequence="14"]',
+  );
+  await expect(stack).toHaveAttribute("data-card-code", "1000005");
+  return { extra, session, stack };
+}
+
+test("desktop field choice stays clickable while browsing the extra deck", async ({
+  page,
+}, info) => {
+  await page.setViewportSize({ width: 2559, height: 1409 });
+  const { session, stack } = await startExtraDeckTraining(page);
+  const move = Buffer.alloc(17);
+  move[0] = MSG_MOVE;
+  move.writeUInt32LE(1000001, 1);
+  move.set([0, 2, 0, 1, 0, 4, 2, 1], 5); // Hand to center monster zone.
+  const request = packet(STOC_GAME_MSG, [
+    MSG_SELECT_CARD,
+    0,
+    1,
+    1,
+    1,
+    1,
+    ...move.subarray(1, 5),
+    0,
+    4,
+    2,
+    1,
+  ]);
+  const bar = page.getByTestId("field-selection");
+  const progress = bar.getByTestId("field-selection-progress");
+  const list = page.getByTestId("duel-card-list-drawer");
+  const detail = page.getByTestId("duel-card-detail");
+  const responses = () =>
+    sent(session, CTOS_RESPONSE).map((data) => [...data.subarray(3)]);
+  const checkBounds = async () => {
+    await expect(list).toBeVisible();
+    await expect(bar).toContainText("请选择卡片");
+    await expect(bar).toBeInViewport({ ratio: 1 });
+    await expect
+      .poll(() => bar.evaluate((el) => el.scrollHeight - el.clientHeight))
+      .toBe(0);
+    await expect
+      .poll(async () => {
+        const drawer = (await list.boundingBox())!;
+        return (await bar.boundingBox())!.y - drawer.y - drawer.height;
+      })
+      .toBeGreaterThan(0);
+  };
+
+  await stack.click();
+  await expect(list).toBeVisible();
+  session.socket.send(Buffer.concat([packet(STOC_GAME_MSG, move), request]));
+  await expect(progress).toHaveText("0 / 1");
+  await checkBounds();
+  await page.screenshot({
+    path: info.outputPath("desktop-selection.png"),
+    animations: "disabled",
+  });
+  const constrained = (await list.boundingBox())!.height;
+  await bar.getByTestId("field-selection-cancel").click();
+  await expect(bar).toBeHidden();
+  await expect(detail).toBeHidden();
+  await expect.poll(responses).toEqual([[255, 255, 255, 255]]);
+  await expect
+    .poll(async () => (await list.boundingBox())!.height)
+    .toBeGreaterThan(constrained);
+
+  session.socket.send(request);
+  await expect(progress).toHaveText("0 / 1");
+  await checkBounds();
+  const last = list.getByTestId("duel-card-list-entry").last();
+  await last.scrollIntoViewIfNeeded();
+  await last.click();
+  await expect(detail).toContainText("训练效果 4");
+  await list.getByRole("button", { name: "关闭" }).click();
+  await expect(list).toBeHidden();
+  await stack.click();
+  await checkBounds();
+  await page.setViewportSize({ width: 1000, height: 600 });
+  await checkBounds();
+  await expect(progress).toHaveText("0 / 1");
+  await page
+    .locator('[data-card-zone="MZONE"][data-card-sequence="2"]')
+    .click();
+  await expect(progress).toHaveText("1 / 1");
+  await bar.getByTestId("field-selection-submit").click();
+  await expect(bar).toBeHidden();
+  await expect(list).toBeVisible();
+  await expect.poll(responses).toEqual([
+    [255, 255, 255, 255],
+    [1, 0],
+  ]);
+});
+
 test.describe("portrait training inspection", () => {
   test.use({
     hasTouch: true,
@@ -364,32 +482,7 @@ test.describe("portrait training inspection", () => {
   test("browses the extra deck and keeps the stack tappable across drawer changes", async ({
     page,
   }) => {
-    const extra = [...Array<number>(14).fill(1000002), 1000005];
-    const sessions = await mockServer(page, { extraSize: extra.length });
-    await openEditor(page, { ...currentDeck, extra });
-    await connectTraining(page);
-    const session = sessions[0];
-    session.socket.send(packet(STOC_SELECT_HAND));
-    await expect(page.getByTestId("duel-toolbar")).toBeVisible();
-
-    const query = Buffer.alloc(extra.length * 12);
-    extra.forEach((code, i) => {
-      query.writeUInt32LE(12, i * 12);
-      query.writeUInt32LE(1, i * 12 + 4); // QUERY_CODE
-      query.writeUInt32LE(code, i * 12 + 8);
-    });
-    session.socket.send(
-      Buffer.concat([
-        packet(STOC_GAME_MSG, [MSG_UPDATE_DATA, 0, 0x40, ...query]),
-        packet(STOC_GAME_MSG, [MSG_DRAW, 0, 1, 0x41, 0x42, 0x0f, 0]),
-        packet(STOC_GAME_MSG, [MSG_DRAW, 1, 1, 0, 0, 0, 0]),
-      ]),
-    );
-
-    const stack = page.locator(
-      '[data-testid="duel-card"][data-card-controller="0"][data-card-zone="EXTRA"][data-card-sequence="14"]',
-    );
-    await expect(stack).toHaveAttribute("data-card-code", "1000005");
+    const { extra, session, stack } = await startExtraDeckTraining(page);
     await stack.tap();
     const list = page.getByTestId("duel-card-list-drawer");
     const entries = list.getByTestId("duel-card-list-entry");
