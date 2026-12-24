@@ -113,3 +113,12 @@ test("uses horizontal space beside both zones when the Side Deck is wider", () =
   assert.ok(opposite.left + size.width < mirrored(side).left);
   assert.equal(opposite.arrow?.edge, "right");
 });
+
+test("leaves a full-width field clear in a 220px keyboard viewport", () => {
+  const screen = { left: 0, top: 0, right: 390, bottom: 220 };
+  const field = { left: 0, top: 90, right: 390, bottom: 130 };
+  const height = panelHeight(screen, 324, field);
+  const panel = placeCallout(screen, { width: 324, height }, field);
+  assert.equal(height, 60);
+  assert.ok(panel.top >= 12 && panel.top + height < field.top);
+});

@@ -7,6 +7,8 @@ import {
 } from "@playwright/test";
 import initSqlJs from "sql.js";
 
+import { returningDeckEditor } from "./helpers/deckTour";
+
 // 同名副本和多行主卡组共同覆盖按位置拖动，避免只按卡片密码操作。
 const initialDeck = {
   deckName: "排序测试卡组",
@@ -21,6 +23,7 @@ const initialDeck = {
 };
 type Zone = "main" | "extra" | "side";
 const test = base.extend<{ paginated: boolean }>({ paginated: false });
+test.beforeEach(returningDeckEditor);
 let database: Buffer;
 let paginatedDatabase: Buffer;
 let preReleaseDatabase: Buffer;

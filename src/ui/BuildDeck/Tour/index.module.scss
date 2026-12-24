@@ -72,6 +72,43 @@
       margin-block: -8px;
     }
   }
+  // Keep the field tappable when the keyboard leaves only a narrow strip.
+  &[data-tight="true"] {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto auto;
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: 0 6px;
+    padding: 4px 6px 4px 10px;
+    header,
+    footer {
+      display: contents;
+    }
+    h2 {
+      grid-area: 1 / 1;
+      font-size: 14px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    footer span {
+      grid-area: 1 / 2;
+      font-size: 12px;
+    }
+    p {
+      grid-area: 2 / 1 / 3 / 3;
+    }
+    footer button {
+      grid-area: 1 / 3 / 3 / 4;
+      min-width: 0;
+      padding-inline: 8px;
+      align-self: center;
+    }
+    header button {
+      grid-area: 1 / 4 / 3 / 5;
+      margin: 0;
+      align-self: center;
+    }
+  }
   @media (any-pointer: coarse) {
     button {
       min-height: 44px;

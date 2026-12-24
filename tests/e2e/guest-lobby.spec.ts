@@ -1,6 +1,9 @@
 import { expect, type Page, test } from "@playwright/test";
 
+import { returningDeckEditor } from "./helpers/deckTour";
 import { mockLobbyResources, mockLobbySignIn } from "./helpers/lobbyResources";
+
+test.beforeEach(returningDeckEditor);
 
 const prompt = (page: Page) => page.getByRole("dialog", { name: "需要登录" });
 const picker = (page: Page) => page.getByTestId("match-deck-select");

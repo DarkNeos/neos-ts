@@ -1,6 +1,10 @@
 import { expect, type Page, test } from "@playwright/test";
 import initSqlJs from "sql.js";
 
+import { returningDeckEditor } from "./helpers/deckTour";
+
+test.beforeEach(returningDeckEditor);
+
 const mine = [
   { deckId: "mine-a", deckName: "我的卡组A" },
   { deckId: "mine-b", deckName: "我的卡组B" },

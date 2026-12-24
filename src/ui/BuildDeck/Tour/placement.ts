@@ -51,7 +51,7 @@ export function panelHeight(
     other.top - target.bottom - 36,
     target.top - other.bottom - 36,
   );
-  return Math.min(full, Math.max(118, available));
+  return Math.min(full, Math.max(60, available));
 }
 
 /** All measurements are in unscaled CSS pixels, including Safari's viewport offset. */

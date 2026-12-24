@@ -9,7 +9,7 @@ import {
   UndoOutlined,
 } from "@ant-design/icons";
 import { HTML5toTouch } from "rdndmb-html5-to-touch";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useDragDropManager } from "react-dnd";
 import { DndProvider } from "react-dnd-multi-backend";
 import { useTranslation } from "react-i18next";
@@ -61,6 +61,7 @@ import { DeckSelect } from "./DeckSelect";
 import styles from "./index.module.scss";
 import { editDeckStore } from "./store";
 import { DeckTour, type Step, steps } from "./Tour";
+import { hasSeenDeckTour } from "./Tour/firstVisit";
 import { useAddCard } from "./useAddCard";
 import {
   copyDeckToClipboard,
@@ -123,7 +124,7 @@ const Workbench = () => {
   const [step, setStep] = useState<Step>();
   const [showDecks, setShowDecks] = useState(false);
   const startButton = useRef<HTMLButtonElement>(null);
-  const visit = (next?: Step) => {
+  const visit = useCallback((next?: Step) => {
     if (next) {
       selectedCard.open = false;
       if (next === "Search" || next === "Add" || next === "Filter")
@@ -133,7 +134,7 @@ const Workbench = () => {
       startButton.current?.focus({ preventScroll: true });
     }
     setStep(next);
-  };
+  }, []);
   const snapDecks = useSnapshot(deckStore);
   const { progress } = useSnapshot(initStore.sqlite);
   const {
@@ -149,6 +150,10 @@ const Workbench = () => {
     deckDraftStore.resume();
     if (progress === 1) void deckDraftStore.sync();
   }, [progress]);
+
+  useEffect(() => {
+    if (progress === 1 && !hasSeenDeckTour()) visit(steps[0]);
+  }, [progress, visit]);
 
   const selectEntry = async (id: string) => {
     const select = async (discard = false) => {

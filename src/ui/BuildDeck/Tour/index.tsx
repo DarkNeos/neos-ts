@@ -8,6 +8,7 @@ import { Button } from "@/ui/controls";
 
 import { editDeckStore } from "../store";
 import { portraitDeckQuery } from "../utils";
+import { rememberDeckTour } from "./firstVisit";
 import styles from "./index.module.scss";
 import {
   inLayer,
@@ -193,10 +194,12 @@ export function DeckTour({
     const update = () => {
       const screen = viewport();
       const origin = layer.current!.getBoundingClientRect();
-      // A blocking dialog owns focus and dismissal until the player finishes the action.
-      const paused = Array.from(
-        document.querySelectorAll('.neos-modal[role="dialog"]'),
-      ).some((dialog) => dialog.getClientRects().length);
+      // A portal must respect the route veil and any blocking editor dialog.
+      const paused =
+        !!find("[data-tour-step]")?.closest("[inert]") ||
+        Array.from(
+          document.querySelectorAll('.neos-modal[role="dialog"]'),
+        ).some((dialog) => dialog.getClientRects().length);
       const { target, destination, hint, instruction } = targets(step);
       if (!paused && target && target !== current) {
         current = target;
@@ -241,6 +244,7 @@ export function DeckTour({
         "data-tour",
         "aria-pressed",
         "disabled",
+        "inert",
       ],
     });
     document.addEventListener("scroll", schedule, true);
@@ -276,6 +280,7 @@ export function DeckTour({
     // A hidden callout cannot receive focus. Leave focus restoration after a
     // modal to the invoking control unless the player moved to another step.
     if (visiblePanel && focusedStep.current !== step) {
+      rememberDeckTour();
       next.current?.focus({ preventScroll: true });
       focusedStep.current = step;
     }
@@ -305,8 +310,13 @@ export function DeckTour({
     menu ?? target,
     destination,
   );
+  // Keep the fixed origin measurable while a dialog pans Safari's viewport.
   return createPortal(
-    <div ref={layer} className={styles.layer} hidden={paused}>
+    <div
+      ref={layer}
+      className={styles.layer}
+      style={{ visibility: paused ? "hidden" : undefined }}
+    >
       {[target, destination].map(
         (box, i) =>
           box && (
@@ -328,6 +338,7 @@ export function DeckTour({
       <div
         className={styles.callout}
         data-compact={screen.bottom - screen.top < 450 || maxHeight < 160}
+        data-tight={maxHeight < 118}
         role="dialog"
         aria-labelledby="tour-title"
         aria-describedby="tour-body"
@@ -337,7 +348,7 @@ export function DeckTour({
           top,
           width,
           maxHeight,
-          visibility: size.width ? "visible" : "hidden",
+          visibility: size.width ? undefined : "hidden",
         }}
       >
         {arrow && (

@@ -1,6 +1,10 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import initSqlJs from "sql.js";
 
+import { returningDeckEditor } from "./helpers/deckTour";
+
+test.beforeEach(returningDeckEditor);
+
 const user = {
   id: 12345,
   token: "cloud-library-test-token",
@@ -1963,6 +1967,23 @@ test.describe("deck editor tour", () => {
     await next(page).click();
     await pointsAt(page, scope);
     expect(queries).toEqual([]);
+  });
+
+  test("guides a collapsed local library to its toggle and follows the revealed actions", async ({
+    page,
+  }) => {
+    await setup(page);
+    const group = page.getByTestId("deck-library-local");
+    const toggle = group.getByRole("button", { name: /本地卡组/ });
+    await toggle.click();
+    await expect(toggle).toHaveAttribute("aria-expanded", "false");
+    await start(page).click();
+    for (let i = 0; i < 6; i++) await next(page).click();
+    await pointsAt(page, toggle);
+    await expect(page.locator("#tour-body")).toContainText("请先展开");
+    await toggle.click();
+    await pointsAt(page, group.locator('[data-tour="actions"]').first());
+    await expect(page.locator("#tour-body")).not.toContainText("请先展开");
   });
 
   test("tracks the inspector close button after each desktop slide-in", async ({

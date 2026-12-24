@@ -1,6 +1,12 @@
 # A guided tour of the deck editor
 
-The shortcuts tooltip covers only a few mouse gestures. A player entering /build also needs to find the library, filters and public decks without losing a draft. A button in the page header starts a repeatable, nine-step tour once the database is ready. Next advances even when a target is empty or offline. Close, Escape and Finish leave the editor usable. No completion flag is persisted.
+The shortcuts tooltip covers only a few mouse gestures. A player entering /build also needs to find the library, filters and public decks without losing a draft. On the first visit to /build in a browser profile, start a nine-step tour when the card database is ready. The header button always allows another run. Next advances even when a target is empty or offline. Close, Escape and Finish leave the editor usable.
+
+## First visit
+
+Workbench uses the same start action for the initial visit and manual replay. Wait for the database and the route reveal. Keep the callout hidden during a blocking dialog, including an unsaved draft confirmation from the lobby deck link. Remember the first visible step immediately so closing early, leaving mid-tour or finishing all count as a visit. Later route entries and reloads stay quiet, and the player can restart at Search from the header.
+
+Use an origin-local preference, independent of accounts, drafts and cloud data. Other browser profiles and cleared site data start fresh. Keep a document-level fallback if storage is blocked. Automatic display must never publish a deck or bypass a confirmation.
 
 ## Ownership and actions
 
@@ -14,4 +20,4 @@ Render the callout outside the scaled lobby. Measure visible controls in viewpor
 
 The Chinese tab, first publication action and cloud save button use consistent Deck Plaza terminology. A local deck is published from its saved library entry. The guest shortcut uses the same publication wording and opens the existing sign-in prompt. Saving an owned cloud record keeps its visibility. A public preview from someone else saves a new local copy. Existing store and MDPro permission checks, unsaved-edit prompts and the separate side-deck screen stay in place. Translate new tour text in all four languages.
 
-Unit-test callout placement and edges. In Chrome, advance all nine steps, inspect anchors on desktop and touch layouts, close mid-edit, exercise shortcuts and dragging, import YDK, filter, publish through an isolated test account, search, open and copy a result. Assert that browsing produces no writes. Recheck library and online-deck regressions, type checking, lint and build. Verify the built preview on iOS Safari and record live-service coverage separately from mocked responses.
+Test a fresh phone and desktop, reload during the guide, close and return through the lobby, and verify manual replay. Check blocked storage and a deferred database response. Unit-test callout placement and edges. In Chrome, advance all nine steps, inspect anchors on desktop and touch layouts, close mid-edit, exercise shortcuts and dragging, import YDK, filter, publish through an isolated test account, search, open and copy a result. Assert that browsing produces no writes. Recheck library and online-deck regressions, type checking, lint and build. Verify the built preview on iOS Safari and record live-service coverage separately from mocked responses.
