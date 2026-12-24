@@ -13,7 +13,7 @@ export interface ReplayImportOptions {
   onProgress?: (text: string) => void;
 }
 
-interface ReplayImportAdapter<D, R> {
+export interface ReplayImportAdapter<D, R> {
   prepare: (
     data: ArrayBuffer,
     mode: "play" | "extract",

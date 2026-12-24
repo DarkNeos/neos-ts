@@ -422,6 +422,11 @@
     "LegacyHint": "由于技术原因，408环境卡池内可用卡牌暂无法直接标出，某些卡片实际使用的是旧效果，例如混沌之黑魔术师、多尔·多拉、死之卡组破坏病毒..."
   },
   "ReplayModal": {
+    "TooLarge": "录像超过 {{limit}} MiB，无法通过链接播放。请下载后从大厅打开。",
+    "InvalidLink": "请输入完整的 HTTPS 录像链接。",
+    "Downloading": "正在下载录像",
+    "DownloadFailed": "无法下载录像。请检查网络和链接，并确认录像服务器允许本站跨域读取。",
+    "PlaybackFailed": "无法播放这份录像。请检查文件是否完整、格式是否受支持。",
     "SavePrevious": "保存上一局录像",
     "SaveReplay": "保存录像",
     "ContinueWatching": "继续查看",

@@ -23,6 +23,10 @@ const router = createBrowserRouter([
         lazy: () => import("./Match"),
       },
       {
+        path: "/replay",
+        lazy: () => import("./Replay"),
+      },
+      {
         path: "/build",
         lazy: () => import("./BuildDeck"),
       },
