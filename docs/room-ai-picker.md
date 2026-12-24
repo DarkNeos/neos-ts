@@ -30,9 +30,12 @@ sending a next-page action on the query socket only. Reject unexpected packets,
 repeated pages and timeouts. Cancel on dismissal or room change. Never cache
 across openings. A failed lookup leaves random and manual commands available.
 
-Deduplicate overlapping final pages before resolving identifiers. Titles stop
-at 20 UTF-16 code units. Use the local solo catalog only to expand a uniquely
-matching display title. Prefer a complete, unique character name. For namesakes
+Count identical titles before merging overlapping pages. Titles stop at 20
+UTF-16 code units. A repeated title at that limit could conceal different
+decks, even at a page boundary. Disable it and titles with ambiguous separators.
+When the cutoff hides the entire deck, keep the other choices usable.
+Use the local solo catalog only to expand a uniquely matching display title.
+Prefer a complete, unique character name. For namesakes
 use a complete unambiguous deck ID. Disable choices that cannot be addressed
 safely under the [server's first-match rule](https://github.com/purerosefallen/srvpro2/blob/9ff7ba15ed6b96ccb9832abb3e82d9193302a3b4/src/feats/windbot/windbot-provider.ts#L83-L126).
 No protocol or replay format changes are needed.

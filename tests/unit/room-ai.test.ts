@@ -35,7 +35,14 @@ test("the AI menu drops navigation and deduplicates the overlapping last page", 
   const titles = "ABCDEFG".split("").map((id) => id + " - Deck" + id);
   assert.equal(page(menu, [...titles.slice(0, 3), "下一页"]), "next");
   assert.equal(page(menu, ["上一页", ...titles.slice(3, 5), "下一页"]), "next");
-  assert.deepEqual(page(menu, ["上一页", ...titles.slice(4)]), titles);
+  const rows = page(menu, ["上一页", ...titles.slice(4)]);
+  assert.ok(Array.isArray(rows));
+  const bots = resolveRoomAIs(rows, []);
+  assert.deepEqual(
+    bots.map((bot) => bot.title),
+    titles,
+  );
+  assert.equal(bots[4].identifier, "E");
   assert.deepEqual(page(new AIMenu(2), [titles[0], ""]), [titles[0]]);
   assert.deepEqual(
     page(new AIMenu(4), [...titles.slice(0, 3), ""]),
@@ -83,4 +90,30 @@ test("namesakes require an unambiguous full deck ID, even across fields", () => 
     bots.map((bot) => bot.identifier),
     ["One", undefined, undefined, "Other"],
   );
+});
+
+test("identical clipped rows and ambiguous separators cannot select the wrong AI", () => {
+  const title = "Twin - 1234567890123";
+  const rows = page(new AIMenu(2), [title, title]);
+  assert.ok(Array.isArray(rows));
+  const [collision] = resolveRoomAIs(rows, [
+    { name: "Twin", deck: "1234567890123-B" },
+  ]);
+  assert.equal(collision.identifier, undefined);
+  assert.equal(collision.deck, "1234567890123…");
+  const [ambiguous, other] = resolveRoomAIs(
+    ["Twin - X - Deck", "Deck - Other"],
+    [],
+  );
+  assert.equal(ambiguous.identifier, undefined);
+  assert.equal(other.identifier, "Other");
+});
+
+test("a menu clipped at the separator keeps other opponents usable", () => {
+  const rows = page(new AIMenu(2), ["Alice - Blue", "LongCharacterName - "]);
+  assert.ok(Array.isArray(rows));
+  const [complete, clipped] = resolveRoomAIs(rows, []);
+  assert.equal(complete.identifier, "Alice");
+  assert.equal(clipped.deck, "…");
+  assert.equal(clipped.identifier, undefined);
 });

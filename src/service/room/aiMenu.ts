@@ -40,7 +40,7 @@ function splitTitle(title: string) {
   if (separator <= 0 || title.length > titleLimit) return;
   const name = title.slice(0, separator);
   const deck = title.slice(separator + 3);
-  if (!name.trim() || !deck.trim()) return;
+  if (!name.trim() || (!deck.trim() && title.length < titleLimit)) return;
   return { name, deck };
 }
 
@@ -50,7 +50,9 @@ export function resolveRoomAIs(
   titles: string[],
   catalog: readonly Bot[],
 ): RoomAI[] {
-  const entries = [...new Set(titles)].map((title) => {
+  const counts = new Map<string, number>();
+  for (const title of titles) counts.set(title, (counts.get(title) ?? 0) + 1);
+  const entries = [...counts.keys()].map((title) => {
     const bot = splitTitle(title);
     if (!bot) throw new Error("Invalid AI menu title");
     return { ...bot, title };
@@ -58,6 +60,15 @@ export function resolveRoomAIs(
   return entries.map((entry) => {
     const { title, name, deck } = entry;
     const clipped = title.length === titleLimit;
+    // A repeated 20-unit title can hide two different decks. Even at a
+    // page boundary we cannot tell that collision from a repeated last row.
+    if (
+      !deck.trim() ||
+      (clipped && counts.get(title)! > 1) ||
+      title.indexOf(" - ") !== title.lastIndexOf(" - ")
+    ) {
+      return { ...entry, deck: clipped ? deck + "…" : deck };
+    }
     const matches = clipped
       ? catalog.filter((bot) => bot.name === name && bot.deck.startsWith(deck))
       : [];
@@ -67,9 +78,11 @@ export function resolveRoomAIs(
       !entries.some(
         (other) =>
           other !== entry &&
-          (other.name === id ||
-            other.deck === id ||
-            (other.title.length === titleLimit && id.startsWith(other.deck))),
+          (other.title.startsWith(id + " - ") ||
+            other.title.endsWith(" - " + id) ||
+            (other.title.length === titleLimit &&
+              other.deck &&
+              id.startsWith(other.deck))),
       );
     return {
       title,
@@ -92,7 +105,7 @@ export function resolveRoomAIs(
 // layout is navigable. SRVPro2 pads short single-page menus with empty slots.
 export class AIMenu {
   private slots: string[] = [];
-  private titles = new Set<string>();
+  private titles: string[] = [];
 
   private readonly size: 2 | 4;
 
@@ -107,19 +120,17 @@ export class AIMenu {
 
     const page = this.slots;
     this.slots = [];
-    const first = this.titles.size === 0;
+    const first = this.titles.length === 0;
     const prev = page[0] === "上一页" || page[0] === "Previous Page";
     const next = page[3] === "下一页" || page[3] === "Next Page";
     if (prev === first) throw new Error("Unexpected AI menu navigation");
     if (prev) page.shift();
     if (next) page.pop();
     if (first && !next && page.at(-1) === "") page.pop();
-    const count = this.titles.size;
-    for (const title of page) {
-      if (!splitTitle(title)) throw new Error("Not an AI menu");
-      this.titles.add(title);
-    }
-    if (this.titles.size === count) throw new Error("Repeated AI menu page");
-    return next ? "next" : [...this.titles];
+    if (!page.every(splitTitle)) throw new Error("Not an AI menu");
+    if (next && page.every((title) => this.titles.includes(title)))
+      throw new Error("Repeated AI menu page");
+    this.titles.push(...page);
+    return next ? "next" : this.titles;
   }
 }
