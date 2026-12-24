@@ -113,11 +113,23 @@ async function fetchComplete(
     const pending = new Promise<void>((resolve) => {
       startAlternate = resolve;
     });
-    const first = fetchResource(input, shared, reportLoaded, startAlternate);
+    // 只有完整响应可以结束等待，避免抢先返回的部分内容中止另一个正常请求。
+    const complete = async (source: RequestInfo, onSlow?: () => void) => {
+      const response = await fetchResource(
+        source,
+        shared,
+        reportLoaded,
+        onSlow,
+      );
+      if (response.status !== 200 || response.headers.has("content-range"))
+        throw new Error(i18next.t("Errors:Partial"));
+      return response;
+    };
+    const first = complete(input, startAlternate);
     first.catch(startAlternate);
     const second = pending.then(() => {
       if (group.signal.aborted) throw new Error(i18next.t("Errors:Timeout"));
-      return fetchResource(alternate, shared, reportLoaded);
+      return complete(alternate);
     });
     return await Promise.any([first, second]);
   } catch (error) {
@@ -191,7 +203,11 @@ async function fetchByRange(
     }
     if (!response) throw new Error(i18next.t("Errors:ChunkFailed"));
     // 服务器忽略 Range 时，响应体已经是完整文件。
-    if (response.status === 200) return response;
+    if (response.status === 200) {
+      if (mirror && response.headers.has("content-range"))
+        return fetchComplete(source, options, reportProgress, otherSource());
+      return response;
+    }
 
     const range = response.headers
       .get("content-range")

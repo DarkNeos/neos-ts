@@ -201,3 +201,58 @@ for (const reason of ["mirror wins", "caller aborts", "deadline expires"]) {
     }
   });
 }
+
+for (const status of [200, 206]) {
+  test(`a partial primary response (HTTP ${status}) cannot win a full download`, async (t) => {
+    const calls: string[] = [];
+    t.mock.method(globalThis, "fetch", async (url: string) => {
+      calls.push(url);
+      return url === primary
+        ? new Response("abc", {
+            status,
+            headers: { "Content-Range": "bytes 0-2/7" },
+          })
+        : new Response("abcdefg");
+    });
+    assert.equal(await (await fetchCardResource(primary)).text(), "abcdefg");
+    assert.deepEqual(calls, [primary, mirror]);
+  });
+}
+
+test("an early partial mirror response cannot cancel a complete primary transfer", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const calls: string[] = [];
+  t.mock.method(globalThis, "fetch", async (url: string, init: RequestInit) => {
+    calls.push(url);
+    if (url === mirror) return new Response("abc", { status: 206 });
+    return new Promise<Response>((resolve, reject) => {
+      init.signal!.addEventListener("abort", () =>
+        reject(new Error("aborted")),
+      );
+      setTimeout(() => resolve(new Response("abcdefg")), 10_000);
+    });
+  });
+  const download = fetchCardResource(primary);
+  t.mock.timers.tick(8_000);
+  await new Promise<void>((resolve) => setImmediate(resolve));
+  assert.deepEqual(calls, [primary, mirror]);
+  t.mock.timers.tick(2_000);
+  assert.equal(await (await download).text(), "abcdefg");
+});
+
+test("a range mislabeled as 200 restarts a full transfer and rejects two partial responses", async (t) => {
+  const ranges: (string | null)[] = [];
+  t.mock.method(
+    globalThis,
+    "fetch",
+    async (_url: string, init: RequestInit) => {
+      ranges.push(new Headers(init.headers).get("Range"));
+      return new Response("abc", {
+        status: 200,
+        headers: { "Content-Range": "bytes 0-2/7" },
+      });
+    },
+  );
+  await assert.rejects(fetchCardResource(primary, { chunkSize: 4 }));
+  assert.deepEqual(ranges, ["bytes=0-3", null, null]);
+});
