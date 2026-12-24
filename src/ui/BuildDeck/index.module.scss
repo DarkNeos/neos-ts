@@ -429,6 +429,8 @@
 // Keep the guide and its small icon targets tappable while using a phone.
 @media (any-pointer: coarse) {
   .masthead button {
+    // Use the header padding for touch space without pushing the library down.
+    margin-block: -7px;
     min-height: 44px;
   }
   .studio[data-tour-step="Import"] [data-testid="deck-library-add"],
