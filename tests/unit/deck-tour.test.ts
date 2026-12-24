@@ -73,6 +73,23 @@ test("uses space beyond the drop zone when the gap between targets is too small"
   assert.equal(panel.arrow?.edge, "top");
 });
 
+test("fits a short panel between two targets without room for an arrow", () => {
+  const screen = { left: 0, top: 0, right: 390, bottom: 300 };
+  const source = { left: 170, top: 50, right: 220, bottom: 100 };
+  const side = { left: 0, top: 165, right: 390, bottom: 300 };
+  const width = 324;
+  const height = panelHeight(screen, width, source, side);
+  assert.equal(height, 60);
+  for (const [from, to] of [
+    [source, side],
+    [side, source],
+  ]) {
+    const panel = placeCallout(screen, { width, height }, from, to);
+    assert.ok(panel.top > source.bottom && panel.top + height < side.top);
+    assert.equal(panel.arrow, undefined);
+  }
+});
+
 test("shortens the panel above a tall Side Deck instead of blocking the drop", () => {
   const screen = { left: 0, top: 0, right: 390, bottom: 600 };
   const source = { left: 150, top: 150, right: 200, bottom: 200 };

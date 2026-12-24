@@ -4,9 +4,9 @@ The shortcuts tooltip covers only a few mouse gestures. A player entering /build
 
 ## First visit
 
-Workbench uses the same start action for the initial visit and manual replay. Wait for the database and the route reveal. Keep the callout hidden during a blocking dialog, including an unsaved draft confirmation from the lobby deck link. Remember the first visible step immediately so closing early, leaving mid-tour or finishing all count as a visit. Later route entries and reloads stay quiet, and the player can restart at Search from the header.
+Workbench uses the same start action for the initial visit and manual replay. Wait for the database and for the opening curtain or route transition to finish. Keep the callout hidden during a blocking dialog, including an unsaved draft confirmation from the lobby deck link. Remember the first visible step immediately so closing early, leaving mid-tour or finishing all count as a visit. Later route entries and reloads stay quiet, and the player can restart at Search from the header.
 
-Use an origin-local preference, independent of accounts, drafts and cloud data. Other browser profiles and cleared site data start fresh. Keep a document-level fallback if storage is blocked. Automatic display must never publish a deck or bypass a confirmation.
+Use an origin-local preference, independent of accounts, drafts and cloud data. Other browser profiles and cleared site data start fresh. Fall back to the current tab if persistent storage is unavailable, and to the document if both storage types are blocked. Automatic display must never publish a deck or bypass a confirmation.
 
 ## Ownership and actions
 

@@ -109,6 +109,19 @@ export function placeCallout(
         edge: "top",
       },
     );
+    // A short viewport can leave just enough space for the panel between
+    // the cards, without the usual arrow gap.
+    const [upper, lower] =
+      source.top < destination.top
+        ? [source, destination]
+        : [destination, source];
+    if (lower.top - upper.bottom >= height) {
+      candidates.push({
+        left,
+        top: (upper.bottom + lower.top - height) / 2,
+        edge: upper === source ? "top" : "bottom",
+      });
+    }
   }
   // When space is tight, prefer a smaller overlap to covering the entire field.
   const overlap = (a: Rect, b: Rect) => {

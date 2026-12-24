@@ -21,6 +21,28 @@ test.describe("first visit on a phone", () => {
     viewport: { width: 390, height: 844 },
   });
 
+  test("waits for the opening curtain before showing or remembering the tour", async ({
+    page,
+  }) => {
+    await mockLobbyResources(page);
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    const now = Date.now();
+    await page.clock.install({ time: now });
+    await page.clock.pauseAt(now + 1000);
+    await page.goto("/build", { waitUntil: "domcontentloaded" });
+    await expect(title(page)).toBeAttached();
+    await page.clock.runFor(100);
+    await expect(page.getByTestId("site-entrance")).toBeVisible();
+    await expect(first(page)).toBeHidden();
+    const seen = () =>
+      page.evaluate(() => localStorage.getItem("neos.deckTour.seen"));
+    expect(await seen()).toBeNull();
+    await page.clock.resume();
+    await expect(first(page)).toBeVisible();
+    await expect(page.getByTestId("site-entrance")).toBeHidden();
+    expect(await seen()).not.toBeNull();
+  });
+
   test("keeps the search field and both controls accessible with 220px above the keyboard", async ({
     page,
   }) => {
@@ -106,6 +128,22 @@ test("waits for the database and remembers a visible tour even when reloading mi
   await expect(first(page)).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(start(page)).toBeFocused();
+});
+
+test("keeps the search field focused when Escape cancels IME composition", async ({
+  page,
+}) => {
+  await mockLobbyResources(page);
+  await page.goto("/build");
+  await expect(first(page)).toBeVisible();
+  const field = page.getByTestId("deck-search-input");
+  await field.click();
+  await field.dispatchEvent("keydown", { key: "Escape", isComposing: true });
+  await expect(field).toBeFocused();
+  await expect(first(page)).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(start(page)).toBeFocused();
+  await expect(title(page)).toHaveCount(0);
 });
 
 test("keeps the draft and skips a second automatic start when returning from the lobby", async ({

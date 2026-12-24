@@ -194,8 +194,9 @@ export function DeckTour({
     const update = () => {
       const screen = viewport();
       const origin = layer.current!.getBoundingClientRect();
-      // A portal must respect the route veil and any blocking editor dialog.
+      // The initial curtain and route veil are independent of this portal.
       const paused =
+        !!find('[data-testid="site-entrance"]') ||
         !!find("[data-tour-step]")?.closest("[inert]") ||
         Array.from(
           document.querySelectorAll('.neos-modal[role="dialog"]'),
@@ -295,7 +296,12 @@ export function DeckTour({
   }, []);
   useLayoutEffect(() => {
     const escape = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !paused && !event.defaultPrevented)
+      if (
+        event.key === "Escape" &&
+        !event.isComposing &&
+        !paused &&
+        !event.defaultPrevented
+      )
         onVisit();
     };
     document.addEventListener("keydown", escape);
