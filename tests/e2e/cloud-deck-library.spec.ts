@@ -1719,6 +1719,33 @@ test.describe("deck editor tour", () => {
       await expect(highlights(page)).toHaveCount(2);
     });
 
+    test("removes only the tapped zone's copy when both zones have the same card", async ({
+      page,
+    }) => {
+      await mockLibrary(page);
+      await openLibrary(page, [{ ...localDeck, side: [...localDeck.main] }]);
+      await entry(page, "local:同名卡组")
+        .getByRole("button", { name: "同名卡组" })
+        .tap();
+      await start(page).tap();
+      await next(page).tap();
+      await next(page).tap();
+      const side = page.locator('[data-card-source="side"]');
+      await side.tap();
+      const remove = page.getByRole("button", { name: "从副卡组移除" });
+      await pointsAt(page, remove);
+      await remove.tap();
+      await expect(side).toHaveCount(0);
+      await expect(main(page)).toHaveCount(1);
+      await expect(
+        page.getByRole("button", { name: "从主卡组移除" }),
+      ).toBeEnabled();
+      const close = page.getByRole("button", { name: "关闭卡片详情" });
+      await pointsAt(page, close);
+      await close.tap();
+      await pointsAt(page, main(page));
+    });
+
     test("guides a touch player to free a Side Deck slot before moving", async ({
       page,
     }) => {

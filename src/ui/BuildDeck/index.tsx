@@ -108,7 +108,17 @@ const zoneHeadings = { main: "MainZone", extra: "ExtraZone", side: "SideZone" };
 export const selectedCard = proxy({
   id: 23995346,
   open: false,
+  zone: "main" as Type,
 });
+
+export function showSelectedCard(
+  card: CardMeta,
+  zone: Type = primaryZone(card),
+) {
+  selectedCard.id = card.id;
+  selectedCard.zone = zone;
+  selectedCard.open = true;
+}
 
 export const Component: React.FC = () => (
   <DndProvider options={HTML5toTouch}>
@@ -382,11 +392,6 @@ export const DeckEditor: React.FC<{
     }
   };
 
-  const showSelectedCard = (card: CardMeta) => {
-    selectedCard.id = card.id;
-    selectedCard.open = true;
-  };
-
   const handleMouseUp = (
     type: "main" | "extra" | "side",
     payload: DeckCardMouseUpEvent,
@@ -395,7 +400,7 @@ export const DeckEditor: React.FC<{
     switch (event.button) {
       // 左键
       case 0:
-        showSelectedCard(card);
+        showSelectedCard(card, type);
         break;
       // 中键
       case 1:
@@ -619,6 +624,7 @@ export const DeckEditor: React.FC<{
 
 const CardQuantities = ({ card }: { card: CardMeta }) => {
   const deck = useSnapshot(editDeckStore);
+  const { zone: selectedZone } = useSnapshot(selectedCard);
   const { t } = useTranslation("BuildDeck");
   const add = useAddCard();
   return ([primaryZone(card), "side"] as const).map((type) => {
@@ -628,7 +634,7 @@ const CardQuantities = ({ card }: { card: CardMeta }) => {
       <div key={type} role="group" aria-label={zone} data-tour-zone={type}>
         <span>{zone}</span>
         <Button
-          data-tour="minus"
+          data-tour={type === selectedZone ? "minus" : undefined}
           aria-label={t("RemoveFromZone", { zone })}
           disabled={!count}
           onClick={() => {

@@ -7,7 +7,7 @@ import { banlistStore } from "@/stores/banlistStore";
 import { Pagination } from "@/ui/controls";
 import { DeckCard, DeckCardMouseUpEvent, IconFont } from "@/ui/Shared";
 
-import { selectedCard } from "../..";
+import { showSelectedCard } from "../..";
 import { editDeckStore } from "../../store";
 import { useAddCard } from "../../useAddCard";
 import { primaryZone } from "../../utils";
@@ -48,11 +48,6 @@ export const CardResults: React.FC<{
     update();
     return subscribe(editDeckStore, update);
   }, [guideAdd, results, startIndex, endIndex]);
-
-  const showSelectedCard = (card: CardMeta) => {
-    selectedCard.id = card.id;
-    selectedCard.open = true;
-  };
 
   /** 中键和右键的加卡快捷操作通过 mouseup 处理，以兼容 Safari。 */
   const handleMouseUp = (payload: DeckCardMouseUpEvent) => {
