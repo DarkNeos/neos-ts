@@ -153,6 +153,7 @@ export const Menu = () => {
   const { selfType } = useSnapshot(matStore);
   const room = useSnapshot(roomStore);
   const { isReplay } = useSnapshot(replayStore);
+  const { permission } = useSnapshot(agentStatus);
   const { session: training } = useSnapshot(trainingStore);
   const watching =
     selfType === ygopro.StocGameMessage.MsgStart.PlayerType.Observer ||
@@ -179,6 +180,9 @@ export const Menu = () => {
     <div
       ref={toolbarRef}
       data-testid="duel-toolbar"
+      data-live-menu={
+        (!training && !watching && !isReplay && !permission) || undefined
+      }
       className={styles["menu-container"]}
     >
       <ReplayControl />

@@ -1,6 +1,10 @@
 import { expect, type Page, test } from "@playwright/test";
 import initSqlJs from "sql.js";
 
+import { returningDeckEditor } from "./helpers/deckTour";
+
+test.beforeEach(returningDeckEditor);
+
 const mine = [
   { deckId: "mine-a", deckName: "我的卡组A" },
   { deckId: "mine-b", deckName: "我的卡组B" },
@@ -85,7 +89,7 @@ async function openOnlineDecks(page: Page) {
     history.pushState({}, "", "/build");
     dispatchEvent(new PopStateEvent("popstate"));
   });
-  await page.getByRole("button", { name: /MDPro在线卡组/ }).click();
+  await page.getByRole("button", { name: "卡组广场", exact: true }).click();
 }
 
 async function showMine(page: Page) {

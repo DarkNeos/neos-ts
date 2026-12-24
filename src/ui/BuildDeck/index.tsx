@@ -9,7 +9,7 @@ import {
   UndoOutlined,
 } from "@ant-design/icons";
 import { HTML5toTouch } from "rdndmb-html5-to-touch";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useDragDropManager } from "react-dnd";
 import { DndProvider } from "react-dnd-multi-backend";
 import { useTranslation } from "react-i18next";
@@ -60,6 +60,8 @@ import { DeckDatabase } from "./DeckDatabase";
 import { DeckSelect } from "./DeckSelect";
 import styles from "./index.module.scss";
 import { editDeckStore } from "./store";
+import { DeckTour, type Step, steps } from "./Tour";
+import { hasSeenDeckTour } from "./Tour/firstVisit";
 import { useAddCard } from "./useAddCard";
 import {
   copyDeckToClipboard,
@@ -106,7 +108,17 @@ const zoneHeadings = { main: "MainZone", extra: "ExtraZone", side: "SideZone" };
 export const selectedCard = proxy({
   id: 23995346,
   open: false,
+  zone: "main" as Type,
 });
+
+export function showSelectedCard(
+  card: CardMeta,
+  zone: Type = primaryZone(card),
+) {
+  selectedCard.id = card.id;
+  selectedCard.zone = zone;
+  selectedCard.open = true;
+}
 
 export const Component: React.FC = () => (
   <DndProvider options={HTML5toTouch}>
@@ -119,6 +131,21 @@ Component.displayName = "Build";
 
 const Workbench = () => {
   const dragDrop = useDragDropManager();
+  const [tour, setTour] = useState<{ step: Step; automatic: boolean }>();
+  const step = tour?.step;
+  const [showDecks, setShowDecks] = useState(false);
+  const startButton = useRef<HTMLButtonElement>(null);
+  const visit = useCallback((next?: Step, automatic = false) => {
+    if (next) {
+      selectedCard.open = false;
+      if (next === "Search" || next === "Add" || next === "Filter")
+        setShowDecks(false);
+      if (next === "Find" || next === "Use") setShowDecks(true);
+    } else if (!automatic) {
+      startButton.current?.focus({ preventScroll: true });
+    }
+    setTour(next ? { step: next, automatic } : undefined);
+  }, []);
   const snapDecks = useSnapshot(deckStore);
   const { progress } = useSnapshot(initStore.sqlite);
   const {
@@ -134,6 +161,10 @@ const Workbench = () => {
     deckDraftStore.resume();
     if (progress === 1) void deckDraftStore.sync();
   }, [progress]);
+
+  useEffect(() => {
+    if (progress === 1 && !hasSeenDeckTour()) visit(steps[0], true);
+  }, [progress, visit]);
 
   const selectEntry = async (id: string) => {
     const select = async (discard = false) => {
@@ -210,6 +241,7 @@ const Workbench = () => {
     <section
       className={styles.studio}
       data-native-pinch-zoom
+      data-tour-step={step}
       onTouchMoveCapture={(event) => {
         if (event.touches.length < 2) return;
         // Two fingers on different cards each look like one target touch to
@@ -220,6 +252,15 @@ const Workbench = () => {
     >
       <header className={styles.masthead}>
         <h1>{i18n("StudioTitle")}</h1>
+        <Button
+          ref={startButton}
+          disabled={progress !== 1}
+          aria-expanded={!!step}
+          icon={<QuestionCircleOutlined />}
+          onClick={() => visit(step ? undefined : steps[0])}
+        >
+          {i18n("DeckTour:Start")}
+        </Button>
       </header>
       <div className={styles.layout}>
         <div className={styles.sider}>
@@ -270,7 +311,11 @@ const Workbench = () => {
                 />
               </div>
               <div className={styles.select}>
-                <DeckDatabase />
+                <DeckDatabase
+                  showMdproDecks={showDecks}
+                  setShowMdproDecks={setShowDecks}
+                  guideAdd={step === "Add"}
+                />
               </div>
             </>
           ) : (
@@ -280,6 +325,7 @@ const Workbench = () => {
           )}
         </div>
       </div>
+      {tour && <DeckTour {...tour} onVisit={visit} />}
     </section>
   );
 };
@@ -346,11 +392,6 @@ export const DeckEditor: React.FC<{
     }
   };
 
-  const showSelectedCard = (card: CardMeta) => {
-    selectedCard.id = card.id;
-    selectedCard.open = true;
-  };
-
   const handleMouseUp = (
     type: "main" | "extra" | "side",
     payload: DeckCardMouseUpEvent,
@@ -359,7 +400,7 @@ export const DeckEditor: React.FC<{
     switch (event.button) {
       // 左键
       case 0:
-        showSelectedCard(card);
+        showSelectedCard(card, type);
         break;
       // 中键
       case 1:
@@ -435,7 +476,7 @@ export const DeckEditor: React.FC<{
                 aria-haspopup="dialog"
                 onClick={() => requireLogin("EditorCloud")}
               >
-                {i18n("SaveToCloud")}
+                {i18n("DeckSelect:PublishCloud")}
               </Button>
             )}
             {cloud && (
@@ -583,15 +624,17 @@ export const DeckEditor: React.FC<{
 
 const CardQuantities = ({ card }: { card: CardMeta }) => {
   const deck = useSnapshot(editDeckStore);
+  const { zone: selectedZone } = useSnapshot(selectedCard);
   const { t } = useTranslation("BuildDeck");
   const add = useAddCard();
   return ([primaryZone(card), "side"] as const).map((type) => {
     const zone = t(zoneHeadings[type]);
     const count = deck[type].filter((copy) => copy.id === card.id).length;
     return (
-      <div key={type} role="group" aria-label={zone}>
+      <div key={type} role="group" aria-label={zone} data-tour-zone={type}>
         <span>{zone}</span>
         <Button
+          data-tour={type === selectedZone ? "minus" : undefined}
           aria-label={t("RemoveFromZone", { zone })}
           disabled={!count}
           onClick={() => {
@@ -607,6 +650,13 @@ const CardQuantities = ({ card }: { card: CardMeta }) => {
         <output aria-label={zone}>{count}</output>
         <Button
           type="primary"
+          data-tour={
+            type !== "side"
+              ? editDeckStore.canAdd(card, type, "search").result
+                ? "plus"
+                : "limit"
+              : undefined
+          }
           aria-label={t("AddToZone", { zone })}
           onClick={() => add(card, type)}
         >

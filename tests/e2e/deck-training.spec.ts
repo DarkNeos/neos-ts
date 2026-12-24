@@ -38,6 +38,7 @@ import {
   STOC_SELECT_TP,
   STOC_TYPE_CHANGE,
 } from "../../src/api/ocgcore/ocgAdapter/protoDecl";
+import { returningDeckEditor } from "./helpers/deckTour";
 import { serverReplayPayload } from "./helpers/serverReplay";
 
 // 已保存卡组与编辑内容刻意不同，用于验证训练不会丢失未保存修改。
@@ -78,6 +79,7 @@ test.beforeAll(async () => {
   db.close();
 });
 
+test.beforeEach(returningDeckEditor);
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
     // 模拟升级前的设置：旧普通服地址不能覆盖当前超先行服，旧数据没有起手数量。

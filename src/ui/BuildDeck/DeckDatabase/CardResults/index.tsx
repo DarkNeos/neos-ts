@@ -1,22 +1,24 @@
 import React, { memo, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useSnapshot } from "valtio";
+import { subscribe, useSnapshot } from "valtio";
 
 import { CardMeta } from "@/api";
 import { banlistStore } from "@/stores/banlistStore";
 import { Pagination } from "@/ui/controls";
 import { DeckCard, DeckCardMouseUpEvent, IconFont } from "@/ui/Shared";
 
-import { selectedCard } from "../..";
+import { showSelectedCard } from "../..";
+import { editDeckStore } from "../../store";
 import { useAddCard } from "../../useAddCard";
 import { primaryZone } from "../../utils";
 import styles from "./index.module.scss";
 
 /** 搜索区的搜索结果，使用memo避免重复渲染 */
 export const CardResults: React.FC<{
+  guideAdd: boolean;
   results: CardMeta[];
   scrollToTop: () => void;
-}> = memo(({ results, scrollToTop }) => {
+}> = memo(({ guideAdd, results, scrollToTop }) => {
   const { t } = useTranslation("CardDetails");
   const add = useAddCard();
   const { environment } = useSnapshot(banlistStore);
@@ -31,10 +33,21 @@ export const CardResults: React.FC<{
   const endIndex = startIndex + itemsPerPage;
   const currentData = results.slice(startIndex, endIndex);
 
-  const showSelectedCard = (card: CardMeta) => {
-    selectedCard.id = card.id;
-    selectedCard.open = true;
-  };
+  const [example, setExample] = useState<number>();
+  useEffect(() => {
+    if (!guideAdd) return;
+    const page = results.slice(startIndex, endIndex);
+    const update = () => {
+      const eligible = (card: CardMeta) =>
+        editDeckStore.canAdd(card, primaryZone(card), "search").result;
+      const card =
+        page.find((item) => primaryZone(item) === "main" && eligible(item)) ??
+        page.find(eligible);
+      setExample(card?.id);
+    };
+    update();
+    return subscribe(editDeckStore, update);
+  }, [guideAdd, results, startIndex, endIndex]);
 
   /** 中键和右键的加卡快捷操作通过 mouseup 处理，以兼容 Safari。 */
   const handleMouseUp = (payload: DeckCardMouseUpEvent) => {
@@ -59,6 +72,7 @@ export const CardResults: React.FC<{
         <>
           <p className={styles.touchHint}>{t("BuildDeck:TouchCardHint")}</p>
           <div
+            data-tour-card={guideAdd ? example : undefined}
             className={styles["search-cards"]}
             // The drag backend cancels native pans on the first touchmove.
             // Events from a deck drag keep their original target outside this grid.

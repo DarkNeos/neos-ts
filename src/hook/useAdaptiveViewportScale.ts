@@ -3,6 +3,7 @@ import { useLayoutEffect } from "react";
 import {
   fitViewport,
   FULL_HAND_DESIGN_HEIGHT,
+  PORTRAIT_STACKED_SPACE,
   type ViewportLayout,
 } from "./viewportScale";
 
@@ -69,15 +70,14 @@ const setViewportScale = ({
     layout,
     bottomInset,
   );
-  // A separate chain row needs 64px beyond the hand gap (4), action
-  // (44 + 4) and toolbar (40). Use viewport geometry only, never text.
+  // Larger menus such as replay can use a separate chain row.
   const lowerSpace =
     (viewportHeight - FULL_HAND_DESIGN_HEIGHT * scale) / 2 -
     offsetY -
     Math.max(8, bottomInset);
   root.toggleAttribute(
     "data-duel-compact-tools",
-    layout === "portraitDuel" && lowerSpace < 156,
+    layout === "portraitDuel" && lowerSpace < PORTRAIT_STACKED_SPACE,
   );
   if (layout === "portraitDuel") {
     root.style.setProperty("--duel-board-offset-y", `${offsetY}px`);

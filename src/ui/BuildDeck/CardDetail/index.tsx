@@ -16,14 +16,12 @@ import {
 import { Button, Descriptions, type DescriptionsProps } from "@/ui/controls";
 import { CardEffectText, IconFont, ScrollableArea, YgoCard } from "@/ui/Shared";
 
-import { portraitDeckQuery } from "../utils";
+import { compactDeckQuery } from "../utils";
 import matchStyles from "./index.module.scss";
 import { PortraitDetail } from "./PortraitDetail";
 import editorStyles from "./workbench.module.scss";
 
-const compactScreen = window.matchMedia(
-  `${portraitDeckQuery}, (any-pointer: coarse)`,
-);
+const compactScreen = window.matchMedia(compactDeckQuery);
 const subscribe = (listener: () => void) => {
   compactScreen.addEventListener("change", listener);
   return () => compactScreen.removeEventListener("change", listener);
@@ -163,6 +161,7 @@ export const CardDetail: React.FC<{
       className={styles["btn-close"]}
       icon={<IconFont type="icon-side-bar-fill" size={16} />}
       type="text"
+      data-tour={open ? "detailClose" : undefined}
       aria-label={i18n("CloseDetails")}
       onClick={onClose}
     />

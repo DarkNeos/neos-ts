@@ -2,6 +2,9 @@
 export const DUEL_DESIGN_HEIGHT = 920;
 export const FULL_HAND_DESIGN_HEIGHT = 960;
 
+// Hand gap (4), action (44 + 4), separate chain (60 + 4) and toolbar (40).
+export const PORTRAIT_STACKED_SPACE = 156;
+
 export type ViewportLayout =
   | "desktopDuel"
   | "default"
@@ -59,14 +62,20 @@ export function fitViewport(
     availableHeight /
       (layout === "default" ? designHeight : FULL_HAND_DESIGN_HEIGHT),
   );
-  return {
-    rail,
-    uiScale: 1,
-    offsetY: (top - bottom) / 2,
-    scale: Number(
-      Math.max(layout === "default" ? minScale : 0, scale).toFixed(4),
-    ),
-  };
+  const fittedScale = Number(
+    Math.max(layout === "default" ? minScale : 0, scale).toFixed(4),
+  );
+  // A width-limited field can leave a large gap above the actions. Give
+  // the unused space to the reader, keeping room for even a stacked menu.
+  let offsetY = (top - bottom) / 2;
+  if (portrait) {
+    const gap = (height - FULL_HAND_DESIGN_HEIGHT * fittedScale) / 2;
+    offsetY = Math.max(
+      offsetY,
+      gap - Math.max(8, bottomInset) - PORTRAIT_STACKED_SPACE,
+    );
+  }
+  return { rail, uiScale: 1, offsetY, scale: fittedScale };
 }
 
 // Fit the live target rows below a centered picker. Row coordinates are in

@@ -1,5 +1,9 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
 import initSqlJs from "sql.js";
+
+import { returningDeckEditor } from "./helpers/deckTour";
+
+test.beforeEach(returningDeckEditor);
 
 const user = {
   id: 12345,
@@ -43,7 +47,7 @@ test.beforeAll(async () => {
   const SQL = await initSqlJs();
   const db = new SQL.Database();
   db.run(
-    "CREATE TABLE datas (id INTEGER, type INTEGER, alias INTEGER DEFAULT 0, setcode INTEGER DEFAULT 0); CREATE TABLE texts (id INTEGER, name TEXT, desc TEXT);",
+    "CREATE TABLE datas (id INTEGER, type INTEGER, attribute INTEGER DEFAULT 0, alias INTEGER DEFAULT 0, setcode INTEGER DEFAULT 0); CREATE TABLE texts (id INTEGER, name TEXT, desc TEXT);",
   );
   for (const [id, type] of [
     [1000001, 1],
@@ -55,6 +59,7 @@ test.beforeAll(async () => {
     db.run("INSERT INTO datas (id, type) VALUES (?, ?)", [id, type]);
     db.run("INSERT INTO texts VALUES (?, ?, '')", [id, `测试卡 ${id}`]);
   }
+  db.run("UPDATE datas SET attribute = 1 WHERE id = 1000001");
   database = Buffer.from(db.export());
   db.close();
 });
@@ -76,7 +81,9 @@ async function mockLibrary(page: Page, alphaYdk = ydk) {
   await page.route(/\.cdb(?:\?.*)?$/, (route) =>
     route.fulfill({ body: database }),
   );
-  await page.route("**/*.conf", (route) => route.fulfill({ body: "" }));
+  await page.route("**/*.conf", (route) =>
+    route.fulfill({ body: "!system 1010 地" }),
+  );
   await page.route(/\/test-release-v2\.json(?:\?.*)?$/, (route) =>
     route.fulfill({ json: [] }),
   );
@@ -1141,7 +1148,7 @@ for (const stage of ["id", "save", "public"] as const) {
     await entry(page, "local:同名卡组")
       .getByRole("button", { name: "卡组操作", exact: true })
       .click();
-    await page.getByRole("menuitem", { name: /发布为公开云卡组$/ }).click();
+    await page.getByRole("menuitem", { name: /发布到卡组广场$/ }).click();
     const message =
       stage === "id"
         ? "云端未返回卡组 ID，请重试"
@@ -1309,7 +1316,7 @@ test("a sidebar deletion also removes the online result and active dirty cloud d
     .getByRole("button", { name: "同名卡组", exact: true })
     .click();
   await nameInput(page).fill("未保存云端草稿");
-  await page.getByRole("button", { name: /MDPro在线卡组/ }).click();
+  await page.getByRole("button", { name: "卡组广场", exact: true }).click();
   await page.getByTestId("mdpro-deck-scope").click();
   await page.getByText("只显示我上传的卡组", { exact: true }).click();
   await expect(page.getByTestId("mdpro-online-deck")).toHaveCount(2);
@@ -1634,4 +1641,640 @@ test("a rejected local rename keeps the original and the concurrently saved deck
       return [deckStore.get("同名卡组")?.main, deckStore.get("同时保存")?.side];
     }),
   ).toEqual([[1000002], [1000001]]);
+});
+
+test.describe("deck editor tour", () => {
+  const start = (page: Page) => page.getByRole("button", { name: "组卡引导" });
+  const next = (page: Page) =>
+    page.getByRole("button", { name: "下一步", exact: true });
+  const highlights = (page: Page) => page.getByTestId("tour-highlight");
+  const main = (page: Page) => page.locator('[data-card-source="main"]');
+  const search = (page: Page) => page.getByTestId("deck-search-input");
+  const result = (page: Page) =>
+    page
+      .locator('[data-card-source="search"][data-card-code="1000001"]')
+      .first();
+
+  async function pointsAt(page: Page, target: Locator, index = 0) {
+    await expect
+      .poll(async () => {
+        const box = await target.boundingBox();
+        const ring = await highlights(page).nth(index).boundingBox();
+        return (
+          !!box &&
+          !!ring &&
+          box.x + box.width / 2 > ring.x &&
+          box.x + box.width / 2 < ring.x + ring.width &&
+          box.y + box.height / 2 > ring.y &&
+          box.y + box.height / 2 < ring.y + ring.height
+        );
+      })
+      .toBe(true);
+    await expect(highlights(page).nth(index)).toBeInViewport();
+    await expect(page.locator("#tour-title")).toBeInViewport({ ratio: 1 });
+  }
+
+  test.describe("touch", () => {
+    test.use({
+      hasTouch: true,
+      isMobile: true,
+      viewport: { width: 390, height: 844 },
+    });
+    test("guides an empty Main Deck back to search for removal and moving", async ({
+      page,
+    }) => {
+      await mockLibrary(page);
+      await openLibrary(page, [{ ...localDeck, main: [] }]);
+      await entry(page, "local:同名卡组")
+        .getByRole("button", { name: "同名卡组" })
+        .tap();
+      await start(page).tap();
+      await next(page).tap();
+      for (const title of ["移除卡", "移到副卡组"]) {
+        await next(page).tap();
+        await expect(page.locator("#tour-title")).toHaveText(title);
+        await expect(page.locator("#tour-body")).toHaveText(
+          "请先给主卡组添加一张卡。",
+        );
+        await expect(highlights(page)).toHaveCount(1);
+        await pointsAt(page, search(page));
+        await search(page).fill("1000001");
+        await page.getByTestId("deck-search-submit").tap();
+        await result(page).tap();
+        const plus = page.getByRole("button", { name: "添加到主卡组" });
+        await pointsAt(page, plus);
+        await plus.tap();
+        await expect(main(page)).toHaveCount(1);
+        if (title === "移除卡") {
+          const minus = page.getByRole("button", { name: "从主卡组移除" });
+          await pointsAt(page, minus);
+          await minus.tap();
+          await expect(main(page)).toHaveCount(0);
+        }
+        const close = page.getByRole("button", { name: "关闭卡片详情" });
+        await pointsAt(page, close);
+        await close.tap();
+      }
+      await pointsAt(page, main(page));
+      await expect(highlights(page)).toHaveCount(2);
+    });
+
+    test("removes only the tapped zone's copy when both zones have the same card", async ({
+      page,
+    }) => {
+      await mockLibrary(page);
+      await openLibrary(page, [{ ...localDeck, side: [...localDeck.main] }]);
+      await entry(page, "local:同名卡组")
+        .getByRole("button", { name: "同名卡组" })
+        .tap();
+      await start(page).tap();
+      await next(page).tap();
+      await next(page).tap();
+      const side = page.locator('[data-card-source="side"]');
+      await side.tap();
+      const remove = page.getByRole("button", { name: "从副卡组移除" });
+      await pointsAt(page, remove);
+      await remove.tap();
+      await expect(side).toHaveCount(0);
+      await expect(main(page)).toHaveCount(1);
+      await expect(
+        page.getByRole("button", { name: "从主卡组移除" }),
+      ).toBeEnabled();
+      const close = page.getByRole("button", { name: "关闭卡片详情" });
+      await pointsAt(page, close);
+      await close.tap();
+      await pointsAt(page, main(page));
+    });
+
+    test("guides a touch player to free a Side Deck slot before moving", async ({
+      page,
+    }) => {
+      await mockLibrary(page);
+      await openLibrary(page, [
+        { ...localDeck, side: Array(15).fill(1000001) },
+      ]);
+      await entry(page, "local:同名卡组")
+        .getByRole("button", { name: "同名卡组" })
+        .tap();
+      await start(page).tap();
+      for (let i = 0; i < 3; i++) await next(page).tap();
+      const side = page.locator('[data-card-source="side"]');
+      await expect(page.locator("#tour-body")).toContainText(
+        "若已满请先移除一张",
+      );
+      await side.first().tap();
+      const minus = page.getByRole("button", { name: "从副卡组移除" });
+      await pointsAt(page, minus);
+      await minus.tap();
+      await expect(side).toHaveCount(14);
+      const close = page.getByRole("button", { name: "关闭卡片详情" });
+      await pointsAt(page, close);
+      await close.tap();
+      await pointsAt(page, main(page));
+      await expect(highlights(page)).toHaveCount(2);
+      await expect(page.locator("#tour-body")).toContainText(
+        "按住主卡组中的卡",
+      );
+    });
+
+    test("keeps both drag targets reachable with a full Extra Deck and multiple side rows", async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: 844, height: 390 });
+      await mockLibrary(page);
+      const deck = {
+        ...localDeck,
+        main: [...Array(39).fill(releasedTrap), 1000001],
+        extra: Array(15).fill(1000003),
+        side: Array(10).fill(1000002),
+      };
+      await openLibrary(page, [deck]);
+      await entry(page, "local:同名卡组")
+        .getByRole("button", { name: "同名卡组" })
+        .tap();
+      await start(page).tap();
+      for (let i = 0; i < 3; ++i) await next(page).tap();
+      const source = main(page).last();
+      const drop = page.locator('[data-deck-zone="side"] h2');
+      await pointsAt(page, source);
+      await pointsAt(page, drop, 1);
+      await expect(source).toBeInViewport({ ratio: 1 });
+      await expect(drop).toBeInViewport({ ratio: 0.99 });
+      const center = async (locator: Locator) => {
+        const box = (await locator.boundingBox())!;
+        return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+      };
+      const from = await center(source);
+      const to = await center(drop);
+      const touch = await page.context().newCDPSession(page);
+      try {
+        await touch.send("Input.dispatchTouchEvent", {
+          type: "touchStart",
+          touchPoints: [from],
+        });
+        for (let i = 1; i <= 10; i++) {
+          await touch.send("Input.dispatchTouchEvent", {
+            type: "touchMove",
+            touchPoints: [
+              {
+                x: from.x + ((to.x - from.x) * i) / 10,
+                y: from.y + ((to.y - from.y) * i) / 10,
+              },
+            ],
+          });
+        }
+        await touch.send("Input.dispatchTouchEvent", {
+          type: "touchEnd",
+          touchPoints: [],
+        });
+      } finally {
+        await touch.detach();
+      }
+      await expect(main(page)).toHaveCount(39);
+      await expect(page.locator('[data-card-source="side"]')).toHaveCount(11);
+      await expect(
+        page.locator('[data-card-source="side"]').last(),
+      ).toHaveAttribute("data-card-code", "1000001");
+    });
+
+    test("keeps the next control tappable after removing a last copy in landscape", async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: 844, height: 390 });
+      await mockLibrary(page);
+      await openLibrary(page, [{ ...localDeck, main: [1000001, 1000002] }]);
+      await entry(page, "local:同名卡组")
+        .getByRole("button", { name: "同名卡组" })
+        .tap();
+      await start(page).tap();
+      await next(page).tap();
+      await next(page).tap();
+      await main(page).last().tap();
+      const remove = page.getByRole("button", { name: "从主卡组移除" });
+      await remove.tap();
+      await expect(remove).toBeDisabled();
+      const close = page.getByRole("button", { name: "关闭卡片详情" });
+      await pointsAt(page, close);
+      await close.tap();
+      await pointsAt(page, main(page));
+      await main(page).tap();
+      await expect(remove).toBeEnabled();
+      await next(page).tap();
+      await pointsAt(page, main(page));
+      await main(page).tap();
+      await pointsAt(page, close);
+      await close.tap();
+      await expect(highlights(page)).toHaveCount(2);
+      await main(page).tap({ trial: true });
+    });
+
+    test("follows the inspector, import and publish menus, keeps edits and never writes on advance", async ({
+      page,
+    }) => {
+      const state = await mockLibrary(page);
+      await openLibrary(page, [localDeck]);
+      await entry(page, "local:同名卡组")
+        .getByRole("button", { name: "同名卡组" })
+        .tap();
+      await nameInput(page).fill("引导中的草稿");
+      await start(page).tap();
+      await pointsAt(page, search(page));
+      await next(page).tap();
+      await page.getByRole("button", { name: "关闭引导" }).tap();
+      await expect(nameInput(page)).toHaveValue("引导中的草稿");
+      await nameInput(page).fill("继续修改");
+      await start(page).tap();
+      await search(page).fill("1000001");
+      await page.getByTestId("deck-search-submit").tap();
+      await next(page).tap();
+      await pointsAt(page, result(page));
+      await result(page).tap();
+      const add = page.getByRole("button", { name: "添加到主卡组" });
+      await pointsAt(page, add);
+      await add.tap();
+      await expect(main(page)).toHaveCount(2);
+      await next(page).tap();
+      await pointsAt(page, main(page).last());
+      await main(page).last().tap();
+      const remove = page.getByRole("button", { name: "从主卡组移除" });
+      await pointsAt(page, remove);
+      await remove.tap();
+      await expect(main(page)).toHaveCount(1);
+      await expect(remove).toBeDisabled();
+      const close = page.getByRole("button", { name: "关闭卡片详情" });
+      await pointsAt(page, close);
+      await close.tap();
+      await pointsAt(page, main(page));
+      await main(page).tap({ trial: true });
+      await next(page).tap();
+      await pointsAt(page, main(page));
+      await pointsAt(page, page.locator('[data-deck-zone="side"]'), 1);
+      await next(page).tap();
+      const plus = page.getByTestId("deck-library-add");
+      await pointsAt(page, plus);
+      await plus.tap();
+      await pointsAt(
+        page,
+        page.getByRole("menuitem", { name: /从本地文件导入/ }),
+      );
+      await page
+        .getByRole("menuitem", { name: /从剪贴板导入/ })
+        .tap({ trial: true });
+      await next(page).tap();
+      await pointsAt(
+        page,
+        page.getByRole("button", { name: "筛选", exact: true }),
+      );
+      await next(page).tap();
+      const actions = entry(page, "local:同名卡组").getByRole("button", {
+        name: "卡组操作",
+      });
+      await pointsAt(page, actions);
+      await actions.tap();
+      await pointsAt(
+        page,
+        page.getByRole("menuitem", { name: /发布到卡组广场/ }),
+      );
+      await next(page).tap();
+      await expect(
+        page.getByRole("button", { name: "卡组广场", exact: true }),
+      ).toHaveAttribute("aria-pressed", "true");
+      await pointsAt(page, search(page));
+      await page.setViewportSize({ width: 844, height: 390 });
+      await pointsAt(page, search(page));
+      await next(page).tap();
+      await expect(page.getByText("第 9 步，共 9 步")).toBeVisible();
+      await expect(page.locator("#tour-body")).toContainText("若没有结果");
+      await page.getByRole("button", { name: "完成", exact: true }).tap();
+      await expect(highlights(page)).toHaveCount(0);
+      await expect(nameInput(page)).toHaveValue("继续修改");
+      await expect(main(page)).toHaveAttribute("data-card-code", "1000002");
+      expect(state.writes).toEqual([]);
+    });
+  });
+
+  test("focuses the next action and starts each instruction at the top", async ({
+    page,
+  }) => {
+    await setup(page);
+    await expect(page.getByTestId("route-veil")).toBeHidden();
+    await expect(start(page)).toBeEnabled();
+    await start(page).focus();
+    await expect(start(page)).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(next(page)).toBeFocused();
+    // Constrain both paragraphs to one line to exercise their own scroller.
+    await page.addStyleTag({ content: "#tour-body { max-height: 12px; }" });
+    const body = page.locator("#tour-body");
+    await body.evaluate((el) => {
+      el.scrollTop = el.scrollHeight;
+    });
+    await expect
+      .poll(() => body.evaluate((el) => el.scrollTop))
+      .toBeGreaterThan(0);
+    await page.keyboard.press("Enter");
+    await expect(page.locator("#tour-title")).toHaveText("添加卡");
+    await expect(next(page)).toBeFocused();
+    await expect.poll(() => body.evaluate((el) => el.scrollTop)).toBe(0);
+    await page.keyboard.press("Escape");
+    await expect(start(page)).toBeFocused();
+  });
+
+  test("updates the move hint as a full Side Deck gains room", async ({
+    page,
+  }) => {
+    await setup(page, { ...localDeck, side: Array(15).fill(1000001) });
+    await entry(page, "local:同名卡组")
+      .getByRole("button", { name: "同名卡组" })
+      .click();
+    await start(page).click();
+    for (let i = 0; i < 3; ++i) await next(page).click();
+    const side = page.locator('[data-card-source="side"]');
+    await expect(page.locator("#tour-body")).toContainText(
+      "若已满请先移除一张",
+    );
+    await page.addStyleTag({ content: "#tour-body { max-height: 12px; }" });
+    const body = page.locator("#tour-body");
+    await body.evaluate((el) => {
+      el.scrollTop = el.scrollHeight;
+    });
+    await expect
+      .poll(() => body.evaluate((el) => el.scrollTop))
+      .toBeGreaterThan(0);
+    await side.first().click({ button: "right" });
+    await expect(side).toHaveCount(14);
+    await expect(page.locator("#tour-body")).toContainText("按住主卡组中的卡");
+    await expect.poll(() => body.evaluate((el) => el.scrollTop)).toBe(0);
+    await expect(highlights(page)).toHaveCount(2);
+  });
+
+  test("skips cards at their copy limit and suggests a new query when none can be added", async ({
+    page,
+  }) => {
+    await setup(page, {
+      ...localDeck,
+      main: [
+        1000001,
+        1000001,
+        1000001,
+        1000002,
+        1000002,
+        1000002,
+        releasedTrap,
+        releasedTrap,
+        releasedTrap,
+      ],
+    });
+    await entry(page, "local:同名卡组")
+      .getByRole("button", { name: "同名卡组" })
+      .click();
+    await start(page).click();
+    await next(page).click();
+    await pointsAt(
+      page,
+      page
+        .locator(
+          '[data-card-source="search"]:is([data-card-code="1000003"],[data-card-code="17242022"])',
+        )
+        .first(),
+    );
+    await search(page).fill("1000001");
+    await search(page).press("Enter");
+    await expect(page.locator("#tour-body")).toContainText("已达添加上限");
+    await pointsAt(page, search(page));
+    await expect(main(page)).toHaveCount(9);
+  });
+
+  test("keeps personal search terms private and follows manual tab changes", async ({
+    page,
+  }) => {
+    await setup(page);
+    const plaza = page.getByRole("button", { name: "卡组广场", exact: true });
+    const scope = page.getByTestId("mdpro-deck-scope");
+    await plaza.click();
+    await scope.click();
+    await page.getByText("只显示我上传的卡组", { exact: true }).click();
+    await search(page).fill("私人搜索");
+    await search(page).press("Enter");
+    const queries: string[] = [];
+    page.on("request", (request) => {
+      if (request.url().includes("/deck/list?")) queries.push(request.url());
+    });
+    await start(page).click();
+    await pointsAt(page, search(page));
+    await plaza.click();
+    await pointsAt(
+      page,
+      page.getByRole("button", { name: "卡片数据库", exact: true }),
+    );
+    for (let i = 1; i <= 7; i++) await next(page).click();
+    await pointsAt(page, scope);
+    await expect(search(page)).toHaveValue("私人搜索");
+    await next(page).click();
+    await pointsAt(page, scope);
+    expect(queries).toEqual([]);
+  });
+
+  test("guides a collapsed local library to its toggle and follows the revealed actions", async ({
+    page,
+  }) => {
+    await setup(page);
+    const group = page.getByTestId("deck-library-local");
+    const toggle = group.getByRole("button", { name: /本地卡组/ });
+    await toggle.click();
+    await expect(toggle).toHaveAttribute("aria-expanded", "false");
+    await start(page).click();
+    for (let i = 0; i < 6; i++) await next(page).click();
+    await pointsAt(page, toggle);
+    await expect(page.locator("#tour-body")).toContainText("请先展开");
+    await toggle.click();
+    await pointsAt(page, group.locator('[data-tour="actions"]').first());
+    await expect(page.locator("#tour-body")).not.toContainText("请先展开");
+  });
+
+  test("tracks the inspector close button after each desktop slide-in", async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await setup(page);
+    await start(page).click();
+    await search(page).fill("1000001");
+    await search(page).press("Enter");
+    await next(page).click();
+    const inspector = page.getByTestId("deck-card-detail");
+    const close = page.getByRole("button", { name: "关闭卡片详情" });
+    for (let i = 0; i < 3; i++) {
+      await pointsAt(page, result(page));
+      await result(page).click();
+      await expect(close).toBeVisible();
+      await inspector.evaluate(async (element) => {
+        await Promise.all(element.getAnimations().map((a) => a.finished));
+      });
+      await pointsAt(page, close);
+      await close.click();
+      await expect(inspector).toBeHidden();
+    }
+  });
+
+  test("guides card edits, YDK import and filtering without losing the draft", async ({
+    page,
+  }) => {
+    const state = await setup(page);
+    await entry(page, "local:同名卡组")
+      .getByRole("button", { name: "同名卡组" })
+      .click();
+    await start(page).click();
+    await search(page).fill("1000001");
+    await search(page).press("Enter");
+    await next(page).click();
+    await pointsAt(page, result(page));
+    await result(page).click({ button: "right" });
+    await expect(main(page)).toHaveCount(2);
+    await next(page).click();
+    await pointsAt(page, main(page).last());
+    await main(page).last().click({ button: "right" });
+    await expect(main(page)).toHaveCount(1);
+    await result(page).click({ button: "right" });
+    await next(page).click();
+    await main(page).last().dragTo(page.locator('[data-deck-zone="side"]'));
+    await expect(main(page)).toHaveCount(1);
+    await expect(page.locator('[data-card-source="side"]')).toHaveAttribute(
+      "data-card-code",
+      "1000001",
+    );
+    await next(page).click();
+    await page.getByTestId("deck-library-add").click();
+    await page.getByRole("menuitem", { name: /从本地文件导入/ }).click();
+    const dialog = page.locator(".neos-modal");
+    await dialog.locator("input[type=file]").setInputFiles({
+      name: "导入示例.ydk",
+      mimeType: "text/plain",
+      buffer: Buffer.from(ydk),
+    });
+    await dialog.getByRole("button", { name: "上传", exact: true }).click();
+    await expect(entry(page, "local:导入示例")).toBeVisible();
+    await next(page).click();
+    await search(page).fill("测试卡");
+    await page.getByRole("button", { name: "筛选", exact: true }).click();
+    const filter = page.getByRole("dialog", { name: "卡片筛选" });
+    await filter.getByRole("combobox", { name: "属性" }).click();
+    await page.getByRole("option").first().click();
+    await page.keyboard.press("Escape");
+    await filter.getByRole("button", { name: "确定" }).click();
+    // The release and prerelease fixtures contain the same records.
+    await expect(result(page)).toBeVisible();
+    await expect(
+      page.locator(
+        '[data-card-source="search"]:not([data-card-code="1000001"])',
+      ),
+    ).toHaveCount(0);
+    await expect(next(page)).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(highlights(page)).toHaveCount(0);
+    await entry(page, "local:导入示例")
+      .getByRole("button", { name: "导入示例" })
+      .click();
+    await page.getByRole("button", { name: "放弃修改并切换" }).click();
+    for (const [zone, codes] of Object.entries({
+      main: [1000001, 1000002],
+      extra: [1000003],
+      side: [1000002],
+    })) {
+      await expect
+        .poll(() =>
+          page
+            .locator(`[data-card-source="${zone}"]`)
+            .evaluateAll((cards) =>
+              cards.map((c) => Number(c.getAttribute("data-card-code"))),
+            ),
+        )
+        .toEqual(codes);
+    }
+    expect(state.writes).toEqual([]);
+  });
+
+  test("opens the published record and saves another player's deck as a local copy", async ({
+    page,
+  }) => {
+    const state = await setup(page);
+    const other = {
+      ...cloud("public-example", "他人的公开卡组"),
+      userId: 54321,
+      deckContributor: "another",
+      isPublic: true,
+    };
+    const published = {
+      ...cloud("shared", localDeck.deckName),
+      deckYdk: "#main\n1000002\n#extra\n!side\n",
+      isPublic: true,
+    };
+    const publications: unknown[] = [];
+    await page.route("**/deck/deckId", (route) =>
+      route.fulfill({ json: { code: 0, data: published.deckId } }),
+    );
+    await page.route("**/deck/public", (route) => {
+      publications.push(route.request().postDataJSON());
+      state.decks.push(published);
+      return route.fulfill({ json: { code: 0, message: "true" } });
+    });
+    await page.route("**/deck/list?*", (route) => {
+      const word = new URL(route.request().url()).searchParams.get("keyWord");
+      const records = [published, other].filter(
+        (deck) => deck.deckName === word,
+      );
+      return route.fulfill({
+        json: { code: 0, data: { records, total: records.length } },
+      });
+    });
+    await page.route("**/deck/public-example", (route) =>
+      route.fulfill({ json: { code: 0, data: other } }),
+    );
+    await start(page).click();
+    for (let i = 1; i <= 6; i++) {
+      await expect(page.getByText(`第 ${i} 步，共 9 步`)).toBeVisible();
+      await next(page).click();
+    }
+    await entry(page, "local:同名卡组")
+      .getByRole("button", { name: "卡组操作" })
+      .click();
+    const publish = page.getByRole("menuitem", { name: /发布到卡组广场/ });
+    await pointsAt(page, publish);
+    expect(state.writes).toHaveLength(0);
+    await publish.click();
+    await expect(entry(page, "cloud:12345:shared")).toBeVisible();
+    expect(publications).toEqual([
+      { deckId: "shared", userId: user.id, isPublic: true },
+    ]);
+    expect(state.writes[0].body.deck).toMatchObject({
+      deckId: "shared",
+      deckName: localDeck.deckName,
+      deckYdk: expect.stringContaining("1000002"),
+    });
+    await next(page).click();
+    await search(page).fill(localDeck.deckName);
+    await search(page).press("Enter");
+    await next(page).click();
+    const row = page.getByTestId("mdpro-online-deck");
+    await pointsAt(page, row);
+    await row.click();
+    await expect(page.getByTestId("deck-save")).toHaveText("保存到卡组广场");
+    await expect(entry(page, "cloud:12345:shared")).toHaveAttribute(
+      "data-selected",
+      "true",
+    );
+    await page.getByRole("button", { name: "完成", exact: true }).click();
+    await search(page).fill(other.deckName);
+    await page.getByTestId("deck-search-submit").click();
+    await expect(row).toContainText(other.deckName);
+    await row.click();
+    await expect(nameInput(page)).toHaveValue(other.deckName);
+    await expect(main(page)).toHaveCount(2);
+    await page.getByRole("button", { name: "保存到本地", exact: true }).click();
+    await expect(entry(page, "local:" + other.deckName)).toHaveAttribute(
+      "data-selected",
+      "true",
+    );
+    expect(state.writes).toHaveLength(1);
+    expect(publications).toHaveLength(1);
+  });
 });

@@ -1,0 +1,42 @@
+@use "/src/styles/glass";
+
+.page {
+  @include glass.scenery;
+  position: absolute;
+  inset: 0;
+  display: flex;
+  overflow: auto;
+  padding: 20px 20px 20px calc(var(--lobby-rail) + 20px);
+  @media (max-width: 767px) {
+    padding-top: calc(var(--header-height) + 20px);
+  }
+}
+
+.panel {
+  @include glass.pane;
+  width: min(100%, 460px);
+  margin: auto;
+  padding: 28px;
+  color: var(--ink-light);
+  text-align: center;
+  font:
+    500 16px/1.6 system-ui,
+    sans-serif;
+
+  h1 {
+    margin: 0;
+    font-size: 24px;
+    font-weight: 800;
+  }
+  p {
+    margin: 16px 0 24px;
+    overflow-wrap: anywhere;
+    text-wrap: balance;
+  }
+  [role="alert"] svg {
+    color: var(--gold);
+  }
+  button {
+    min-height: 44px;
+  }
+}
