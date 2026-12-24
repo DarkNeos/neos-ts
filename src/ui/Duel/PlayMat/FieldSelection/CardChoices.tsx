@@ -209,7 +209,7 @@ export function CardChoices({ kind }: CardChoicesProps) {
                         : card.effectDesc,
                       undo,
                     )
-                  : choiceLabel(card.effectDesc || effect, undo)}
+                  : choiceLabel(effect, card.effectDesc, undo)}
               </span>
             </Button>
           );

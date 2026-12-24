@@ -1264,9 +1264,10 @@ async function offerSameSlotEffects(
   page: Page,
   ids: string[],
   responses: number[] = [],
+  description?: number,
 ) {
   await page.evaluate(
-    async ({ ids, responses }) => {
+    async ({ ids, responses, description }) => {
       const { ygopro } = await import("/src/api/index.ts");
       const { getUIContainer } = await import("/src/container/compat.ts");
       const { cardStore, matStore, ChainSetting } = await import(
@@ -1291,13 +1292,41 @@ async function offerSameSlotEffects(
           location: card.location,
           response: responses[i] ?? i,
           forced: true,
+          effect_description: description,
         };
       });
       void chain(getUIContainer(), { chains: candidates, special_count: 0 });
     },
-    { ids, responses },
+    { ids, responses, description },
   );
 }
+
+test("same-slot hand effects with identical descriptions keep distinct accessible names", async ({
+  page,
+}) => {
+  await setup(page);
+  await page.evaluate(async () => {
+    const { cardStore } = await import("/src/stores/index.ts");
+    const { ygopro } = await import("/src/api/index.ts");
+    cardStore.inner.push(window.__make("hand", 0, 0, ygopro.CardZone.HAND));
+  });
+  await offerSameSlotEffects(page, ["hand", "hand"], [5, 8], 505);
+  await card(page, "hand").click();
+  const effects = page.getByTestId("duel-select-card-option");
+  await expect(effects).toHaveCount(2);
+  const actions = await collectPrivateActions(page, await observeDuel(page));
+  for (const [i, response] of [5, 8].entries()) {
+    const label = `效果 ${i + 1} · 请选择要返回手卡的卡`;
+    await expect(effects.nth(i)).toHaveAccessibleName(label);
+    const action = actions.find((entry) =>
+      entry.selector?.includes(`data-card-response="${response}"`),
+    );
+    expect(action?.llmDescription).toContain(label);
+  }
+  await effects.last().click();
+  await page.getByTestId("field-selection-submit").click();
+  expect((await sent(page))[0].slice(3)).toEqual([8, 0, 0, 0]);
+});
 
 test("same-slot chain effects keep their individual response when switching between field copies", async ({
   page,
