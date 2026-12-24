@@ -223,7 +223,7 @@ test("four cards wait for local confirmation without sending a response", async 
   const first = page.getByTestId("duel-confirm-card").first();
   await page.keyboard.press("Tab");
   await first.focus();
-  await expect(first).toHaveCSS("outline-color", "rgb(49, 95, 100)");
+  await expect(first).toHaveCSS("outline-color", "rgb(115, 225, 255)");
   await page.screenshot({ path: info.outputPath("confirm-cards.png") });
   await first.press("Enter");
   await expect(page.getByTestId("duel-card-detail")).toBeVisible();
