@@ -477,6 +477,64 @@ test.describe("phone card details", () => {
     await expect(detail).toBeHidden();
   });
 
+  test("a touchscreen with a fine primary pointer still offers quantity controls", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 844, height: 390 });
+    await page.addInitScript(() => {
+      // Chrome's touch emulation normally reports a coarse primary pointer.
+      const match = window.matchMedia.bind(window);
+      window.matchMedia = (query) =>
+        match(
+          query
+            .replace("(pointer: coarse)", "(pointer: none)")
+            .replace("(pointer: fine)", "(pointer: coarse)"),
+        );
+    });
+    await page.reload();
+    await page.locator('[data-card-source="search"]').first().tap();
+    const detail = page.getByTestId("deck-card-detail");
+    await detail.getByRole("button", { name: "添加到副卡组" }).tap();
+    await expect(
+      detail.getByRole("group", { name: "副卡组" }).locator("output"),
+    ).toHaveText("1");
+  });
+
+  test("disabling motion during or before a swipe never leaves the inspector stuck", async ({
+    page,
+    context,
+  }) => {
+    const session = await context.newCDPSession(page);
+    const result = page.locator('[data-card-source="search"]').first();
+    const detail = page.getByTestId("deck-card-detail");
+    const pause = await page.addStyleTag({
+      content: "[data-exit] { animation-play-state: paused !important; }",
+    });
+    for (const [index, [dx, dy]] of [
+      [-100, 0],
+      [0, 85],
+      [-100, 0],
+    ].entries()) {
+      await result.tap();
+      const header = detail.locator("header");
+      await expect(header).toBeVisible();
+      const box = (await header.boundingBox())!;
+      await swipeFrom(session, box.x + box.width / 2, box.y + 18, dx, dy);
+      if (index === 0) {
+        await expect(detail.locator("[data-exit]")).toBeVisible();
+        await page.evaluate(async () => {
+          const { settingStore } = await import(
+            "/src/stores/settingStore/index.ts"
+          );
+          settingStore.saveAnimationConfig({ enabled: false });
+        });
+      }
+      await expect(detail).toBeHidden();
+      if (index === 0) await pause.evaluate((node) => node.remove());
+    }
+    await session.detach();
+  });
+
   test("reads a long card and dismisses it back to the same list position", async ({
     page,
     context,

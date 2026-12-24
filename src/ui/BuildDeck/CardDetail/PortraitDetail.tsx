@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 
+import { useLobbyMotion } from "@/hook/useLobbyMotion";
 import type { DescriptionsProps } from "@/ui/controls";
 
 import {
@@ -30,8 +31,13 @@ export function PortraitDetail({
   effects,
   onClose,
 }: Props) {
+  const motion = useLobbyMotion();
   const body = useRef<HTMLDivElement>(null);
   const [exit, setExit] = useState<DismissDirection>();
+  useEffect(() => {
+    // Disabling animations mid-exit cancels the CSS animation without an end event.
+    if (exit && !motion) onClose();
+  }, [exit, motion, onClose]);
   const start = useRef<{ x: number; y: number; canPullDown: boolean } | null>(
     null,
   );
@@ -89,10 +95,7 @@ export function PortraitDetail({
           origin.canPullDown,
         );
         if (!direction) return;
-        if (
-          inline ||
-          window.matchMedia("(prefers-reduced-motion: reduce)").matches
-        ) {
+        if (inline || !motion) {
           onClose();
         } else {
           setExit(direction);

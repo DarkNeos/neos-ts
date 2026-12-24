@@ -22,7 +22,7 @@ import { PortraitDetail } from "./PortraitDetail";
 import editorStyles from "./workbench.module.scss";
 
 const compactScreen = window.matchMedia(
-  `${portraitDeckQuery}, (pointer: coarse)`,
+  `${portraitDeckQuery}, (any-pointer: coarse)`,
 );
 const subscribe = (listener: () => void) => {
   compactScreen.addEventListener("change", listener);
