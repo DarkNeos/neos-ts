@@ -1046,7 +1046,9 @@ test("field card selection replaces a single choice, collects multiple choices a
   await handChoice.focus();
   await page.keyboard.press("Enter");
   await expect(handChoice).toHaveAttribute("aria-pressed", "true");
-  await expect(field.getByTestId("field-selection-progress")).toHaveText("1 / 1");
+  await expect(field.getByTestId("field-selection-progress")).toHaveText(
+    "1 / 1",
+  );
   await page.screenshot({ path: info.outputPath("mixed-hand-selection.png") });
   await expect(card(page, "a")).toHaveAttribute("data-card-selectable", "true");
   await field.getByTestId("field-selection-submit").click();
@@ -1207,6 +1209,20 @@ test("mixed targets keep both same-name field copies and the grave candidate at 
     await field.getByTestId("field-selection-submit").click();
     expect((await sent(page))[0].slice(3)).toEqual([1, [7, 0, 3][i]]);
   }
+  await choose(page, "card", {
+    ids: ["op", "grave", "c"],
+    values: [{ response: 7 }, { response: 0 }, { response: 3 }],
+  });
+  await expect(field.getByTestId("field-selection-choices")).toBeVisible();
+  const actions = await collectPrivateActions(page, await observeDuel(page));
+  const physical = actions.find(
+    (action) => action.selector?.includes('data-card-uuid="op"'),
+  );
+  await executePrivateAction(page, physical!, {
+    dryRun: false,
+    actionTimeoutMs: 3000,
+  } as Parameters<typeof executePrivateAction>[2]);
+  expect((await sent(page))[0].slice(3)).toEqual([1, 7]);
   await choose(page, "unselect", {
     ids: ["c"],
     selected: ["grave"],
@@ -1233,7 +1249,13 @@ async function offerSameSlotEffects(
       );
       matStore.chainSetting = ChainSetting.CHAIN_AVAILABLE;
       if (ids.includes("grave"))
-        cardStore.inner.push(window.__make("grave", 0, 0, ygopro.CardZone.GRAVE));
+        cardStore.inner.push(
+          window.__make("grave", 0, 0, ygopro.CardZone.GRAVE),
+        );
+      if (ids.includes("grave2"))
+        cardStore.inner.push(
+          window.__make("grave2", 0, 1, ygopro.CardZone.GRAVE),
+        );
       const candidates = ids.map((id, i) => {
         const card = cardStore.inner.find((c) => c.uuid === id);
         return {
@@ -1274,6 +1296,26 @@ test("same-slot chain effects keep their individual response when switching betw
     actionTimeoutMs: 3000,
   } as Parameters<typeof executePrivateAction>[2]);
   expect((await sent(page))[0].slice(3)).toEqual([8, 0, 0, 0]);
+});
+
+test("same-slot effects in a pile retain their numbers and responses in both pickers", async ({
+  page,
+}) => {
+  await setup(page);
+  for (const [i, other] of ["grave2", "a"].entries()) {
+    await offerSameSlotEffects(page, ["grave", other, "grave"], [5, 2, 8]);
+    const row = page.getByTestId("field-selection-choices");
+    const first = row.locator('[data-card-response="5"]');
+    const second = row.locator('[data-card-response="8"]');
+    await expect(first).toContainText("效果 1");
+    await expect(second).toContainText("效果 2");
+    await expect(second).toHaveAccessibleName(/效果 2.*我方墓地 1/);
+    await second.click();
+    await page
+      .getByTestId(i ? "field-selection-submit" : "duel-select-card-submit")
+      .click();
+    expect((await sent(page))[i].slice(3)).toEqual([8, 0, 0, 0]);
+  }
 });
 
 test("one incremental Agent click cannot confirm the next prompt", async ({
@@ -2808,7 +2850,10 @@ test.describe("small touch duels", () => {
       const { matStore } = await import("/src/stores/index.ts");
       matStore.chainCards = [{ code: 1000001, controller: 0, solved: false }];
     });
-    await expect(card(page, "c")).toHaveAttribute("data-card-selectable", "true");
+    await expect(card(page, "c")).toHaveAttribute(
+      "data-card-selectable",
+      "true",
+    );
     await card(page, "c").tap();
     await expect(card(page, "c")).toHaveAttribute("data-card-selected", "true");
     const toolbar = page.getByTestId("duel-toolbar");
@@ -2989,7 +3034,13 @@ test.describe("small touch duels", () => {
     });
     // Both effects belong to the same card even with 12 other responses
     // in between. The second effect must still send response 13.
-    await offerSameSlotEffects(page, ["own", ...hands, "own", "opposing", "grave"]);
+    await offerSameSlotEffects(page, [
+      "own",
+      ...hands,
+      "own",
+      "opposing",
+      "grave",
+    ]);
     const choices = page.getByTestId("field-selection-choices");
     const toggle = page.getByTestId("field-selection-toggle");
     const target = card(page, "own");
@@ -3042,7 +3093,9 @@ test.describe("small touch duels", () => {
     });
     const target = card(page, "c");
     const original = await target.boundingBox();
-    await choose(page, "card", { ids: [hands[0], "c", ...hands.slice(1), "grave"] });
+    await choose(page, "card", {
+      ids: [hands[0], "c", ...hands.slice(1), "grave"],
+    });
     await page.evaluate(async () => {
       const { matStore } = await import("/src/stores/index.ts");
       matStore.chainCards = [{ code: 1000001, controller: 0, solved: false }];

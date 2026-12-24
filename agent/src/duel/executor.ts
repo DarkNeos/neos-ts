@@ -67,10 +67,19 @@ export async function executePrivateAction(
       const incremental = await page
         .locator('[data-testid="field-selection"][data-select-single="true"]')
         .isVisible();
-      await page
+      const target = page
         .locator(requiredActionValue(action.selector, action.kind, "selector"))
-        .last()
-        .click({ timeout: config.actionTimeoutMs });
+        .last();
+      // The centered gallery can cover a physical card. A board click
+      // reopens it for the next selection or for that card's effect menu.
+      if (await target.and(page.getByTestId("duel-card")).isVisible()) {
+        await clickIfVisible(
+          page,
+          '[data-testid="field-selection-toggle"][aria-expanded="true"]',
+          config,
+        );
+      }
+      await target.click({ timeout: config.actionTimeoutMs });
       if (incremental) break;
       await clickIfVisible(
         page,

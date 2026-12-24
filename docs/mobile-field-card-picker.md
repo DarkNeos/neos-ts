@@ -26,6 +26,12 @@ location cannot be clicked individually.
   for live requests. Nested command pickers and explicit grouped dialogs
   keep their own presentation.
 
+For repeated chain effects, group by controller, zone, sequence and material
+index, including cards in a pile. Keep the original candidate number in
+the accessible label. Each button still references its own response.
+The browser Agent collapses the gallery before clicking a physical card,
+so a covered target remains reachable without a second action for its image.
+
 The existing CardSelectionProcess owns selection, legality, cancellation,
 response indices and cleanup. Neither changing presentation nor scrolling
 submits a response. A material must never bind to the card holding it.

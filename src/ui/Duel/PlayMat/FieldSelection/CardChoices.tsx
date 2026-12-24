@@ -3,6 +3,7 @@ import classnames from "classnames";
 import { useSnapshot } from "valtio";
 
 import { ygopro } from "@/api";
+import type { CardSelectionOption } from "@/stores/cardSelectionTypes";
 import { duelSelection } from "@/stores/duelSelection";
 import { fieldSelection } from "@/stores/fieldSelection";
 import { Button, Tooltip } from "@/ui/controls";
@@ -16,6 +17,34 @@ import { usePickerScroll } from "./usePickerScroll";
 
 function choiceLabel(...parts: (string | false | undefined)[]) {
   return parts.filter(Boolean).join(" · ");
+}
+
+// A stack can offer several effects from the same card, just like a field
+// slot. Preserve the original candidate indices when displaying them together.
+function groupEffects(cards: readonly CardSelectionOption[]) {
+  const groups = new Map<string | number, number[]>();
+  cards.forEach(({ location }, index) => {
+    const key = location
+      ? [
+          location.controller,
+          location.zone,
+          location.sequence,
+          location.is_overlay ? location.overlay_sequence : "-",
+        ].join("/")
+      : index;
+    const group = groups.get(key);
+    if (group) group.push(index);
+    else groups.set(key, [index]);
+  });
+  const effectNumbers: (number | undefined)[] = [];
+  const order = [...groups.values()].flatMap((group) => {
+    if (group.length > 1)
+      group.forEach((index, i) => {
+        effectNumbers[index] = i + 1;
+      });
+    return group;
+  });
+  return { order, effectNumbers };
 }
 
 interface CardChoicesProps {
@@ -42,13 +71,11 @@ export function CardChoices({ kind }: CardChoicesProps) {
   const other = new Set(field.other);
   const effects = new Set(field.effects);
   const selectedIndices = new Set(state.selected);
-  const effectNumbers = [...field.effectNumbers];
+  const { order, effectNumbers } = options.isChain
+    ? groupEffects(options.selectables)
+    : { order: [...options.selectables.keys()], effectNumbers: [] };
   // A duplicate image of a board target must not introduce a second Agent action.
-  const indices = dialog
-    ? [...options.selectables.keys()]
-    : gallery
-    ? field.galleryOrder
-    : field.effects;
+  const indices = gallery ? order : field.effects;
   const mandatory = gallery ? options.mustSelects : [];
   return (
     <>
@@ -94,7 +121,7 @@ export function CardChoices({ kind }: CardChoicesProps) {
         {indices.map((index) => {
           const card = options.selectables[index];
           const inSlot = !dialog && effects.has(index);
-          const effectNumber = !dialog && effectNumbers[index];
+          const effectNumber = effectNumbers[index];
           const effect = effectNumber
             ? i18next.t("Duel:Effect", { index: effectNumber })
             : undefined;
@@ -103,7 +130,12 @@ export function CardChoices({ kind }: CardChoicesProps) {
           const location = describeLocation(card.location);
           const name = card.meta.text.name || i18next.t("Duel:UnknownCard");
           const undo = card.selected && i18next.t("Duel:Undoable");
-          const label = choiceLabel(location, name, card.effectDesc, undo);
+          const label = choiceLabel(
+            location,
+            i18next.t("Duel:Candidate", { name, index: index + 1 }),
+            card.effectDesc,
+            undo,
+          );
           const option = (
             <Button
               key={index}

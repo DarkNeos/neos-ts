@@ -63,6 +63,26 @@ export const SelectCardsModal: React.FC<SelectCardsModalProps> = ({
           state.selected.map((i) => selectables[i]),
         )} / ${min}`
       : `${state.selected.length} / ${single ? 1 : minMaxText}`;
+  const progress = (
+    <p
+      className={styles.progress}
+      data-testid="duel-select-card-progress"
+      role="status"
+      aria-live="polite"
+      aria-atomic="true"
+    >
+      <span>{selectionProgress}</span>
+      {mustSelects.length > 0 && (
+        <span
+          aria-label={i18next.t("Duel:Required", {
+            count: mustSelects.length,
+          })}
+        >
+          <LockOutlined aria-hidden /> {mustSelects.length}
+        </span>
+      )}
+    </p>
+  );
   const [submitText, finishText, cancelText] = [1211, 1296, 1295].map((n) =>
     fetchStrings(Region.System, n),
   );
@@ -95,6 +115,7 @@ export const SelectCardsModal: React.FC<SelectCardsModalProps> = ({
       onRightClickCancel={cancelable ? () => controls.cancel() : undefined}
       footer={
         <>
+          {horizontal && progress}
           {cancelable && (
             <Button
               data-testid="duel-select-card-cancel"
@@ -135,24 +156,7 @@ export const SelectCardsModal: React.FC<SelectCardsModalProps> = ({
         direction="vertical"
         style={{ width: "100%", overflow: "hidden" }}
       >
-        <p
-          className={styles.progress}
-          data-testid="duel-select-card-progress"
-          role="status"
-          aria-live="polite"
-          aria-atomic="true"
-        >
-          <span>{selectionProgress}</span>
-          {mustSelects.length > 0 && (
-            <span
-              aria-label={i18next.t("Duel:Required", {
-                count: mustSelects.length,
-              })}
-            >
-              <LockOutlined aria-hidden /> {mustSelects.length}
-            </span>
-          )}
-        </p>
+        {!horizontal && progress}
         {horizontal ? (
           <CardChoices kind="dialog" />
         ) : (

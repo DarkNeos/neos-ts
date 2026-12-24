@@ -383,12 +383,32 @@
   .gallery {
     display: flex;
     gap: 4px !important;
+    // Reserve space for the check below the artwork, even before selection.
+    .choices {
+      max-height: calc(var(--art-width) / var(--card-ratio) + 66px);
+      > button {
+        padding-bottom: 17px;
+      }
+    }
+    .badge {
+      top: auto;
+      bottom: 0;
+      width: 100%;
+      height: 14px;
+      border-radius: 0 0 6px 6px;
+      font-size: 12px;
+    }
     > :global(.neos-space-item) {
       min-width: 0;
     }
     .track {
       margin: 6px 2px 0;
     }
+  }
+  :global(.neos-modal-footer) > [role="status"] {
+    margin-inline-end: auto;
+    color: var(--gold);
+    font-weight: 700;
   }
   :global(.neos-modal-body) {
     padding: 6px 10px;
@@ -415,12 +435,21 @@
     padding: 2px 8px;
   }
 }
+:global(html[data-duel-portrait] .duel-docked) .dialog .gallery {
+  --art-width: clamp(40px, 8dvh, 72px);
+  @media (max-height: 600px) {
+    --art-width: 38px;
+    .track {
+      margin-top: 2px;
+    }
+  }
+}
 :global(html[data-duel-landscape] .duel-docked) .dialog:global(.neos-modal) {
   width: min(320px, 100% - 2 * var(--duel-rail) - 8px) !important;
   .gallery {
     --art-width: clamp(42px, 16dvh, 72px);
     .choices {
-      max-height: min(44dvh, var(--art-width) / var(--card-ratio) + 52px);
+      max-height: min(46dvh, var(--art-width) / var(--card-ratio) + 66px);
     }
   }
 }
