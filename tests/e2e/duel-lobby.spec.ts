@@ -25,6 +25,7 @@ import {
 } from "ygopro-msg-encode";
 
 import { CTOS_JOIN_GAME } from "../../src/api/ocgcore/ocgAdapter/protoDecl";
+import { readYdkDeck } from "./helpers/live";
 import { mockLobbyResources } from "./helpers/lobbyResources";
 import { serverReplayPayload } from "./helpers/serverReplay";
 
@@ -783,6 +784,97 @@ test("the deck filter keeps keyboard selection until cleared and restores focus"
   await expect(item).toHaveCount(0);
   await dialog.getByRole("button", { name: "取消" }).click();
   await expect(trigger).toBeFocused();
+});
+
+test("the entire lobby deck preview opens the selected deck for editing", async ({
+  page,
+}) => {
+  await mockLobbyResources(page);
+  await page.goto("/match", { waitUntil: "domcontentloaded" });
+  const preview = page.getByRole("region", { name: "当前出战卡组" });
+  const link = preview.getByRole("link");
+  const name = page.getByPlaceholder("请输入卡组名字");
+  const pick = async (deck: string) => {
+    await page.getByTestId("match-deck-select").click();
+    await page.locator(`.neos-select-item-option[title="${deck}"]`).click();
+    await expect(link).toHaveAccessibleName(`卡组编辑 ${deck}`);
+  };
+  const checkEditor = async (deck: string) => {
+    const expected = await readYdkDeck(
+      `neos-assets/structure-decks/${deck}.ydk`,
+      deck,
+    );
+    await expect(page).toHaveURL(/\/build$/);
+    await expect(name).toHaveValue(deck);
+    await expect(page.getByTestId("route-veil")).toBeHidden();
+    for (const zone of ["main", "extra", "side"] as const) {
+      const cards = page
+        .locator(`[data-deck-zone="${zone}"]`)
+        .getByTestId("deck-card");
+      expect(
+        await cards.evaluateAll((nodes) =>
+          nodes.map((node) => Number(node.getAttribute("data-card-code"))),
+        ),
+      ).toEqual(expected[zone]);
+    }
+  };
+
+  await pick("Hero");
+  await expect(preview.locator("dd")).toHaveText(["40", "15", "14"]);
+  await preview.getByRole("heading").click();
+  await checkEditor("Hero");
+  await page.goBack();
+  await pick("Drytron");
+  for (const click of [
+    () => preview.locator("dd").first().click(),
+    () => preview.locator("img").last().click(),
+    () => link.click({ position: { x: 16, y: 16 } }),
+    () => page.getByRole("button", { name: "卡组编辑" }).click(),
+  ]) {
+    await click();
+    await checkEditor("Drytron");
+    await page.goBack();
+  }
+  await expect(link).toBeVisible();
+  await expect(page.getByTestId("route-veil")).toBeHidden();
+  await link.press("Enter");
+  await checkEditor("Drytron");
+  await name.fill("Drytron V2");
+  await expect(name).toHaveValue("Drytron V2");
+  await expect(page.getByTestId("deck-save-status")).toHaveText("未保存的修改");
+});
+
+test("the lobby preview preserves unsaved edits until switching is confirmed", async ({
+  page,
+}) => {
+  await mockLobbyResources(page);
+  await page.goto("/match", { waitUntil: "domcontentloaded" });
+  const link = page
+    .getByRole("region", { name: "当前出战卡组" })
+    .getByRole("link");
+  const name = page.getByPlaceholder("请输入卡组名字");
+  await link.click();
+  await expect(name).toHaveValue("Drytron");
+  await name.click();
+  await name.fill("草稿");
+  await expect(page.getByTestId("deck-save-status")).toHaveText("未保存的修改");
+  await page.goBack();
+  await link.click();
+  await expect(name).toHaveValue("草稿");
+  await expect(page.getByTestId("route-veil")).toBeHidden();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.goBack();
+  await page.getByTestId("match-deck-select").click();
+  await page.locator('.neos-select-item-option[title="Hero"]').click();
+  await expect(link).toContainText("Hero");
+  await link.click();
+  await page.getByRole("button", { name: "继续编辑" }).click();
+  await expect(name).toHaveValue("草稿");
+  await expect(page.getByTestId("deck-save-status")).toHaveText("未保存的修改");
+  await page.goBack();
+  await link.click();
+  await page.getByRole("button", { name: "放弃修改并切换" }).click();
+  await expect(name).toHaveValue("Hero");
 });
 
 test("navigation dismisses the editor's unsaved deck confirmation", async ({

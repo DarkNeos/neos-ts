@@ -9,11 +9,15 @@ import {
   UndoOutlined,
 } from "@ant-design/icons";
 import { HTML5toTouch } from "rdndmb-html5-to-touch";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useDragDropManager } from "react-dnd";
 import { DndProvider } from "react-dnd-multi-backend";
 import { useTranslation } from "react-i18next";
-import { LoaderFunction } from "react-router-dom";
+import {
+  LoaderFunction,
+  useLocation,
+  useNavigationType,
+} from "react-router-dom";
 import { proxy, useSnapshot } from "valtio";
 import { subscribeKey } from "valtio/utils";
 
@@ -150,6 +154,21 @@ const Workbench = () => {
     };
     await select();
   };
+
+  // Only a fresh lobby link requests a switch. History traversal resumes the draft.
+  const { state } = useLocation();
+  const navigationType = useNavigationType();
+  const requestedDeck = useRef<string | undefined>(
+    navigationType === "PUSH" ? state?.editDeckId : undefined,
+  );
+  useEffect(() => {
+    const id = requestedDeck.current;
+    if (!id || progress !== 1 || saving || loading) return;
+    requestedDeck.current = undefined;
+    if (deckLibraryStore.selectedEntry?.id === id && id !== entryId)
+      void selectEntry(id);
+  }, [progress, saving, loading, entryId]);
+
   const handleDeckEditorReset = async () => {
     if (await deckDraftStore.reset()) message.info(i18n("ResetSuccessful"));
   };
