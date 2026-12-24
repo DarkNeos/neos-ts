@@ -230,6 +230,10 @@ test("chain choices describe granted effects while retaining the activating card
   await expect(
     page.getByRole("tooltip", { name: "破坏卡片并提升攻击力", exact: true }),
   ).toBeVisible({ timeout: 3000 });
+  await options.last().click();
+  await expect(
+    options.last().getByTestId("duel-select-card-mark"),
+  ).toBeInViewport({ ratio: 1 });
   await options.last().dblclick();
   await expect.poll(() => page.evaluate(() => window.__sent.length)).toBe(1);
   expect(await page.evaluate(() => window.__sent[0].slice(-4))).toEqual([
