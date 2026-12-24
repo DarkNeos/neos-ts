@@ -13,6 +13,7 @@ import { bindFieldCards, resolveFieldCard } from "./fieldCards";
 export type FieldSelectionOptions = CardSelectionRequest<CardSelectionOption>;
 export const fieldSelection = proxy({
   hint: "",
+  fieldTapVersion: 0,
   other: [] as number[],
   mandatory: [] as number[],
   effects: [] as number[],
@@ -23,7 +24,7 @@ export function displayFieldSelection(
   options: FieldSelectionOptions,
 ) {
   const resolve = (option: CardSelectionOption) =>
-    resolveFieldCard(container, option.location, options.single);
+    resolveFieldCard(container, option.location, true);
   const cards = options.selectables.map(resolve);
   const mandatory = options.mustSelects.map(resolve);
   if (![...cards, ...mandatory].some(Boolean)) return;
@@ -71,6 +72,8 @@ export function displayFieldSelection(
           card,
       );
       if (!controls.current() || !indices.length) return;
+      // Reopening the same effect menu need not change any selection.
+      fieldSelection.fieldTapVersion++;
       fieldSelection.effects = indices.length > 1 ? indices : [];
       if (indices.length === 1) controls.pick(index);
       else {

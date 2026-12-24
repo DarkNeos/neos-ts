@@ -77,3 +77,21 @@ export function fitViewport(
   }
   return { rail, uiScale: 1, offsetY, scale: fittedScale };
 }
+
+// Fit the live target rows below a centered picker. Row coordinates are in
+// mat units relative to its center, while the free interval is in CSS pixels.
+export function fitTargetRows(
+  first: number,
+  last: number,
+  start: number,
+  end: number,
+  scale: number,
+) {
+  const fitted = Math.min(scale, (end - start) / (last - first));
+  // Offer the full field instead of shrinking a 120-unit row below 24px.
+  if (fitted < Math.min(scale, 24 / 120)) return null;
+  return {
+    zoom: fitted / scale,
+    offset: (start - first * fitted) / scale,
+  };
+}

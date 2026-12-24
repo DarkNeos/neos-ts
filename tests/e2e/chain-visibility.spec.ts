@@ -1844,9 +1844,10 @@ test.describe("portrait touch card choices", () => {
             opponent &&
             toolbar &&
             life &&
+            // The centered row fits between the two hands.
             (!top ||
-              (top.y >= life.y + life.height &&
-                top.y + top.height <= opponent.y)) &&
+              (top.y >= opponent.y + opponent.height &&
+                top.y + top.height <= own.y)) &&
             (!bottom ||
               (bottom.y >= own.y + own.height &&
                 bottom.y >= life.y + life.height &&

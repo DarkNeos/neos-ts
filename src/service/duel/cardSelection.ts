@@ -24,7 +24,7 @@ export async function selectCards(
   duelSelection.reset();
   const result =
     displayFieldSelection(container, options) ??
-    openCardSelection(container, options);
+    openCardSelection(container, { ...options, horizontal: true });
   if (offer) offerSelection(container, offer, result);
   await result;
 }

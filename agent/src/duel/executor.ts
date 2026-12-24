@@ -67,10 +67,15 @@ export async function executePrivateAction(
       const incremental = await page
         .locator('[data-testid="field-selection"][data-select-single="true"]')
         .isVisible();
-      await page
+      const target = page
         .locator(requiredActionValue(action.selector, action.kind, "selector"))
-        .last()
-        .click({ timeout: config.actionTimeoutMs });
+        .last();
+      // The picker or an overlapping hand card can cover a physical
+      // card's center. Use its existing keyboard action in either case.
+      const timeout = config.actionTimeoutMs;
+      if (await target.and(page.getByTestId("duel-card")).isVisible())
+        await target.press("Enter", { timeout });
+      else await target.click({ timeout });
       if (incremental) break;
       await clickIfVisible(
         page,

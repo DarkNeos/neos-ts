@@ -1,8 +1,9 @@
-import { CheckOutlined } from "@ant-design/icons";
+import { DownOutlined, UpOutlined } from "@ant-design/icons";
+import classnames from "classnames";
+import { useLayoutEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useSnapshot } from "valtio";
 
-import { ygopro } from "@/api";
 import { duelSelection } from "@/stores/duelSelection";
 import { fieldInteraction } from "@/stores/fieldCards";
 import { fieldSelection } from "@/stores/fieldSelection";
@@ -11,11 +12,11 @@ import { Button } from "@/ui/controls";
 import i18next from "@/ui/I18N/resources";
 
 import { cancelOnRightClick } from "../../cancelOnRightClick";
-import { showCardModal } from "../../Message/CardModal";
 import { useDecisionPriority } from "../../useDecisionPriority";
-import { useFieldChoiceBounds } from "../../usePanelBounds";
+import { usePanelBounds } from "../../usePanelBounds";
+import { CardChoices } from "./CardChoices";
 import styles from "./index.module.scss";
-import { describeLocation } from "./location";
+import { usePickerBoard } from "./usePickerBoard";
 
 export const FieldSelection = () => {
   const field = useSnapshot(fieldSelection);
@@ -24,7 +25,31 @@ export const FieldSelection = () => {
   const options = useSnapshot(fieldInteraction).active
     ? state.request
     : undefined;
-  const setBar = useFieldChoiceBounds();
+  const [bar, setBar] = useState<HTMLDivElement | null>(null);
+  usePanelBounds(bar, "--duel-field-choice-height");
+  const other = new Set(field.other);
+  const required = new Set(field.mandatory);
+  const gallery = !!(other.size || required.size);
+  const hasChoices = gallery || !!field.effects.length;
+  const slots =
+    options && gallery
+      ? [
+          ...options.selectables.filter((_, i) => !other.has(i)),
+          ...options.mustSelects.filter((_, i) => !required.has(i)),
+        ].flatMap(({ location }) => (location ? [location] : []))
+      : [];
+  const [folded, setFolded] = useState(false);
+  const { touch, crowded, centered } = usePickerBoard(
+    gallery ? bar : null,
+    slots,
+    folded,
+  );
+  // A direct tap can select a card or ask which effect to use.
+  useLayoutEffect(
+    () => setFolded(false),
+    [state.id, field.fieldTapVersion, touch],
+  );
+  const expanded = gallery && !folded;
   useDecisionPriority(options);
   if (!options) return null;
   const controls = duelSelection.controls(state.id);
@@ -50,7 +75,10 @@ export const FieldSelection = () => {
   return (
     <div
       ref={setBar}
-      className={styles.bar}
+      className={classnames(styles.bar, {
+        [styles.gallery]: expanded,
+        [styles.betweenRows]: expanded && centered,
+      })}
       data-testid="field-selection"
       data-select-single={!!incremental}
       data-select-is-chain={!!options.isChain}
@@ -61,64 +89,26 @@ export const FieldSelection = () => {
       aria-label={i18next.t("Duel:FieldSelection")}
     >
       <span>{field.hint}</span>
-      <span data-testid="field-selection-progress">{progress}</span>
-      {(field.other.length > 0 ||
-        field.mandatory.length > 0 ||
-        field.effects.length > 0) && (
-        <div className={styles.choices} aria-label={i18next.t("Duel:Choices")}>
-          {field.mandatory.map((index) => {
-            const card = options.mustSelects[index];
-            return (
-              <Button key={`must-${index}`} onClick={() => showCardModal(card)}>
-                {i18next.t("Duel:Mandatory")} ·{" "}
-                {describeLocation(card.location)} ·{" "}
-                {card.meta.text.name || i18next.t("Duel:UnknownCard")}
-              </Button>
-            );
-          })}
-          {[...field.effects, ...field.other].map((index) => {
-            const card = options.selectables[index];
-            const inSlot = field.effects.includes(index);
-            const selected = !!card.selected || state.selected.includes(index);
-            return (
-              <Button
-                key={index}
-                data-testid="duel-select-card-option"
-                data-card-response={card.response}
-                data-card-code={card.meta.id}
-                data-card-controller={card.location?.controller}
-                data-card-sequence={card.location?.sequence}
-                data-card-zone={
-                  card.location && ygopro.CardZone[card.location.zone]
-                }
-                aria-pressed={selected}
-                icon={selected && <CheckOutlined />}
-                type={selected ? "primary" : "default"}
-                disabled={!duelSelection.canChoose(index)}
-                onClick={() => {
-                  if (!controls.current()) return;
-                  showCardModal(card);
-                  if (!inSlot) fieldSelection.effects = [];
-                  controls.pick(index);
-                }}
-              >
-                {inSlot
-                  ? card.effectDesc ||
-                    i18next.t("Duel:Effect", {
-                      index: field.effects.indexOf(index) + 1,
-                    })
-                  : [
-                      describeLocation(card.location),
-                      card.meta.text.name || i18next.t("Duel:UnknownCard"),
-                      card.effectDesc,
-                    ]
-                      .filter(Boolean)
-                      .join(" · ")}
-                {card.selected && ` · ${i18next.t("Duel:Undoable")}`}
-              </Button>
-            );
-          })}
-        </div>
+      <span
+        className={styles.progress}
+        aria-live="polite"
+        data-testid="field-selection-progress"
+      >
+        {progress}
+      </span>
+      {gallery && (!touch || crowded) && (
+        <Button
+          aria-expanded={!folded}
+          aria-label={i18next.t(
+            folded ? "WaitRoom:Expand" : "WaitRoom:Collapse",
+          )}
+          data-testid="field-selection-toggle"
+          icon={folded ? <UpOutlined /> : <DownOutlined />}
+          onClick={() => setFolded(!folded)}
+        />
+      )}
+      {hasChoices && !folded && (
+        <CardChoices kind={gallery ? "mixed" : "effects"} />
       )}
       {options.isChain &&
         !field.effects.length &&

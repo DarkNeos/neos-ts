@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
+  fitTargetRows,
   fitViewport,
   FULL_HAND_DESIGN_HEIGHT,
 } from "../../src/hook/viewportScale.ts";
@@ -128,4 +129,29 @@ test("desktop duels grow until the hand arc or inspector limits them", () => {
   assert.equal(fit(1280, 704).scale, 0.688);
   assert.equal(fit(1100, 1000).scale, 0.65);
   assert.equal(fit(400, 600).scale, 0.3);
+});
+
+test("a mixed picker moves a field row only as far as needed to clear its lower edge", () => {
+  const fit = fitTargetRows(70, 190, 120, 260, 0.4);
+  assert.ok(fit);
+  const { zoom, offset } = fit;
+  assert.equal(zoom, 1);
+  assert.equal((offset + 70) * 0.4, 120);
+  assert.ok((offset + 190) * 0.4 <= 260);
+});
+
+test("keep a tappable field row when both sides fit below the picker", () => {
+  const fit = fitTargetRows(-190, 190, 100, 180, 0.25);
+  assert.ok(fit);
+  const { zoom, offset } = fit;
+  assert.ok(zoom <= 1 && zoom * 0.25 * 120 >= 24);
+  assert.ok((offset - 190 * zoom) * 0.25 >= 100 - 0.01);
+  assert.ok((offset + 190 * zoom) * 0.25 <= 180 + 0.01);
+});
+
+test("use the full field for distant rows or an exhausted strip", () => {
+  assert.equal(fitTargetRows(-315, 315, 100, 180, 0.25), null);
+  assert.equal(fitTargetRows(-480, 480, 100, 180, 0.25), null);
+  assert.equal(fitTargetRows(70, 190, 180, 180, 0.25), null);
+  assert.equal(fitTargetRows(70, 190, 180, 160, 0.25), null);
 });

@@ -5,7 +5,10 @@
   position: fixed;
   z-index: 950;
   left: 50%;
-  bottom: max(64px, calc((100vh - var(--duel-toolbar-top, 100vh)) / var(--duel-ui-scale) + 12px));
+  bottom: max(
+    64px,
+    calc((100vh - var(--duel-toolbar-top, 100vh)) / var(--duel-ui-scale) + 12px)
+  );
   transform: translateX(-50%);
   display: flex;
   align-items: center;
@@ -17,7 +20,7 @@
   padding: 10px 16px;
   @include glass.pane(15px, 10px, var(--field-glass));
   color: var(--ink-light);
-  border-inline-start: 3px solid var(--gold);
+
   > span:first-child {
     max-width: calc(45vw / var(--duel-ui-scale));
   }
@@ -31,29 +34,35 @@
 
 // Use the reserved right gutter for card and counter choices. A long chain
 // ends at 54% of the viewport, leaving the rest to the prompt and toolbar.
-@media (min-width: 1000px) and (min-height: 600px) {
-  :global(html[data-duel-desktop]) {
-    .bar {
-      left: auto;
-      right: 12px;
-      transform: none;
-      width: clamp(164px, 19vw, 240px);
-      max-height: calc(
-        (var(--duel-toolbar-top, 100vh) - 54vh) / var(--duel-ui-scale) - 24px
-      );
-      overflow-y: auto;
-      overflow-wrap: anywhere;
-      gap: 6px;
-      padding: 10px;
-      > span:first-child {
-        max-width: 100%;
-      }
+:global(html[data-duel-desktop]) {
+  .bar {
+    left: auto;
+    right: 12px;
+    transform: none;
+    width: clamp(164px, 19vw, 240px);
+    max-height: max(
+      52px,
+      (var(--duel-toolbar-top, 100vh) - 54vh) / var(--duel-ui-scale) - 24px
+    );
+    overflow-y: auto;
+    overflow-wrap: anywhere;
+    gap: 6px;
+    padding: 10px;
+    > span:first-child {
+      max-width: 100%;
     }
+    // A bottom-centered prompt would block the middle cards in hand.
+    @media (width < 1000px), (height < 600px) {
+      width: clamp(128px, 19vw, 200px);
+      padding: 6px;
+      gap: 4px;
+      font-size: 13px;
+    }
+  }
 
-    .bar ~ :global(.duel-chain-panel) {
-      top: 32%;
-      max-height: 44%;
-    }
+  .bar ~ :global(.duel-chain-panel) {
+    top: 32%;
+    max-height: 44%;
   }
 }
 
@@ -117,10 +126,21 @@
   // A field action and the toolbar can use the entire lower strip. Put
   // incoming notices in the upper strip without displacing the submit button.
   :global(body):has(.bar) {
+    --inspection-bottom: calc(
+      100dvh - var(--duel-hand-gap) - var(--duel-board-offset-y)
+    );
+    &:has(.gallery) {
+      --inspection-bottom: max(
+        calc(100dvh - var(--duel-hand-gap) - var(--duel-board-offset-y)),
+        calc(50dvh + var(--duel-field-choice-height, 0px) / 2 + 4px)
+      );
+      :global(.duel-inspection-detail) {
+        bottom: var(--inspection-bottom);
+      }
+    }
     :global(.duel-right-rail .duel-notices) {
       position: fixed;
-      inset: auto 8px
-        calc(100dvh - var(--duel-hand-gap) - var(--duel-board-offset-y));
+      inset: auto 8px var(--inspection-bottom);
       width: auto;
     }
     &:has(
@@ -132,7 +152,7 @@
           )
       )
       :global(.duel-inspection-detail) {
-      bottom: calc(50% - var(--duel-board-offset-y) + var(--hand-edge) + 38px);
+      bottom: calc(var(--inspection-bottom) + 38px);
     }
   }
 
@@ -170,7 +190,7 @@
       overflow-y: auto;
       overscroll-behavior: contain;
     }
-    > span:first-child:has(~ .choices) {
+    &:not(.gallery) > span:first-child:has(~ .choices) {
       flex: 0 1 auto;
       max-width: 38%;
     }
@@ -180,6 +200,316 @@
     .choices > button {
       max-width: none;
       white-space: nowrap;
+    }
+  }
+}
+
+:global(html:is([data-duel-portrait], [data-duel-landscape])) {
+  :global(body):has(.gallery) :global(.duel-mat) {
+    translate: 0 var(--picker-offset, 0px);
+    scale: var(--picker-zoom, 1);
+  }
+}
+
+// Keep the action row anchored. Only the card row scrolls.
+:global(html) {
+  .bar.gallery,
+  .dialog .gallery {
+    --art-width: clamp(60px, 10.5dvh, 84px);
+  }
+  .bar.gallery {
+    position: fixed;
+    inset: 50% auto auto 50%;
+    transform: translate(-50%, -50%);
+    margin: 0;
+    width: min(320px, 100% - 20px);
+    overflow: visible;
+    height: auto;
+    max-height: none;
+    padding: 8px;
+    flex-wrap: wrap;
+    gap: 6px;
+    font-size: 14px;
+    line-height: 1.35;
+    background: var(--panel);
+    box-shadow: 0 8px 26px #0009;
+    > span:first-child {
+      flex: 1 1 0;
+      min-width: 0;
+      width: auto;
+      max-height: 38px;
+      overflow-y: auto;
+      font-weight: 600;
+    }
+    .progress {
+      color: var(--gold);
+      font-weight: 700;
+      max-width: 28%;
+      max-height: 38px;
+      overflow-y: auto;
+    }
+    // The selected chain effect is already part of its card caption.
+    .effect {
+      display: none;
+    }
+  }
+  .bar.gallery,
+  .dialog .gallery {
+    .choices {
+      position: relative;
+      order: 2;
+      flex: 0 0 100%;
+      display: flex;
+      container-type: inline-size;
+      align-items: flex-start;
+      max-width: none;
+      // Allow a second line for long locations or an effect number.
+      max-height: calc(var(--art-width) / var(--card-ratio) + 52px);
+      overflow: auto;
+      overscroll-behavior: contain;
+      padding: 2px;
+      scrollbar-width: none;
+      &::-webkit-scrollbar {
+        display: none;
+      }
+      // Auto margins center short lists without clipping the first card on overflow.
+      > button:first-child {
+        margin-inline-start: auto;
+      }
+      > button:last-child {
+        margin-inline-end: auto;
+      }
+      @container (width >= 260px) {
+        &:has(> button:nth-child(3):last-child) > button {
+          max-width: calc((100% - 12px) / 3);
+        }
+      }
+      // Leave part of the next card visible after three cards and three
+      // 6px gaps. Narrow landscapes have space for two full cards.
+      &:has(> button:nth-child(4)) > button {
+        width: calc((100% - 18px) / 3.4);
+        .location {
+          font-size: clamp(11px, 4cqi, 12px);
+        }
+      }
+      @container (width < 260px) {
+        &:has(> button:nth-child(3)) > button {
+          width: calc((100% - 12px) / 2.4);
+        }
+      }
+      > button {
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        width: max(88px, var(--art-width) + 10px);
+        max-width: 100%;
+        padding: 3px;
+        border-radius: 8px;
+        white-space: normal;
+        overflow-wrap: anywhere;
+        font-size: 12px;
+        line-height: 16px;
+        font-weight: 600;
+        &:focus-visible {
+          outline-offset: -2px;
+        }
+        > span:last-child {
+          width: 100%;
+        }
+      }
+    }
+    .track {
+      order: 3;
+      flex: 0 0 calc(100% - 4px);
+      height: 4px;
+      background: #a5dcff38;
+      border-radius: 2px;
+      pointer-events: none;
+      > div {
+        position: relative;
+        left: var(--thumb-left);
+        width: var(--thumb-width);
+        height: 100%;
+        background: var(--gold);
+        border-radius: inherit;
+      }
+    }
+    .effectNumber {
+      display: block;
+    }
+    .location {
+      display: block;
+      font-weight: 400;
+    }
+    .previous {
+      border: 2px solid var(--gold);
+    }
+    .art {
+      flex-shrink: 0;
+      width: min(100%, var(--art-width));
+      border-radius: 4px;
+    }
+    .badge {
+      position: absolute;
+      top: 0;
+      right: 0;
+      display: grid;
+      place-items: center;
+      width: 24px;
+      height: 24px;
+      background: var(--trim);
+      color: var(--void);
+      border-radius: 0 6px 0 8px;
+      font-size: 16px;
+    }
+  }
+}
+
+// Keep both hands on screen and the inspector above the centered board.
+:global(html[data-duel-portrait]) {
+  :global(body):has(.betweenRows) {
+    --duel-board-offset-y: 0px;
+  }
+  .bar.gallery.betweenRows {
+    --art-width: clamp(54px, 14.5vw, 72px);
+    --duel-control-size: 34px;
+    width: min(300px, 100% - 20px);
+    padding-block: 4px;
+    gap: 4px;
+    > button {
+      padding-inline: 8px;
+    }
+    .choices {
+      padding-block: 1px;
+      > button {
+        padding: 2px;
+        gap: 2px;
+      }
+    }
+  }
+}
+
+:global(html[data-duel-landscape]) .bar.gallery {
+  width: min(320px, 100% - 2 * var(--duel-rail) - 8px);
+  --art-width: clamp(56px, 19dvh, 80px);
+  gap: 4px;
+  padding: 5px;
+  font-size: 12px;
+  > button {
+    padding-inline: 5px;
+  }
+  .choices {
+    max-height: min(
+      var(--duel-surface-height) * 0.49,
+      var(--art-width) / var(--card-ratio) + 52px
+    );
+  }
+}
+
+// Pile-only requests keep the dialog's drag, minimize and confirmation controls.
+:global(html) .dialog:global(.neos-modal) {
+  width: min(552px, 100% - 24px) !important;
+  .gallery {
+    display: flex;
+    gap: 4px !important;
+    // Keep the mark directly below the artwork. A long effect description
+    // can extend past the visible part of the row.
+    .choices {
+      max-height: calc(var(--art-width) / var(--card-ratio) + 66px);
+      > button {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: auto 14px auto;
+        justify-items: center;
+        gap: 2px;
+        > span:last-child {
+          grid-row: 3;
+        }
+      }
+    }
+    .badge {
+      position: static;
+      width: 100%;
+      height: 14px;
+      border-radius: 3px;
+      font-size: 12px;
+    }
+    > :global(.neos-space-item) {
+      min-width: 0;
+    }
+    .track {
+      margin: 6px 2px 0;
+    }
+  }
+  :global(.neos-modal-footer) > [role="status"] {
+    margin-inline-end: auto;
+    color: var(--gold);
+    font-weight: 700;
+  }
+  :global(.neos-modal-body) {
+    padding: 6px 10px;
+  }
+}
+:global(html:is([data-duel-portrait], [data-duel-landscape]) .duel-docked)
+  .dialog:global(.neos-modal) {
+  inset: 0 !important;
+  margin: auto;
+  width: min(320px, 100% - 20px) !important;
+  :global(.neos-modal-content) {
+    max-height: calc(100dvh - 20px);
+    background: var(--panel);
+  }
+  :global(.neos-modal-header),
+  :global(.neos-modal-footer) {
+    padding: 4px 8px;
+  }
+  :global(.neos-modal-footer) {
+    gap: 4px;
+    flex-wrap: wrap;
+  }
+  :global(.neos-modal-body) {
+    padding: 2px 8px;
+  }
+}
+:global(html[data-duel-portrait] .duel-docked) .dialog .gallery {
+  --art-width: clamp(40px, 8dvh, 72px);
+  @media (max-height: 600px) {
+    --art-width: 38px;
+    .track {
+      margin-top: 2px;
+    }
+  }
+}
+:global(html[data-duel-landscape] .duel-docked) .dialog:global(.neos-modal) {
+  width: min(320px, 100% - 2 * var(--duel-rail) - 8px) !important;
+  .gallery {
+    --art-width: clamp(42px, 16dvh, 72px);
+    .choices {
+      max-height: min(46dvh, var(--art-width) / var(--card-ratio) + 66px);
+    }
+  }
+}
+:global(html[data-duel-landscape] body):has(.dialog) :global(.duel-right-rail) {
+  top: 0;
+}
+:global(html[data-duel-desktop]) .bar.gallery {
+  width: min(552px, 100% - 24px);
+  padding: 12px;
+  gap: 8px;
+}
+// Leave part of the sixth image visible at desktop widths.
+:global(html[data-duel-desktop]) :is(.bar.gallery, .dialog .gallery) {
+  --art-width: 88px;
+  .choices {
+    @container (width >= 490px) {
+      > button,
+      &:has(> button:nth-child(4)) > button {
+        width: min(98px, (100% - 24px) / 5);
+      }
+      &:has(> button:nth-child(6)) > button {
+        width: calc((100% - 30px) / 5.4);
+      }
     }
   }
 }
