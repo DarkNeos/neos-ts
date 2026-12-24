@@ -33,9 +33,10 @@ const clamp = (n: number, low: number, high: number) =>
 export function panelHeight(
   screen: Rect,
   width: number,
-  target?: Rect,
+  source?: Rect,
   destination?: Rect,
 ) {
+  const target = source ?? destination;
   const full = screen.bottom - screen.top - 24;
   if (!target) return full;
   const other = destination ?? target;
@@ -57,9 +58,10 @@ export function panelHeight(
 export function placeCallout(
   screen: Rect,
   { width, height }: { width: number; height: number },
-  target?: Rect,
+  source?: Rect,
   destination?: Rect,
 ) {
+  const target = source ?? destination;
   const margin = 12;
   const gap = 18;
   const x = (left: number) =>
@@ -82,10 +84,20 @@ export function placeCallout(
     { left, top: y(target.top - gap - height), edge: "bottom" },
     { left, top: y(target.bottom + gap), edge: "top" },
   ];
-  if (destination) {
-    // The gap between zones may be shorter than the panel. Try the space
-    // outside both zones before accepting a partially covered drop target.
+  if (source && destination) {
+    // Either zone can extend beyond the other. Try all four sides of the
+    // pair before accepting a partially covered drop target.
     candidates.push(
+      {
+        left: x(Math.max(target.right, destination.right) + gap),
+        top,
+        edge: "left",
+      },
+      {
+        left: x(Math.min(target.left, destination.left) - gap - width),
+        top,
+        edge: "right",
+      },
       {
         left,
         top: y(Math.min(target.top, destination.top) - gap - height),

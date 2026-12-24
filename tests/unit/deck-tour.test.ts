@@ -84,3 +84,32 @@ test("shortens the panel above a tall Side Deck instead of blocking the drop", (
   assert.equal(panel.arrow?.edge, "bottom");
   assert.ok(panel.top >= 12 && panel.top + height < source.top);
 });
+
+test("anchors to the visible Side Deck after the source scrolls out of view", () => {
+  const screen = { left: 0, top: 0, right: 390, bottom: 420 };
+  const side = { left: 10, top: 160, right: 380, bottom: 420 };
+  const width = 324;
+  const height = panelHeight(screen, width, undefined, side);
+  const panel = placeCallout(screen, { width, height }, undefined, side);
+  assert.equal(height, 130);
+  assert.equal(panel.arrow?.edge, "bottom");
+  assert.ok(panel.top + height < side.top);
+});
+
+test("uses horizontal space beside both zones when the Side Deck is wider", () => {
+  const screen = { left: 0, top: 0, right: 844, bottom: 390 };
+  const source = { left: 350, top: 90, right: 400, bottom: 160 };
+  const side = { left: 300, top: 170, right: 480, bottom: 365 };
+  const size = { width: 324, height: 160 };
+  const panel = placeCallout(screen, size, source, side);
+  assert.ok(panel.left > side.right);
+  assert.equal(panel.arrow?.edge, "left");
+  const mirrored = (r: typeof source) => ({
+    ...r,
+    left: screen.right - r.right,
+    right: screen.right - r.left,
+  });
+  const opposite = placeCallout(screen, size, mirrored(source), mirrored(side));
+  assert.ok(opposite.left + size.width < mirrored(side).left);
+  assert.equal(opposite.arrow?.edge, "right");
+});
