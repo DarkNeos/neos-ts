@@ -42,8 +42,9 @@ commands available.
 Reading all 29 pages on Koishi takes multiple seconds. Reuse a complete public
 menu for 24 hours across dialog openings, rooms and browser reloads. Key the
 browser cache by a SHA-256 digest of the full WebSocket URL. Distinct paths
-and queries stay isolated without storing the address in the cache. Keep the
-original ordered titles with duplicates so that the current resolver can
+and queries stay isolated without storing the address in the cache. Keep only
+the eight most recently fetched menus, dropping expired entries on write.
+Preserve title order and duplicates so that the current resolver can
 recheck ambiguities and expand deck labels on every read. Never persist room
 passwords, player names, or executable chat commands.
 

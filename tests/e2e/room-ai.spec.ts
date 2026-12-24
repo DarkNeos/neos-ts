@@ -323,13 +323,10 @@ test("corrupt or unavailable storage does not prevent a live lookup", async ({
   await expect(page.getByText("Bot1")).toBeVisible();
   await close.click();
   await page.evaluate(() => {
-    const key = Object.keys(localStorage).find((key) =>
-      key.startsWith("neos-room-ai-v1:"),
-    )!;
-    localStorage.setItem(
-      key,
-      JSON.stringify({ savedAt: Date.now(), titles: ["x".repeat(20)] }),
-    );
+    const key = "neos-room-ai-v1";
+    const [entry] = JSON.parse(localStorage.getItem(key)!);
+    entry.titles = ["x".repeat(20)];
+    localStorage.setItem(key, JSON.stringify([entry]));
   });
   await add(page).click();
   await expect(page.getByText("Bot2")).toBeVisible();
@@ -376,12 +373,43 @@ test("private custom endpoints have distinct opaque cache keys", async ({
     await page.getByRole("button", { name: "退出房间" }).click();
     await expect(page).toHaveURL(/\/match/);
   }
-  const keys = await page.evaluate(() =>
-    Object.keys(localStorage).filter((key) =>
-      key.startsWith("neos-room-ai-v1:"),
-    ),
+  const cache = await page.evaluate(
+    () => localStorage.getItem("neos-room-ai-v1")!,
   );
-  expect(keys).toHaveLength(2);
-  expect(keys.join()).not.toMatch(/bots\.example|game\?room/);
+  expect(JSON.parse(cache)).toHaveLength(2);
+  expect(cache).not.toMatch(/bots\.example|game\?room/);
   expect(lookups).toBe(2);
+});
+
+test("writing a new menu evicts old servers and drops expired entries", async ({
+  page,
+}) => {
+  await rooms(page, (socket) => {
+    socket.send(
+      Buffer.concat([join(0), role(23), seat("New - Red", 0), seat("", 1)]),
+    );
+  });
+  await enter(page);
+  await page.evaluate(() => {
+    const data = Array.from({ length: 8 }, (_, i) => ({
+      key: String(i),
+      savedAt: Date.now() - i,
+      titles: ["Old - Blue"],
+    }));
+    localStorage.setItem("neos-room-ai-v1", JSON.stringify(data));
+  });
+  await add(page).click();
+  await expect(page.getByText("New", { exact: true })).toBeVisible();
+  const keys = () =>
+    page.evaluate(() =>
+      JSON.parse(localStorage.getItem("neos-room-ai-v1")!).map(
+        (entry: { key: string }) => entry.key,
+      ),
+    );
+  const saved = await keys();
+  expect(saved).toHaveLength(8);
+  expect(saved).not.toContain("7");
+  await page.clock.setFixedTime(new Date(Date.now() + 25 * 60 * 60 * 1000));
+  await page.getByRole("button", { name: "刷新 AI 名单" }).click();
+  await expect.poll(keys).toEqual([saved[0]]);
 });
