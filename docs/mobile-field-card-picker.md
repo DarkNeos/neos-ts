@@ -1,0 +1,35 @@
+# Mobile field card picker
+
+A live card request with a field target and a hand or pile candidate enters
+`selectCards` → `displayFieldSelection` → `FieldSelection`. The phone rail used
+to fit the hint, count, card names and submit button in a single strip. The
+strip could show only a fragment of one name. On rotation the same list moved
+to the top of the right rail.
+
+## Interaction and ownership
+
+- Center the mixed picker on the phone's visible surface. Keep the hint,
+  progress and actions outside a vertically scrollable gallery. Use the
+  existing YgoCard renderer, location labels, names and a check on the art.
+  Preserve effect text, locked choices, unknown cards and the distinction
+  between two copies of one card.
+- Keep actual field cards directly tappable. Reserve the area below the picker
+  for the relevant rows of the live mat, leaving inspection and chain controls
+  available. Measure the available space independently of scroll or selection.
+  Restore the usual board framing as soon as the prompt ends.
+- Keep response indices, test IDs and request-bound controls. The same
+  CardSelectionProcess receives both kinds of taps, owns legality, replaces
+  a single selection, and submits the last choice. The view never sends a
+  packet. There is no change to the dispatcher, replay skipping or the Agent.
+- Preserve desktop presentation, field-only prompts, counter payments and the
+  separate already-illustrated dialog used when there is no field target.
+
+## Verification
+
+Check layout boundaries in unit tests. In Chrome, exercise both orientations,
+a short portrait phone, a long list, same-name choices, and direct taps on
+both players' field cards. Check progress, markers, scroll, stable controls
+and the final wire response. Compare the same portrait viewport before and
+after activating Drytron Zeta Aldhibah in a live duel. Verify the last
+tribute reaches the graveyard and the summon proceeds. Repeat touch
+interactions in iOS Safari and check the production build.

@@ -117,10 +117,21 @@
   // A field action and the toolbar can use the entire lower strip. Put
   // incoming notices in the upper strip without displacing the submit button.
   :global(body):has(.bar) {
+    --inspection-bottom: calc(
+      100dvh - var(--duel-hand-gap) - var(--duel-board-offset-y)
+    );
+    &:has(.gallery) {
+      --inspection-bottom: max(
+        calc(100dvh - var(--duel-hand-gap) - var(--duel-board-offset-y)),
+        calc(50dvh + var(--duel-field-choice-height, 0px) / 2 + 4px)
+      );
+      :global(.duel-inspection-detail) {
+        bottom: var(--inspection-bottom);
+      }
+    }
     :global(.duel-right-rail .duel-notices) {
       position: fixed;
-      inset: auto 8px
-        calc(100dvh - var(--duel-hand-gap) - var(--duel-board-offset-y));
+      inset: auto 8px var(--inspection-bottom);
       width: auto;
     }
     &:has(
@@ -132,7 +143,7 @@
           )
       )
       :global(.duel-inspection-detail) {
-      bottom: calc(50% - var(--duel-board-offset-y) + var(--hand-edge) + 38px);
+      bottom: calc(var(--inspection-bottom) + 38px);
     }
   }
 
@@ -177,5 +188,123 @@
       max-width: none;
       white-space: nowrap;
     }
+  }
+}
+
+:global(html:is([data-duel-portrait], [data-duel-landscape])) {
+  :global(body):has(.gallery) :global(.duel-mat) {
+    translate: 0 var(--picker-offset, 0px);
+    scale: var(--picker-zoom, 1);
+  }
+
+  // Keep the action row anchored. Only the card list scrolls when it wraps.
+  .bar.gallery {
+    --art-width: clamp(64px, 13dvh, 108px);
+    position: fixed;
+    inset: 50% auto auto 50%;
+    transform: translate(-50%, -50%);
+    margin: 0;
+    width: min(440px, 100% - 16px);
+    height: auto;
+    max-height: none;
+    padding: 8px;
+    flex-wrap: wrap;
+    gap: 6px;
+    font-size: 14px;
+    line-height: 1.35;
+    background: var(--panel);
+    box-shadow: 0 8px 26px #0009;
+    > span:first-child {
+      flex: 1 1 0;
+      min-width: 0;
+      width: auto;
+      max-height: 38px;
+      overflow-y: auto;
+      font-weight: 600;
+    }
+    .progress {
+      color: var(--gold);
+      font-weight: 700;
+      max-width: 28%;
+      max-height: 38px;
+      overflow-y: auto;
+    }
+    // The selected chain effect is already part of its card caption.
+    .effect {
+      display: none;
+    }
+    .choices {
+      order: 2;
+      flex: 0 0 100%;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-start;
+      justify-content: center;
+      max-width: none;
+      max-height: calc(var(--art-width) / var(--card-ratio) + 53px);
+      overflow: hidden auto;
+      overscroll-behavior: contain;
+      padding: 2px;
+      > button {
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        width: max(88px, var(--art-width) + 10px);
+        max-width: 100%;
+        padding: 3px;
+        border-radius: 8px;
+        white-space: normal;
+        overflow-wrap: anywhere;
+        font-size: 12px;
+        line-height: 16px;
+        font-weight: 600;
+        &:focus-visible {
+          outline-offset: -2px;
+        }
+        > span:last-child {
+          width: 100%;
+        }
+      }
+    }
+    .location {
+      display: block;
+      font-weight: 400;
+    }
+    .art {
+      flex-shrink: 0;
+      width: min(100%, var(--art-width));
+      border-radius: 4px;
+    }
+    .badge {
+      position: absolute;
+      top: 0;
+      right: 0;
+      display: grid;
+      place-items: center;
+      width: 24px;
+      height: 24px;
+      background: var(--trim);
+      color: var(--void);
+      border-radius: 0 6px 0 8px;
+      font-size: 16px;
+    }
+  }
+}
+
+:global(html[data-duel-landscape]) .bar.gallery {
+  width: min(460px, 100% - 2 * var(--duel-rail) - 8px);
+  --art-width: clamp(56px, 22dvh, 94px);
+  gap: 4px;
+  padding: 5px;
+  font-size: 12px;
+  > button {
+    padding-inline: 5px;
+  }
+  .choices {
+    max-height: min(
+      var(--duel-surface-height) * 0.49,
+      var(--art-width) / var(--card-ratio) + 56px
+    );
   }
 }

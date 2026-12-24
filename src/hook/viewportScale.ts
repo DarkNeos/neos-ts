@@ -68,3 +68,19 @@ export function fitViewport(
     ),
   };
 }
+
+// Fit the live target rows below a centered picker. Row coordinates are in
+// mat units relative to its center, while the free interval is in CSS pixels.
+export function fitTargetRows(
+  first: number,
+  last: number,
+  start: number,
+  end: number,
+  scale: number,
+) {
+  const fitted = Math.min(scale, Math.max(1, end - start) / (last - first));
+  return {
+    zoom: fitted / scale,
+    offset: (start - first * fitted) / scale,
+  };
+}
