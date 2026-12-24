@@ -113,18 +113,11 @@ async function fetchComplete(
     const pending = new Promise<void>((resolve) => {
       startAlternate = resolve;
     });
-    // 只有完整响应可以结束等待，避免抢先返回的部分内容中止另一个正常请求。
-    const complete = async (source: RequestInfo, onSlow?: () => void) => {
-      const response = await fetchResource(
-        source,
-        shared,
-        reportLoaded,
-        onSlow,
-      );
-      if (response.status !== 200 || response.headers.has("content-range"))
-        throw new Error(i18next.t("Errors:Partial"));
-      return response;
-    };
+    const complete = (source: RequestInfo, onSlowConnect?: () => void) =>
+      fetchResource(source, shared, reportLoaded, {
+        onSlowConnect,
+        requireComplete: true,
+      });
     const first = complete(input, startAlternate);
     first.catch(startAlternate);
     const second = pending.then(() => {
@@ -189,7 +182,7 @@ async function fetchByRange(
                 ((partial.status === 206 ? offset : 0) + loaded) / total,
               );
           },
-          attempt === 0 && alternate ? "retry" : undefined,
+          { onSlowConnect: attempt === 0 && alternate ? "retry" : undefined },
         );
         source = target;
         break;
@@ -268,7 +261,13 @@ async function fetchResource(
   input: RequestInfo,
   options: FetchOptions | undefined,
   reportLoaded: (loaded: number, response: Response) => void,
-  onSlowConnect?: "retry" | (() => void),
+  {
+    onSlowConnect,
+    requireComplete,
+  }: {
+    onSlowConnect?: "retry" | (() => void);
+    requireComplete?: boolean;
+  } = {},
 ): Promise<Response> {
   const controller = new AbortController();
   const externalSignal =
@@ -291,7 +290,17 @@ async function fetchResource(
       signal: controller.signal,
     });
     clearTimeout(connect);
-    if (!response.ok) throw new ResourceHttpError(response.status);
+    // 无效的响应头已足以判定失败，不能让停滞的错误页耗尽切换来源的时间。
+    if (
+      !response.ok ||
+      (requireComplete &&
+        (response.status !== 200 || response.headers.has("content-range")))
+    ) {
+      // 取消响应体时保留原始错误，不等待远端关闭连接。
+      void response.body?.cancel().catch(() => undefined);
+      if (!response.ok) throw new ResourceHttpError(response.status);
+      throw new Error(i18next.t("Errors:Partial"));
+    }
     const reader = response.body?.getReader();
     if (!reader) throw new Error(i18next.t("Errors:Empty"));
     const chunks: Uint8Array[] = [];

@@ -4,6 +4,7 @@ import test from "node:test";
 import {
   fetchCardResource,
   pfetch,
+  ResourceHttpError,
   ResourceVersionError,
 } from "../../src/infra/pfetch.ts";
 
@@ -255,4 +256,49 @@ test("a range mislabeled as 200 restarts a full transfer and rejects two partial
   );
   await assert.rejects(fetchCardResource(primary, { chunkSize: 4 }));
   assert.deepEqual(ranges, ["bytes=0-3", null, null]);
+});
+
+for (const status of [200, 206, 503]) {
+  test(`HTTP ${status} with unusable headers does not wait for an endless body`, async (t) => {
+    let cancelled = false;
+    const calls: string[] = [];
+    t.mock.method(globalThis, "fetch", async (url: string) => {
+      calls.push(url);
+      if (url === mirror) return new Response("complete");
+      const stream = new ReadableStream({
+        cancel() {
+          cancelled = true;
+        },
+      });
+      return new Response(stream, {
+        status,
+        headers: status === 200 ? { "Content-Range": "bytes 0-2/7" } : {},
+      });
+    });
+    const response = await fetchCardResource(primary);
+    assert.equal(await response.text(), "complete");
+    assert.deepEqual(calls, [primary, mirror]);
+    assert.equal(cancelled, true);
+  });
+}
+
+test("a rejected error body cannot hide the HTTP failure", async (t) => {
+  t.mock.method(
+    globalThis,
+    "fetch",
+    async () =>
+      new Response(
+        new ReadableStream({
+          cancel() {
+            throw new Error("connection lost");
+          },
+        }),
+        { status: 503 },
+      ),
+  );
+  await assert.rejects(
+    pfetch(primary),
+    (error: unknown) =>
+      error instanceof ResourceHttpError && error.status === 503,
+  );
 });
