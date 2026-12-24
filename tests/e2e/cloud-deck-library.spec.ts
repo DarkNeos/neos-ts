@@ -1699,7 +1699,36 @@ test.describe("deck editor tour", () => {
       await pointsAt(page, drop, 1);
       await expect(source).toBeInViewport({ ratio: 1 });
       await expect(drop).toBeInViewport({ ratio: 0.99 });
-      await source.dragTo(drop);
+      const center = async (locator: Locator) => {
+        const box = (await locator.boundingBox())!;
+        return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+      };
+      const from = await center(source);
+      const to = await center(drop);
+      const touch = await page.context().newCDPSession(page);
+      try {
+        await touch.send("Input.dispatchTouchEvent", {
+          type: "touchStart",
+          touchPoints: [from],
+        });
+        for (let i = 1; i <= 10; i++) {
+          await touch.send("Input.dispatchTouchEvent", {
+            type: "touchMove",
+            touchPoints: [
+              {
+                x: from.x + ((to.x - from.x) * i) / 10,
+                y: from.y + ((to.y - from.y) * i) / 10,
+              },
+            ],
+          });
+        }
+        await touch.send("Input.dispatchTouchEvent", {
+          type: "touchEnd",
+          touchPoints: [],
+        });
+      } finally {
+        await touch.detach();
+      }
       await expect(main(page)).toHaveCount(39);
       await expect(page.locator('[data-card-source="side"]')).toHaveCount(11);
       await expect(

@@ -294,6 +294,7 @@ export function DeckTour({
   }, [onVisit, paused]);
 
   const width = Math.min(324, screen.right - screen.left - 24);
+  const maxHeight = panelHeight(screen, width, menu ?? target, destination);
   const { left, top, arrow } = placeCallout(
     screen,
     size,
@@ -322,7 +323,7 @@ export function DeckTour({
       )}
       <div
         className={styles.callout}
-        data-compact={screen.bottom - screen.top < 450}
+        data-compact={screen.bottom - screen.top < 450 || maxHeight < 160}
         role="dialog"
         aria-labelledby="tour-title"
         aria-describedby="tour-body"
@@ -331,7 +332,7 @@ export function DeckTour({
           left,
           top,
           width,
-          maxHeight: panelHeight(screen, width, menu ?? target),
+          maxHeight,
           visibility: size.width ? "visible" : "hidden",
         }}
       >

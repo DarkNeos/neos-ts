@@ -30,19 +30,27 @@ const clamp = (n: number, low: number, high: number) =>
   Math.max(low, Math.min(n, high));
 
 // Leave room for the controls and one scrollable line when a keyboard is open.
-export function panelHeight(screen: Rect, width: number, target?: Rect) {
+export function panelHeight(
+  screen: Rect,
+  width: number,
+  target?: Rect,
+  destination?: Rect,
+) {
   const full = screen.bottom - screen.top - 24;
-  if (
-    !target ||
-    Math.max(target.left - screen.left, screen.right - target.right) >=
-      width + 30
-  )
-    return full;
-  const vertical = Math.max(
-    target.top - screen.top,
-    screen.bottom - target.bottom,
+  if (!target) return full;
+  const other = destination ?? target;
+  const left = Math.min(target.left, other.left) - screen.left;
+  const right = screen.right - Math.max(target.right, other.right);
+  if (Math.max(left, right) >= width + 30) return full;
+  // Reserve a screen margin and arrow gap outside the pair, or two gaps
+  // between them. Only shrink if the instructions would hide a control.
+  const available = Math.max(
+    Math.min(target.top, other.top) - screen.top - 30,
+    screen.bottom - Math.max(target.bottom, other.bottom) - 30,
+    other.top - target.bottom - 36,
+    target.top - other.bottom - 36,
   );
-  return Math.min(full, Math.max(118, vertical - 30));
+  return Math.min(full, Math.max(118, available));
 }
 
 /** All measurements are in unscaled CSS pixels, including Safari's viewport offset. */
