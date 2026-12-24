@@ -358,3 +358,44 @@ test("a stalled second range with a different ETag is rejected before reading it
   assert.equal(cancelled, true);
   assert.equal(requests, 2);
 });
+
+for (const status of [200, 206]) {
+  test(`a single-source fallback cannot cache a partial HTTP ${status} response`, async (t) => {
+    const custom = "https://example.test" + path;
+    const calls: [string, string | null][] = [];
+    const progress: number[] = [];
+    t.mock.method(
+      globalThis,
+      "fetch",
+      async (url: string, init: RequestInit) => {
+        const range = new Headers(init.headers).get("range");
+        calls.push([url, range]);
+        if (range) return new Response("part", { status: 206 });
+        return new Response("part", {
+          status,
+          headers: { "Content-Range": "bytes 0-3/8" },
+        });
+      },
+    );
+    await assert.rejects(
+      fetchCardResource(custom, {
+        chunkSize: 4,
+        progressCallback: (value) => progress.push(value),
+      }),
+    );
+    assert.deepEqual(calls, [
+      [custom, "bytes=0-3"],
+      [custom, null],
+    ]);
+    assert.ok(!progress.includes(1));
+  });
+}
+
+test("a caller-supplied Range still returns the requested partial response", async (t) => {
+  t.mock.method(globalThis, "fetch", async () => segment(true, '"v1"'));
+  const response = await pfetch(primary, {
+    init: { headers: { Range: "bytes=0-3" } },
+  });
+  assert.equal(response.status, 206);
+  assert.equal(await response.text(), "abcd");
+});

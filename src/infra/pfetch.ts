@@ -95,7 +95,16 @@ async function fetchComplete(
     if (total > 0) reportProgress(loaded / total);
   };
 
-  if (!alternate) return fetchResource(input, options, reportLoaded);
+  const checkComplete = (response: Response) => {
+    if (response.status !== 200 || response.headers.has("content-range"))
+      throw new Error(i18next.t("Errors:Partial"));
+  };
+  // 单源分段退回整包时同样不能接受局部响应。普通 pfetch 仍允许调用方自行指定 Range。
+  if (!alternate)
+    return fetchResource(input, options, reportLoaded, {
+      checkHeaders:
+        options?.chunkSize !== undefined ? checkComplete : undefined,
+    });
 
   // 完整请求共享截止时间。连接慢时保留主请求，避免备用源故障导致误报失败。
   const group = new AbortController();
@@ -116,10 +125,7 @@ async function fetchComplete(
     const complete = (source: RequestInfo, onSlowConnect?: () => void) =>
       fetchResource(source, shared, reportLoaded, {
         onSlowConnect,
-        checkHeaders(response) {
-          if (response.status !== 200 || response.headers.has("content-range"))
-            throw new Error(i18next.t("Errors:Partial"));
-        },
+        checkHeaders: checkComplete,
       });
     const first = complete(input, startAlternate);
     first.catch(startAlternate);
