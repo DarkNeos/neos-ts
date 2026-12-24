@@ -70,7 +70,12 @@
 }
 
 .detail.compact {
-  inset: auto 8px max(8px, env(safe-area-inset-bottom)) 8px;
+  --sheet-bottom: max(8px, env(safe-area-inset-bottom));
+  position: fixed;
+  // The sheet owns its exit. Hiding the empty wrapper must not move it again.
+  transition: none;
+  transform: none;
+  inset: auto 8px var(--sheet-bottom) calc(8px + var(--lobby-rail, 0px));
 }
 .sheet {
   display: flex;
@@ -83,8 +88,58 @@
   box-shadow: 0 -3px 14px #1d363832;
   touch-action: pan-y pinch-zoom;
   overflow-wrap: anywhere;
+  // Wide lobby layouts scale the entire root, including this fixed inspector.
+  @media (min-width: 768px) and (orientation: portrait) {
+    zoom: calc(1 / var(--neos-adaptive-scale));
+  }
+  > footer {
+    display: flex;
+    gap: 8px;
+    padding: 6px 10px;
+    border-top: 1px solid var(--edge);
+    touch-action: pinch-zoom;
+    > div {
+      display: grid;
+      flex: 1;
+      min-width: 0;
+      grid-template-columns: 44px minmax(24px, 48px) 44px;
+      justify-content: center;
+      align-items: center;
+      text-align: center;
+      gap: 4px 0;
+      font: 650 13px/1.25 system-ui;
+      > span {
+        grid-column: 1 / -1;
+      }
+    }
+    output {
+      font: 750 18px/1 system-ui;
+      font-variant-numeric: tabular-nums;
+    }
+    button {
+      min-height: 44px;
+      padding: 0;
+      font-size: 22px;
+    }
+  }
+  &[data-exit] {
+    animation: dismiss 220ms ease-in forwards;
+    pointer-events: none;
+  }
+  &[data-exit="left"] {
+    --exit-offset: translateX(calc(-100% - 24px - var(--lobby-rail, 0px)));
+  }
+  &[data-exit="down"] {
+    --exit-offset: translateY(calc(100% + 24px + env(safe-area-inset-bottom)));
+  }
+}
+@keyframes dismiss {
+  to {
+    transform: var(--exit-offset);
+  }
 }
 .sheetHeader {
+  touch-action: pinch-zoom;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -103,7 +158,7 @@
 }
 .sheetBody {
   overflow-y: auto;
-  overscroll-behavior-y: contain;
+  overscroll-behavior-y: none;
   padding: 10px 12px 12px;
 }
 .summary {
@@ -159,6 +214,106 @@
       700 14px/1.5 system-ui,
       sans-serif;
     color: var(--muted);
+  }
+}
+
+@media (orientation: landscape) {
+  .detail.compact:not(.inline) {
+    // Limit the fixed wrapper too, so uncovered results can receive taps.
+    right: auto;
+    @media (min-width: 768px) {
+      // Safari scales text inconsistently under CSS zoom. Cancel the lobby
+      // transform on the wrapper so the sheet can still animate independently.
+      top: calc(8px / var(--neos-adaptive-scale));
+      bottom: auto;
+      transform-origin: top left;
+      transform: scale(calc(1 / var(--neos-adaptive-scale)));
+      width: min(53vw, 460px);
+      height: calc(100dvh - 8px - var(--sheet-bottom));
+    }
+    @media (max-width: 767px) {
+      top: calc(var(--header-height) + 6px);
+      width: min(100% - 16px, clamp(320px, 58%, 420px));
+    }
+    .sheet {
+      height: 100%;
+      max-height: none;
+      border: 1px solid var(--edge);
+      border-radius: 12px;
+      box-shadow: 4px 6px 20px #020b1b66;
+      overflow: hidden;
+    }
+    .sheetHeader {
+      background: linear-gradient(110deg, #22457b99, transparent);
+      font-size: 16px;
+      > span {
+        max-height: 2.6em;
+        overflow-y: auto;
+        touch-action: pan-y pinch-zoom;
+      }
+    }
+    .sheetBody {
+      flex: 1;
+      display: grid;
+      grid-template-columns: clamp(66px, 26dvh, 122px) minmax(0, 1fr);
+      // Keep the facts and up to two effects beside the same artwork.
+      grid-template-rows: max-content max-content auto;
+      align-items: start;
+      column-gap: 12px;
+      @media (max-height: 330px) and (max-width: 767px) {
+        padding-block: 5px;
+        grid-template-columns: 21dvh minmax(0, 1fr);
+      }
+    }
+    .summary {
+      display: contents;
+      > a {
+        grid-row: 1 / -1;
+        position: sticky;
+        top: 0;
+      }
+    }
+    .facts {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 3px 12px;
+      font-size: 13px;
+    }
+    .effect {
+      margin-top: 8px;
+      > div {
+        font:
+          14px/1.55 system-ui,
+          sans-serif;
+      }
+    }
+    .sheet > footer {
+      flex: none;
+      gap: 0;
+      padding: 2px 4px;
+      background: #22457b33;
+      > div {
+        grid-template-columns: minmax(0, max-content) 44px 20px 44px;
+        font-size: 12px;
+        > span {
+          grid-column: auto;
+        }
+        + div {
+          border-left: 1px solid var(--edge);
+        }
+      }
+      output {
+        font-size: 16px;
+      }
+      button {
+        // Paint a 30px control inside the full 44px target.
+        border: 7px solid transparent;
+        border-radius: 15px;
+        background-clip: padding-box;
+        box-shadow: inset 0 0 0 1px #e0f2ff30;
+        font-size: 18px;
+      }
+    }
   }
 }
 
