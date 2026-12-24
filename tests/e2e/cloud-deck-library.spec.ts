@@ -1680,6 +1680,28 @@ test.describe("deck editor tour", () => {
       isMobile: true,
       viewport: { width: 390, height: 844 },
     });
+    test("guides an empty Main Deck back to search for removal and moving", async ({
+      page,
+    }) => {
+      await mockLibrary(page);
+      await openLibrary(page, [{ ...localDeck, main: [] }]);
+      await entry(page, "local:同名卡组")
+        .getByRole("button", { name: "同名卡组" })
+        .tap();
+      await start(page).tap();
+      await next(page).tap();
+      for (const title of ["移除卡", "移到副卡组"]) {
+        await next(page).tap();
+        await expect(page.locator("#tour-title")).toHaveText(title);
+        await expect(page.locator("#tour-body")).toHaveText(
+          "请先给主卡组添加一张卡。",
+        );
+        await expect(highlights(page)).toHaveCount(1);
+        await pointsAt(page, search(page));
+        await search(page).tap({ trial: true });
+      }
+    });
+
     test("keeps both drag targets reachable with a full Extra Deck and multiple side rows", async ({
       page,
     }) => {
@@ -1896,9 +1918,18 @@ test.describe("deck editor tour", () => {
     await expect(page.locator("#tour-body")).toContainText(
       "若已满请先移除一张",
     );
+    await page.addStyleTag({ content: "#tour-body { max-height: 12px; }" });
+    const body = page.locator("#tour-body");
+    await body.evaluate((el) => {
+      el.scrollTop = el.scrollHeight;
+    });
+    await expect
+      .poll(() => body.evaluate((el) => el.scrollTop))
+      .toBeGreaterThan(0);
     await side.first().click({ button: "right" });
     await expect(side).toHaveCount(14);
     await expect(page.locator("#tour-body")).toContainText("按住主卡组中的卡");
+    await expect.poll(() => body.evaluate((el) => el.scrollTop)).toBe(0);
     await expect(highlights(page)).toHaveCount(2);
   });
 

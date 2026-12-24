@@ -40,7 +40,6 @@ const menuItem = (name: string) =>
 function targets(step: Step) {
   const query = find('[data-tour="query"] > .neos-input-affix-wrapper');
   const main = find('[data-card-source="main"]:last-child');
-  const heading = find('[data-deck-zone="main"] h2');
   const cardsTab = find('[data-tour="cards"][aria-pressed="false"]');
   const decksTab = find('[data-tour="decks"][aria-pressed="false"]');
   const touch = window.matchMedia(compactDeckQuery).matches;
@@ -73,10 +72,11 @@ function targets(step: Step) {
     }
     case "Remove": {
       const card = main ?? find("[data-deck-zone] [data-card-code]");
+      if (!card && !dismiss)
+        return { target: cardsTab ?? query, instruction: "Empty" };
       const minus = find('[data-tour="minus"]:enabled');
       return {
-        target: minus ?? dismiss ?? card ?? heading,
-        hint: !card && !minus ? "Empty" : undefined,
+        target: minus ?? dismiss ?? card,
         instruction:
           dismiss && !minus
             ? "CloseInspector"
@@ -86,11 +86,11 @@ function targets(step: Step) {
       };
     }
     case "Move": {
+      if (!main) return { target: cardsTab ?? query, instruction: "Empty" };
       const card = editDeckStore.main.at(-1);
       return {
-        target: main ?? heading,
+        target: main,
         destination: find('[data-deck-zone="side"]'),
-        hint: main ? undefined : "Empty",
         instruction:
           card && !editDeckStore.canAdd(card, "side", "main").result
             ? "MoveBlocked"
@@ -399,7 +399,11 @@ export function DeckTour({
             onClick={() => onVisit()}
           />
         </header>
-        <p key={step} id="tour-body" aria-live="polite">
+        <p
+          key={`${step}-${hint}-${instruction}`}
+          id="tour-body"
+          aria-live="polite"
+        >
           {hint && t(hint)}
           {t(instruction ?? `${step}Hint`)}
         </p>
