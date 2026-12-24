@@ -1,6 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
 import initSqlJs from "sql.js";
 
+import { kashtiraReveals } from "../helpers/kashtira";
 import { prepareMainPhase } from "./helpers/duel-agent";
 import { expectCardFace } from "./helpers/card-geometry";
 
@@ -11,10 +12,14 @@ test.beforeAll(async () => {
   db.run(
     "CREATE TABLE datas (id INTEGER, type INTEGER, alias INTEGER DEFAULT 0); CREATE TABLE texts (id INTEGER, name TEXT, desc TEXT);",
   );
-  for (let i = 0; i < 4; i++) {
-    db.run("INSERT INTO datas (id, type) VALUES (?, 1)", [1000001 + i]);
+  const codes = [
+    ...Array.from({ length: 4 }, (_, i) => 1000001 + i),
+    ...kashtiraReveals.flatMap((effect) => effect.codes),
+  ];
+  for (const [i, code] of codes.entries()) {
+    db.run("INSERT INTO datas (id, type) VALUES (?, 1)", [code]);
     db.run("INSERT INTO texts VALUES (?, ?, ?)", [
-      1000001 + i,
+      code,
       `展示卡片 ${i + 1}`,
       "公开手卡的测试说明。",
     ]);
@@ -36,7 +41,7 @@ async function setup(page: Page, source = "custom") {
   await page.route(/\/test-release-v2\.json(?:\?.*)?$/, (route) =>
     route.fulfill({ json: [] }),
   );
-  await page.route(/\/100000[1-4]\.(jpg|png|webp)(\?.*)?$/, (route) =>
+  await page.route(/\/\d+\.(jpg|png|webp)(\?.*)?$/, (route) =>
     route.fulfill({
       contentType: "image/svg+xml",
       body: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 146"><rect width="100" height="146" fill="#9d7544"/><rect x="8" y="20" width="84" height="75" fill="#385164"/><rect x="8" y="103" width="84" height="35" fill="#e7d5ad"/></svg>',
@@ -94,6 +99,17 @@ async function setup(page: Page, source = "custom") {
       make(`hand-${i}`, i, 1, ygopro.CardZone.HAND),
       make(`deck-${i}`, i, 0, ygopro.CardZone.DECK),
     ]).flat();
+    window.__makeCard = make;
+    window.__sendGame = (payload: Uint8Array) => {
+      const wire = new Uint8Array(payload.length + 3);
+      new DataView(wire.buffer).setUint16(0, payload.length + 1, true);
+      wire[2] = 1;
+      wire.set(payload, 3);
+      return handleMessage(
+        getUIContainer(),
+        new MessageEvent("message", { data: wire.buffer }),
+      );
+    };
     window.__startConfirm = (
       count: number,
       deckTop = false,
@@ -107,16 +123,9 @@ async function setup(page: Page, source = "custom") {
         view.setUint32(offset, 1000001 + i, true);
         payload.set(deckTop || fromDeck ? [0, 1, i] : [1, 2, i], offset + 4);
       }
-      const wire = new Uint8Array(payload.length + 3);
-      new DataView(wire.buffer).setUint16(0, payload.length + 1, true);
-      wire[2] = 1;
-      wire.set(payload, 3);
       window.__confirmDone = false;
       window.__confirmStartedAt = performance.now();
-      void handleMessage(
-        getUIContainer(),
-        new MessageEvent("message", { data: wire.buffer }),
-      ).then(() => {
+      void window.__sendGame(payload).then(() => {
         window.__confirmElapsed = performance.now() - window.__confirmStartedAt;
         window.__confirmDone = true;
       });
@@ -226,6 +235,118 @@ test("four cards wait for local confirmation without sending a response", async 
   expect(await page.evaluate(() => window.__sent)).toEqual([]);
 });
 
+for (const effect of kashtiraReveals) {
+  const { name, zone, confirm, select, codes, response } = effect;
+  test(`${name} shows one ordered reveal before the separate banish prompt`, async ({
+    page,
+  }, info) => {
+    await setup(page);
+    await page.evaluate(
+      async ({ zone, count, reveal, choice }) => {
+        const { cardStore } = await import("/src/stores/index.ts");
+        const { ygopro } = await import("/src/api/index.ts");
+        cardStore.inner = Array.from({ length: count }, (_, i) =>
+          window.__makeCard(`opponent-${i}`, i, 1, ygopro.CardZone[zone]),
+        );
+        void window.__sendGame(Uint8Array.from(reveal));
+        void window.__sendGame(Uint8Array.from(choice));
+      },
+      {
+        zone,
+        count: codes.length,
+        reveal: [...Buffer.from(confirm, "hex")],
+        choice: [...Buffer.from(select, "hex")],
+      },
+    );
+    const cards = page.getByTestId("duel-confirm-card");
+    const options = page.getByTestId("duel-select-card-option");
+    await expect(cards).toHaveCount(codes.length);
+    for (const [index, code] of codes.entries()) {
+      await expect(cards.nth(index)).toHaveAttribute(
+        "data-card-code",
+        String(code),
+      );
+      await expect(cards.nth(index).locator("img")).toBeVisible();
+    }
+    await expect(page.locator('[data-card-confirming="true"]')).toHaveCount(0);
+    await expect(options).toHaveCount(0);
+    await page.screenshot({ path: info.outputPath("kashtira.png") });
+    await page.getByTestId("duel-confirm-cards-finish").click();
+    await expect(options).toHaveCount(codes.length);
+    await expect(page.getByTestId("duel-confirm-cards-modal")).toBeHidden();
+    expect(await page.evaluate(() => window.__sent)).toEqual([]);
+    await page
+      .locator(
+        `[data-testid="duel-select-card-option"][data-card-code="${codes[2]}"]`,
+      )
+      .click();
+    await page.getByTestId("duel-select-card-submit").click();
+    await expect(page.getByTestId("duel-select-cards-modal")).toBeHidden();
+    expect(await page.evaluate(() => window.__sent)).toEqual([
+      [3, 0, 1, 1, response],
+    ]);
+  });
+}
+
+for (const enabled of [true, false]) {
+  test(`four deck-top cards wait for one acknowledgement (animations ${
+    enabled ? "on" : "off"
+  })`, async ({ page }) => {
+    await setup(page);
+    await page.evaluate(async (enabled) => {
+      const { settingStore } = await import(
+        "/src/stores/settingStore/index.ts"
+      );
+      settingStore.saveAnimationConfig({ enabled });
+      window.__startConfirm(4, true);
+    }, enabled);
+    await expect(page.getByTestId("duel-confirm-card")).toHaveCount(4);
+    expect(await done(page)).toBe(false);
+    await page.getByTestId("duel-confirm-cards-finish").click();
+    await expect.poll(() => done(page)).toBe(true);
+    expect(await page.evaluate(() => window.__sent)).toEqual([]);
+    await expect(card(page, "deck-3")).toHaveAttribute(
+      "data-card-code",
+      "1000001",
+    );
+    await expect(card(page, "deck-0")).toHaveAttribute(
+      "data-card-code",
+      "1000004",
+    );
+    expect(
+      await page.evaluate(async () => {
+        const { historyStore } = await import("/src/stores/index.ts");
+        return historyStore.historys.map(
+          (entry) => entry.currentLocation.sequence,
+        );
+      }),
+    ).toEqual([3, 2, 1, 0]);
+  });
+}
+
+test("consecutive two-card reveals stay separate and sequential", async ({
+  page,
+}) => {
+  await page.clock.install({ time: new Date("2026-10-23T00:00:00Z") });
+  await setup(page);
+  await page.clock.pauseAt(new Date("2026-10-23T00:01:00Z"));
+  await page.evaluate(() => {
+    window.__startConfirm(2, true);
+    window.__startConfirm(2);
+  });
+  for (const uuid of ["deck-3", "deck-2", "hand-0", "hand-1"]) {
+    await expect(card(page, uuid)).toHaveAttribute(
+      "data-card-confirming",
+      "true",
+    );
+    await expect(page.locator('[data-card-confirming="true"]')).toHaveCount(1);
+    await expect(page.getByTestId("duel-confirm-cards-modal")).toBeHidden();
+    await page.clock.runFor(1050);
+  }
+  await expect(page.locator('[data-card-confirming="true"]')).toHaveCount(0);
+  expect(await page.evaluate(() => window.__sent)).toEqual([]);
+});
+
 for (const mode of ["watch", "replay"]) {
   test(`${mode} reveals four cards automatically instead of requiring confirmation`, async ({
     page,
@@ -311,7 +432,7 @@ test("backgrounding during a reveal ends the presentation and restores the card"
   expect(await page.evaluate(() => window.__confirmElapsed)).toBeLessThan(1000);
 });
 
-test("deck-top confirmations keep top-down order and disabled animations skip the hold", async ({
+test("disabled animations skip the three-card deck-top hold", async ({
   page,
 }) => {
   await setup(page);
@@ -319,26 +440,10 @@ test("deck-top confirmations keep top-down order and disabled animations skip th
     const { settingStore } = await import("/src/stores/settingStore/index.ts");
     settingStore.saveAnimationConfig({ enabled: false });
   });
-  await page.evaluate(() => window.__startConfirm(4, true));
+  await page.evaluate(() => window.__startConfirm(3, true));
   await expect.poll(() => done(page)).toBe(true);
   await expect(page.getByTestId("duel-confirm-cards-modal")).not.toBeVisible();
-  await expect(card(page, "deck-3")).toHaveAttribute(
-    "data-card-code",
-    "1000001",
-  );
-  await expect(card(page, "deck-0")).toHaveAttribute(
-    "data-card-code",
-    "1000004",
-  );
   expect(await page.evaluate(() => window.__confirmElapsed)).toBeLessThan(500);
-  expect(
-    await page.evaluate(async () => {
-      const { historyStore } = await import("/src/stores/index.ts");
-      return historyStore.historys.map(
-        (entry) => entry.currentLocation.sequence,
-      );
-    }),
-  ).toEqual([3, 2, 1, 0]);
 });
 
 test("disabling animations during a reveal completes the queue and restores the card", async ({

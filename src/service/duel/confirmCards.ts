@@ -65,13 +65,8 @@ export default async (
     const isPlayer =
       context.matStore.selfType === FirstStrike ||
       context.matStore.selfType === SecondStrike;
-    if (
-      !isDeckTop &&
-      !confirmCards.skipPanel &&
-      targets.length > 3 &&
-      isPlayer &&
-      !replayStore.isReplay
-    ) {
+    // 顶部确认和带 skipPanel 的确认也按本条消息的张数决定展示方式。
+    if (targets.length > 3 && isPlayer && !replayStore.isReplay) {
       playEffect(AudioActionType.SOUND_REVEAL);
       // 只等待本地确认，不向服务器发送选卡响应。
       retireRequest(container);
