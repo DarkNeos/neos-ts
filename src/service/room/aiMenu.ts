@@ -72,12 +72,20 @@ function couldMaskDeck(title: string, id: string) {
   return false;
 }
 
+// A single page has up to four titles. In a paged menu the fourth slot
+// on the first page is always navigation, even when reading cached rows.
+function hasFirstPageSeparator(titles: string[]) {
+  const first = titles.length > 4 ? titles.slice(0, 3) : titles;
+  return first.some((title) => title.includes(" - "));
+}
+
 // The server looks up the first matching name OR deck. Never send a menu
 // prefix or let the local snapshot supply an identifier absent from the menu.
 export function resolveRoomAIs(
   titles: string[],
   catalog: readonly Bot[],
 ): RoomAI[] {
+  if (!hasFirstPageSeparator(titles)) throw new Error("Not an AI menu");
   const counts = new Map<string, number>();
   for (const title of titles) counts.set(title, (counts.get(title) ?? 0) + 1);
   const entries = [...counts.keys()].map((title) => {
@@ -161,10 +169,7 @@ export class AIMenu {
     if (next) page.pop();
     if (first && !next && page.at(-1) === "") page.pop();
     // Long player names alone are insufficient evidence to start paging.
-    if (
-      !page.every(splitTitle) ||
-      (first && !page.some((title) => title.includes(" - ")))
-    )
+    if (!page.every(splitTitle) || (first && !hasFirstPageSeparator(page)))
       throw new Error("Not an AI menu");
     this.titles.push(...page);
     return next ? "next" : this.titles;

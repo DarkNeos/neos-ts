@@ -41,13 +41,15 @@ commands available.
 
 Reading all 29 pages on Koishi takes multiple seconds. Reuse a complete public
 menu for 24 hours across dialog openings, rooms and browser reloads. Key the
-browser cache by the connected WebSocket URL, including the path. Keep the
+browser cache by a SHA-256 digest of the full WebSocket URL. Distinct paths
+and queries stay isolated without storing the address in the cache. Keep the
 original ordered titles with duplicates so that the current resolver can
 recheck ambiguities and expand deck labels on every read. Never persist room
 passwords, player names, or executable chat commands.
 
-On a miss, expiry, invalid entry or unavailable storage, use the same isolated
-lookup. Only save a validated final result, never a partial or aborted query.
+A missing, expired or invalid entry triggers a live lookup. If Web Crypto or
+browser storage is unavailable, go straight to the server. Only save a
+validated final result, never a partial or aborted query.
 Reading a cache entry does not renew its lifetime. The refresh button bypasses
 the cache so a player can get a server change before the day is up. Keep the
 last successful entry if that attempt fails. 408 skips the cache and lookup.

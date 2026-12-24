@@ -9,6 +9,23 @@ import { AIMenu, resolveRoomAIs } from "@/service/room/aiMenu";
 
 const menuLifetime = 24 * 60 * 60 * 1000;
 
+// A custom path or query may contain private parameters. Use the complete
+// normalized endpoint for isolation without persisting its text in a key.
+async function menuCacheKey(url: string) {
+  try {
+    const digest = await crypto.subtle.digest(
+      "SHA-256",
+      new TextEncoder().encode(url),
+    );
+    return (
+      "neos-room-ai-v1:" + btoa(String.fromCharCode(...new Uint8Array(digest)))
+    );
+  } catch {
+    // Web Crypto is unavailable on some non-secure preview origins.
+    return undefined;
+  }
+}
+
 function cachedRoomAIs(key: string) {
   try {
     const saved = JSON.parse(localStorage.getItem(key) ?? "null");
@@ -34,8 +51,9 @@ export async function queryRoomAIs(
   signal: AbortSignal,
   refresh = false,
 ) {
-  const key = "neos-room-ai-v1:" + url;
-  if (!refresh) {
+  const key = await menuCacheKey(url);
+  signal.throwIfAborted();
+  if (key && !refresh) {
     const cached = cachedRoomAIs(key);
     if (cached) return cached;
   }
@@ -43,6 +61,7 @@ export async function queryRoomAIs(
   const titles = await fetchMenu(url, signal);
   signal.throwIfAborted();
   const bots = resolveRoomAIs(titles, aiBots);
+  if (!key) return bots;
   try {
     localStorage.setItem(key, JSON.stringify({ savedAt: Date.now(), titles }));
   } catch {

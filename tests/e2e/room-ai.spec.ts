@@ -49,7 +49,12 @@ async function rooms(
   return { rooms, chats, kicks };
 }
 
-async function enter(page: Page, pass = "party", server?: string) {
+async function enter(
+  page: Page,
+  pass = "party",
+  server?: string,
+  address = "wss://bots.example.test/game",
+) {
   await page.getByTestId("match-mode-custom-room").click();
   if (server) {
     await page.getByTestId("match-modal-server").click();
@@ -58,9 +63,7 @@ async function enter(page: Page, pass = "party", server?: string) {
       .filter({ hasText: server })
       .click();
     if (server === "自定义服务器")
-      await page
-        .getByTestId("match-modal-server-address")
-        .fill("wss://bots.example.test/game");
+      await page.getByTestId("match-modal-server-address").fill(address);
   }
   await page.getByTestId("match-modal-player").fill("Host");
   await page.getByTestId("match-modal-password").fill(pass);
@@ -325,7 +328,7 @@ test("corrupt or unavailable storage does not prevent a live lookup", async ({
     )!;
     localStorage.setItem(
       key,
-      JSON.stringify({ savedAt: Date.now(), titles: ["bad"] }),
+      JSON.stringify({ savedAt: Date.now(), titles: ["x".repeat(20)] }),
     );
   });
   await add(page).click();
@@ -340,4 +343,45 @@ test("corrupt or unavailable storage does not prevent a live lookup", async ({
   await add(page).click();
   await expect(page.getByText("Bot3")).toBeVisible();
   expect(lookups).toBe(3);
+});
+
+test("private custom endpoints have distinct opaque cache keys", async ({
+  page,
+}) => {
+  let lookups = 0;
+  await rooms(page, (socket) => {
+    socket.send(
+      Buffer.concat([
+        join(0),
+        role(23),
+        seat("Bot" + ++lookups + " - Red", 0),
+        seat("", 1),
+      ]),
+    );
+  });
+  for (const [query, name] of [
+    ["one", "Bot1"],
+    ["two", "Bot2"],
+    ["one", "Bot1"],
+  ]) {
+    await enter(
+      page,
+      "party",
+      "自定义服务器",
+      "wss://bots.example.test/game?room=" + query,
+    );
+    await add(page).click();
+    await expect(page.getByText(name)).toBeVisible();
+    await page.getByRole("button", { name: "关闭" }).click();
+    await page.getByRole("button", { name: "退出房间" }).click();
+    await expect(page).toHaveURL(/\/match/);
+  }
+  const keys = await page.evaluate(() =>
+    Object.keys(localStorage).filter((key) =>
+      key.startsWith("neos-room-ai-v1:"),
+    ),
+  );
+  expect(keys).toHaveLength(2);
+  expect(keys.join()).not.toMatch(/bots\.example|game\?room/);
+  expect(lookups).toBe(2);
 });

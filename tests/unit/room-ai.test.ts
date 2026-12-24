@@ -176,3 +176,13 @@ test("overlapping clipped titles are not a repeated page", () => {
     ["Bob", undefined, "Alice", "Tom"],
   );
 });
+
+test("cached titles must identify an AI menu on the first page", () => {
+  const clipped = "N".repeat(20);
+  const first = [clipped, clipped, clipped];
+  assert.throws(() => resolveRoomAIs(first, []));
+  assert.throws(() =>
+    resolveRoomAIs([...first, "Bob - Red", "Alice - Blue"], []),
+  );
+  assert.equal(resolveRoomAIs([...first, "Bob - Red"], []).length, 2);
+});
