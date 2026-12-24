@@ -290,10 +290,10 @@ async function fetchByRange(
             reportProgress,
             otherSource(target),
           );
-        // 备用源的无效分段不写入缓冲区，最后一次仍可向原地址重试。
+        // 只有能安全换源时才重试无效分段，版本变化仍交给整包恢复。
         if (
           error instanceof ResourceVersionError ||
-          (error instanceof InvalidRangeError && target === source) ||
+          (error instanceof InvalidRangeError && !alternate) ||
           lastAttempt
         )
           throw error;

@@ -158,6 +158,55 @@ for (const responds of [true, false]) {
   });
 }
 
+test("a truncated first range is discarded and the mirror supplies the whole file", async (t) => {
+  const calls: string[] = [];
+  t.mock.method(globalThis, "fetch", async (url: string, init: RequestInit) => {
+    const range = new Headers(init.headers).get("Range");
+    calls.push(url + " " + range);
+    if (url === primary)
+      return new Response("xx", {
+        status: 206,
+        headers: { "Content-Range": "bytes 0-3/8" },
+      });
+    return segment(range === "bytes=0-3", "");
+  });
+  const response = await fetchCardResource(primary, { chunkSize: 4 });
+  assert.equal(await response.text(), "abcdefgh");
+  assert.deepEqual(calls, [
+    primary + " bytes=0-3",
+    mirror + " bytes=0-3",
+    mirror + " bytes=4-7",
+  ]);
+});
+
+for (const tag of ['"v1"', 'W/"v1"']) {
+  test(`a wrong offset on the second range only switches sources with a strong ETag (${tag})`, async (t) => {
+    const calls: string[] = [];
+    t.mock.method(globalThis, "fetch", async (url: string) => {
+      calls.push(url);
+      return segment(url === primary, tag);
+    });
+    const response = fetchCardResource(primary, { chunkSize: 4 });
+    if (tag === '"v1"') {
+      assert.equal(await (await response).text(), "abcdefgh");
+      assert.deepEqual(calls, [primary, primary, mirror]);
+    } else {
+      await assert.rejects(response);
+      assert.deepEqual(calls, [primary, primary]);
+    }
+  });
+}
+
+test("bad offsets at both sources exhaust exactly three attempts", async (t) => {
+  const calls: string[] = [];
+  t.mock.method(globalThis, "fetch", async (url: string) => {
+    calls.push(url);
+    return segment(false, "");
+  });
+  await assert.rejects(fetchCardResource(primary, { chunkSize: 4 }));
+  assert.deepEqual(calls, [primary, mirror, primary]);
+});
+
 for (const fault of ["offset", "truncated"]) {
   test(`a mirror range error (${fault}) leaves the last attempt for the original source`, async (t) => {
     const calls: string[] = [];
