@@ -72,7 +72,9 @@ for (const extension of ["yrp", "yrp2", "yrp3d"]) {
 
 test("Chrome blocks the same 200 replay without CORS permission", async ({
   page,
+  browserName,
 }) => {
+  test.skip(browserName !== "chromium", "Requires Chrome DevTools Protocol");
   // Playwright's route.fulfill automatically adds Access-Control-Allow-Origin.
   const cdp = await page.context().newCDPSession(page);
   await cdp.send("Network.enable");
@@ -115,6 +117,18 @@ test("invalid links do not request a replay", async ({ page }) => {
     await expect(page).toHaveURL(entry);
   }
   expect(requests).toEqual([]);
+  await returnToLobby(page);
+});
+
+test("offers local playback for oversized replay links", async ({ page }) => {
+  await page.route(origin + "/**", (route) =>
+    route.fulfill({
+      headers: { "content-length": String(32 * 1024 * 1024 + 1) },
+      path: replayPath,
+    }),
+  );
+  await page.goto(link(direct), { waitUntil: "domcontentloaded" });
+  await expect(page.getByRole("alert")).toContainText("录像超过 32 MiB");
   await returnToLobby(page);
 });
 

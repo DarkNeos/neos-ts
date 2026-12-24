@@ -422,6 +422,7 @@
     "LegacyHint": "The 408 format cannot mark legal cards. Some cards use older effects, including Dark Magician of Chaos, Twin-Headed Behemoth and Crush Card Virus."
   },
   "ReplayModal": {
+    "TooLarge": "This replay exceeds the {{limit}} MiB link limit. Download it and open it from the lobby.",
     "InvalidLink": "Provide a complete HTTPS replay link.",
     "Downloading": "Downloading replay",
     "DownloadFailed": "Could not download the replay. Check the link and your connection, and make sure the replay server allows this site to read the file.",

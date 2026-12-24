@@ -422,6 +422,7 @@
     "408": "Ambiente 408"
   },
   "ReplayModal": {
+    "TooLarge": "Este replay excede o limite de {{limit}} MiB para links. Baixe o arquivo e abra-o no lobby.",
     "InvalidLink": "Informe o link HTTPS completo do replay.",
     "Downloading": "Baixando o replay",
     "DownloadFailed": "Não foi possível baixar o replay. Confira o link e a conexão e verifique se o servidor permite que este site leia o arquivo.",

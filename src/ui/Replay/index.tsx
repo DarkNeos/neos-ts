@@ -7,13 +7,18 @@ import { useLayoutEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useLocation, useNavigate, useNavigation } from "react-router-dom";
 
-import { downloadReplay, replayUrl } from "@/infra/replayUrl";
+import {
+  downloadReplay,
+  MAX_REPLAY_DOWNLOAD_MIB,
+  ReplayTooLarge,
+  replayUrl,
+} from "@/infra/replayUrl";
 import { createReplayImport } from "@/service/replayImport";
 import { Button } from "@/ui/controls";
 
 import styles from "./index.module.scss";
 
-type Failure = "InvalidLink" | "DownloadFailed" | "PlaybackFailed";
+type Failure = "InvalidLink" | "DownloadFailed" | "PlaybackFailed" | "TooLarge";
 
 export function Component() {
   const { t } = useTranslation("ReplayModal");
@@ -40,8 +45,11 @@ export function Component() {
       let data: ArrayBuffer;
       try {
         data = await downloadReplay(source, signal);
-      } catch {
-        if (!signal.aborted) setFailure("DownloadFailed");
+      } catch (error) {
+        if (!signal.aborted)
+          setFailure(
+            error instanceof ReplayTooLarge ? "TooLarge" : "DownloadFailed",
+          );
         return;
       }
       if (signal.aborted) return;
@@ -66,7 +74,7 @@ export function Component() {
         <h1>{t("Match:ReplayTitle")}</h1>
         {failure ? (
           <p role="alert">
-            <WarningOutlined /> {t(failure)}
+            <WarningOutlined /> {t(failure, { limit: MAX_REPLAY_DOWNLOAD_MIB })}
           </p>
         ) : (
           <p role="status">

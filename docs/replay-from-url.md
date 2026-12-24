@@ -18,6 +18,10 @@ const link = "/replay?" + new URLSearchParams({ url: directUrl });
   or a referrer. Cross-origin hosts must allow the site origin through CORS.
   Reject unsuccessful responses before reading any replay data. Do not log
   the link or forward its query to the duel.
+- Bound automatic downloads to 32 MiB, enough for the 16 MiB YRP body
+  plus headers and larger multi-game YRP3D files. Reject oversized declared
+  lengths and stop the stream if decoded bytes exceed the same limit.
+  The local file picker retains its existing format-specific checks.
 - Use the existing replay adapter with a separate import session so a shared
   file cannot replace the lobby selection or leave a started flag there.
   The adapter waits for application resources, reconstructs YRP/YRP2 in the
