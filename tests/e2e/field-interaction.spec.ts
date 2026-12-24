@@ -1035,21 +1035,131 @@ test("field card selection replaces a single choice, collects multiple choices a
   await choose(page, "card", { ids: ["a", "b"] });
   const field = page.getByTestId("field-selection");
   await expect(field).toBeVisible();
-  const handChoice = field.getByTestId("duel-select-card-option");
+  const handChoice = card(page, "b");
+  await expect(field.getByTestId("field-selection-choices")).toHaveCount(0);
+  await expect(modal(page)).toHaveCount(0);
+  await expect(handChoice).toHaveAttribute("data-card-selectable", "true");
   await handChoice.click();
   await expect(handChoice).toHaveAttribute("aria-pressed", "true");
-  await expect(handChoice.locator(".neos-btn-icon")).toBeVisible();
-  await expect(handChoice).toHaveCSS("color", "rgb(8, 15, 28)");
-  await page.mouse.move(0, 0);
-  await expect(handChoice).toHaveCSS("color", "rgb(8, 15, 28)");
-  await page.keyboard.press("Tab");
-  await page.keyboard.press("Shift+Tab");
-  await expect(handChoice).toBeFocused();
-  await expect(handChoice).toHaveCSS("color", "rgb(8, 15, 28)");
+  await card(page, "a").click();
+  await expect(handChoice).toHaveAttribute("aria-pressed", "false");
+  await handChoice.focus();
+  await page.keyboard.press("Enter");
+  await expect(handChoice).toHaveAttribute("aria-pressed", "true");
+  await expect(field.getByTestId("field-selection-progress")).toHaveText("1 / 1");
   await page.screenshot({ path: info.outputPath("mixed-hand-selection.png") });
   await expect(card(page, "a")).toHaveAttribute("data-card-selectable", "true");
   await field.getByTestId("field-selection-submit").click();
   expect((await sent(page)).at(-1).slice(2)).toEqual([1, 1, 1]);
+});
+
+for (const touch of [false, true]) {
+  test.describe(
+    touch ? "phone direct choices" : "desktop direct choices",
+    () => {
+      test.use({ hasTouch: touch, isMobile: touch });
+      test("hands alone or with monsters and spells stay directly selectable", async ({
+        page,
+      }, info) => {
+        await page.setViewportSize(
+          touch ? { width: 390, height: 762 } : { width: 1440, height: 900 },
+        );
+        await setup(page);
+        await page.evaluate(async () => {
+          const { cardStore } = await import("/src/stores/index.ts");
+          const { ygopro } = await import("/src/api/index.ts");
+          const { HAND, SZONE } = ygopro.CardZone;
+          cardStore.inner.push(
+            window.__make("h0", 0, 0, HAND),
+            window.__make("h1", 1, 0, HAND),
+            window.__make("spell", 1, 0, SZONE),
+          );
+        });
+        const panel = page.getByTestId("field-selection");
+        const pick = async (id: string) =>
+          touch ? card(page, id).tap() : card(page, id).click();
+        for (const ids of [
+          ["h0", "h1"],
+          ["h0", "c", "spell", "h1"],
+        ]) {
+          await choose(page, "card", { ids });
+          await expect(panel).toBeVisible();
+          await expect(modal(page)).toHaveCount(0);
+          await expect(
+            panel.getByTestId("field-selection-choices"),
+          ).toHaveCount(0);
+          for (const id of ids) {
+            await expect(card(page, id)).toHaveAttribute(
+              "data-card-selectable",
+              "true",
+            );
+            await pick(id);
+            await expect(card(page, id)).toHaveAttribute(
+              "aria-pressed",
+              "true",
+            );
+            await expect(
+              panel.getByTestId("field-selection-progress"),
+            ).toHaveText("1 / 1");
+          }
+          await expect(card(page, "h0")).toHaveAttribute(
+            "data-card-selected",
+            "false",
+          );
+          await page.screenshot({
+            path: info.outputPath("direct-" + ids.length + ".png"),
+          });
+          await panel.getByTestId("field-selection-submit").click();
+          expect((await sent(page))[0].slice(3)).toEqual([1, ids.length - 1]);
+          await expect(card(page, "h1")).toHaveAttribute(
+            "data-card-selected",
+            "false",
+          );
+        }
+      });
+    },
+  );
+}
+
+test("desktop mixed gallery shows images and locations and scrolls to the last response", async ({
+  page,
+}, info) => {
+  await page.setViewportSize({ width: 1920, height: 992 });
+  await setup(page);
+  const ids = await page.evaluate(async () => {
+    const { cardStore } = await import("/src/stores/index.ts");
+    const { ygopro } = await import("/src/api/index.ts");
+    const hand = window.__make("h", 0, 0, ygopro.CardZone.HAND);
+    const grave = Array.from({ length: 11 }, (_, i) =>
+      window.__make("g" + i, i, 0, ygopro.CardZone.GRAVE),
+    );
+    cardStore.inner.push(hand, ...grave);
+    return ["c", hand.uuid, ...grave.map((c) => c.uuid)];
+  });
+  await choose(page, "card", { ids });
+  const panel = page.getByTestId("field-selection");
+  const row = panel.getByTestId("field-selection-choices");
+  const buttons = row.getByRole("button");
+  await expect(buttons).toHaveCount(13);
+  await expect(buttons.locator("img")).toHaveCount(13);
+  await expect(buttons.nth(1)).toHaveText("我方手牌 1");
+  await expect(buttons.last()).toHaveText("我方墓地 11");
+  await expect(panel.getByTestId("field-selection-scroll-track")).toBeVisible();
+  await expect(buttons.nth(5)).toBeInViewport();
+  await expect(buttons.nth(5)).not.toBeInViewport({ ratio: 1 });
+  await page.screenshot({ path: info.outputPath("desktop-mixed.png") });
+  await row.hover();
+  await page.mouse.wheel(0, 1200);
+  await expect(buttons.last()).toBeInViewport({ ratio: 1 });
+  await expect(panel.getByTestId("field-selection-progress")).toHaveText(
+    "0 / 1",
+  );
+  await buttons.last().click();
+  await expect(
+    buttons.last().getByTestId("duel-select-card-mark"),
+  ).toBeVisible();
+  await panel.getByTestId("field-selection-submit").click();
+  expect((await sent(page))[0].slice(3)).toEqual([1, 12]);
 });
 
 test("mixed targets keep both same-name field copies and the grave candidate at their wire indices", async ({
@@ -1084,9 +1194,14 @@ test("mixed targets keep both same-name field copies and the grave candidate at 
         expect(choice?.llmDescription).toContain(side);
       }
     }
-    if (id === "grave")
+    await expect(field.locator("img")).toHaveCount(3);
+    if (id === "grave") {
       await field.getByTestId("duel-select-card-option").click();
-    else await card(page, id).click();
+    } else {
+      await field.getByTestId("field-selection-toggle").click();
+      await card(page, id).click();
+      await expect(field.getByTestId("field-selection-choices")).toBeVisible();
+    }
     if (i === 0)
       await page.screenshot({ path: info.outputPath("mixed-targets.png") });
     await field.getByTestId("field-selection-submit").click();
@@ -1117,8 +1232,8 @@ async function offerSameSlotEffects(
         "/src/service/duel/selectChain.ts"
       );
       matStore.chainSetting = ChainSetting.CHAIN_AVAILABLE;
-      if (ids.includes("hand"))
-        cardStore.inner.push(window.__make("hand", 0, 0, ygopro.CardZone.HAND));
+      if (ids.includes("grave"))
+        cardStore.inner.push(window.__make("grave", 0, 0, ygopro.CardZone.GRAVE));
       const candidates = ids.map((id, i) => {
         const card = cardStore.inner.find((c) => c.uuid === id);
         return {
@@ -2817,7 +2932,7 @@ test.describe("small touch duels", () => {
     await first.tap();
     await submit.tap();
     expect((await sent(page))[0].slice(3)).toEqual([5, 0, 0, 0]);
-    await offerSameSlotEffects(page, ["b", "hand", "b"], [5, 2, 8]);
+    await offerSameSlotEffects(page, ["b", "grave", "b"], [5, 2, 8]);
     await expect(choices.locator("img")).toHaveCount(3);
     await expect(first).toContainText("效果 1");
     await expect(second).toContainText("效果 2");
@@ -2839,7 +2954,7 @@ test.describe("small touch duels", () => {
   }) => {
     await page.setViewportSize({ width: 390, height: 762 });
     await setup(page);
-    await offerSameSlotEffects(page, ["hand", "a", "b", "b", "d"]);
+    await offerSameSlotEffects(page, ["grave", "a", "b", "b", "d"]);
     const choices = page.getByTestId("field-selection-choices");
     const first = choices.locator('[data-card-response="2"] img');
     const second = choices.locator('[data-card-response="3"] img');
@@ -2874,7 +2989,7 @@ test.describe("small touch duels", () => {
     });
     // Both effects belong to the same card even with 12 other responses
     // in between. The second effect must still send response 13.
-    await offerSameSlotEffects(page, ["own", ...hands, "own", "opposing"]);
+    await offerSameSlotEffects(page, ["own", ...hands, "own", "opposing", "grave"]);
     const choices = page.getByTestId("field-selection-choices");
     const toggle = page.getByTestId("field-selection-toggle");
     const target = card(page, "own");
@@ -2918,13 +3033,16 @@ test.describe("small touch duels", () => {
       const cards = Array.from({ length: 12 }, (_, i) =>
         window.__make("hand-" + i, i, 0, ygopro.CardZone.HAND),
       );
-      cardStore.inner.push(...cards);
+      cardStore.inner.push(
+        ...cards,
+        window.__make("grave", 0, 0, ygopro.CardZone.GRAVE),
+      );
       matStore.hint.esSelectHint = "请选择要解放的卡";
       return cards.map((c) => c.uuid);
     });
     const target = card(page, "c");
     const original = await target.boundingBox();
-    await choose(page, "card", { ids: [hands[0], "c", ...hands.slice(1)] });
+    await choose(page, "card", { ids: [hands[0], "c", ...hands.slice(1), "grave"] });
     await page.evaluate(async () => {
       const { matStore } = await import("/src/stores/index.ts");
       matStore.chainCards = [{ code: 1000001, controller: 0, solved: false }];
@@ -2933,8 +3051,8 @@ test.describe("small touch duels", () => {
     const choices = page.getByTestId("field-selection-choices");
     const submit = page.getByTestId("field-selection-submit");
     const progress = page.getByTestId("field-selection-progress");
-    const hand = choices.getByTestId("duel-select-card-option");
-    const field = choices.getByTestId("field-selection-target");
+    const hand = choices.locator('[data-card-zone="HAND"]');
+    const field = choices.locator('[data-card-zone="MZONE"]');
     const centered = async () => {
       const box = (await panel.boundingBox())!;
       const { width, height } = page.viewportSize()!;
@@ -3187,6 +3305,7 @@ test.describe("small touch duels", () => {
         window.__make("own", 2, 0, SZONE),
         window.__make("opposing", 2, 1, SZONE),
         window.__make("hand", 0, 0, HAND),
+        window.__make("grave", 0, 0, ygopro.CardZone.GRAVE),
       );
     });
     const own = card(page, "own");
@@ -3195,7 +3314,7 @@ test.describe("small touch duels", () => {
     const fullSize = await opposing.boundingBox();
     const toggle = page.getByTestId("field-selection-toggle");
     const choices = page.getByTestId("field-selection-choices");
-    await choose(page, "card", { ids: ["own", "hand", "opposing"] });
+    await choose(page, "card", { ids: ["own", "hand", "opposing", "grave"] });
     await expect(choices).toBeInViewport({ ratio: 1 });
     await expect(toggle).toBeInViewport({ ratio: 1 });
     await page.screenshot({ path: info.outputPath("crowded.png") });

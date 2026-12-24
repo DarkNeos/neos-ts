@@ -26,7 +26,7 @@ export function displayFieldSelection(
   options: FieldSelectionOptions,
 ) {
   const resolve = (option: CardSelectionOption) =>
-    resolveFieldCard(container, option.location, options.single);
+    resolveFieldCard(container, option.location, true);
   const cards = options.selectables.map(resolve);
   const mandatory = options.mustSelects.map(resolve);
   if (![...cards, ...mandatory].some(Boolean)) return;

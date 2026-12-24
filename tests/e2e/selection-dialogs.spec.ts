@@ -999,7 +999,16 @@ test("incremental selection retains highlighted frames across requests and sends
   };
 
   await openSelection([]);
-  await expect(surface.getByTestId("duel-select-card-group")).toHaveCount(2);
+  const row = surface.getByTestId("field-selection-choices");
+  await expect(row.getByRole("button")).toHaveCount(5);
+  await expect(row.locator("img")).toHaveCount(5);
+  expect(
+    await options.evaluateAll(
+      (cards) =>
+        new Set(cards.map((card) => card.getBoundingClientRect().top)).size,
+    ),
+  ).toBe(1);
+
   await ownGrave(0).click();
   await submit.click();
   await expectResponse([1, 0]);
@@ -2154,19 +2163,29 @@ test.describe("touch duel decisions", () => {
             const picker = box(".neos-modal-content");
             const chain = box('[data-testid="duel-chain-cards"]');
             const toolbar = box('[data-testid="duel-toolbar"]');
-            const phase = box('[data-testid="duel-phase-select"]');
+            // The centered gallery covers the disabled phase disc. Active
+            // chain and toolbar controls remain beside or below it.
+            const clear = (rect: DOMRect) =>
+              rect.top >= picker.bottom - 1 ||
+              rect.right <= picker.left + 1 ||
+              rect.left >= picker.right - 1 ||
+              rect.bottom <= picker.top + 1;
             return (
               (innerWidth < innerHeight
                 ? chain.height >= 40 &&
                   chain.right <= toolbar.left &&
                   Math.abs(chain.top - toolbar.top) < 1
                 : chain.height >= 48 && chain.bottom <= toolbar.top + 1) &&
-              (chain.top >= picker.bottom - 1 || chain.right <= picker.left) &&
-              (picker.bottom < phase.top || picker.left > phase.right)
+              clear(chain) &&
+              clear(toolbar) &&
+              Math.abs(picker.left + picker.width / 2 - innerWidth / 2) < 2 &&
+              Math.abs(picker.top + picker.height / 2 - innerHeight / 2) < 2
             );
           }),
         )
         .toBe(true);
+      await expect(page.getByTestId("duel-phase-select")).toBeDisabled();
+      await expect(candidate).toBeInViewport({ ratio: 0.98 });
       if (width > height) {
         await page.evaluate(
           async (message) => {

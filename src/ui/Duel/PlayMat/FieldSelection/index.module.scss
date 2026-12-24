@@ -5,7 +5,10 @@
   position: fixed;
   z-index: 950;
   left: 50%;
-  bottom: max(64px, calc((100vh - var(--duel-toolbar-top, 100vh)) / var(--duel-ui-scale) + 12px));
+  bottom: max(
+    64px,
+    calc((100vh - var(--duel-toolbar-top, 100vh)) / var(--duel-ui-scale) + 12px)
+  );
   transform: translateX(-50%);
   display: flex;
   align-items: center;
@@ -17,7 +20,7 @@
   padding: 10px 16px;
   @include glass.pane(15px, 10px, var(--field-glass));
   color: var(--ink-light);
-  border-inline-start: 3px solid var(--gold);
+
   > span:first-child {
     max-width: calc(45vw / var(--duel-ui-scale));
   }
@@ -200,16 +203,21 @@
     translate: 0 var(--picker-offset, 0px);
     scale: var(--picker-zoom, 1);
   }
+}
 
-  // Keep the action row anchored. Only the card row scrolls.
-  .bar.gallery {
+// Keep the action row anchored. Only the card row scrolls.
+:global(html) {
+  .bar.gallery,
+  .dialog .gallery {
     --art-width: clamp(60px, 10.5dvh, 84px);
+  }
+  .bar.gallery {
     position: fixed;
     inset: 50% auto auto 50%;
     transform: translate(-50%, -50%);
     margin: 0;
     width: min(320px, 100% - 20px);
-    border-inline-start: 1px solid var(--rim);
+    overflow: visible;
     height: auto;
     max-height: none;
     padding: 8px;
@@ -238,6 +246,9 @@
     .effect {
       display: none;
     }
+  }
+  .bar.gallery,
+  .dialog .gallery {
     .choices {
       position: relative;
       order: 2;
@@ -325,6 +336,9 @@
       display: block;
       font-weight: 400;
     }
+    .previous {
+      border: 2px solid var(--gold);
+    }
     .art {
       flex-shrink: 0;
       width: min(100%, var(--art-width));
@@ -360,5 +374,76 @@
       var(--duel-surface-height) * 0.49,
       var(--art-width) / var(--card-ratio) + 52px
     );
+  }
+}
+
+// Pile-only requests keep the dialog's drag, minimize and confirmation controls.
+:global(html) .dialog:global(.neos-modal) {
+  width: min(552px, 100% - 24px) !important;
+  .gallery {
+    display: flex;
+    gap: 4px !important;
+    > :global(.neos-space-item) {
+      min-width: 0;
+    }
+    .track {
+      margin: 6px 2px 0;
+    }
+  }
+  :global(.neos-modal-body) {
+    padding: 6px 10px;
+  }
+}
+:global(html:is([data-duel-portrait], [data-duel-landscape]) .duel-docked)
+  .dialog:global(.neos-modal) {
+  inset: 0 !important;
+  margin: auto;
+  width: min(320px, 100% - 20px) !important;
+  :global(.neos-modal-content) {
+    max-height: calc(100dvh - 20px);
+    background: var(--panel);
+  }
+  :global(.neos-modal-header),
+  :global(.neos-modal-footer) {
+    padding: 4px 8px;
+  }
+  :global(.neos-modal-footer) {
+    gap: 4px;
+    flex-wrap: wrap;
+  }
+  :global(.neos-modal-body) {
+    padding: 2px 8px;
+  }
+}
+:global(html[data-duel-landscape] .duel-docked) .dialog:global(.neos-modal) {
+  width: min(320px, 100% - 2 * var(--duel-rail) - 8px) !important;
+  .gallery {
+    --art-width: clamp(42px, 16dvh, 72px);
+    .choices {
+      max-height: min(44dvh, var(--art-width) / var(--card-ratio) + 52px);
+    }
+  }
+}
+:global(html[data-duel-landscape] body):has(.dialog) :global(.duel-right-rail) {
+  top: 0;
+}
+:global(html[data-duel-desktop]) .bar.gallery {
+  width: min(552px, 100% - 24px);
+  padding: 12px;
+  gap: 8px;
+}
+// Leave part of the sixth image visible at desktop widths.
+:global(html[data-duel-desktop]) :is(.bar.gallery, .dialog .gallery) {
+  --art-width: 88px;
+  .choices {
+    @container (width >= 490px) {
+      > button,
+      &:has(> button:nth-child(4)) > button {
+        width: min(98px, (100% - 24px) / 5);
+      }
+      &:has(> button:nth-child(6)) > button {
+        width: calc((100% - 30px) / 5.4);
+      }
+    }
   }
 }

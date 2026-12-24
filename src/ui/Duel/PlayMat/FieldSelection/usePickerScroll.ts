@@ -66,14 +66,38 @@ export function usePickerScroll(
       }
       indicate();
     };
+    // Keep horizontal trackpad gestures native. A vertical mouse wheel can
+    // browse a single row when there is no long caption to read vertically.
+    const wheel = (event: WheelEvent) => {
+      if (
+        event.ctrlKey ||
+        event.metaKey ||
+        event.shiftKey ||
+        event.deltaX ||
+        !event.deltaY ||
+        list.scrollHeight > list.clientHeight ||
+        list.scrollWidth <= list.clientWidth
+      )
+        return;
+      const unit =
+        event.deltaMode === WheelEvent.DOM_DELTA_LINE
+          ? 16
+          : event.deltaMode === WheelEvent.DOM_DELTA_PAGE
+          ? list.clientWidth
+          : 1;
+      list.scrollLeft += event.deltaY * unit;
+      event.preventDefault();
+    };
     const observer = new ResizeObserver(reveal);
     observer.observe(list);
     if (list.firstElementChild) observer.observe(list.firstElementChild);
     list.addEventListener("scroll", indicate);
+    list.addEventListener("wheel", wheel, { passive: false });
     reveal();
     return () => {
       observer.disconnect();
       list.removeEventListener("scroll", indicate);
+      list.removeEventListener("wheel", wheel);
     };
   }, [requestId, singlePick, fieldTapVersion]);
   return { choices, picked, track };

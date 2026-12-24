@@ -31,4 +31,6 @@ export interface CardSelectionRequest<T> extends SelectionRules {
   cancelable: boolean;
   finishable?: boolean;
   isChain?: boolean;
+  /** Live requests with no individual board targets use a single row in the dialog. */
+  horizontal?: boolean;
 }
