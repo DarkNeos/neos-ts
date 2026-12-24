@@ -1676,6 +1676,37 @@ test.describe("deck editor tour", () => {
       isMobile: true,
       viewport: { width: 390, height: 844 },
     });
+    test("keeps both drag targets reachable with a full Extra Deck and multiple side rows", async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: 844, height: 390 });
+      await mockLibrary(page);
+      const deck = {
+        ...localDeck,
+        main: [...Array(39).fill(releasedTrap), 1000001],
+        extra: Array(15).fill(1000003),
+        side: Array(10).fill(1000002),
+      };
+      await openLibrary(page, [deck]);
+      await entry(page, "local:同名卡组")
+        .getByRole("button", { name: "同名卡组" })
+        .tap();
+      await start(page).tap();
+      for (let i = 0; i < 3; ++i) await next(page).tap();
+      const source = main(page).last();
+      const drop = page.locator('[data-deck-zone="side"] h2');
+      await pointsAt(page, source);
+      await pointsAt(page, drop, 1);
+      await expect(source).toBeInViewport({ ratio: 1 });
+      await expect(drop).toBeInViewport({ ratio: 0.99 });
+      await source.dragTo(drop);
+      await expect(main(page)).toHaveCount(39);
+      await expect(page.locator('[data-card-source="side"]')).toHaveCount(11);
+      await expect(
+        page.locator('[data-card-source="side"]').last(),
+      ).toHaveAttribute("data-card-code", "1000001");
+    });
+
     test("follows the inspector, import and publish menus, keeps edits and never writes on advance", async ({
       page,
     }) => {
@@ -1753,6 +1784,43 @@ test.describe("deck editor tour", () => {
       await expect(main(page)).toHaveAttribute("data-card-code", "1000002");
       expect(state.writes).toEqual([]);
     });
+  });
+
+  test("skips cards at their copy limit and suggests a new query when none can be added", async ({
+    page,
+  }) => {
+    await setup(page, {
+      ...localDeck,
+      main: [
+        1000001,
+        1000001,
+        1000001,
+        1000002,
+        1000002,
+        1000002,
+        releasedTrap,
+        releasedTrap,
+        releasedTrap,
+      ],
+    });
+    await entry(page, "local:同名卡组")
+      .getByRole("button", { name: "同名卡组" })
+      .click();
+    await start(page).click();
+    await next(page).click();
+    await pointsAt(
+      page,
+      page
+        .locator(
+          '[data-card-source="search"]:is([data-card-code="1000003"],[data-card-code="17242022"])',
+        )
+        .first(),
+    );
+    await search(page).fill("1000001");
+    await search(page).press("Enter");
+    await expect(page.locator("#tour-body")).toContainText("已达添加上限");
+    await pointsAt(page, search(page));
+    await expect(main(page)).toHaveCount(9);
   });
 
   test("keeps personal search terms private and follows manual tab changes", async ({

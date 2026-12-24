@@ -29,6 +29,22 @@ export function inLayer(rect: Rect, origin: Pick<Rect, "top" | "left">): Rect {
 const clamp = (n: number, low: number, high: number) =>
   Math.max(low, Math.min(n, high));
 
+// Leave room for the controls and one scrollable line when a keyboard is open.
+export function panelHeight(screen: Rect, width: number, target?: Rect) {
+  const full = screen.bottom - screen.top - 24;
+  if (
+    !target ||
+    Math.max(target.left - screen.left, screen.right - target.right) >=
+      width + 30
+  )
+    return full;
+  const vertical = Math.max(
+    target.top - screen.top,
+    screen.bottom - target.bottom,
+  );
+  return Math.min(full, Math.max(118, vertical - 30));
+}
+
 /** All measurements are in unscaled CSS pixels, including Safari's viewport offset. */
 export function placeCallout(
   screen: Rect,
@@ -58,20 +74,39 @@ export function placeCallout(
     { left, top: y(target.top - gap - height), edge: "bottom" },
     { left, top: y(target.bottom + gap), edge: "top" },
   ];
-  // On a short screen keep the source usable even if the drop zone is partly obscured.
+  // When space is tight, prefer a smaller overlap to covering the entire field.
+  const overlap = (a: Rect, b: Rect) => {
+    const part = intersection(a, b);
+    return part ? (part.right - part.left) * (part.bottom - part.top) : 0;
+  };
   const score = (p: (typeof candidates)[number]) => {
     const box = {
-      left: p.left - 10,
-      top: p.top - 10,
-      right: p.left + width + 10,
-      bottom: p.top + height + 10,
+      left: p.left,
+      top: p.top,
+      right: p.left + width,
+      bottom: p.top + height,
     };
-    return (
-      (intersection(box, target) ? 2 : 0) +
-      (destination && intersection(box, destination) ? 1 : 0)
-    );
+    const padding = {
+      left: box.left - 10,
+      top: box.top - 10,
+      right: box.right + 10,
+      bottom: box.bottom + 10,
+    };
+    return {
+      source: overlap(box, target),
+      drop: destination ? overlap(box, destination) : 0,
+      arrow: overlap(padding, target),
+    };
   };
-  const best = candidates.sort((a, b) => score(a) - score(b))[0];
+  const best = candidates.sort((a, b) => {
+    const first = score(a);
+    const second = score(b);
+    return (
+      first.source - second.source ||
+      first.drop - second.drop ||
+      first.arrow - second.arrow
+    );
+  })[0];
   const horizontal = best.edge === "top" || best.edge === "bottom";
   const offset = horizontal
     ? clamp(cx - best.left, 20, width - 20)
@@ -79,6 +114,6 @@ export function placeCallout(
   return {
     left: best.left,
     top: best.top,
-    arrow: score(best) < 2 ? { edge: best.edge, offset } : undefined,
+    arrow: !score(best).arrow ? { edge: best.edge, offset } : undefined,
   };
 }

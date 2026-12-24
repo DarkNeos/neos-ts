@@ -426,6 +426,17 @@
   }
 }
 
+// Keep both drag targets within reach, even with all 15 extra cards.
+.studio[data-tour-step="Move"] [data-deck-zone="extra"] {
+  --card-grid: 15;
+}
+
+@media (min-height: 360px) {
+  .studio[data-tour-step="Move"] [data-deck-zone="side"] h2 {
+    scroll-margin-block-end: 36px;
+  }
+}
+
 // Keep the guide and its small icon targets tappable while using a phone.
 @media (any-pointer: coarse) {
   .masthead button {
@@ -438,5 +449,18 @@
   .studio[data-tour-step="Filter"] [data-tour="filter"] {
     min-width: 40px;
     min-height: 40px;
+  }
+}
+
+// Landscape Safari can leave under 250px between its toolbar and the navigation bar.
+@media (max-width: 767px) and (orientation: landscape) {
+  .studio[data-tour-step="Move"] .deck-zone {
+    --card-grid: 12;
+    [data-deck-zone] {
+      padding-block: 5px;
+    }
+    h2 {
+      margin-bottom: 4px;
+    }
   }
 }

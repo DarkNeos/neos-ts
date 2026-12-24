@@ -4,6 +4,7 @@ import { test } from "node:test";
 import {
   inLayer,
   intersection,
+  panelHeight,
   placeCallout,
 } from "../../src/ui/BuildDeck/Tour/placement.ts";
 
@@ -47,4 +48,16 @@ test("aligns the search field when iOS pans the fixed layer over the keyboard", 
   const p = placeCallout(screen, { width: 324, height: 136 }, target);
   assert.equal(p.arrow?.edge, "bottom");
   assert.ok(p.top >= screen.top && p.top + 136 + origin.top < client.top);
+});
+
+test("keeps a centered search field usable above a small phone keyboard", () => {
+  const screen = { left: 0, top: 0, right: 390, bottom: 340 };
+  const target = { left: 20, top: 150, right: 370, bottom: 190 };
+  const width = 324;
+  const natural = placeCallout(screen, { width, height: 136 }, target);
+  assert.ok(natural.top + 136 <= target.top || natural.top >= target.bottom);
+  const height = panelHeight(screen, width, target);
+  const compact = placeCallout(screen, { width, height }, target);
+  assert.equal(compact.arrow?.edge, "bottom");
+  assert.ok(compact.top + height < target.top);
 });

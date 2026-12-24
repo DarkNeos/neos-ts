@@ -165,6 +165,7 @@
     "FindHint": "In MDPro Online Deck, enter a deck name or keyword. Press Enter or select the magnifying glass to see matches below.",
     "Use": "Use a public deck",
     "UseHint": "Select a result to open it in the editor. For another player’s deck, choose “Save locally” to keep editing your own copy.",
+    "AtLimit": "The limit has been reached. Try another card or remove a card first.",
     "NoCards": "Try a different keyword. ",
     "Empty": "Add a Main Deck card first. ",
     "NoLocal": "Expand Local decks, clear the search or import a deck first. ",

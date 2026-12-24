@@ -619,7 +619,13 @@ const CardQuantities = ({ card }: { card: CardMeta }) => {
         <output aria-label={zone}>{count}</output>
         <Button
           type="primary"
-          data-tour="plus"
+          data-tour={
+            type !== "side"
+              ? editDeckStore.canAdd(card, type, "search").result
+                ? "plus"
+                : "limit"
+              : undefined
+          }
           aria-label={t("AddToZone", { zone })}
           onClick={() => add(card, type)}
         >

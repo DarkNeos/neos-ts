@@ -165,6 +165,7 @@
     "FindHint": "Em Deck Online MDPro, digite o nome ou uma palavra-chave. Pressione Enter ou toque na lupa para ver os decks encontrados abaixo.",
     "Use": "Usar um deck público",
     "UseHint": "Toque em um resultado para abrir no editor. Para o deck de outro jogador, escolha “Salvar localmente” e continue editando sua cópia.",
+    "AtLimit": "O limite foi atingido. Escolha outra carta ou remova uma carta antes de continuar.",
     "NoCards": "Tente outra palavra-chave. ",
     "Empty": "Primeiro adicione uma carta ao Deck Principal. ",
     "NoLocal": "Abra Decks locais, limpe a busca ou importe um deck. ",

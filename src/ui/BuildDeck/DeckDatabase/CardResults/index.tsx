@@ -1,6 +1,6 @@
 import React, { memo, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useSnapshot } from "valtio";
+import { subscribe, useSnapshot } from "valtio";
 
 import { CardMeta } from "@/api";
 import { banlistStore } from "@/stores/banlistStore";
@@ -33,11 +33,21 @@ export const CardResults: React.FC<{
   const endIndex = startIndex + itemsPerPage;
   const currentData = results.slice(startIndex, endIndex);
 
-  const example = guideAdd
-    ? currentData.find(
-        (card) => editDeckStore.canAdd(card, "main", "search").result,
-      )
-    : undefined;
+  const [example, setExample] = useState<number>();
+  useEffect(() => {
+    if (!guideAdd) return;
+    const page = results.slice(startIndex, endIndex);
+    const update = () => {
+      const eligible = (card: CardMeta) =>
+        editDeckStore.canAdd(card, primaryZone(card), "search").result;
+      const card =
+        page.find((item) => primaryZone(item) === "main" && eligible(item)) ??
+        page.find(eligible);
+      setExample(card?.id);
+    };
+    update();
+    return subscribe(editDeckStore, update);
+  }, [guideAdd, results, startIndex, endIndex]);
 
   const showSelectedCard = (card: CardMeta) => {
     selectedCard.id = card.id;
@@ -67,7 +77,7 @@ export const CardResults: React.FC<{
         <>
           <p className={styles.touchHint}>{t("BuildDeck:TouchCardHint")}</p>
           <div
-            data-tour-card={example?.id}
+            data-tour-card={guideAdd ? example : undefined}
             className={styles["search-cards"]}
             // The drag backend cancels native pans on the first touchmove.
             // Events from a deck drag keep their original target outside this grid.

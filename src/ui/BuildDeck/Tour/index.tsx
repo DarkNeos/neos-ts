@@ -8,7 +8,13 @@ import { Button } from "@/ui/controls";
 
 import { portraitDeckQuery } from "../utils";
 import styles from "./index.module.scss";
-import { inLayer, intersection, placeCallout, type Rect } from "./placement";
+import {
+  inLayer,
+  intersection,
+  panelHeight,
+  placeCallout,
+  type Rect,
+} from "./placement";
 
 export const steps = [
   "Search",
@@ -43,12 +49,17 @@ function targets(step: Step) {
       return { target: cardsTab ?? query };
     case "Add": {
       const code = find("[data-tour-card]")?.dataset.tourCard;
-      const example =
-        code && find(`[data-card-source="search"][data-card-code="${code}"]`);
-      const card = example || find('[data-card-source="search"]');
+      const example = code
+        ? find(`[data-card-source="search"][data-card-code="${code}"]`)
+        : undefined;
+      const plus = control("plus");
+      const unavailable =
+        control("limit") || (!example && find('[data-card-source="search"]'));
+      if (!cardsTab && !plus && unavailable)
+        return { target: control("limit") ?? query, instruction: "AtLimit" };
       return {
-        target: control("plus") ?? cardsTab ?? card ?? query,
-        hint: !card && !cardsTab ? "NoCards" : undefined,
+        target: plus ?? cardsTab ?? example ?? query,
+        hint: !example && !cardsTab && !plus ? "NoCards" : undefined,
         instruction: touch ? "TouchAdd" : "AddHint",
       };
     }
@@ -171,7 +182,11 @@ export function DeckTour({
         current = target;
         if (!target.closest('[role="menu"],[data-testid="deck-card-detail"]')) {
           target.scrollIntoView({ block: "center", inline: "nearest" });
-          destination?.scrollIntoView({ block: "nearest", inline: "nearest" });
+          // The side heading is a drop target too. Scrolling the entire zone
+          // into view can hide the source when the Side Deck has several rows.
+          destination
+            ?.querySelector("h2")
+            ?.scrollIntoView({ block: "nearest", inline: "nearest" });
         }
       }
       const value = {
@@ -249,6 +264,7 @@ export function DeckTour({
     return () => document.removeEventListener("keydown", escape);
   }, [onVisit, paused]);
 
+  const width = Math.min(324, screen.right - screen.left - 24);
   const { left, top, arrow } = placeCallout(
     screen,
     size,
@@ -285,8 +301,8 @@ export function DeckTour({
         style={{
           left,
           top,
-          width: Math.min(324, screen.right - screen.left - 24),
-          maxHeight: screen.bottom - screen.top - 24,
+          width,
+          maxHeight: panelHeight(screen, width, menu ?? target),
           visibility: size.width ? "visible" : "hidden",
         }}
       >
