@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 
 import { Button } from "@/ui/controls";
 
+import { editDeckStore } from "../store";
 import { portraitDeckQuery } from "../utils";
 import styles from "./index.module.scss";
 import {
@@ -72,12 +73,18 @@ function targets(step: Step) {
         instruction: touch ? "TouchRemove" : "RemoveHint",
       };
     }
-    case "Move":
+    case "Move": {
+      const card = editDeckStore.main.at(-1);
       return {
         target: main ?? heading,
         destination: find('[data-deck-zone="side"]'),
         hint: main ? undefined : "Empty",
+        instruction:
+          card && !editDeckStore.canAdd(card, "side", "main").result
+            ? "MoveBlocked"
+            : undefined,
       };
+    }
     case "Import":
       return {
         target: menuItem("file") ?? find('[data-testid="deck-library-add"]'),

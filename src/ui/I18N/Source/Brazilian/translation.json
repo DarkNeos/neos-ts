@@ -154,6 +154,7 @@
     "RemoveHint": "Clique com o botão direito em uma carta do deck para remover só essa cópia.",
     "TouchRemove": "Toque em uma carta do deck e depois em − na área correspondente para remover uma cópia.",
     "Move": "Mover para o Deck Auxiliar",
+    "MoveBlocked": "Ainda não é possível mover esta carta. Se o Deck Auxiliar já tem 15 cartas, remova uma antes de arrastar para a área azul.",
     "MoveHint": "Segure uma carta do Deck Principal, arraste até a área azul do Deck Auxiliar e solte.",
     "Import": "Importar um deck",
     "ImportHint": "Toque em + ao lado de Meus Decks. Escolha um arquivo YDK local ou importe da área de transferência.",

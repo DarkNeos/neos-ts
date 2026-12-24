@@ -154,6 +154,7 @@
     "RemoveHint": "Right-click a card in your deck to remove just that copy.",
     "TouchRemove": "Tap a card in your deck, then tap − for its zone to remove one copy.",
     "Move": "Move to the Side Deck",
+    "MoveBlocked": "This card cannot move yet. If the Side Deck has 15 cards, remove one before dragging into the blue area.",
     "MoveHint": "Hold a Main Deck card, drag it into the blue Side Deck area and release.",
     "Import": "Import a deck",
     "ImportHint": "Select + beside My Decks. Choose a local YDK file or import a deck from the clipboard.",

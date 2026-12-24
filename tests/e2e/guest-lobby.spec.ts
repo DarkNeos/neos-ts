@@ -129,7 +129,7 @@ test("guest cloud and queue prompts preserve edits and the selected local deck",
     .click();
   await page.getByRole("menuitem", { name: /发布到卡组广场/ }).click();
   await dismiss(page, /云卡组/);
-  await page.getByRole("button", { name: /卡组广场/ }).click();
+  await page.getByRole("button", { name: "卡组广场", exact: true }).click();
   const scope = page.getByTestId("mdpro-deck-scope");
   await scope.click();
   await page.getByRole("option", { name: "只显示我上传的卡组" }).click();

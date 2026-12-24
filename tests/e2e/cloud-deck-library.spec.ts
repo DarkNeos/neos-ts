@@ -1786,6 +1786,25 @@ test.describe("deck editor tour", () => {
     });
   });
 
+  test("updates the move hint as a full Side Deck gains room", async ({
+    page,
+  }) => {
+    await setup(page, { ...localDeck, side: Array(15).fill(1000001) });
+    await entry(page, "local:同名卡组")
+      .getByRole("button", { name: "同名卡组" })
+      .click();
+    await start(page).click();
+    for (let i = 0; i < 3; ++i) await next(page).click();
+    const side = page.locator('[data-card-source="side"]');
+    await expect(page.locator("#tour-body")).toContainText(
+      "若已满请先移除一张",
+    );
+    await side.first().click({ button: "right" });
+    await expect(side).toHaveCount(14);
+    await expect(page.locator("#tour-body")).toContainText("按住主卡组中的卡");
+    await expect(highlights(page)).toHaveCount(2);
+  });
+
   test("skips cards at their copy limit and suggests a new query when none can be added", async ({
     page,
   }) => {
