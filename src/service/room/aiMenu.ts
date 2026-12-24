@@ -44,6 +44,20 @@ function splitTitle(title: string) {
   return { name, deck };
 }
 
+// The first match wins. An earlier truncated row can hide a matching deck
+// after any separator, even if no characters of that deck fit on screen.
+function couldMaskDeck(title: string, id: string) {
+  if (title.length !== titleLimit) return false;
+  for (
+    let i = title.indexOf(" - ");
+    i !== -1;
+    i = title.indexOf(" - ", i + 1)
+  ) {
+    if (id.startsWith(title.slice(i + 3))) return true;
+  }
+  return false;
+}
+
 // The server looks up the first matching name OR deck. Never send a menu
 // prefix or let the local snapshot supply an identifier absent from the menu.
 export function resolveRoomAIs(
@@ -57,7 +71,7 @@ export function resolveRoomAIs(
     if (!bot) throw new Error("Invalid AI menu title");
     return { ...bot, title };
   });
-  return entries.map((entry) => {
+  return entries.map((entry, index) => {
     const { title, name, deck } = entry;
     const clipped = title.length === titleLimit;
     // A repeated 20-unit title can hide two different decks. Even at a
@@ -76,13 +90,11 @@ export function resolveRoomAIs(
       /^[\p{L}\p{N} ·・._'-]+$/u.test(id) &&
       id.trim() === id &&
       !entries.some(
-        (other) =>
+        (other, position) =>
           other !== entry &&
           (other.title.startsWith(id + " - ") ||
             other.title.endsWith(" - " + id) ||
-            (other.title.length === titleLimit &&
-              other.deck &&
-              id.startsWith(other.deck))),
+            (position < index && couldMaskDeck(other.title, id))),
       );
     return {
       title,

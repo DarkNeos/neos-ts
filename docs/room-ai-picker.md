@@ -5,6 +5,10 @@ by the server. In the waiting room, offer one **Add AI** action while the host
 has a free seat. The server assigns the seat and owns the roster. The picker
 never edits the chat input, uploads a deck or changes ready state.
 
+Keep each deck label next to its character. The searchable list shows two
+opponents per row on wide screens and one on phones, with wrapping for long
+names. Search and random selection stay together above the scrolling list.
+
 ## Room lifetime
 
 Classify the custom join at connection setup without storing the password.
@@ -36,7 +40,8 @@ decks, even at a page boundary. Disable it and titles with ambiguous separators.
 When the cutoff hides the entire deck, keep the other choices usable.
 Use the local solo catalog only to expand a uniquely matching display title.
 Prefer a complete, unique character name. For namesakes
-use a complete unambiguous deck ID. Disable choices that cannot be addressed
+use a complete unambiguous deck ID. Check earlier rows for a possible deck
+match after each separator, including a deck clipped to an empty prefix. Disable choices that cannot be addressed
 safely under the [server's first-match rule](https://github.com/purerosefallen/srvpro2/blob/9ff7ba15ed6b96ccb9832abb3e82d9193302a3b4/src/feats/windbot/windbot-provider.ts#L83-L126).
 No protocol or replay format changes are needed.
 

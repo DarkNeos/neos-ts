@@ -117,3 +117,16 @@ test("a menu clipped at the separator keeps other opponents usable", () => {
   assert.equal(clipped.deck, "…");
   assert.equal(clipped.identifier, undefined);
 });
+
+test("an earlier clipped deck can shadow a later name after any separator", () => {
+  const [, hidden] = resolveRoomAIs(
+    ["LongCharacterName - ", "Alice - Blue"],
+    [],
+  );
+  assert.equal(hidden.identifier, undefined);
+  const [, fallback] = resolveRoomAIs(
+    ["LongName - Test - Al", "Alice - Blue"],
+    [],
+  );
+  assert.equal(fallback.identifier, "Blue");
+});

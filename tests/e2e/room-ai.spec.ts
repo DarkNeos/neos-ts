@@ -176,3 +176,41 @@ test("reserved random codes have no action and 408 skips B", async ({
   await expect.poll(() => chats).toContain("/ai");
   expect(menus).toEqual([]);
 });
+
+test("opponents keep their deck labels nearby and wrap on narrow screens", async ({
+  page,
+}) => {
+  await rooms(page, (socket) =>
+    socket.send(
+      Buffer.concat([
+        join(0),
+        role(23),
+        seat("First - Red", 0),
+        seat("Second - Blue", 1),
+      ]),
+    ),
+  );
+  await enter(page);
+  await add(page).click();
+  const list = page.getByTestId("room-ai-list");
+  const items = list.getByRole("button");
+  await expect(items).toHaveCount(2);
+  const layout = () =>
+    list.evaluate((el) => {
+      const [first, second] = [...el.querySelectorAll("button")];
+      const name = first.querySelector("strong")!.getBoundingClientRect();
+      const deck = first.querySelector("span")!.getBoundingClientRect();
+      return {
+        sameRow: first.offsetTop === second.offsetTop,
+        adjacent: deck.left >= name.right && deck.left - name.right < 20,
+        fits: el.scrollWidth === el.clientWidth,
+      };
+    });
+  await expect
+    .poll(layout)
+    .toEqual({ sameRow: true, adjacent: true, fits: true });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect
+    .poll(layout)
+    .toEqual({ sameRow: false, adjacent: true, fits: true });
+});

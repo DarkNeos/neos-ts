@@ -1,4 +1,4 @@
-import { RobotOutlined, SwapOutlined } from "@ant-design/icons";
+import { RobotOutlined, SearchOutlined, SwapOutlined } from "@ant-design/icons";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useSnapshot } from "valtio";
@@ -98,33 +98,40 @@ function AIPicker({
   return (
     <LobbyDialog open title={t("AddAI")} onCancel={close} footer={null}>
       <div className={styles.picker}>
-        <Button type="primary" icon={<SwapOutlined />} onClick={() => choose()}>
-          {t("Match:RandomAI")}
-        </Button>
+        <div className={styles.toolbar}>
+          <Input
+            prefix={<SearchOutlined aria-hidden />}
+            aria-label={t("SearchAI")}
+            placeholder={t("SearchAI")}
+            value={search}
+            disabled={!bots}
+            onChange={(event) => setSearch(event.target.value)}
+            allowClear
+          />
+          <Button
+            type="primary"
+            icon={<SwapOutlined />}
+            onClick={() => choose()}
+          >
+            {t("Match:RandomAI")}
+          </Button>
+        </div>
         {results ? (
-          <>
-            <Input
-              aria-label={t("SearchAI")}
-              placeholder={t("SearchAI")}
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              allowClear
-            />
-            <div className={styles.list} data-testid="room-ai-list">
-              {!results.length && <p role="status">{t("Match:AINotFound")}</p>}
-              {results.map((bot) => (
-                <Button
-                  key={bot.title}
-                  disabled={!bot.identifier}
-                  onClick={() => choose(bot)}
-                >
-                  <strong>{bot.name}</strong>
-                  <span>{bot.deck}</span>
-                  {!bot.identifier && <small>{t("AmbiguousAI")}</small>}
-                </Button>
-              ))}
-            </div>
-          </>
+          <div className={styles.list} data-testid="room-ai-list">
+            {!results.length && <p role="status">{t("Match:AINotFound")}</p>}
+            {results.map((bot) => (
+              <Button
+                key={bot.title}
+                type="text"
+                disabled={!bot.identifier}
+                onClick={() => choose(bot)}
+              >
+                <strong>{bot.name}</strong>
+                <span>{bot.deck}</span>
+                {!bot.identifier && <small>{t("AmbiguousAI")}</small>}
+              </Button>
+            ))}
+          </div>
         ) : (
           <p role="status">
             {bots === null
