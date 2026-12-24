@@ -42,6 +42,22 @@
     "Fullscreen": "全屏",
     "SystemSettings": "系统设置"
   },
+  "HomeScreenGuide": {
+    "Title": "添加到主屏幕，全屏畅玩",
+    "Share": "共享",
+    "ShareHint": "轻点 Safari 的共享图标。若没看到，先点「…」再选「共享」。",
+    "Home": "添加到主屏幕",
+    "HomeHint": "向上滑动共享菜单，找到并轻点这一项。",
+    "Confirm": "确认添加",
+    "ConfirmHint": "若有「作为网页 App 打开」，请保持开启。最后轻点「添加」。",
+    "Add": "添加",
+    "Dismiss": "知道了",
+    "Favorite": "添加到个人收藏",
+    "Demo": "演示 {{step}} / {{total}}",
+    "Example": "{{target}}示意，{{action}}",
+    "Back": "上一步",
+    "Next": "下一步"
+  },
   "Start": {
     "Title": "游戏王在线对战",
     "Details": "组建卡组，创建房间，或在萌卡天梯与其他决斗者交手。",

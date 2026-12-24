@@ -43,6 +43,7 @@ import { PageDiagnostics, RecentDiagnostics } from "@/ui/Shared/Diagnostics";
 import { setCssProperties } from "../Duel/PlayMat/css";
 import { SettingDialog } from "../Setting";
 import { ConnectionStatus } from "../Shared/ConnectionStatus";
+import { HomeScreenGuide, useHomeScreenGuide } from "./HomeScreenGuide";
 import styles from "./index.module.scss";
 import { RailGlyph } from "./RailGlyph";
 import { ENTRANCE_HOLD_MS, isLobbyPage, useRouteVeil } from "./routeVeil";
@@ -183,10 +184,16 @@ export const Component = () => {
     setAccountOpen(false);
     setSettingsOpen(true);
   };
-  const toggleFullscreen = () =>
-    document.fullscreenElement
-      ? document.exitFullscreen()
-      : document.documentElement.requestFullscreen();
+  const guide = useHomeScreenGuide(pathname);
+  const toggleFullscreen = () => {
+    if (guide.available) {
+      guide.setOpen(true);
+    } else if (document.fullscreenElement) {
+      void document.exitFullscreen();
+    } else {
+      void document.documentElement.requestFullscreen?.();
+    }
+  };
   const { errorDismissed } = useSnapshot(initStore);
   const accountItems = [
     ...(errorDismissed
@@ -317,6 +324,17 @@ export const Component = () => {
             ))}
           </div>
           <div className={styles.spacer} />
+          {guide.available && (
+            <button
+              type="button"
+              className={styles.mobileFullscreen}
+              onClick={toggleFullscreen}
+              aria-haspopup="dialog"
+            >
+              <FullscreenOutlined aria-hidden />
+              {i18n("Fullscreen")}
+            </button>
+          )}
           <div className={styles.utilities}>
             <Dropdown
               trigger={["hover", "click"]}
@@ -356,6 +374,7 @@ export const Component = () => {
               className={styles.utility}
               onClick={toggleFullscreen}
               aria-label={i18n("Fullscreen")}
+              aria-haspopup={guide.available ? "dialog" : undefined}
             >
               <FullscreenOutlined aria-hidden />
               <span className={styles.routeName}>{i18n("Fullscreen")}</span>
@@ -414,6 +433,7 @@ export const Component = () => {
         <ShutterEmblem />
       </div>
       {lobbyPage && <div className={styles.lobbyBackdrop} aria-hidden="true" />}
+      {guide.open && <HomeScreenGuide onClose={() => guide.setOpen(false)} />}
       <RecentDiagnostics
         open={feedbackOpen}
         close={() => setFeedbackOpen(false)}

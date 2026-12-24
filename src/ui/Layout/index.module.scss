@@ -213,6 +213,7 @@
     border-bottom-color: #fff;
   }
 }
+.mobileFullscreen,
 .mobileMenu {
   display: none;
 }
@@ -302,6 +303,29 @@
     padding: 0;
     .routeName {
       display: none;
+    }
+  }
+  .mobileFullscreen {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 0 clamp(2px, 10vw - 30px, 10px);
+    min-width: 44px;
+    min-height: 44px;
+    margin-right: 6px;
+    border: 0;
+    border-radius: 10px;
+    color: var(--ink-light);
+    background: transparent;
+    white-space: nowrap;
+    font: inherit;
+    cursor: pointer;
+    svg {
+      font-size: 18px;
+    }
+    &:active {
+      background: var(--hover);
     }
   }
   .mobileMenu {

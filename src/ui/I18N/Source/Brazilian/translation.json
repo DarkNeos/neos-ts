@@ -42,6 +42,22 @@
     "Fullscreen": "Tela cheia",
     "SystemSettings": "Configurações do sistema"
   },
+  "HomeScreenGuide": {
+    "Title": "Adicione à Tela de Início para jogar em tela cheia",
+    "Share": "Compartilhar",
+    "ShareHint": "Toque em Compartilhar no Safari. Se o ícone não aparecer, toque em … e em Compartilhar.",
+    "Home": "Adicionar à Tela de Início",
+    "HomeHint": "Deslize o menu para cima e toque em Adicionar à Tela de Início.",
+    "Confirm": "Confirmar",
+    "ConfirmHint": "Ative “Abrir como App da Web” se disponível. Toque em Adicionar.",
+    "Add": "Adicionar",
+    "Dismiss": "Entendi",
+    "Favorite": "Adicionar aos Favoritos",
+    "Demo": "Demo {{step}} / {{total}}",
+    "Example": "Exemplo de {{target}}, {{action}}",
+    "Back": "Voltar",
+    "Next": "Próximo"
+  },
   "Start": {
     "Title": "Duelos de Yu-Gi-Oh! online",
     "Details": "Monte um Deck, crie uma sala ou enfrente outros duelistas no ranking MyCard.",

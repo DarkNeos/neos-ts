@@ -42,6 +42,22 @@
     "Fullscreen": "全画面表示",
     "SystemSettings": "システム設定"
   },
+  "HomeScreenGuide": {
+    "Title": "ホーム画面に追加して全画面で遊ぶ",
+    "Share": "共有",
+    "ShareHint": "Safari の共有ボタンをタップ。見当たらない場合は「…」から「共有」を選びます。",
+    "Home": "ホーム画面に追加",
+    "HomeHint": "共有メニューを上にスワイプし、「ホーム画面に追加」をタップします。",
+    "Confirm": "追加を確認",
+    "ConfirmHint": "「Web アプリとして開く」があればオンにし、「追加」をタップします。",
+    "Add": "追加",
+    "Dismiss": "わかりました",
+    "Favorite": "お気に入りに追加",
+    "Demo": "デモ {{step}} / {{total}}",
+    "Example": "{{target}}の例、{{action}}",
+    "Back": "戻る",
+    "Next": "次へ"
+  },
   "Start": {
     "Title": "遊戯王オンライン対戦",
     "Details": "デッキを組んでルームを作成したり、MyCardのランク戦で他のデュエリストと対戦したりできます。",
