@@ -849,8 +849,8 @@ test("Enter follows account links once from the row and from its anchor", async 
     await trigger.press("Enter");
     const row = page.getByRole("menuitem", { name });
     const first = page.getByRole("menuitem", { name: labels[0] });
-    await first.click({ trial: true });
-    await page.keyboard.press("Tab");
+    // Start on the row itself. Arrow navigation moves focus to the nested links.
+    await first.focus();
     await expect(first).toBeFocused();
     for (let n = 1; n <= index; n++) {
       await page.keyboard.press("ArrowDown");

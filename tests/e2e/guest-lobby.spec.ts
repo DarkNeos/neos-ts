@@ -230,6 +230,7 @@ test.describe("phone guest navigation", () => {
     await picker(page).tap();
     await page.getByRole("option", { name: "我的云卡组" }).tap();
     await expect(prompt(page)).toBeVisible();
+    await expect(prompt(page).locator(":focus")).toHaveCount(1);
     await page.keyboard.press("Escape");
     await expect(prompt(page)).toBeHidden();
     await expect(picker(page)).toBeVisible();
