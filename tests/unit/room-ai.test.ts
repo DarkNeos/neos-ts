@@ -130,3 +130,16 @@ test("an earlier clipped deck can shadow a later name after any separator", () =
   );
   assert.equal(fallback.identifier, "Blue");
 });
+
+test("a partial separator can hide the entire deck after a name containing a dash", () => {
+  for (const name of ["Twin - Variant1234", "Twin - Variant12345"]) {
+    const partial = (name + " - Alice").slice(0, 20);
+    const [before, unknown, after] = resolveRoomAIs(
+      ["Safe - Deck", partial, "Alice - Blue"],
+      [],
+    );
+    assert.equal(before.identifier, "Safe");
+    assert.equal(unknown.identifier, undefined);
+    assert.equal(after.identifier, undefined);
+  }
+});

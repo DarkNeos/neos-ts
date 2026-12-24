@@ -41,7 +41,11 @@ When the cutoff hides the entire deck, keep the other choices usable.
 Use the local solo catalog only to expand a uniquely matching display title.
 Prefer a complete, unique character name. For namesakes
 use a complete unambiguous deck ID. Check earlier rows for a possible deck
-match after each separator, including a deck clipped to an empty prefix. Disable choices that cannot be addressed
+match after each separator. A 20-unit title ending with a space or a space
+and a hyphen may hide the real separator and the entire deck. In that case
+even a later name could match the hidden deck, so preserve only earlier
+unambiguous choices. The menu cannot reveal a separator that lies entirely
+beyond the title limit or names of hidden bots. Disable choices that cannot be addressed
 safely under the [server's first-match rule](https://github.com/purerosefallen/srvpro2/blob/9ff7ba15ed6b96ccb9832abb3e82d9193302a3b4/src/feats/windbot/windbot-provider.ts#L83-L126).
 No protocol or replay format changes are needed.
 

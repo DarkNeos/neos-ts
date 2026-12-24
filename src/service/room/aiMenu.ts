@@ -44,10 +44,19 @@ function splitTitle(title: string) {
   return { name, deck };
 }
 
+// A separator inside the name may be followed by only the first one or
+// two characters of the real separator. The whole deck is then unknown.
+function endsAtSeparator(title: string) {
+  return (
+    title.length === titleLimit && (title.endsWith(" ") || title.endsWith(" -"))
+  );
+}
+
 // The first match wins. An earlier truncated row can hide a matching deck
 // after any separator, even if no characters of that deck fit on screen.
 function couldMaskDeck(title: string, id: string) {
   if (title.length !== titleLimit) return false;
+  if (endsAtSeparator(title)) return true;
   for (
     let i = title.indexOf(" - ");
     i !== -1;
@@ -78,6 +87,7 @@ export function resolveRoomAIs(
     // page boundary we cannot tell that collision from a repeated last row.
     if (
       !deck.trim() ||
+      endsAtSeparator(title) ||
       (clipped && counts.get(title)! > 1) ||
       title.indexOf(" - ") !== title.lastIndexOf(" - ")
     ) {
