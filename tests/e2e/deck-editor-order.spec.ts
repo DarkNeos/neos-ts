@@ -477,6 +477,42 @@ test.describe("phone card details", () => {
     await expect(detail).toBeHidden();
   });
 
+  test("landscape shows the spell effect beside the artwork without scrolling", async ({
+    page,
+  }) => {
+    const input = page.getByTestId("deck-search-input");
+    await input.fill("短效果魔法");
+    await input.press("Enter");
+    await input.blur();
+    await page.locator('[data-card-source="search"]').first().tap();
+    const detail = page.getByTestId("deck-card-detail");
+    const text = detail.locator("section > div");
+    await expect(text).toContainText("抽");
+    for (const [width, height] of [
+      [667, 375],
+      [750, 280],
+      [844, 390],
+    ]) {
+      await page.setViewportSize({ width, height });
+      await expect(text).toBeInViewport({ ratio: 0.99 });
+      const art = (await detail.getByRole("link").boundingBox())!;
+      const effect = (await text.boundingBox())!;
+      expect(effect.x).toBeGreaterThanOrEqual(art.x + art.width);
+      expect(effect.y).toBeLessThan(art.y + art.height);
+      if (width < 768) {
+        const nav = (await page.getByRole("navigation").first().boundingBox())!;
+        expect((await detail.boundingBox())!.y).toBeGreaterThanOrEqual(
+          nav.y + nav.height,
+        );
+      }
+      for (const button of await detail.locator("footer button").all()) {
+        await expect(button).toBeInViewport({ ratio: 0.99 });
+      }
+    }
+    await detail.getByRole("button", { name: "添加到副卡组" }).tap();
+    await expectOrder(page, "side", [...initialDeck.side, 3000001]);
+  });
+
   test("a touchscreen with a fine primary pointer still offers quantity controls", async ({
     page,
   }) => {

@@ -70,12 +70,12 @@
 }
 
 .detail.compact {
+  --sheet-bottom: max(8px, env(safe-area-inset-bottom));
   position: fixed;
   // The sheet owns its exit. Hiding the empty wrapper must not move it again.
   transition: none;
   transform: none;
-  inset: auto 8px max(8px, env(safe-area-inset-bottom))
-    calc(8px + var(--lobby-rail, 0px));
+  inset: auto 8px var(--sheet-bottom) calc(8px + var(--lobby-rail, 0px));
 }
 .sheet {
   display: flex;
@@ -217,6 +217,56 @@
       700 14px/1.5 system-ui,
       sans-serif;
     color: var(--muted);
+  }
+}
+
+@media (orientation: landscape) {
+  .compact:not(.inline) {
+    @media (max-width: 767px) {
+      .sheet {
+        max-height: min(
+          78dvh,
+          100dvh - var(--header-height) - var(--sheet-bottom)
+        );
+      }
+    }
+    .sheetBody {
+      display: grid;
+      grid-template-columns: clamp(68px, 26dvh, 136px) minmax(0, 1fr);
+      // Keep the facts and up to two effects beside the same artwork.
+      grid-template-rows: max-content max-content auto;
+      align-items: start;
+      column-gap: 14px;
+      @media (max-height: 330px) {
+        padding-block: 5px;
+        grid-template-columns: 21dvh minmax(0, 1fr);
+      }
+    }
+    .summary {
+      display: contents;
+      > a {
+        grid-row: 1 / -1;
+        position: sticky;
+        top: 0;
+      }
+    }
+    .facts {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 3px 16px;
+    }
+    .effect {
+      margin-top: 6px;
+    }
+    @media (min-width: 540px) {
+      .sheet > footer > div {
+        grid-template-columns: minmax(0, max-content) 44px minmax(24px, 48px) 44px;
+        > span {
+          grid-column: auto;
+          margin-right: 12px;
+        }
+      }
+    }
   }
 }
 

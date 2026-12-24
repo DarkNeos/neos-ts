@@ -13,3 +13,9 @@ The compact editor inspector remains mounted during a leftward or downward exit.
 ## Verification
 
 Exercise direction, distance and reading boundaries in unit tests. On a phone viewport, swipe over a result, go to page two and back, and check the first card and active page. Compare all draft zones after additions, removals and a rejected fourth copy. Include an Extra Deck monster and a full Side Deck. Read a long effect on the second page, exit down and left, and verify the query, card position and page after each animation. Check desktop shortcuts, touch reordering, pinch zoom and side decking. In iOS Simulator Safari, verify a first visit using only touch to search, edit both zones and change pages. Inspect recordings of both exits.
+
+## Landscape reading
+
+Increasing the sheet height alone leaves a blank area alongside a spell or trap and pushes its text below the artwork. In a landscape editor, put the printed card in a left column and let the facts and effects share the right column. Wrap the facts at field boundaries. Keep the sheet body as the only scrolling region so reading and downward dismissal still use the same scroll position. Place each zone label beside its quantity controls when the width allows, keeping the four 44 px targets and the live counts visible. Scope the change to the editor. Portrait layout, the between-games reader and mouse-only desktop views retain their existing arrangements.
+
+At 844 × 390 and 667 × 375, open a spell with a single field. Check that the first effect line fits beside the artwork before any scrolling. Open a monster with more fields, read to the end, and use both zone controls. Rotate with the inspector open and verify that the text and controls remain reachable.
