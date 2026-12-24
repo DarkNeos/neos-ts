@@ -6,7 +6,7 @@ A player reported a first visit taking about ten minutes. In fresh Chrome sessio
 
 The previous MyCard build requested its entry module and stylesheet from a second origin on port 444. A failure could leave an empty root before React can show recovery controls. Publish the same Vite output with root-relative URLs, using the site's existing /assets/ and /neos-assets/ routes. MyCard already uploads these objects before index.html and retains hashed chunks. Keep the commands used by both CI systems. Verify the actual site returns the expected module, CSS and WASM MIME types. An unavailable HTML gateway still requires operator intervention.
 
-The home button only redirects to SSO or navigates to the lobby. Give it the same availability as those actions in the header. Keep initialization in the shared layout, including direct visits and SSO returns. The lobby already renders while resources load. Room setup and replay sessions still await initializeApp, and the editor keeps its existing resource checks. Leave the failure banner and retry path available.
+The home button only redirects to SSO or navigates to the lobby. Give it the same availability as those actions in the header. Keep initialization in the shared layout, including direct visits and SSO returns. The lobby already renders while resources load. Keep both MC matchmaking buttons disabled until initialization succeeds. A match request can allocate a room immediately. Recovery enables the buttons without starting a match. Room setup and replay sessions still await initializeApp, and the editor keeps its existing resource checks. Leave the failure banner and retry path available.
 
 ## Initialization
 

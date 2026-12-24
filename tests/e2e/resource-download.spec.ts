@@ -343,6 +343,43 @@ test("a cold lobby can initialize and search with the primary card CDN offline",
   expect(requests).toHaveLength(3);
 });
 
+test("neither MC queue accepts a match before recovery, and recovery never queues automatically", async ({
+  page,
+}) => {
+  const { state } = await databaseRoutes(page);
+  state.mismatch = "etag";
+  const queues: string[] = [];
+  await page.route("**/accounts/authUser", (route) =>
+    route.fulfill({ json: { u16Secret: 123 } }),
+  );
+  await page.route("**/ygopro/match?*", (route) => {
+    queues.push(new URL(route.request().url()).searchParams.get("arena")!);
+    return route.fulfill({ status: 503 });
+  });
+  const login = Buffer.from(
+    "id=42&external_id=42&username=Test&token=fixture",
+  ).toString("base64");
+  await page.goto("/match/?sso=" + encodeURIComponent(login));
+  const retry = page.getByRole("button", { name: "重新加载资源" });
+  await expect(retry).toBeVisible();
+  const athletic = page.getByRole("button", { name: /MC竞技匹配/ });
+  const entertain = page.getByRole("button", { name: /MC娱乐匹配/ });
+  for (const button of [athletic, entertain]) {
+    await expect(button).toBeDisabled();
+    await button.evaluate((element: HTMLButtonElement) => element.click());
+  }
+  expect(queues).toEqual([]);
+  state.mismatch = false;
+  await retry.click();
+  await expect(athletic).toBeEnabled();
+  await expect(entertain).toBeEnabled();
+  expect(queues).toEqual([]);
+  await athletic.click();
+  await expect.poll(() => queues).toEqual(["athletic"]);
+  await entertain.click();
+  await expect.poll(() => queues).toEqual(["athletic", "entertain"]);
+});
+
 test("initializes the app from card databases downloaded in 5 MB ranges", async ({
   page,
 }) => {

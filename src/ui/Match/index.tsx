@@ -28,7 +28,7 @@ import {
 import { useConfig } from "@/config";
 import { type AIBot, getAIPassword } from "@/config/aiBots";
 import { AudioActionType, changeScene } from "@/infra/audio";
-import { accountStore, resetUniverse, roomStore } from "@/stores";
+import { accountStore, initStore, resetUniverse, roomStore } from "@/stores";
 import { connectionStore } from "@/stores/connectionStore";
 import { deckLibraryStore } from "@/stores/deckLibraryStore";
 import { Button, useFeedback } from "@/ui/controls";
@@ -60,6 +60,7 @@ export const Component: React.FC = () => {
   const { message } = useFeedback();
   const { selectedDeck } = useSnapshot(deckLibraryStore);
   const { joined } = useSnapshot(roomStore);
+  const { ready, loading } = useSnapshot(initStore);
   const { phase: connectionPhase } = useSnapshot(connectionStore);
   useEffect(() => {
     if (["idle", "error", "disconnected"].includes(connectionPhase)) {
@@ -91,7 +92,10 @@ export const Component: React.FC = () => {
   const { t: privateI18n } = useTranslation("CustomRoomContent");
   const { t: roomI18n } = useTranslation("MatchModal");
 
-  // 匹配
+  // 服务器一旦分配房间就开始等待入场，必须先完成资源初始化。
+  const queueStatus = ready
+    ? undefined
+    : i18n(loading ? "PreparingDuel" : "ReloadResources");
   const onMatch = async (arena: "athletic" | "entertain") => {
     const user = accountStore.user;
     if (!user) {
@@ -254,18 +258,28 @@ export const Component: React.FC = () => {
           <div className={styles.queues}>
             <Mode
               title={i18n("MCCompetitiveMatchmakingTitle")}
-              desc={i18n("MCCompetitiveMatchmakingDesc")}
+              desc={queueStatus ?? i18n("MCCompetitiveMatchmakingDesc")}
+              disabled={!ready}
               icon={
-                athleticMatchLoading ? <LoadingOutlined /> : <TrophyOutlined />
+                loading || athleticMatchLoading ? (
+                  <LoadingOutlined />
+                ) : (
+                  <TrophyOutlined />
+                )
               }
               art="duel-arena.webp"
               onClick={onCompetitiveMatch}
             />
             <Mode
               title={i18n("MCCasualMatchmakingTitle")}
-              desc={i18n("MCCasualMatchmakingDesc")}
+              desc={queueStatus ?? i18n("MCCasualMatchmakingDesc")}
+              disabled={!ready}
               icon={
-                entertainMatchLoading ? <LoadingOutlined /> : <CoffeeOutlined />
+                loading || entertainMatchLoading ? (
+                  <LoadingOutlined />
+                ) : (
+                  <CoffeeOutlined />
+                )
               }
               art="duel-academy.webp"
               onClick={onEntertainMatch}
@@ -465,13 +479,24 @@ interface ModeProps {
   onClick: () => void;
   testId?: string;
   art?: string;
+  disabled?: boolean;
 }
 
-const Mode = ({ title, desc, icon, onClick, testId, art }: ModeProps) => (
+const Mode = ({
+  title,
+  desc,
+  icon,
+  onClick,
+  testId,
+  art,
+  disabled,
+}: ModeProps) => (
   <button
     type="button"
     className={styles.mode}
     aria-description={desc}
+    title={disabled ? desc : undefined}
+    disabled={disabled}
     data-testid={testId}
     onClick={onClick}
   >

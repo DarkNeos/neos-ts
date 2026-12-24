@@ -109,10 +109,12 @@ test("sign-in returns to the lobby and both home actions work after reload", asy
   expect(await page.evaluate(() => window.neosAgent?.status().loaded)).toBe(
     false,
   );
+  await expect(page.getByRole("button", { name: /MC竞技匹配/ })).toBeDisabled();
+  await expect(page.getByRole("button", { name: /MC娱乐匹配/ })).toBeDisabled();
   database.resolve();
   await page.waitForFunction(() => window.neosAgent?.status().loaded);
-  await expect(page.getByRole("button", { name: /MC竞技匹配/ })).toBeVisible();
-  await expect(page.getByRole("button", { name: /MC娱乐匹配/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /MC竞技匹配/ })).toBeEnabled();
+  await expect(page.getByRole("button", { name: /MC娱乐匹配/ })).toBeEnabled();
   await page.getByTestId("match-deck-select").click();
   await page
     .locator(".neos-select-item-option")
