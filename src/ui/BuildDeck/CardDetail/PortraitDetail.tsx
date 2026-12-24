@@ -60,13 +60,17 @@ export function PortraitDetail({
       onAnimationEnd={(event) => {
         if (exit && event.target === event.currentTarget) onClose();
       }}
-      onTouchStart={({ touches }) => {
+      onTouchStart={({ touches, target }) => {
         start.current =
           !exit && touches.length === 1
             ? {
                 x: touches[0].clientX,
                 y: touches[0].clientY,
-                canPullDown: !inline && (body.current?.scrollTop ?? 0) <= 0,
+                // Long landscape titles scroll independently of the effect.
+                canPullDown:
+                  !inline &&
+                  (body.current?.scrollTop ?? 0) <= 0 &&
+                  !(target instanceof Element && target.scrollTop > 0),
               }
             : null;
       }}

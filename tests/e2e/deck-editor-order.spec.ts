@@ -44,6 +44,9 @@ test.beforeAll(async () => {
       ]);
     }
   }
+  db.run("UPDATE texts SET name = name || ? WHERE id = 1000004", [
+    "超长卡片名称".repeat(12),
+  ]);
   db.run("UPDATE texts SET desc = ? WHERE id = 1000001", [
     "用于阅读滚动的卡片效果。".repeat(70) + "效果末尾。",
   ]);
@@ -551,6 +554,33 @@ test.describe("phone card details", () => {
     expect(sheet.width).toBeGreaterThan(350);
     expect(sheet.y).toBeGreaterThan(400);
     await expect(main.locator("output")).toHaveText("2");
+  });
+
+  test("reading back to the start of a long landscape title does not dismiss the card", async ({
+    page,
+    context,
+  }) => {
+    await page.setViewportSize({ width: 844, height: 390 });
+    await page
+      .locator('[data-card-source="search"][data-card-code="1000004"]')
+      .tap();
+    const detail = page.getByTestId("deck-card-detail");
+    const title = detail.getByTestId("deck-card-detail-name");
+    await expect(title).toContainText("超长卡片名称");
+    const session = await context.newCDPSession(page);
+    const bounds = (await title.boundingBox())!;
+    const scrollTop = () => title.evaluate((el) => el.scrollTop);
+    const swipe = (dy: number) =>
+      swipeFrom(session, bounds.x + 80, bounds.y + bounds.height - 4, 0, dy);
+    await swipe(-34);
+    await expect.poll(scrollTop).toBeGreaterThan(0);
+    await swipe(120);
+    await expect.poll(scrollTop).toBe(0);
+    await expect(detail.locator("[data-exit]")).toHaveCount(0);
+    await expect(title).toBeVisible();
+    await swipe(95);
+    await expect(detail).toBeHidden();
+    await session.detach();
   });
 
   test("a touchscreen with a fine primary pointer still offers quantity controls", async ({

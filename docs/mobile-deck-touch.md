@@ -8,7 +8,7 @@ Show two labeled quantity controls whenever a player opens a card from the datab
 
 ## Reading and closing
 
-The compact editor inspector remains mounted during a leftward or downward exit. Dismiss only for a deliberate single-finger gesture. Downward dismissal must start at the top of the text. A finger reading back to the top cannot continue into a dismissal. Cancel recognition on additional touches or cancellation. Use native vertical scrolling for the text and contain overscroll. Close immediately when motion is disabled in system or application settings, even during an exit. Discard a pending exit when another card replaces the inspector. At 768 CSS pixels and above, reserve the navigation rail and compensate for the lobby scale so that the buttons retain their touch size. The database owns the query and page throughout. Its viewport and the editor stay mounted.
+The compact editor inspector remains mounted during a leftward or downward exit. Dismiss only for a deliberate single-finger gesture. Downward dismissal must start at the top of the body and, when touching a scrollable title, at the top of that title too. A finger reading back to the top cannot continue into a dismissal. Cancel recognition on additional touches or cancellation. Use native vertical scrolling for the text and contain overscroll. Close immediately when motion is disabled in system or application settings, even during an exit. Discard a pending exit when another card replaces the inspector. At 768 CSS pixels and above, reserve the navigation rail and compensate for the lobby scale so that the buttons retain their touch size. The database owns the query and page throughout. Its viewport and the editor stay mounted.
 
 ## Verification
 
