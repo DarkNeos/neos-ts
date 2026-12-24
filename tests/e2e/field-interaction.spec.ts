@@ -24,7 +24,7 @@ test.beforeAll(async () => {
   database = Buffer.from(db.export());
   db.close();
 });
-async function setup(page: Page) {
+async function setup(page: Page, { diagnostics = false } = {}) {
   page.on("pageerror", (error) => console.log("Browser error:", error.stack));
   await page.route("**/ygopro-super-pre/data/version.txt", (route) =>
     route.fulfill({ body: "1792173550" }),
@@ -42,7 +42,7 @@ async function setup(page: Page) {
   );
   await page.goto("/match");
   await expect(page.getByTestId("match-deck-select")).toBeVisible();
-  await page.evaluate(async () => {
+  await page.evaluate(async (diagnostics) => {
     const { initializeApp } = await import("/src/ui/Layout/utils.ts");
     await initializeApp();
     const { initUIContainer, getUIContainer } = await import(
@@ -192,9 +192,13 @@ async function setup(page: Page) {
       values.forEach((value, i) => view.setInt32(8 + i * 4, value, true));
       await window.__wire([7, controller, zone, sequence, ...query]);
     };
+    if (diagnostics) {
+      const { beginLive } = await import("/src/infra/diagnostics/index.ts");
+      beginLive();
+    }
     history.pushState({}, "", "/duel");
     dispatchEvent(new PopStateEvent("popstate"));
-  });
+  }, diagnostics);
   await expect(page.getByTestId("duel-toolbar")).toBeVisible();
   await page.waitForTimeout(1100);
 }
@@ -2656,6 +2660,85 @@ test.describe("small touch duels", () => {
       original.y + original.height / 2,
     );
     expect((await sent(page))[0].slice(3)).toEqual([1, 0]);
+  });
+
+  test("live toolbar fits beside a chain throughout a field choice", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 375, height: 667 });
+    await setup(page, { diagnostics: true });
+    await page.evaluate(async () => {
+      const { cardStore } = await import("/src/stores/index.ts");
+      const { ygopro } = await import("/src/api/index.ts");
+      cardStore.inner.push(window.__make("hand", 0, 0, ygopro.CardZone.HAND));
+    });
+    await choose(page, "card", { ids: ["c", "hand"], cancelable: false });
+    await page.evaluate(async () => {
+      const { matStore } = await import("/src/stores/index.ts");
+      matStore.chainCards = [{ code: 1000001, controller: 0, solved: false }];
+    });
+    await card(page, "c").tap();
+    const toolbar = page.getByTestId("duel-toolbar");
+    const link = page.getByTestId("duel-chain-card");
+    const submit = page.getByTestId("field-selection-submit");
+    const progress = page.getByTestId("field-selection-progress");
+    const checkTools = async () => {
+      // tap() scrolls clipped controls into view. Check the whole row first.
+      await expect(toolbar).toContainText("诊断编号");
+      const buttons = toolbar.getByRole("button");
+      await expect(buttons).toHaveCount(4);
+      for (const button of await buttons.all())
+        await expect(button).toBeInViewport({ ratio: 1 });
+      expect(
+        await toolbar.evaluate((el) => el.scrollWidth - el.clientWidth),
+      ).toBe(0);
+    };
+    for (const [width, height] of [
+      [375, 667],
+      [320, 568],
+      [390, 844],
+      [844, 390],
+      [375, 667],
+    ]) {
+      await page.setViewportSize({ width, height });
+      await expect(page.locator("html")).toHaveAttribute(
+        width > height ? "data-duel-landscape" : "data-duel-portrait",
+        "",
+      );
+      await checkTools();
+      await expect(link).toBeInViewport();
+      await expect(progress).toHaveText("1 / 1");
+      await expect(submit).toBeInViewport({ ratio: 1 });
+    }
+    for (const [button, drawer] of [
+      [toolbar.getByRole("button", { name: "操作历史" }), ".duel-history"],
+      [toolbar.getByRole("button", { name: "聊天室" }), ".duel-chat"],
+      [link, ".duel-inspection-detail"],
+    ] as const) {
+      await button.tap();
+      const close = page.locator(`${drawer} .neos-drawer-close`);
+      if (button === link)
+        await expect(page.getByTestId("duel-card-detail")).toHaveAttribute(
+          "data-card-code",
+          "1000001",
+        );
+      await close.tap();
+      await expect(close).toBeHidden();
+      await expect(card(page, "c")).toHaveAttribute(
+        "data-card-selected",
+        "true",
+      );
+      await expect(progress).toHaveText("1 / 1");
+      expect(await sent(page)).toEqual([]);
+    }
+    await submit.tap();
+    await expect(submit).toBeHidden();
+    expect((await sent(page)).map((packet) => packet.slice(3))).toEqual([
+      [1, 0],
+    ]);
+    await page.evaluate(() => window.__wire([74]));
+    await expect(link).toBeHidden();
+    await checkTools();
   });
 
   test("portrait mixed choices keep submit in place as a check mark appears", async ({

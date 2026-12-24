@@ -290,7 +290,10 @@ html[data-duel-portrait] {
     .duel-right-rail:has(.duel-chain-panel) {
       --duel-tools-height: 40px;
       display: grid;
-      grid-template-columns: minmax(0, 1fr) min(45%, 128px);
+      grid-template-columns: minmax(0, 1fr) var(
+          --duel-menu-column,
+          min(45%, 128px)
+        );
       align-content: end;
       column-gap: 4px;
       align-items: end;
