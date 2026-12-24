@@ -658,3 +658,35 @@ test("a queued cache write cannot restore a deck after deletion is confirmed", a
   await refreshing;
   assert.equal(cache.get(1)?.length, 0);
 });
+
+test("guest access skips the account cache and personal deck transport even after logout", async () => {
+  const { cloud, dependencies } = setup();
+  const calls: string[] = [];
+  const read = dependencies.cache.read;
+  const list = dependencies.list;
+  dependencies.cache.read = async (id) => {
+    calls.push("cache");
+    return read(id);
+  };
+  dependencies.list = async (owner) => {
+    calls.push("list");
+    return list(owner);
+  };
+  dependencies.save = async () => {
+    calls.push("save");
+    return { code: 0, message: "", data: "true" };
+  };
+
+  await cloud.setAccount();
+  await cloud.refresh();
+  assert.deepEqual(calls, []);
+  await cloud.setAccount(account);
+  const deck = await cloud.resolve("one");
+  assert.deepEqual(calls, ["cache", "list"]);
+  await cloud.setAccount();
+  await cloud.refresh();
+  assert.deepEqual(cloud.state.decks, []);
+  await assert.rejects(cloud.resolve("one"));
+  await assert.rejects(cloud.save("one", deck), /登录/);
+  assert.deepEqual(calls, ["cache", "list"]);
+});

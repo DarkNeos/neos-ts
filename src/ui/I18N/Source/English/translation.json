@@ -58,12 +58,19 @@
     "Back": "Back",
     "Next": "Next"
   },
+  "LoginPrompt": {
+    "Title": "Sign in required",
+    "Cloud": "Sign in to MyCard to access your cloud decks.",
+    "EditorCloud": "Sign in to MyCard to use cloud decks. Save any edits locally before signing in.",
+    "Matchmaking": "Sign in to MyCard to join MC matchmaking.",
+    "SignIn": "Sign in",
+    "Later": "Not now"
+  },
   "Start": {
     "Title": "Yu-Gi-Oh! Online Duels",
     "Details": "Build a deck, open a room or face other duelists on the MyCard ladder.",
     "CompatibleClients": "Compatible clients",
-    "StartGame": "Start game",
-    "LoginToGame": "Sign in to play"
+    "StartGame": "Start game"
   },
   "Match": {
     "CheckServerConfiguration": "The selected server is not configured. Check the server settings.",
@@ -373,7 +380,6 @@
     "InvalidDeckFile": "Couldn't read “{{- file}}”. Check the file format.",
     "ClipboardUnsupported": "This browser doesn't support clipboard access",
     "PublishSuccess": "Published deck “{{- name}}”",
-    "SignInToPublish": "Sign in to MyCard to publish a deck.",
     "ActionFailed": "The action failed. Try again.",
     "LibraryCached": "{{- error}}. Cached decks are still available.",
     "Cancel": "Cancel",

@@ -26,7 +26,7 @@ import {
 
 import { CTOS_JOIN_GAME } from "../../src/api/ocgcore/ocgAdapter/protoDecl";
 import { readYdkDeck } from "./helpers/live";
-import { mockLobbyResources } from "./helpers/lobbyResources";
+import { mockLobbyResources, mockLobbySignIn } from "./helpers/lobbyResources";
 import { serverReplayPayload } from "./helpers/serverReplay";
 
 test("Safari and the web app manifest share a full-size Home Screen icon", async ({
@@ -64,7 +64,7 @@ test("Safari and the web app manifest share a full-size Home Screen icon", async
   expect(size).toEqual([512, 512]);
 });
 
-test("sign-in returns to the lobby and both home actions work after reload", async ({
+test("account menu sign-in returns to the lobby and start works after reload", async ({
   page,
 }) => {
   await mockLobbyResources(page);
@@ -74,32 +74,10 @@ test("sign-in returns to the lobby and both home actions work after reload", asy
     await database.promise;
     await route.fallback();
   });
-  // Simulate the provider returning a test identity through the regular SSO callback.
-  const user = new URLSearchParams({
-    id: "12345",
-    external_id: "12345",
-    username: "lobby-test",
-    name: "Lobby test",
-  });
-  await page.route("https://accounts.moecube.com/signin?*", async (route) => {
-    const payload = new URL(route.request().url()).searchParams.get("sso")!;
-    const callback = new URL(
-      new URLSearchParams(Buffer.from(payload, "base64").toString()).get(
-        "return_sso_url",
-      )!,
-    );
-    expect(callback.origin).toBe(new URL(page.url()).origin);
-    expect(callback.pathname).toBe("/match/");
-    callback.searchParams.set(
-      "sso",
-      Buffer.from(user.toString()).toString("base64"),
-    );
-    await route.fulfill({ status: 302, headers: { location: callback.href } });
-  });
+  await mockLobbySignIn(page);
   await page.goto("/", { waitUntil: "domcontentloaded" });
-  const signIn = page.getByRole("button", { name: "登录游戏" });
-  await expect(signIn).toBeEnabled();
-  await signIn.click();
+  await page.getByRole("button", { name: "账号菜单" }).click();
+  await page.getByRole("menuitem", { name: "登录萌卡" }).click();
   await expect(page.getByRole("heading", { name: "决斗大厅" })).toBeVisible();
   await page.getByRole("link", { name: "主页" }).click();
   await expect(page.getByRole("button", { name: "开始游戏" })).toBeVisible();
@@ -209,19 +187,19 @@ test("invalid language falls back to Chinese and Japanese persists alongside all
     lang: string,
     html: string,
     home: string,
-    login: string,
+    start: string,
   ) => {
     await expect(page.locator("html")).toHaveAttribute("lang", html);
     await expect(rail.getByRole("link", { name: home })).toBeAttached();
     await expect(
-      page.getByRole("button", { name: login, exact: true }),
+      page.getByRole("button", { name: start, exact: true }),
     ).toBeEnabled();
     expect(await page.evaluate(() => localStorage.getItem("language"))).toBe(
       lang,
     );
   };
   await page.goto("/", { waitUntil: "domcontentloaded" });
-  await check("cn", "zh-CN", "主页", "登录游戏");
+  await check("cn", "zh-CN", "主页", "开始游戏");
   await openLanguage("系统设置", "语言");
   await expect(choices).toHaveCount(4);
   for (const [index, label] of [
@@ -237,9 +215,9 @@ test("invalid language falls back to Chinese and Japanese persists alongside all
   const strings = page.waitForRequest("**/ja-JP/strings.conf*");
   await dialog.getByText("日本語").click();
   await Promise.all([database, strings]);
-  await check("ja", "ja", "ホーム", "ログイン");
+  await check("ja", "ja", "ホーム", "ゲーム開始");
   await page.reload({ waitUntil: "domcontentloaded" });
-  await check("ja", "ja", "ホーム", "ログイン");
+  await check("ja", "ja", "ホーム", "ゲーム開始");
   await openLanguage("システム設定", "言語");
   await expect(dialog.getByRole("radio", { name: "日本語" })).toBeChecked();
   await page.screenshot({
@@ -247,13 +225,13 @@ test("invalid language falls back to Chinese and Japanese persists alongside all
     animations: "disabled",
   });
   await dialog.getByText("简体中文").click();
-  await check("cn", "zh-CN", "主页", "登录游戏");
+  await check("cn", "zh-CN", "主页", "开始游戏");
   await openLanguage("系统设置", "语言");
   await dialog.getByText("English").click();
-  await check("en", "en", "Home Page", "Sign in to play");
+  await check("en", "en", "Home Page", "Start game");
   await openLanguage("System Settings", "Language");
   await dialog.getByText("Português do Brasil").click();
-  await check("br", "pt-BR", "Página Inicial", "Entrar no jogo");
+  await check("br", "pt-BR", "Página Inicial", "Iniciar jogo");
 });
 
 test("Japanese settings localize the overflow menu in a narrow window", async ({
@@ -340,7 +318,11 @@ test("Japanese lobby, deck filter and replay controls use localized labels", asy
   ).toBeVisible();
   const search = page.getByTestId("deck-search-input");
   await search.fill("青眼");
-  await page.getByRole("button", { name: "クリア", exact: true }).click();
+  await page
+    .locator(".neos-input-affix-wrapper")
+    .filter({ has: search })
+    .getByRole("button", { name: "クリア", exact: true })
+    .click();
   await expect(search).toHaveValue("");
   await page
     .getByRole("button", { name: /絞り込み/ })
@@ -960,10 +942,14 @@ test("Enter follows account links once from the row and from its anchor", async 
   });
   const labels = ["个人中心", "萌卡社区", "决斗数据库"];
   for (const [index, name] of labels.entries()) {
+    // Reopening under a stationary pointer may not fire a new mouseenter.
+    await page.mouse.move(0, 0);
     await trigger.press("Enter");
     const row = page.getByRole("menuitem", { name });
     const first = page.getByRole("menuitem", { name: labels[0] });
-    await first.click({ trial: true });
+    // Tab enters the active row. Arrow navigation moves focus to the nested links.
+    await first.hover();
+    await expect(first).toHaveClass(/neos-dropdown-menu-item-active/);
     await page.keyboard.press("Tab");
     await expect(first).toBeFocused();
     for (let n = 1; n <= index; n++) {
@@ -1091,18 +1077,12 @@ test("a failed local write identifies the deck and preserves the rest of the bat
   ).toHaveCount(0);
 });
 
-test("unavailable refresh and save buttons use the shared disabled appearance", async ({
+test("save uses the shared disabled appearance while loading", async ({
   page,
 }) => {
   await mockLobbyResources(page);
   await page.goto("/build", { waitUntil: "domcontentloaded" });
-  const refresh = page.getByRole("button", { name: "刷新云卡组" });
   const save = page.getByTestId("deck-save");
-  await expect(refresh).toBeDisabled();
-  await expect(refresh).toHaveCSS(
-    "background-image",
-    /repeating-linear-gradient/,
-  );
   await expect(save).toBeEnabled();
   const active = await save.evaluate(
     (el) => getComputedStyle(el).backgroundImage,

@@ -26,6 +26,7 @@ import {
   type MenuProps,
 } from "@/ui/controls";
 import { DeckCardDragItem, ScrollableArea, Select } from "@/ui/Shared";
+import { useRequireLogin } from "@/ui/Shared/useRequireLogin";
 
 import { Filter } from "../Filter";
 import styles from "../index.module.scss";
@@ -36,6 +37,7 @@ import { DeckResults } from "./DeckResults";
 
 /** 卡片库，选择卡片加入正在编辑的卡组 */
 export const DeckDatabase: React.FC = () => {
+  const requireLogin = useRequireLogin();
   const [filterOpen, setFilterOpen] = useState(false);
   const filterButton = useRef<HTMLButtonElement>(null);
   const closeFilter = () => {
@@ -233,9 +235,10 @@ export const DeckDatabase: React.FC = () => {
               { value: "mine", label: i18n("OnlyShowDecksIUploaded") },
               { value: "all", label: i18n("ShowAllOnlineDecks") },
             ]}
-            onChange={(value) =>
-              void mdproDeckStore.search(searchWord, value === "mine")
-            }
+            onChange={(value) => {
+              if (value === "mine" && !requireLogin("EditorCloud")) return;
+              void mdproDeckStore.search(searchWord, value === "mine");
+            }}
           />
         ) : (
           <Button

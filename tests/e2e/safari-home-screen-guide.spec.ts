@@ -13,7 +13,7 @@ const fullscreen = (page: Page) =>
 async function navigateHome(page: Page) {
   await page.getByRole("button", { name: "导航菜单" }).tap();
   await page.getByRole("menuitem", { name: "主页" }).tap();
-  await expect(page.getByRole("button", { name: "登录游戏" })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "开始游戏" })).toBeEnabled();
 }
 
 test.use({
@@ -33,7 +33,7 @@ test("remembers the first display even on reload and restarts from the header", 
   const dialog = guide(page);
   await expect(dialog).toBeVisible();
   await page.reload({ waitUntil: "domcontentloaded" });
-  await expect(page.getByRole("button", { name: "登录游戏" })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "开始游戏" })).toBeEnabled();
   await expect(dialog).toHaveCount(0);
 
   for (const size of [portrait, landscape, { width: 320, height: 480 }]) {
@@ -75,7 +75,7 @@ test("the iPad rail reopens a completed guide", async ({ page }) => {
   }
   await expect(dialog).toBeHidden();
   await page.reload({ waitUntil: "domcontentloaded" });
-  await expect(page.getByRole("button", { name: "登录游戏" })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "开始游戏" })).toBeEnabled();
   await expect(dialog).toHaveCount(0);
   await fullscreen(page).tap();
   await expect(dialog.getByText("演示 1 / 3")).toBeVisible();
@@ -138,12 +138,9 @@ test("shows a single anchored example, preserving each step through rotation", a
   await expect(dialog).toBeHidden();
 });
 
-test("goes back to Share, then dismisses mid-tour and restores sign-in", async ({
+test("goes back to Share, then dismisses mid-tour and restores guest entry", async ({
   page,
 }) => {
-  await page.route("https://accounts.moecube.com/signin?*", (route) =>
-    route.fulfill({ body: "Sign in" }),
-  );
   await page.goto("/", { waitUntil: "domcontentloaded" });
   const dialog = guide(page);
   const back = dialog.getByRole("button", { name: "上一步" });
@@ -161,8 +158,8 @@ test("goes back to Share, then dismisses mid-tour and restores sign-in", async (
   await dialog.getByRole("button", { name: "下一步", exact: true }).tap();
   await dialog.getByRole("button", { name: "关闭" }).tap();
   await expect(dialog).toBeHidden();
-  await page.getByRole("button", { name: "登录游戏" }).tap();
-  await expect(page).toHaveURL(/^https:\/\/accounts\.moecube\.com\/signin\?/);
+  await page.getByRole("button", { name: "开始游戏" }).tap();
+  await expect(page).toHaveURL(/\/match$/);
 });
 
 test("dismisses in landscape for a signed-in player and stays off the lobby", async ({
@@ -198,7 +195,7 @@ for (const mode of ["navigator", "display-mode", "chrome"]) {
         });
     }, mode);
     await page.goto("/", { waitUntil: "domcontentloaded" });
-    await expect(page.getByRole("button", { name: "登录游戏" })).toBeEnabled();
+    await expect(page.getByRole("button", { name: "开始游戏" })).toBeEnabled();
     await expect(guide(page)).toHaveCount(0);
     await expect(fullscreen(page)).toHaveCount(0);
     expect(

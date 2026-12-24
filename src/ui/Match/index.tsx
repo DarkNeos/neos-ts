@@ -35,6 +35,7 @@ import { Button, useFeedback } from "@/ui/controls";
 import { DeckLibraryPicker } from "@/ui/Shared/DeckLibraryPicker";
 import { LobbyDialog } from "@/ui/Shared/LobbyDialog";
 import { SaveReplayButton } from "@/ui/Shared/SaveReplayButton";
+import { useRequireLogin } from "@/ui/Shared/useRequireLogin";
 
 import { Appearance } from "./Appearance";
 import { CustomRoomContent } from "./CustomRoomContent";
@@ -58,6 +59,7 @@ export const loader: LoaderFunction = () => {
 
 export const Component: React.FC = () => {
   const { message } = useFeedback();
+  const requireLogin = useRequireLogin();
   const { selectedEntry } = useSnapshot(deckLibraryStore);
   const selectedDeck = selectedEntry?.deck;
   const { joined } = useSnapshot(roomStore);
@@ -98,11 +100,8 @@ export const Component: React.FC = () => {
     ? undefined
     : i18n(loading ? "PreparingDuel" : "ReloadResources");
   const onMatch = async (arena: "athletic" | "entertain") => {
-    const user = accountStore.user;
-    if (!user) {
-      message.error(i18n("SignInFirst"));
-      return;
-    }
+    const user = requireLogin("Matchmaking");
+    if (!user) return;
 
     try {
       arena === "athletic"
@@ -244,6 +243,7 @@ export const Component: React.FC = () => {
             <div className={styles.deckTools}>
               <DeckLibraryPicker
                 testId="match-deck-select"
+                onGuestCloud={() => requireLogin("Cloud")}
                 title={i18n("Deck")}
                 style={{ width: "clamp(140px, 17vw, 240px)" }}
               />
