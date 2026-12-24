@@ -2713,7 +2713,7 @@ test.describe("small touch duels", () => {
 
   test("repeated same-slot taps reveal effects after scrolling or collapsing a mixed picker", async ({
     page,
-  }) => {
+  }, info) => {
     await page.setViewportSize({ width: 390, height: 762 });
     await setup(page);
     const hands = await page.evaluate(async () => {
@@ -2730,24 +2730,27 @@ test.describe("small touch duels", () => {
       );
       return cards.map((c) => c.uuid);
     });
-    await offerSameSlotEffects(page, [
-      "own",
-      hands[0],
-      "own",
-      "opposing",
-      ...hands.slice(1),
-    ]);
+    // Both effects belong to the same card even with 12 other responses
+    // in between. The second effect must still send response 13.
+    await offerSameSlotEffects(page, ["own", ...hands, "own", "opposing"]);
     const choices = page.getByTestId("field-selection-choices");
     const toggle = page.getByTestId("field-selection-toggle");
     const target = card(page, "own");
-    const second = choices.locator('[data-card-response="2"]');
+    const first = choices.locator('[data-card-response="0"]');
+    const second = choices.locator('[data-card-response="13"]');
+    await expect(choices.getByRole("button").nth(1)).toHaveAttribute(
+      "data-card-response",
+      "13",
+    );
     const art = second.locator("img");
     for (let i = 0; i < 2; i++) {
       await choices.evaluate((el) => (el.scrollTop = el.scrollHeight));
       await expect(art).not.toBeInViewport();
       await target.tap();
+      await expect(first.locator("img")).toBeInViewport({ ratio: 1 });
       await expect(art).toBeInViewport({ ratio: 1 });
     }
+    await page.screenshot({ path: info.outputPath("grouped-effects.png") });
     await art.tap();
     await page.setViewportSize({ width: 320, height: 480 });
     for (let i = 0; i < 2; i++) {
@@ -2759,7 +2762,7 @@ test.describe("small touch duels", () => {
       });
     }
     await page.getByTestId("field-selection-submit").tap();
-    expect((await sent(page))[0].slice(3)).toEqual([2, 0, 0, 0]);
+    expect((await sent(page))[0].slice(3)).toEqual([13, 0, 0, 0]);
   });
 
   test("a centered mixed picker scrolls through same-name hand cards and submits the last tap", async ({

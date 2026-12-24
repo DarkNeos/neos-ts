@@ -84,7 +84,7 @@ export const FieldSelection = () => {
   // The extra field thumbnails share the board's actions. Keep them out of
   // the Agent's list of off-field responses.
   const indices = gallery
-    ? [...options.selectables.keys()]
+    ? field.galleryOrder
     : [...field.effects, ...field.other];
   const mandatory = gallery ? [...options.mustSelects.keys()] : field.mandatory;
   const controls = duelSelection.controls(state.id);

@@ -16,7 +16,9 @@ to the top of the right rail.
   switching via the field or rotating the phone. Let players scroll freely
   between these changes. A field card offering several effects keeps its
   per-card effect numbering in the gallery before and after a field tap.
-  Reuse the store's mapping of response indices to cards. A prompt with
+  Reuse the store's mapping of response indices to cards. Group a card's
+  effects at its first occurrence in the gallery. Other cards keep their
+  relative order and every choice keeps its protocol index. A prompt with
   only field targets continues to show its effect menu in the rail.
   Track direct field taps separately from selection changes. Tapping
   the same multi-effect card again should reveal its choices even when

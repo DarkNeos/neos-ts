@@ -18,6 +18,7 @@ export const fieldSelection = proxy({
   mandatory: [] as number[],
   effects: [] as number[],
   effectNumbers: [] as (number | undefined)[],
+  galleryOrder: [] as number[],
 });
 
 export function displayFieldSelection(
@@ -38,15 +39,20 @@ export function displayFieldSelection(
     indicesByCard.set(card.uuid, indices);
   });
 
-  // The mixed gallery can show several effects of one card before the
-  // player taps its slot. Number them in the same order as the slot menu.
+  // Keep effects together at the card's first occurrence, even when other
+  // responses intervene. The slot menu and gallery use the same numbering.
   const effectNumbers: (number | undefined)[] = [];
-  for (const indices of indicesByCard.values()) {
-    if (indices.length < 2) continue;
-    indices.forEach((index, i) => {
-      effectNumbers[index] = i + 1;
-    });
-  }
+  const galleryOrder = cards.flatMap((card, index) => {
+    if (!card) return [index];
+    const indices = indicesByCard.get(card.uuid)!;
+    if (indices[0] !== index) return [];
+    if (indices.length > 1) {
+      indices.forEach((responseIndex, i) => {
+        effectNumbers[responseIndex] = i + 1;
+      });
+    }
+    return indices;
+  });
 
   const waiting = openCardSelection(container, options, {
     refresh: refreshCards,
@@ -65,6 +71,7 @@ export function displayFieldSelection(
   ]
     .filter(Boolean)
     .join(" ");
+  fieldSelection.galleryOrder = galleryOrder;
   fieldSelection.effectNumbers = effectNumbers;
   fieldSelection.other = cards.flatMap((card, index) => (card ? [] : [index]));
   fieldSelection.mandatory = mandatory.flatMap((card, index) =>
