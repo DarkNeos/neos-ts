@@ -87,9 +87,11 @@ export const Component = () => {
   // 根据是否登录，显示内容
   const { user } = useSnapshot(accountStore);
   const logined = Boolean(user);
+  // Valtio tracks reads during render. Two sessions can share the same username.
+  const { id, token } = user ?? {};
   useEffect(() => {
-    void deckLibraryStore.setAccount(user);
-  }, [user]);
+    void deckLibraryStore.setAccount(accountStore.user);
+  }, [id, token]);
 
   const { pathname } = routerLocation;
   const navigate = useNavigate();

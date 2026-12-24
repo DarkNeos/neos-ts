@@ -30,18 +30,6 @@ export const DeckLibraryPicker = ({
   const { t } = useTranslation("DeckSelect");
   const inputId = useId();
   const value = snap.selectedEntry?.id ?? (snap.selectedId || undefined);
-  const { entries, pinned } = snap;
-  const groups = (["cloud", "local"] as const)
-    .map((source) => ({
-      label: t(source === "cloud" ? "CloudGroup" : "LocalGroup"),
-      options: entries
-        .filter((entry) => entry.source === source)
-        .map((entry) => ({
-          value: entry.id,
-          label: `${pinned.includes(entry.id) ? "★ " : ""}${entry.deckName}`,
-        })),
-    }))
-    .filter((group) => group.options.length);
   return (
     <div className={styles.field}>
       <label htmlFor={inputId}>{title}</label>
@@ -62,7 +50,19 @@ export const DeckLibraryPicker = ({
         placeholder={t("Choose")}
         suffixIcon={<DownOutlined aria-hidden />}
         options={[
-          ...groups,
+          ...(["cloud", "local"] as const)
+            .map((source) => ({
+              label: t(source === "cloud" ? "CloudGroup" : "LocalGroup"),
+              options: snap.entries
+                .filter((entry) => entry.source === source)
+                .map((entry) => ({
+                  value: entry.id,
+                  label: `${snap.pinned.includes(entry.id) ? "★ " : ""}${
+                    entry.deckName
+                  }`,
+                })),
+            }))
+            .filter((group) => group.options.length),
           ...(onGuestCloud && snap.accountId === undefined
             ? [{ value: GUEST_CLOUD, label: t("CloudGroup") }]
             : []),

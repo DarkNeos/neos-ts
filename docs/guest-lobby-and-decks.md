@@ -7,9 +7,11 @@ routes that already work by URL. Give everyone the same Start game action and
 links to /match and /build. Keep resource initialization, the queue readiness
 check and the account menu in place.
 
-AccountStore is the source of identity at click time. A shared UI hook returns
-the current user or shows one localized, dismissible confirmation through the
-existing feedback provider. Only its sign-in action starts MyCard SSO, with
+AccountStore is the source of identity at click time. Layout subscribes to the
+account ID and token while rendering so a change of account with the same
+display name still replaces the library and invalidates stale selections.
+A shared UI hook returns the current user or shows a localized, dismissible
+confirmation through the existing feedback provider. Only its sign-in action starts MyCard SSO, with
 the same /match/ callback as the account menu. Cancel, Escape and the close
 button leave the page mounted. No operation is queued for automatic retry.
 SSO navigates away, so tell players to save local edits before leaving.
