@@ -10,12 +10,14 @@ import { YgoCard } from "@/ui/Shared";
 import fieldStyles from "../../PlayMat/FieldSelection/index.module.scss";
 import { describeLocation } from "../../PlayMat/FieldSelection/location";
 import { useDecisionPriority } from "../../useDecisionPriority";
+import { useFieldChoiceBounds } from "../../usePanelBounds";
 import { NeosModal } from "../NeosModal";
 import styles from "./index.module.scss";
 
 export const CheckCounterModal = () => {
   const { request, payment, focused, onBoard, other } =
     useSnapshot(counterState);
+  const setBar = useFieldChoiceBounds();
   useDecisionPriority(onBoard ? payment?.id : undefined);
   if (!request || !payment) return null;
   const { counts } = payment.state;
@@ -52,6 +54,7 @@ export const CheckCounterModal = () => {
   if (onBoard)
     return (
       <div
+        ref={setBar}
         className={fieldStyles.bar}
         role="region"
         aria-label={i18next.t("Duel:RemoveCounters")}

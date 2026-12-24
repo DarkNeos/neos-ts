@@ -38,3 +38,29 @@ At desktop sizes from 1000 × 600, place field choices and counter payment
 above the toolbar in the right gutter. While active, the chain list scrolls
 in the upper part of that gutter. The choice bar scrolls separately below
 it, leaving the hand accessible without moving the field.
+
+## Browsing a pile during a desktop field choice
+
+The zone list and the field choice both end just above the toolbar. Opening
+the Extra Deck during material selection lets the drawer intercept clicks
+on the prompt. Raising the choice would hide cards in the list instead.
+
+Both surfaces use the toolbar's top edge and the same CSS zoom. Measure
+the field choice with the existing panel observer. Its layout height
+already uses unzoomed units, so reserve that height plus a gap above the
+choice. The drawer body keeps its own scrolling and regains the space
+when the choice closes. The board and toolbar stay in place. The counter
+bar shares this layout. Touch layouts keep their own panel rules.
+
+The duel dispatcher still sends card choices through the selection store.
+During a choice, a click on the player's Extra Deck reopens its list
+without consulting the idle action menu. Piles have no individual field
+targets. Retain the current request check before handling the click and
+keep all field candidates on the original click path. Replay skips player
+choices. No packet, session, selection state or replay changes are needed.
+
+In desktop Chrome, start training from the editor with a full Extra Deck.
+Check the list and prompt bounds at native and scaled sizes. Cancel with
+the list open, repeat the request, inspect the last entry, close and reopen
+the list, select a monster and confirm. Verify progress, the two responses
+and recovery of the list height.

@@ -23,6 +23,12 @@
   }
 }
 
+// Both panels end above the toolbar and share the same zoom. Reserve
+// the wrapped choice height in the drawer's own layout units.
+:global(html[data-duel-desktop] body):has(.bar) :global(.duel-inspection-list) {
+  margin-bottom: calc(var(--duel-field-choice-height, 0px) + 12px);
+}
+
 // Use the reserved right gutter for card and counter choices. A long chain
 // ends at 54% of the viewport, leaving the rest to the prompt and toolbar.
 @media (min-width: 1000px) and (min-height: 600px) {

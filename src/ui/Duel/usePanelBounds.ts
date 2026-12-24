@@ -1,4 +1,4 @@
-import { useLayoutEffect } from "react";
+import { useLayoutEffect, useState } from "react";
 
 // Portals mount independently of the board, sometimes after the opening render.
 export function usePanelBounds(
@@ -7,6 +7,7 @@ export function usePanelBounds(
     | "--duel-player-edge"
     | "--duel-op-height"
     | "--duel-me-height"
+    | "--duel-field-choice-height"
     | "--duel-prompt-height",
 ) {
   useLayoutEffect(() => {
@@ -32,4 +33,11 @@ export function usePanelBounds(
       style.removeProperty(property);
     };
   }, [element, property]);
+}
+
+// Card choices and counter payments share one field prompt at a time.
+export function useFieldChoiceBounds() {
+  const [bar, setBar] = useState<HTMLDivElement | null>(null);
+  usePanelBounds(bar, "--duel-field-choice-height");
+  return setBar;
 }

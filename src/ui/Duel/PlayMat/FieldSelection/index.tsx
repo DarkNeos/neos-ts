@@ -13,6 +13,7 @@ import i18next from "@/ui/I18N/resources";
 import { cancelOnRightClick } from "../../cancelOnRightClick";
 import { showCardModal } from "../../Message/CardModal";
 import { useDecisionPriority } from "../../useDecisionPriority";
+import { useFieldChoiceBounds } from "../../usePanelBounds";
 import styles from "./index.module.scss";
 import { describeLocation } from "./location";
 
@@ -23,6 +24,7 @@ export const FieldSelection = () => {
   const options = useSnapshot(fieldInteraction).active
     ? state.request
     : undefined;
+  const setBar = useFieldChoiceBounds();
   useDecisionPriority(options);
   if (!options) return null;
   const controls = duelSelection.controls(state.id);
@@ -47,6 +49,7 @@ export const FieldSelection = () => {
       }`;
   return (
     <div
+      ref={setBar}
       className={styles.bar}
       data-testid="field-selection"
       data-select-single={!!incremental}
