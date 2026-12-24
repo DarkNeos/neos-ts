@@ -34,29 +34,35 @@
 
 // Use the reserved right gutter for card and counter choices. A long chain
 // ends at 54% of the viewport, leaving the rest to the prompt and toolbar.
-@media (min-width: 1000px) and (min-height: 600px) {
-  :global(html[data-duel-desktop]) {
-    .bar {
-      left: auto;
-      right: 12px;
-      transform: none;
-      width: clamp(164px, 19vw, 240px);
-      max-height: calc(
-        (var(--duel-toolbar-top, 100vh) - 54vh) / var(--duel-ui-scale) - 24px
-      );
-      overflow-y: auto;
-      overflow-wrap: anywhere;
-      gap: 6px;
-      padding: 10px;
-      > span:first-child {
-        max-width: 100%;
-      }
+:global(html[data-duel-desktop]) {
+  .bar {
+    left: auto;
+    right: 12px;
+    transform: none;
+    width: clamp(164px, 19vw, 240px);
+    max-height: max(
+      52px,
+      (var(--duel-toolbar-top, 100vh) - 54vh) / var(--duel-ui-scale) - 24px
+    );
+    overflow-y: auto;
+    overflow-wrap: anywhere;
+    gap: 6px;
+    padding: 10px;
+    > span:first-child {
+      max-width: 100%;
     }
+    // A bottom-centered prompt would block the middle cards in hand.
+    @media (width < 1000px), (height < 600px) {
+      width: clamp(128px, 19vw, 200px);
+      padding: 6px;
+      gap: 4px;
+      font-size: 13px;
+    }
+  }
 
-    .bar ~ :global(.duel-chain-panel) {
-      top: 32%;
-      max-height: 44%;
-    }
+  .bar ~ :global(.duel-chain-panel) {
+    top: 32%;
+    max-height: 44%;
   }
 }
 

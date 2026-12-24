@@ -1123,6 +1123,34 @@ for (const touch of [false, true]) {
   );
 }
 
+test("a narrow desktop keeps the middle hand card clickable with a direct or collapsed prompt", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 720, height: 480 });
+  await setup(page);
+  await page.evaluate(async () => {
+    const { cardStore, matStore } = await import("/src/stores/index.ts");
+    const { ygopro } = await import("/src/api/index.ts");
+    matStore.chainCards = [{ code: 1000001, controller: 0, solved: false }];
+    for (let i = 0; i < 5; i++)
+      cardStore.inner.push(window.__make("h" + i, i, 0, ygopro.CardZone.HAND));
+    cardStore.inner.push(window.__make("grave", 0, 0, ygopro.CardZone.GRAVE));
+  });
+  const field = page.getByTestId("field-selection");
+  for (const mixed of [false, true]) {
+    await choose(page, "card", {
+      ids: mixed ? ["c", "h2", "grave"] : ["c", "h2"],
+      cancelable: false,
+    });
+    if (mixed) await field.getByTestId("field-selection-toggle").click();
+    await expect(field.getByTestId("field-selection-choices")).toHaveCount(0);
+    await card(page, "h2").click();
+    await expect(card(page, "h2")).toHaveAttribute("aria-pressed", "true");
+    await field.getByTestId("field-selection-submit").click();
+    expect((await sent(page))[0].slice(3)).toEqual([1, 1]);
+  }
+});
+
 test("desktop mixed gallery shows images and locations and scrolls to the last response", async ({
   page,
 }, info) => {
