@@ -24,7 +24,7 @@ test("the canonical example matches the 233 room-name syntax", () => {
     "Neos-xxxx",
     105,
   );
-  assert.equal(result.password, "M,TIME10#房间名");
+  assert.equal(result.password, "M,TM10#房间名");
   assert.deepEqual(result.issues, []);
 });
 
@@ -35,7 +35,7 @@ test("empty room names still get a legal '#name' suffix", () => {
     "Neos-xxxx",
     105,
   );
-  assert.equal(result.password, "M,TIME10#Neos-xxxx");
+  assert.equal(result.password, "M,TM10#Neos-xxxx");
   assert.deepEqual(result.issues, []);
   assert.equal(
     buildRoomCode(options(), "", "Neos-xxxx", 105).password,
@@ -55,7 +55,7 @@ test("an empty room name shortens its generated name to stay within the limit", 
     "Neos-itfm",
     105,
   );
-  assert.equal(result.password, "TIME10,ST6,DR2,LF1#N");
+  assert.equal(result.password, "TM10,ST6,DR2,LF1#Neo");
   assert.equal(result.password.length, 20);
   assert.deepEqual(result.issues, []);
 });
@@ -66,11 +66,11 @@ test("codes that leave no room for a room name still block submission", () => {
     timeLimit: "10",
     startHand: "6",
     drawCount: "2",
-    banlist: "none",
+    banlist: "10",
   });
-  assert.equal(roomCodeTokens(bare).join(","), "M,TIME10,ST6,DR2,NF");
+  assert.equal(roomCodeTokens(bare).join(","), "M,TM10,ST6,DR2,LF10");
   const result = buildRoomCode(bare, "", "Neos-itfm", 105);
-  assert.equal(result.password, "M,TIME10,ST6,DR2,NF#Neos-itfm");
+  assert.equal(result.password, "M,TM10,ST6,DR2,LF10#Neos-itfm");
   assert.deepEqual(result.issues, [
     { field: "password", kind: "tooLong", length: 29 },
   ]);
@@ -93,14 +93,14 @@ test("each choice emits at most one room-name code", () => {
     ["ocgOnly", "OO"],
     ["tcgOnly", "TO"],
     ["ocgTcg", "OT"],
-    ["simplifiedChinese", "CCG"],
+    ["simplifiedChinese", "SC"],
     ["custom", "DIY"],
     ["noUnique", "NU"],
   ] as const;
   for (const [cardPool, token] of pools)
     assert.deepEqual(
       roomCodeTokens(options({ cardPool })).filter((value) =>
-        ["OO", "TO", "OT", "CCG", "DIY", "NU"].includes(value),
+        ["OO", "TO", "OT", "SC", "DIY", "NU"].includes(value),
       ),
       token ? [token] : [],
     );
@@ -123,7 +123,7 @@ test("all supported token families compose in a fixed order", () => {
         noShuffleDeck: true,
       }),
     ),
-    ["T", "TO", "LP16000", "TIME90", "ST8", "DR2", "LF2", "MR3", "NC", "NS"],
+    ["T", "TO", "LP16000", "TM90", "ST8", "DR2", "LF2", "MR3", "NC", "NS"],
   );
   assert.deepEqual(roomCodeTokens(options({ banlist: "none" })).at(-1), "NF");
 });
@@ -164,17 +164,17 @@ test("numeric ranges match the server clamps and the field widths", () => {
 });
 
 test("turn time uses minutes below 60 and direct seconds otherwise", () => {
-  assert.equal(roomCodeTimeToken(options({ timeLimit: "10" })), "TIME10");
-  assert.equal(roomCodeTimeToken(options({ timeLimit: "10" })), "TIME10");
+  assert.equal(roomCodeTimeToken(options({ timeLimit: "10" })), "TM10");
+  assert.equal(roomCodeTimeToken(options({ timeLimit: "10" })), "TM10");
   assert.equal(
     roomCodeTimeToken(options({ timeLimit: "60", timeUnit: "seconds" })),
-    "TIME1",
+    "TM1",
   );
   assert.equal(
     roomCodeTimeToken(options({ timeLimit: "61", timeUnit: "seconds" })),
-    "TIME61",
+    "TM61",
   );
-  assert.equal(roomCodeTimeToken(options({ timeLimit: "0" })), "TIME0");
+  assert.equal(roomCodeTimeToken(options({ timeLimit: "0" })), "TM0");
   assert.equal(roomCodeTimeSeconds(options({ timeLimit: "10" })), 600);
   assert.equal(roomCodeTimeSeconds(options({ timeLimit: "20" })), 999);
   assert.equal(

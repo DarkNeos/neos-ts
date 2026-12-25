@@ -31,7 +31,7 @@ test.describe("live advanced room options", () => {
       await page.getByTestId("match-advanced-time-limit").fill("10");
       await page.getByTestId("match-advanced-room-name").fill(`adv-${suffix}`);
       await expect(page.getByTestId("match-advanced-preview")).toHaveText(
-        `M,TIME10#adv-${suffix}`,
+        `M,TM10#adv-${suffix}`,
       );
       await page.getByTestId("match-modal-join").click();
       await expect(page).toHaveURL(/\/waitroom/, { timeout: 60000 });

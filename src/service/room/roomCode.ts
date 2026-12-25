@@ -56,7 +56,7 @@ export const roomCodeCardPoolTokens: Readonly<
   ocgOnly: "OO",
   tcgOnly: "TO",
   ocgTcg: "OT",
-  simplifiedChinese: "CCG",
+  simplifiedChinese: "SC",
   custom: "DIY",
   noUnique: "NU",
 };
@@ -113,8 +113,8 @@ export function roomCodeTimeSeconds(options: RoomCodeOptions): number | null {
 export function roomCodeTimeToken(options: RoomCodeOptions): string | null {
   const number = numberOrNull(options.timeLimit);
   if (number === null || number === undefined) return null;
-  if (options.timeUnit === "seconds" && number === 60) return "TIME1";
-  return `TIME${number}`;
+  if (options.timeUnit === "seconds" && number === 60) return "TM1";
+  return `TM${number}`;
 }
 
 export function validateRoomCodeOptions(

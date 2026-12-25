@@ -30,24 +30,29 @@ default choice means omitting the code instead of sending a fixed pool token.
 ## Room name code
 
 Codes follow the 233 server reference: comma-separated short codes before `#`, in any order,
-case-insensitive. The form uses one canonical spelling:
+case-insensitive. The form emits the shortest spelling accepted by the SRVPro2 parser:
 
 - mode: Match → `M`; Tag (2v2) → `T`; single → no code
 - card pool: OCG only → `OO`, TCG only → `TO`, OCG and TCG → `OT`, Simplified Chinese →
-  `CCG`, custom cards → `DIY`, no exclusive cards → `NU`; server default → no code
+  `SC`, custom cards → `DIY`, no exclusive cards → `NU`; server default → no code
 - initial LP 1–99999 → `LP<n>`
-- turn time: `TIME<n>`; seconds 60–999 are sent as-is except 60, which must be sent as
-  `TIME1` because the server reads 1–60 as minutes; the minutes control sends 1–60 and
-  uses the server's capped result of 999 seconds above 16 minutes; 0 means no limit
+- turn time: `TM<n>` (the 233 short code); seconds 60–999 are sent as-is except 60, which
+  must be sent as `TM1` because the server reads 1–60 as minutes; the minutes control
+  sends 1–60 and uses the server's capped result of 999 seconds above 16 minutes; 0
+  means no limit
 - start hand 1–40 → `ST<n>`; draws per turn 0–35 → `DR<n>`
 - banlist 1–105 → `LF<n>`; no banlist → `NF`; server default → no code
 - duel rule 1–5 → `MR<n>`; no deck check → `NC`; no shuffle → `NS`
+
+The longer spellings (`TIME…`, `CCG`) are still accepted from the manually edited
+password field, but generated strings use these short aliases so more options fit under
+the same 20-unit limit.
 
 Only non-default choices are emitted. The draft is converted to a single password string;
 the password field is filled with that exact string and is still editable. An explicit
 preview shows the string that will be sent. Empty room names get a generated `Neos-xxxx`
 name, shortened to the room the selected codes leave (for example
-`TIME10,ST6,DR2,LF1#N` at the 20-unit limit), so choosing options does not by itself
+`TM10,ST6,DR2,LF1#Neo` at the 20-unit limit), so choosing options does not by itself
 make the password too long. A name the player typed is never truncated. A room name may
 not contain `#`. A composed password over 20 UTF-16 units is rejected before submit
 with the current length shown; when the selected codes leave no room for a name the

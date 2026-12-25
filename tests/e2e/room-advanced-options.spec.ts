@@ -75,13 +75,13 @@ test("Koishi advanced options fill the password with the selected room-name code
   await page.getByTestId("match-advanced-time-limit").fill("10");
   await page.getByTestId("match-advanced-room-name").fill("房间名");
   await expect(page.getByTestId("match-advanced-preview")).toHaveText(
-    "M,TIME10#房间名",
+    "M,TM10#房间名",
   );
   await expect(page.getByTestId("match-modal-password")).toHaveValue(
-    "M,TIME10#房间名",
+    "M,TM10#房间名",
   );
   await page.getByTestId("match-modal-join").click();
-  await expect.poll(() => passwords).toEqual(["M,TIME10#房间名"]);
+  await expect.poll(() => passwords).toEqual(["M,TM10#房间名"]);
   await expect(page).toHaveURL(/\/waitroom/);
   await expect(page.getByRole("heading", { name: /比赛模式/ })).toBeVisible();
 });
@@ -98,11 +98,11 @@ test("an empty room name shrinks its generated name to fit the limit", async ({
   await page.getByTestId("match-advanced-draw-count").fill("2");
   await pick(page, "match-advanced-duel-rule", "大师规则3");
   await expect(page.getByTestId("match-advanced-preview")).toHaveText(
-    "TIME10,ST6,DR2,MR3#N",
+    "TM10,ST6,DR2,MR3#Neo",
   );
   await expect(page.getByTestId("match-advanced-issues")).toHaveCount(0);
   await page.getByTestId("match-modal-join").click();
-  await expect.poll(() => passwords).toEqual(["TIME10,ST6,DR2,MR3#N"]);
+  await expect.poll(() => passwords).toEqual(["TM10,ST6,DR2,MR3#Neo"]);
   await expect(page).toHaveURL(/\/waitroom/);
 });
 
@@ -178,7 +178,7 @@ test("switching servers clears the advanced draft and its generated password", a
   await page.getByTestId("match-advanced-time-limit").fill("10");
   await page.getByTestId("match-advanced-room-name").fill("房间名");
   await expect(page.getByTestId("match-modal-password")).toHaveValue(
-    "M,TIME10#房间名",
+    "M,TM10#房间名",
   );
 
   await pick(page, "match-modal-server", "超先行服");
