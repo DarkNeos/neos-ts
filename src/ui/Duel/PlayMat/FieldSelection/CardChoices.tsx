@@ -61,7 +61,7 @@ export function CardChoices({ kind }: CardChoicesProps) {
     gallery && options?.max === 1
       ? state.selected[0] ?? (dialog ? undefined : field.effects[0])
       : undefined;
-  const { choices, picked, track } = usePickerScroll(
+  const { choices, picked, track, trackHandlers } = usePickerScroll(
     gallery ? state.id : undefined,
     // Keep a partially visible dialog option under the mouse between
     // clicks. The current pick will still be revealed on resize.
@@ -233,6 +233,7 @@ export function CardChoices({ kind }: CardChoicesProps) {
           className={styles.track}
           aria-hidden
           hidden
+          {...trackHandlers}
         >
           <div />
         </div>

@@ -1,4 +1,8 @@
-import { useLayoutEffect, useRef } from "react";
+import {
+  type PointerEvent as ReactPointerEvent,
+  useLayoutEffect,
+  useRef,
+} from "react";
 
 // Keep the thumb visible even with hundreds of options. Safari can report
 // positions outside the scroll range during an elastic swipe.
@@ -9,6 +13,23 @@ export function pickerThumb(view: number, total: number, left: number) {
   return { width, offset: progress * (1 - width) };
 }
 
+// A pointer drag across the bar moves its thumb by the same distance. The
+// scroll range is distributed over the part of the track the thumb can use.
+export function pickerDragScroll(
+  scrollLeft: number,
+  deltaX: number,
+  view: number,
+  total: number,
+  trackWidth: number,
+) {
+  const thumb = pickerThumb(view, total, scrollLeft);
+  if (!thumb) return scrollLeft;
+  const travel = trackWidth * (1 - thumb.width);
+  if (travel <= 0) return scrollLeft;
+  const range = total - view;
+  return Math.min(range, Math.max(0, scrollLeft + (deltaX * range) / travel));
+}
+
 export function usePickerScroll(
   requestId: number | undefined,
   singlePick: number | undefined,
@@ -17,6 +38,11 @@ export function usePickerScroll(
   const choices = useRef<HTMLDivElement>(null);
   const track = useRef<HTMLDivElement>(null);
   const picked = useRef<HTMLButtonElement>(null);
+  const drag = useRef<{
+    pointerId: number;
+    x: number;
+    left: number;
+  } | null>(null);
   useLayoutEffect(() => {
     const list = choices.current;
     const bar = track.current;
@@ -98,7 +124,60 @@ export function usePickerScroll(
       observer.disconnect();
       list.removeEventListener("scroll", indicate);
       list.removeEventListener("wheel", wheel);
+      drag.current = null;
     };
   }, [requestId, singlePick, fieldTapVersion]);
-  return { choices, picked, track };
+
+  const onPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (event.button !== 0) return;
+    const list = choices.current;
+    const bar = track.current;
+    if (!list || !bar) return;
+    const total = list.scrollWidth;
+    const view = list.clientWidth;
+    const thumb = pickerThumb(view, total, list.scrollLeft);
+    if (!thumb) return;
+    const travel = bar.clientWidth * (1 - thumb.width);
+    if (travel <= 0) return;
+    drag.current = {
+      pointerId: event.pointerId,
+      x: event.clientX,
+      left: list.scrollLeft,
+    };
+    event.currentTarget.setPointerCapture(event.pointerId);
+    event.preventDefault();
+  };
+  const onPointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const state = drag.current;
+    const list = choices.current;
+    const bar = track.current;
+    if (!state || !list || !bar || state.pointerId !== event.pointerId) return;
+    list.scrollLeft = pickerDragScroll(
+      state.left,
+      event.clientX - state.x,
+      list.clientWidth,
+      list.scrollWidth,
+      bar.clientWidth,
+    );
+  };
+  const endDrag = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (drag.current?.pointerId !== event.pointerId) return;
+    drag.current = null;
+    if (event.currentTarget.hasPointerCapture(event.pointerId))
+      event.currentTarget.releasePointerCapture(event.pointerId);
+  };
+  return {
+    choices,
+    picked,
+    track,
+    trackHandlers: {
+      onPointerDown,
+      onPointerMove,
+      onPointerUp: endDrag,
+      onPointerCancel: endDrag,
+      onLostPointerCapture: () => {
+        drag.current = null;
+      },
+    },
+  };
 }
