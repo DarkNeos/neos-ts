@@ -476,7 +476,7 @@
     "TimeUnitSeconds": "秒",
     "TimeLimit": "1ターンの時間",
     "TimeLimitMinutesHint": "0 は無制限、1–60 分（16 分を超えるとサーバー上限の 999 秒）",
-    "TimeLimitSecondsHint": "0 は無制限、60–999 秒（60 秒は TIME1）",
+    "TimeLimitSecondsHint": "0 は無制限、60–999 秒（60 秒は TM1）",
     "EffectiveSeconds": "実際: {{seconds}} 秒",
     "Banlist": "制限カードリスト",
     "RoomName": "ルーム名",

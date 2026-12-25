@@ -476,7 +476,7 @@
     "TimeUnitSeconds": "Segundos",
     "TimeLimit": "Tempo por turno",
     "TimeLimitMinutesHint": "0 sem limite; 1–60 minutos (acima de 16 minutos o servidor limita a 999 segundos)",
-    "TimeLimitSecondsHint": "0 sem limite; 60–999 segundos (60 segundos é enviado como TIME1)",
+    "TimeLimitSecondsHint": "0 sem limite; 60–999 segundos (60 segundos é enviado como TM1)",
     "EffectiveSeconds": "Efetivo: {{seconds}} s",
     "Banlist": "Lista de banidas",
     "RoomName": "Nome da sala",

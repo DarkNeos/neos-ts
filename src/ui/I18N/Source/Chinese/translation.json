@@ -476,7 +476,7 @@
     "TimeUnitSeconds": "秒",
     "TimeLimit": "每回合时间",
     "TimeLimitMinutesHint": "0 不限时；1–60 分钟（超过 16 分钟按服务器上限 999 秒生效）",
-    "TimeLimitSecondsHint": "0 不限时；60–999 秒（60 秒会写成 TIME1）",
+    "TimeLimitSecondsHint": "0 不限时；60–999 秒（60 秒会写成 TM1）",
     "EffectiveSeconds": "实际 {{seconds}} 秒",
     "Banlist": "禁限卡表",
     "RoomName": "房间名",

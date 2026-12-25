@@ -476,7 +476,7 @@
     "TimeUnitSeconds": "Seconds",
     "TimeLimit": "Turn time",
     "TimeLimitMinutesHint": "0 for no limit; 1–60 minutes (above 16 minutes the server caps it at 999 seconds)",
-    "TimeLimitSecondsHint": "0 for no limit; 60–999 seconds (60 seconds is sent as TIME1)",
+    "TimeLimitSecondsHint": "0 for no limit; 60–999 seconds (60 seconds is sent as TM1)",
     "EffectiveSeconds": "Effective: {{seconds}} s",
     "Banlist": "Banlist",
     "RoomName": "Room name",
