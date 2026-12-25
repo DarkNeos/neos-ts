@@ -12,7 +12,7 @@ import {
   type RoomCodeTimeUnit,
 } from "@/service/room/roomCode";
 import { initStore } from "@/stores";
-import { Button, Checkbox, Input, Select } from "@/ui/controls";
+import { Checkbox, Input, Select } from "@/ui/controls";
 
 import styles from "./AdvancedRoomOptions.module.scss";
 
@@ -23,7 +23,6 @@ interface Props {
   issues: RoomCodeIssue[];
   onChange: (value: RoomCodeOptions) => void;
   onRoomNameChange: (value: string) => void;
-  onReset: () => void;
 }
 
 const cardPoolValues: RoomCodeCardPool[] = [
@@ -43,7 +42,6 @@ export function AdvancedRoomOptions({
   issues,
   onChange,
   onRoomNameChange,
-  onReset,
 }: Props) {
   const { t } = useTranslation("MatchModal");
   const { t: tRoom } = useTranslation("CustomRoomContent");
@@ -135,17 +133,6 @@ export function AdvancedRoomOptions({
       aria-label={t("AdvancedOptions")}
       data-testid="match-advanced-panel"
     >
-      <div className={styles.heading}>
-        <p className={styles.hint}>{t("AdvancedHint")}</p>
-        <Button
-          type="text"
-          size="small"
-          data-testid="match-advanced-reset"
-          onClick={onReset}
-        >
-          {t("ResetAdvanced")}
-        </Button>
-      </div>
       <div className={styles.grid}>
         <label className={styles.field} htmlFor="match-advanced-room-name">
           {t("RoomName")}

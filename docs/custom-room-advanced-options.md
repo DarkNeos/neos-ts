@@ -72,7 +72,7 @@ to what the header can carry: LP 1–65535, start hand and draw count 0–15, an
 ranges for mode, card pool and duel rule. Invalid numbers are reported and block submit
 instead of being silently truncated by the byte packing. The existing start-LP/tag-LP
 split, auto-death flag, and deck-rule controls remain. Defaults still come from
-`defaultOptions`, and a reset action restores them.
+`defaultOptions`.
 
 ## Accessibility and layout
 

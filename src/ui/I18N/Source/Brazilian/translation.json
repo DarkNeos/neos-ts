@@ -382,9 +382,7 @@
     "JoinPrivateRoom": "Entrar em Sala Privada",
     "CopyRoomCode": "Copiar código da sala",
     "AdvancedOptions": "Opções avançadas",
-    "AdvancedOptionsHint": "Escolha o modo de duelo, o pool de cartas, LP inicial, mão inicial, compras e regras. Valores fora do alcance codificável não são enviados.",
-    "InvalidNumberRange": "{{label}} deve ser um número inteiro entre {{min}} e {{max}}.",
-    "ResetOptions": "Restaurar padrões"
+    "InvalidNumberRange": "{{label}} deve ser um número inteiro entre {{min}} e {{max}}."
   },
   "WatchContent": {
     "ConnectionFailed": "Não foi possível conectar à lista de duelos. Tente novamente.",
@@ -482,8 +480,6 @@
     "RoomName": "Nome da sala",
     "RoomNamePlaceholder": "Gerado se ficar vazio",
     "FinalRoomPassword": "Senha final da sala",
-    "ResetAdvanced": "Restaurar padrões",
-    "AdvancedHint": "As opções preenchem a senha da sala automaticamente; você ainda pode editá-la. Combinações com mais de 20 caracteres são bloqueadas.",
     "IssueInteger": "{{label}} deve ser um número inteiro.",
     "IssueRange": "{{label}} deve estar entre {{min}} e {{max}}.",
     "IssueTooLong": "A senha da sala tem {{length}} caracteres; o limite é {{max}}. Encurte o nome ou remova opções.",

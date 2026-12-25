@@ -382,9 +382,7 @@
     "JoinPrivateRoom": "加入私密房间",
     "CopyRoomCode": "复制房间密码",
     "AdvancedOptions": "高级选项",
-    "AdvancedOptionsHint": "点选设置对局模式、卡池、初始 LP、起手张数、抽卡数与规则。数值超出可编码范围时不会提交。",
-    "InvalidNumberRange": "{{label}} 必须是 {{min}} 到 {{max}} 之间的整数。",
-    "ResetOptions": "恢复默认"
+    "InvalidNumberRange": "{{label}} 必须是 {{min}} 到 {{max}} 之间的整数。"
   },
   "WatchContent": {
     "ConnectionFailed": "无法连接观战列表，请重试。",
@@ -482,8 +480,6 @@
     "RoomName": "房间名",
     "RoomNamePlaceholder": "留空时自动生成",
     "FinalRoomPassword": "最终房间密码",
-    "ResetAdvanced": "恢复默认",
-    "AdvancedHint": "点选后会自动回填房间密码，仍可手动修改。组合超过 20 字将被阻止。",
     "IssueInteger": "{{label}} 必须为整数。",
     "IssueRange": "{{label}} 须在 {{min}}–{{max}} 之间。",
     "IssueTooLong": "房间密码为 {{length}} 字，超过 {{max}} 字上限。请缩短房名或减少选项。",

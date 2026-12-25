@@ -382,9 +382,7 @@
     "JoinPrivateRoom": "Join Private Room",
     "CopyRoomCode": "Copy room code",
     "AdvancedOptions": "Advanced options",
-    "AdvancedOptionsHint": "Choose the duel mode, card pool, initial LP, starting hand, draws and rules. Values outside the encodable range are not submitted.",
-    "InvalidNumberRange": "{{label}} must be an integer between {{min}} and {{max}}.",
-    "ResetOptions": "Reset defaults"
+    "InvalidNumberRange": "{{label}} must be an integer between {{min}} and {{max}}."
   },
   "WatchContent": {
     "ConnectionFailed": "Unable to connect to the spectator list. Please try again.",
@@ -482,8 +480,6 @@
     "RoomName": "Room name",
     "RoomNamePlaceholder": "Generated if left blank",
     "FinalRoomPassword": "Final room password",
-    "ResetAdvanced": "Reset defaults",
-    "AdvancedHint": "Choosing options fills the room password; you can still edit it. Combinations over 20 characters are blocked.",
     "IssueInteger": "{{label}} must be an integer.",
     "IssueRange": "{{label}} must be between {{min}} and {{max}}.",
     "IssueTooLong": "The room password is {{length}} characters; the limit is {{max}}. Shorten the room name or remove options.",

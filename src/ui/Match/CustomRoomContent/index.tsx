@@ -177,9 +177,6 @@ export function CustomRoomContent({ onCreateRoom, onJoinRoom, busy }: Props) {
                     role="group"
                     aria-label={t("AdvancedOptions")}
                   >
-                    <p className={styles.advancedHint}>
-                      {t("AdvancedOptionsHint")}
-                    </p>
                     <div className={styles.parameters}>
                       {parameters.map(({ key, value, label }) => {
                         const issue = issueFor(key);
@@ -250,17 +247,6 @@ export function CustomRoomContent({ onCreateRoom, onJoinRoom, busy }: Props) {
                           {t(label)}
                         </Checkbox>
                       ))}
-                    </div>
-                    <div className={styles.advancedActions}>
-                      <Button
-                        htmlType="button"
-                        data-testid="mc-room-advanced-reset"
-                        onClick={() => {
-                          Object.assign(room.options, defaultOptions);
-                        }}
-                      >
-                        {t("ResetOptions")}
-                      </Button>
                     </div>
                   </div>
                 )}

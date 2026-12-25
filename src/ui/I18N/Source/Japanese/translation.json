@@ -382,9 +382,7 @@
     "JoinPrivateRoom": "ルームに参加",
     "CopyRoomCode": "パスワードをコピー",
     "AdvancedOptions": "詳細オプション",
-    "AdvancedOptionsHint": "対戦形式・使用可能カード・初期 LP・初期手札・ドロー枚数・ルールを選択できます。エンコード範囲外の値は送信されません。",
-    "InvalidNumberRange": "{{label}} は {{min}}–{{max}} の整数で入力してください。",
-    "ResetOptions": "既定値に戻す"
+    "InvalidNumberRange": "{{label}} は {{min}}–{{max}} の整数で入力してください。"
   },
   "WatchContent": {
     "ConnectionFailed": "観戦リストに接続できません。もう一度お試しください。",
@@ -482,8 +480,6 @@
     "RoomName": "ルーム名",
     "RoomNamePlaceholder": "空欄なら自動生成",
     "FinalRoomPassword": "最終ルームパスワード",
-    "ResetAdvanced": "既定値に戻す",
-    "AdvancedHint": "項目を選ぶとルームパスワードが自動入力されます。手動で編集できます。20 文字を超える組み合わせは作成できません。",
     "IssueInteger": "{{label}} は整数で入力してください。",
     "IssueRange": "{{label}} は {{min}}–{{max}} の範囲で入力してください。",
     "IssueTooLong": "ルームパスワードは {{length}} 文字で、上限の {{max}} 文字を超えています。ルーム名を短くするかオプションを減らしてください。",

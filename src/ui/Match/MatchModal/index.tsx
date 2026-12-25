@@ -141,13 +141,6 @@ export const MatchModal: React.FC = ({}) => {
     );
   };
   const changeRoomName = (name: string) => applyRoomCode(advanced, name);
-  const resetRoomCode = () => {
-    setAdvanced(initialRoomCodeOptions);
-    setRoomName("");
-    setFallbackName(createRoomCodeFallbackName());
-    setAdvancedApplied(false);
-    setPasswd(defaultPassword);
-  };
   const toggleAdvanced = () => {
     if (!advancedOpen && !roomName.trim() && passwd.trim()) {
       const delimiter = passwd.lastIndexOf("#");
@@ -401,7 +394,6 @@ export const MatchModal: React.FC = ({}) => {
                 issues={roomCodeIssues}
                 onChange={(next) => applyRoomCode(next)}
                 onRoomNameChange={changeRoomName}
-                onReset={resetRoomCode}
               />
             )}
           </div>

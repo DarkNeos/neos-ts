@@ -123,19 +123,9 @@
   padding-top: 12px;
   border-top: 1px solid var(--edge);
 }
-.advancedHint {
-  margin: 0;
-  color: var(--muted);
-  font-size: 12px;
-  line-height: 1.45;
-}
 .error {
   color: var(--warning);
   font-size: 12px;
   font-weight: 400;
   line-height: 1.35;
-}
-.advancedActions {
-  display: flex;
-  justify-content: flex-end;
 }
