@@ -62,7 +62,7 @@ function usesAllowedLocalOrigin() {
   return (
     url.protocol === "http:" &&
     ["localhost", "127.0.0.1"].includes(url.hostname) &&
-    url.port === "4173"
+    ["4173", "5173"].includes(url.port)
   );
 }
 

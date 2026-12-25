@@ -84,7 +84,7 @@ export const MatchModal: React.FC = ({}) => {
   const navigate = useNavigate();
   const { t: i18n } = useTranslation("MatchModal");
   const isCustomServer = serverId === CUSTOM_SERVER;
-  const is1103 = serverId === ENV_1103;
+  const is1103 = ENV_1103 !== -1 && serverId === ENV_1103;
   const roomCodeSupported = supportsRoomCode(serverId);
   const serverAddress = isCustomServer
     ? customAddress

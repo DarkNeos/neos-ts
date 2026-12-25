@@ -14,8 +14,9 @@ The 1103 server was checked on 2026-12-25 (Asia/Shanghai):
 - Its WebSocket endpoint has an exact-origin allowlist. Requests without an
   `Origin`, or from the assignment port `http://127.0.0.1:15172`, receive
   HTTP 403. `https://neos.moecube.com`, `https://ocg1103nexus.com`, and the
-  Vite preview origins `http://127.0.0.1:4173` / `http://localhost:4173` were
-  accepted. No credentials are sent in the handshake.
+  local dev/preview origins `http://127.0.0.1:4173`, `http://localhost:4173`,
+  `http://127.0.0.1:5173`, and `http://localhost:5173` were accepted. No
+  credentials are sent in the handshake.
 - `STOC_JOIN_GAME` reports lflist `0x73ec4051` (1944862801), `mode: 0`,
   `duel_rule: 2`, `no_check_deck: 0`, `no_shuffle_deck: 0`, 8000 starting LP,
   a five-card starting hand, one card drawn per turn, and a 180-second room
@@ -95,14 +96,15 @@ a 1103 label.
   limits, state reset, mock join, and suppression of unverified controls.
 - Existing `custom-server.spec.ts` and `room-advanced-options.spec.ts`
   regressions.
-- `PLAYWRIGHT_LIVE=1 PLAYWRIGHT_BASE_URL=http://127.0.0.1:4173 npm run
+- `PLAYWRIGHT_LIVE=1 PLAYWRIGHT_BASE_URL=http://127.0.0.1:5173 npm run
 test:e2e:live -- tests/e2e/live/environment-1103.spec.ts`: two real players
   on the real 1103 server, named-room entry, both ready, hand selection, turn
   choice, chat, a normal summon and end turn by player A, then a normal summon
-  by player B on turn 2. This test connects from the allowed Vite preview
-  origin. When run on the assignment port it uses a test-only relay that
-  preserves both the URL path and the production Origin; production builds do
-  not use that relay.
+  by player B on turn 2. Run this test against a Vite dev server (the test
+  imports `/src/stores` to inspect room state, so a built `vite preview` dist
+  cannot serve it). This call uses the allowed 5173 origin directly. When run
+  on the assignment port it uses a test-only relay that preserves both the URL
+  path and the production Origin; production builds do not use that relay.
 
 The live proof also observes the server's `0x73ec4051` banlist hash and its
 room settings in `roomStore`. The Lexmount Browser and iOS Safari trial results
