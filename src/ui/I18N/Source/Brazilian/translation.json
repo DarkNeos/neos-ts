@@ -230,6 +230,7 @@
     "TrainingFailed": "Não foi possível iniciar o treino. Tente novamente.",
     "TrainingAutoStart": "Preparação automática, aguardando o início do treino",
     "TrainingReturnToEditor": "Voltar ao editor",
+    "ReturnToRoom": "Voltar à sala",
     "TrainingRestart": "Reiniciar treino",
     "EnterTheDeckName": "Nome do deck",
     "Shuffle": "Embaralhar",
