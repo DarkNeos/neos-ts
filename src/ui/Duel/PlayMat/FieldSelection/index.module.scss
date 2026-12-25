@@ -427,6 +427,8 @@
   .gallery {
     display: flex;
     gap: 4px !important;
+    // Keep the scaled track and its pointer band inside the dialog clip.
+    padding-bottom: 6px;
     // Keep the mark directly below the artwork. A long effect description
     // can extend past the visible part of the row.
     .choices {
@@ -490,9 +492,6 @@
   --art-width: clamp(40px, 8dvh, 72px);
   @media (max-height: 600px) {
     --art-width: 38px;
-    .track {
-      margin-top: 2px;
-    }
   }
 }
 :global(html[data-duel-landscape] .duel-docked) .dialog:global(.neos-modal) {

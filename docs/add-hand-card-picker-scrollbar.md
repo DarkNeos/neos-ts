@@ -27,7 +27,10 @@ The track keeps its 4px layout height so the picker fit does not change; a
 `scaleY(2)` transform paints its bar and thumb 8px tall. A pseudo-element
 extends the pointer target 4px above and below that visible bar, giving a
 16px-tall band that reaches into the existing margin without covering an
-option button.
+option button. The dialog gallery clips overflow, so it reserves 6px bottom
+padding to keep the whole bar and both extensions visible and hit-testable.
+The short-screen portrait rule no longer reduces the track top margin; the
+band therefore ends below the candidate buttons.
 
 ## Boundaries and compatibility
 
@@ -52,8 +55,10 @@ covered with it in
 
 Open the add-to-hand dialog in the local live duel at 390 × 797 with eight
 DECK candidates. Check that three complete candidates and part of a fourth
-are visible, the track is 8px tall with a pointer band above it, the progress
-reads 0 / 1 and the submit button is disabled. Drag the thumb center to half
+are visible, the rendered track is 8px tall with a 16px elementFromPoint hit
+band (4px above and below), the option bottom is still hit by that option,
+and the progress reads 0 / 1 and the submit button is disabled. Repeat the
+band scan at 390 × 600, 390 × 560 and 320 × 480. Drag the thumb center to half
 of its travel: its offset and `scrollLeft` are half the range and no option
 is pressed. Continue to the end: the last candidate
 is fully in view and the progress is still 0 / 1. Drag back to the start and

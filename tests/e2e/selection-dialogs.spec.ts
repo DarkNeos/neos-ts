@@ -2316,22 +2316,62 @@ test.describe("add-to-hand dialog scrollbar", () => {
     await expect(options.nth(3)).not.toBeInViewport({ ratio: 0.8 });
     await expect(track).toBeVisible();
     expect((await track.boundingBox())!.height).toBe(8);
-    expect(
-      await track.evaluate((el) => {
+    const measureHitBand = () =>
+      track.evaluate((el) => {
         const box = el.getBoundingClientRect();
-        const hit = document.elementFromPoint(
-          box.left + box.width / 2,
-          box.top - 3,
-        );
-        return hit === el;
-      }),
-    ).toBe(true);
+        const x = box.left + box.width / 2;
+        let top = Number.NaN;
+        let bottom = Number.NaN;
+        for (let y = box.top - 10; y <= box.bottom + 10; y += 0.25) {
+          if (document.elementFromPoint(x, y) !== el) continue;
+          if (Number.isNaN(top)) top = y;
+          bottom = y;
+        }
+        return {
+          top,
+          bottom,
+          height: bottom - top + 0.25,
+          boxTop: box.top,
+          boxBottom: box.bottom,
+        };
+      });
+    const initialBand = await measureHitBand();
+    expect(initialBand.height).toBeGreaterThanOrEqual(15.5);
+    expect(initialBand.top).toBeLessThanOrEqual(initialBand.boxTop - 3.5);
+    expect(initialBand.bottom).toBeGreaterThanOrEqual(
+      initialBand.boxBottom + 3.5,
+    );
     await expect(progress).toHaveText("0 / 1");
     await expect(submit).toBeDisabled();
 
     const range = await row.evaluate((el) => el.scrollWidth - el.clientWidth);
     expect(range).toBeGreaterThan(0);
     const scrollLeft = () => row.evaluate((el) => el.scrollLeft);
+    for (const [width, height] of [
+      [390, 600],
+      [390, 560],
+      [320, 480],
+    ]) {
+      await page.setViewportSize({ width, height });
+      const optionBox = (await options.first().boundingBox())!;
+      const band = await measureHitBand();
+      expect(band.height).toBeGreaterThanOrEqual(15.5);
+      expect(band.top).toBeGreaterThanOrEqual(optionBox.y + optionBox.height);
+      expect(
+        await page.evaluate(
+          ({ x, y }) =>
+            document
+              .elementFromPoint(x, y)
+              ?.closest('[data-testid="duel-select-card-option"]') != null,
+          {
+            x: optionBox.x + optionBox.width / 2,
+            y: optionBox.y + optionBox.height - 1,
+          },
+        ),
+      ).toBe(true);
+    }
+    await page.setViewportSize({ width: 390, height: 797 });
+    await expect.poll(scrollLeft).toBe(0);
     const thumbProgress = () =>
       track.evaluate((el) => {
         const thumb = el.firstElementChild!.getBoundingClientRect();
