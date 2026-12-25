@@ -34,18 +34,6 @@
   color: var(--warning);
   font-size: 12px;
 }
-.environment-note {
-  grid-column: 1/-1;
-  padding: 9px 11px;
-  margin: 0;
-  color: var(--muted);
-  font-size: 12px;
-  line-height: 1.55;
-  border: 1px solid var(--edge);
-  border-left: 3px solid var(--gold);
-  border-radius: 8px;
-  background: var(--raised);
-}
 @media (max-width: 450px) {
   .inputs-container {
     grid-template-columns: minmax(0, 1fr);

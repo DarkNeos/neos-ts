@@ -41,7 +41,7 @@ path, so the selected address is exactly
 `URL`/`normalizeWebSocketAddress`.
 
 The 1103 choice is only in the lobby's custom-room server selector. It uses the
-existing room name field (labelled as the 1103 room name) and the normal live
+existing room-password field (the server treats the submitted password as its room name) and the normal live
 room flow: join, wait room, upload deck, ready, host start, rock-paper-scissors,
 turn choice and duel. The room name creates or joins a named room; leaving it
 blank lets the server assign a room. The 1103 entry does not render the
@@ -65,26 +65,25 @@ The 1103 card list is not the current OCG/TCG/408 database. Its old banlist,
 parser path. This task does not bundle or load that resource and does not add a
 false 1103 environment option to the editor.
 
-Instead, the deck editor shows a persistent localized limitation notice:
-1103 deck building is not provided, and the current OCG/TCG/408 selection must
-not be treated as 1103 legality. The server still validates the uploaded deck;
-the editor remains a way to prepare the 40-card deck used by the live flow.
-This deliberately avoids reusing another format's banlist or effect text under
-a 1103 label.
+The editor is intentionally unchanged: no 1103 option and no added notice
+copy. The server still validates the uploaded deck; the editor remains a way
+to prepare the 40-card deck used by the live flow. This deliberately avoids
+reusing another format's banlist or effect text under a 1103 label. The task
+report records this boundary for reviewers without adding UI prose.
 
 ## State and compatibility
 
-- Selecting 1103 recomputes the displayed endpoint, notice, room-field label
-  and placeholder from the current server id. It never reuses a previous
-  custom address.
+- Selecting 1103 recomputes the displayed endpoint from the current server id.
+  It never reuses a previous custom address and keeps the existing generic
+  room-password field copy.
 - A server change keeps the existing reset logic for room password, advanced
   options and generated codes. The tests cover 1103 → 408 → 1103.
 - No wire schema changed. The existing ordered socket stream, room bookkeeping,
   chat and replay code remain untouched. The default behavior of all existing
   server presets is unchanged (`allowRoomAI`/`allowSpectatorSwitch` default
   true when not explicitly disabled).
-- All new player-facing copy is in Chinese, English, Japanese, and Brazilian
-  Portuguese.
+- The only new player-facing copy is the localized `1103` server option in
+  Chinese, English, Japanese, and Brazilian Portuguese.
 
 ## Verification
 

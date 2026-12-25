@@ -328,16 +328,6 @@ export const MatchModal: React.FC = ({}) => {
             </div>
           ) : null}
         </div>
-        {is1103 && (
-          <p
-            id="match-1103-notice"
-            className={styles["environment-note"]}
-            role="note"
-            data-testid="match-1103-notice"
-          >
-            {i18n("1103Notice")}
-          </p>
-        )}
         <div className={styles.field}>
           <label htmlFor="match-player">{i18n("PlayerNickname")}</label>
           <Input
@@ -351,17 +341,13 @@ export const MatchModal: React.FC = ({}) => {
           />
         </div>
         <div className={styles.field}>
-          <label htmlFor="match-password">
-            {i18n(is1103 ? "1103RoomName" : "RoomPasswordOptional")}
-          </label>
+          <label htmlFor="match-password">{i18n("RoomPasswordOptional")}</label>
           <Input
             id="match-password"
             data-testid="match-modal-password"
             type="text"
             autoCorrect="off"
-            placeholder={i18n(
-              is1103 ? "1103RoomNamePlaceholder" : "RoomPasswordOptional",
-            )}
+            placeholder={i18n("RoomPasswordOptional")}
             value={passwd}
             aria-invalid={
               (roomCodeSupported && passwd.length > ROOM_CODE_MAX_LENGTH) ||
@@ -370,8 +356,6 @@ export const MatchModal: React.FC = ({}) => {
             aria-describedby={
               roomCodeSupported && passwd.length > ROOM_CODE_MAX_LENGTH
                 ? "match-password-length-error"
-                : is1103
-                ? "match-1103-notice"
                 : undefined
             }
             onChange={handlePasswdChange}

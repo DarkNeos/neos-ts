@@ -39,39 +39,29 @@ test.beforeEach(async ({ page }) => {
   await mockLobbyResources(page);
 });
 
-test("1103 selects the exact endpoint and shows its limits without leaking state", async ({
+test("1103 selects the exact endpoint without leaking state", async ({
   page,
 }) => {
   await openCustomRoom(page);
   const address = page.getByTestId("match-modal-server-address");
   const password = page.getByTestId("match-modal-password");
   const roomLabel = page.locator('label[for="match-password"]');
-  const notice = page.getByTestId("match-1103-notice");
 
   await pick(page, "1103环境");
   await expect(address).toHaveValue("wss://ws.ocg1103nexus.com/neos");
   await expect(address).toHaveAttribute("readonly", "");
-  await expect(notice).toBeVisible();
-  await expect(notice).toContainText("2011 年 3 月 OCG 禁限表");
-  await expect(notice).toContainText("大师规则 2");
-  await expect(notice).toContainText("组卡器尚未接入");
-  await expect(roomLabel).toHaveText("房间名（可选）");
-  await expect(password).toHaveAttribute(
-    "placeholder",
-    "填写房间名创建或加入，留空由服务器安排",
-  );
+  await expect(roomLabel).toHaveText("房间密码(可选)");
+  await expect(password).toHaveAttribute("placeholder", "房间密码(可选)");
   await expect(page.getByTestId("match-advanced-toggle")).toHaveCount(0);
 
   await password.fill("neos-1103-e2e");
   await pick(page, "408环境");
   await expect(address).toHaveValue("wss://koishi.momobako.com:1408/");
-  await expect(notice).toHaveCount(0);
   await expect(roomLabel).toHaveText("房间密码(可选)");
   await expect(password).toHaveValue("");
 
   await pick(page, "1103环境");
   await expect(address).toHaveValue("wss://ws.ocg1103nexus.com/neos");
-  await expect(notice).toBeVisible();
   await expect(password).toHaveValue("");
 });
 
@@ -122,17 +112,4 @@ test("1103 joins a real custom-room flow without the unverified AI control", asy
   });
   await expect(page.getByRole("button", { name: "添加 AI" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "加入观战" })).toHaveCount(0);
-});
-
-test("deck editor explains that 1103 card data is not available", async ({
-  page,
-}) => {
-  await page.goto("/build");
-  await expect(page.getByTestId("build-1103-limitation")).toContainText(
-    "1103 组卡尚未接入",
-    { timeout: 60000 },
-  );
-  await expect(page.getByTestId("build-1103-limitation")).toContainText(
-    "2011 年 3 月禁限表或旧效果文本",
-  );
 });

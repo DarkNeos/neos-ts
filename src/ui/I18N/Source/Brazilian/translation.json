@@ -264,8 +264,7 @@
     "SizeLimit": "Limite de {{count}} cartas excedido",
     "CopyLimit": "Limite de {{count}} cópias excedido",
     "SideSuccess": "Deck auxiliar atualizado. Aguardando os outros jogadores",
-    "SideMouseHint": "Arraste as cartas ou clique com o botão direito para trocá-las",
-    "1103Limitation": "A montagem de decks 1103 ainda não é compatível: esta página não oferece o card pool, a lista de março de 2011 nem os textos de efeito antigos. Não considere o ambiente selecionado como legalidade de 1103."
+    "SideMouseHint": "Arraste as cartas ou clique com o botão direito para trocá-las"
   },
   "Filter": {
     "UnknownStatHint": "Digite -2 para buscar cartas com ATK ou DEF de valor ?.",
@@ -488,10 +487,7 @@
     "PasswordTooLong": "A senha da sala tem {{length}} caracteres; o limite é {{max}}.",
     "AdvancedInvalid": "Alguns valores das opções avançadas são inválidos; a sala não pode ser criada.",
     "IssueHash": "O nome da sala não pode conter #.",
-    "1103": "Ambiente 1103",
-    "1103Notice": "Esta entrada usa a lista OCG de março de 2011 e Master Rule 2, com card pool até 2011-08-31 (5.392 cartas). A edição de decks do Neos ainda não oferece o card pool, a banlist ou os textos de efeito antigos de 1103. Não trate outro ambiente como legalidade de 1103. Aqui há apenas o fluxo verificado de sala ao vivo; esta entrada não oferece salas com IA, matchmaking ou espectador de 1103.",
-    "1103RoomName": "Nome da sala (opcional)",
-    "1103RoomNamePlaceholder": "Informe um nome para criar ou entrar; deixe em branco para o servidor atribuir"
+    "1103": "Ambiente 1103"
   },
   "ReplayModal": {
     "TooLarge": "Este replay excede o limite de {{limit}} MiB para links. Baixe o arquivo e abra-o no lobby.",
