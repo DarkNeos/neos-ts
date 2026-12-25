@@ -2315,6 +2315,17 @@ test.describe("add-to-hand dialog scrollbar", () => {
     await expect(options.nth(2)).toBeInViewport({ ratio: 1 });
     await expect(options.nth(3)).not.toBeInViewport({ ratio: 0.8 });
     await expect(track).toBeVisible();
+    expect((await track.boundingBox())!.height).toBe(8);
+    expect(
+      await track.evaluate((el) => {
+        const box = el.getBoundingClientRect();
+        const hit = document.elementFromPoint(
+          box.left + box.width / 2,
+          box.top - 3,
+        );
+        return hit === el;
+      }),
+    ).toBe(true);
     await expect(progress).toHaveText("0 / 1");
     await expect(submit).toBeDisabled();
 
@@ -2331,7 +2342,7 @@ test.describe("add-to-hand dialog scrollbar", () => {
     const drag = async (direction: 1 | -1) => {
       const bar = (await track.boundingBox())!;
       const thumb = (await track.locator(":scope > div").boundingBox())!;
-      const y = bar.y + bar.height / 2;
+      const y = bar.y - 3;
       const startX = thumb.x + thumb.width / 2;
       const travel = bar.width - thumb.width;
       await page.mouse.move(startX, y);

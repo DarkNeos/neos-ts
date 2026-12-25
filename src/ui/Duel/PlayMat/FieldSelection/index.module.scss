@@ -322,12 +322,21 @@
     .track {
       order: 3;
       flex: 0 0 calc(100% - 4px);
+      position: relative;
       height: 4px;
+      transform: scaleY(2);
       background: #a5dcff38;
       border-radius: 2px;
       cursor: grab;
       touch-action: none;
       user-select: none;
+      // Let a touch land a little above or below the visible line without
+      // covering the option buttons.
+      &::before {
+        content: "";
+        position: absolute;
+        inset: -2px 0;
+      }
       &:active {
         cursor: grabbing;
       }
