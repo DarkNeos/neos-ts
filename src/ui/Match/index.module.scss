@@ -91,9 +91,6 @@
     @include lobby.reveal($i + 3, rise, 0.32s);
   }
 }
-.deckShelf {
-  @include lobby.reveal(8);
-}
 $hover-ease: cubic-bezier(0.16, 0.84, 0.24, 1);
 .title {
   font-weight: 800;
@@ -299,128 +296,6 @@ $hover-ease: cubic-bezier(0.16, 0.84, 0.24, 1);
   }
 }
 
-.deckShelf {
-  isolation: isolate;
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: clamp(22px, 5vw, 84px);
-  overflow: hidden;
-  min-height: clamp(112px, 14vh, 175px);
-  margin-top: 22px;
-  padding: 20px clamp(18px, 3vw, 52px);
-  color: #eef5f2;
-  @include glass.pane(16px);
-  border-left: 3px solid var(--gold);
-  text-decoration: none;
-  &:hover {
-    border-color: var(--gold);
-  }
-  &:focus-visible {
-    @include lobby.focus;
-  }
-  &::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    opacity: 0.4;
-    background: repeating-linear-gradient(
-        120deg,
-        transparent 0 24px,
-        #93c9d320 24px 25px
-      ),
-      repeating-linear-gradient(0deg, transparent 0 31px, #93c9d318 31px 32px);
-  }
-}
-.deckIdentity {
-  min-width: 0;
-  max-width: 38%;
-  position: relative;
-  z-index: 1;
-  h2 {
-    margin: 4px 0 0;
-    font:
-      750 clamp(23px, 3vw, 46px) / 1.05 system-ui,
-      sans-serif;
-    letter-spacing: -0.045em;
-    overflow-wrap: anywhere;
-  }
-}
-.counts {
-  display: flex;
-  gap: clamp(14px, 2.5vw, 50px);
-  margin: 0;
-  position: relative;
-  z-index: 1;
-  div {
-    border-left: 1px solid #a7c5ce73;
-    padding-left: 12px;
-  }
-  dt {
-    font:
-      650 10px/1.4 ui-monospace,
-      monospace;
-    letter-spacing: 0.1em;
-    color: #c3d8d9;
-  }
-  dd {
-    margin: 4px 0 0;
-    font:
-      650 clamp(22px, 2.2vw, 35px) / 1 ui-monospace,
-      monospace;
-  }
-}
-.cards {
-  position: absolute;
-  inset: 0 3% 0 auto;
-  width: 33%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  overflow: hidden;
-  img {
-    flex: none;
-    width: clamp(52px, 5.8vw, 105px);
-    aspect-ratio: 59/86;
-    object-fit: cover;
-    transform: rotate(12deg) translateY(9%);
-    box-shadow: -4px 0 12px #0008;
-  }
-  img + img {
-    margin-left: -5%;
-  }
-}
-@media (max-width: 767px) {
-  .deckShelf {
-    min-height: 104px;
-    padding: 14px;
-    gap: 12px;
-    flex-wrap: wrap;
-  }
-  .deckIdentity {
-    max-width: 100%;
-    width: 100%;
-  }
-  .deckIdentity h2 {
-    font-size: 23px;
-  }
-  .counts {
-    gap: 18px;
-  }
-  .counts dd {
-    font-size: 20px;
-  }
-  .cards {
-    right: 0;
-    width: 32%;
-    opacity: 0.33;
-    z-index: -1;
-  }
-  .cards img {
-    width: 44px;
-  }
-}
 .serverActions {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

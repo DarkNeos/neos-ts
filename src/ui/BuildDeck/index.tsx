@@ -1,4 +1,5 @@
 import {
+  ArrowLeftOutlined,
   CheckOutlined,
   DeleteOutlined,
   EditOutlined,
@@ -16,6 +17,7 @@ import { useTranslation } from "react-i18next";
 import {
   LoaderFunction,
   useLocation,
+  useNavigate,
   useNavigationType,
 } from "react-router-dom";
 import { proxy, useSnapshot } from "valtio";
@@ -191,6 +193,8 @@ const Workbench = () => {
   // Only a fresh lobby link requests a switch. History traversal resumes the draft.
   const { state } = useLocation();
   const navigationType = useNavigationType();
+  const navigate = useNavigate();
+  const returnToRoom = state?.returnTo === "/waitroom";
   const requestedDeck = useRef<string | undefined>(
     navigationType === "PUSH" ? state?.editDeckId : undefined,
   );
@@ -308,6 +312,8 @@ const Workbench = () => {
                   onSave={handleDeckEditorSave}
                   onShuffle={handleDeckEditorShuffle}
                   onSort={handleDeckEditorSort}
+                  returnToRoom={returnToRoom}
+                  onReturnToRoom={() => navigate(-1)}
                 />
               </div>
               <div className={styles.select}>
@@ -342,6 +348,8 @@ export const DeckEditor: React.FC<{
   onClear: () => void;
   onReset: () => void;
   onSave: () => void;
+  returnToRoom?: boolean;
+  onReturnToRoom?: () => void;
 }> = ({
   cloud,
   saving,
@@ -353,6 +361,8 @@ export const DeckEditor: React.FC<{
   onSave,
   onShuffle,
   onSort,
+  returnToRoom,
+  onReturnToRoom,
 }) => {
   const { message } = useFeedback();
   const { user } = useSnapshot(accountStore);
@@ -453,6 +463,15 @@ export const DeckEditor: React.FC<{
             </div>
           </div>
           <div className={styles.saveActions}>
+            {returnToRoom && onReturnToRoom && (
+              <Button
+                data-testid="deck-return-room"
+                icon={<ArrowLeftOutlined />}
+                onClick={onReturnToRoom}
+              >
+                {i18n("ReturnToRoom")}
+              </Button>
+            )}
             <Button
               className={styles.editorSave}
               type="primary"

@@ -46,14 +46,20 @@ import { matchStore } from "@/ui/Match/MatchModal";
 import { disconnectSession } from "@/ui/Match/util";
 import { IconFont } from "@/ui/Shared";
 import { DeckLibraryPicker } from "@/ui/Shared/DeckLibraryPicker";
+import { DeckEditButton, DeckShelf } from "@/ui/Shared/DeckShelf";
 
 import { AddAI } from "./AddAI";
 import { Chat } from "./Chat";
+import { waitingDeckAction, waitingDeckKey } from "./deckSync";
 import styles from "./index.module.scss";
 import { Mora, MoraPopover, Tp, TpPopover } from "./Popover";
 import { useDeckImagePreload } from "./useDeckImagePreload";
 
 const NeosConfig = useConfig();
+
+// What this connection last uploaded for a seat, outside the component so a
+// round trip through the editor still knows what the server holds.
+const uploadedDecks = new WeakMap<object, string>();
 
 export const loader: LoaderFunction = async () => {
   // 更新场景
@@ -105,7 +111,8 @@ const ActiveRoom: React.FC = () => {
   const { message } = useFeedback();
   const { user } = useSnapshot(accountStore);
   const [collapsed, setCollapsed] = useState(false);
-  const { selectedDeck, selectingId } = useSnapshot(deckLibraryStore);
+  const { selectedDeck, selectedEntry, selectingId } =
+    useSnapshot(deckLibraryStore);
   const room = useSnapshot(roomStore);
   const { session: training, manualSetup } = useSnapshot(trainingStore);
   const deck = (training?.deck ?? selectedDeck) as IDeck | undefined;
@@ -160,19 +167,22 @@ const ActiveRoom: React.FC = () => {
     seat,
   );
 
-  const uploaded = useRef<{ deck: IDeck; seat: number | undefined }>();
   const updateDeck = (deck: IDeck) => {
     if (!sendUpdateDeck(container.conn, deck)) return false;
-    uploaded.current = { deck, seat };
+    if (seat !== undefined)
+      uploadedDecks.set(container, waitingDeckKey(seat, deck));
     // 设置side里面的卡组
     sideStore.setSideDeck(deck);
     return true;
   };
 
-  const onDeckSelected = () => {
+  // A ready seat must not start with the old deck while its owner is editing.
+  const onBeforeDeckEdit = () => {
+    const editingSeat = roomStore.localSeat;
     if (
-      roomStore.localSeat !== undefined &&
-      roomStore.stage === RoomStage.WAITING
+      roomStore.stage === RoomStage.WAITING &&
+      editingSeat !== undefined &&
+      roomStore.players[editingSeat]?.state === PlayerState.READY
     )
       sendHsNotReady(container.conn);
   };
@@ -217,23 +227,30 @@ const ActiveRoom: React.FC = () => {
   };
 
   useEffect(() => {
-    if (seat === undefined) uploaded.current = undefined;
     if (
       training ||
       // Deck upload alone can start a game, even after a takeover.
       room.deferDeckUpload ||
       !deck ||
       seat === undefined ||
-      room.stage !== RoomStage.WAITING ||
-      me?.state !== PlayerState.NO_READY
+      !me ||
+      room.stage !== RoomStage.WAITING
     )
       return;
-    if (uploaded.current?.deck === deck && uploaded.current.seat === seat)
+    const action = waitingDeckAction({
+      uploaded: uploadedDecks.get(container),
+      current: waitingDeckKey(seat, deck),
+      ready: me.state === PlayerState.READY,
+      notReady: me.state === PlayerState.NO_READY,
+    });
+    if (action === "cancel-ready") {
+      sendHsNotReady(container.conn);
       return;
+    }
     // Some servers implicitly ready the seat on UPDATE_DECK. A passive library
     // sync must leave it unready, including after an explicit cancellation.
-    if (updateDeck(deck)) sendHsNotReady(container.conn);
-  }, [deck, seat, room.stage, room.deferDeckUpload, me?.state, training]);
+    if (action === "upload" && updateDeck(deck)) sendHsNotReady(container.conn);
+  }, [deck, seat, room.stage, room.deferDeckUpload, me, training]);
   useEffect(() =>
     bindRoomControls({
       container,
@@ -348,6 +365,18 @@ const ActiveRoom: React.FC = () => {
               );
             })}
           </div>
+          {!menu &&
+            !training &&
+            seat !== undefined &&
+            me &&
+            selectedEntry?.deck && (
+              <DeckShelf
+                entry={{ id: selectedEntry.id, deck: selectedEntry.deck }}
+                returnTo="/waitroom"
+                onOpen={onBeforeDeckEdit}
+                editable={room.stage === RoomStage.WAITING}
+              />
+            )}
           <div className={styles.controls}>
             {menu ? (
               <div className={styles.menuHint}>
@@ -385,7 +414,10 @@ const ActiveRoom: React.FC = () => {
                     </span>
                   </Space>
                 ) : (
-                  <Controller onDeckChange={onDeckSelected} />
+                  <Controller
+                    editDeckId={selectedEntry?.id}
+                    onBeforeDeckEdit={onBeforeDeckEdit}
+                  />
                 )}
                 {training ? (
                   <Space
@@ -512,24 +544,30 @@ const MoraAvatar: React.FC<{ mora?: Mora }> = ({ mora }) => (
   </div>
 );
 
-const Controller: React.FC<{ onDeckChange: () => void }> = ({
-  onDeckChange,
-}) => {
+const Controller: React.FC<{
+  editDeckId?: string;
+  onBeforeDeckEdit?: () => void;
+}> = ({ editDeckId, onBeforeDeckEdit }) => {
   const container = getUIContainer();
   const { t: i18n } = useTranslation("WaitRoom");
   const snapRoom = useSnapshot(roomStore);
+  const seat = snapRoom.localSeat;
+  const seated = seat !== undefined && !!snapRoom.players[seat];
   return (
     <div className={styles.picker}>
       <DeckLibraryPicker
         testId="waitroom-deck-select"
         title={i18n("Deck")}
         style={{ width: "min(220px, 46vw)" }}
-        disabled={
-          snapRoom.stage !== RoomStage.WAITING ||
-          snapRoom.localSeat === undefined
-        }
-        onSelected={onDeckChange}
+        disabled={snapRoom.stage !== RoomStage.WAITING || !seated}
       />
+      {snapRoom.stage === RoomStage.WAITING && seated && (
+        <DeckEditButton
+          deckId={editDeckId}
+          returnTo="/waitroom"
+          onOpen={onBeforeDeckEdit}
+        />
+      )}
       <Button
         disabled={
           snapRoom.stage !== RoomStage.WAITING ||

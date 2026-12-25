@@ -229,6 +229,7 @@
     "TrainingFailed": "練習を開始できませんでした。もう一度お試しください",
     "TrainingAutoStart": "自動で準備しています。練習開始までお待ちください",
     "TrainingReturnToEditor": "デッキ編集に戻る",
+    "ReturnToRoom": "部屋に戻る",
     "TrainingRestart": "練習をやり直す",
     "EnterTheDeckName": "デッキ名を入力してください",
     "Environment": "対戦環境",

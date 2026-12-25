@@ -229,6 +229,7 @@
     "TrainingFailed": "训练启动失败，请重试",
     "TrainingAutoStart": "正在自动准备，等待训练开始",
     "TrainingReturnToEditor": "返回编辑器",
+    "ReturnToRoom": "返回房间",
     "TrainingRestart": "重新训练",
     "EnterTheDeckName": "请输入卡组名字",
     "Environment": "环境",

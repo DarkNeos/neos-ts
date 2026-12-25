@@ -229,6 +229,7 @@
     "TrainingFailed": "Could not start training. Please try again.",
     "TrainingAutoStart": "Preparing automatically, waiting for training to start",
     "TrainingReturnToEditor": "Return to editor",
+    "ReturnToRoom": "Back to room",
     "TrainingRestart": "Restart training",
     "EnterTheDeckName": "Deck name",
     "Environment": "Environment",
