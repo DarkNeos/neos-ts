@@ -486,7 +486,8 @@
     "PasswordLength": "{{length}} / {{max}} 文字",
     "PasswordTooLong": "ルームパスワードは {{length}} 文字で、上限の {{max}} 文字を超えています。",
     "AdvancedInvalid": "詳細オプションに無効な値があるため、ルームを作成できません。",
-    "IssueHash": "ルーム名に # は使用できません。"
+    "IssueHash": "ルーム名に # は使用できません。",
+    "1103": "1103環境"
   },
   "ReplayModal": {
     "TooLarge": "リンクから再生できる上限の {{limit}} MiB を超えています。ダウンロードしてロビーから開いてください。",

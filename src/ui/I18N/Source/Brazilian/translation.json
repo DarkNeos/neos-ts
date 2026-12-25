@@ -486,7 +486,8 @@
     "PasswordLength": "{{length}} / {{max}} caracteres",
     "PasswordTooLong": "A senha da sala tem {{length}} caracteres; o limite é {{max}}.",
     "AdvancedInvalid": "Alguns valores das opções avançadas são inválidos; a sala não pode ser criada.",
-    "IssueHash": "O nome da sala não pode conter #."
+    "IssueHash": "O nome da sala não pode conter #.",
+    "1103": "Ambiente 1103"
   },
   "ReplayModal": {
     "TooLarge": "Este replay excede o limite de {{limit}} MiB para links. Baixe o arquivo e abra-o no lobby.",

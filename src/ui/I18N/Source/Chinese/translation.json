@@ -486,7 +486,8 @@
     "PasswordLength": "{{length}} / {{max}} 字",
     "PasswordTooLong": "房间密码为 {{length}} 字，超过 {{max}} 字上限。",
     "AdvancedInvalid": "部分高级选项取值无效，无法创建房间。",
-    "IssueHash": "房间名不能包含 #。"
+    "IssueHash": "房间名不能包含 #。",
+    "1103": "1103环境"
   },
   "ReplayModal": {
     "TooLarge": "录像超过 {{limit}} MiB，无法通过链接播放。请下载后从大厅打开。",

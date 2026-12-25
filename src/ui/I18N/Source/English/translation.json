@@ -486,7 +486,8 @@
     "PasswordLength": "{{length}} / {{max}} chars",
     "PasswordTooLong": "The room password is {{length}} characters; the limit is {{max}}.",
     "AdvancedInvalid": "Some advanced option values are invalid, so the room cannot be created.",
-    "IssueHash": "The room name cannot contain #."
+    "IssueHash": "The room name cannot contain #.",
+    "1103": "1103 Environment"
   },
   "ReplayModal": {
     "TooLarge": "This replay exceeds the {{limit}} MiB link limit. Download it and open it from the lobby.",
