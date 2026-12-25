@@ -45,7 +45,9 @@ responses and replay dispatch alone.
 Each card shows its artwork, location and selection or lock state. The name
 remains in the accessible label and the reader. Only the row scrolls. Center
 short rows. Leave part of the next card visible in long rows and show a
-position indicator. Support touch, trackpad and mouse scrolling. On resize,
+position indicator. Drag the indicator to scroll the row; it only changes
+the scroll position and never selects a card. Support touch, trackpad and
+mouse scrolling. On resize,
 keep a single selection visible without overriding deliberate scrolling.
 
 Moving the opponent's back row below the panel can push both hands

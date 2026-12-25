@@ -322,10 +322,24 @@
     .track {
       order: 3;
       flex: 0 0 calc(100% - 4px);
+      position: relative;
       height: 4px;
+      transform: scaleY(2);
       background: #a5dcff38;
       border-radius: 2px;
-      pointer-events: none;
+      cursor: grab;
+      touch-action: none;
+      user-select: none;
+      // Let a touch land a little above or below the visible line without
+      // covering the option buttons.
+      &::before {
+        content: "";
+        position: absolute;
+        inset: -2px 0;
+      }
+      &:active {
+        cursor: grabbing;
+      }
       > div {
         position: relative;
         left: var(--thumb-left);
@@ -413,6 +427,8 @@
   .gallery {
     display: flex;
     gap: 4px !important;
+    // Keep the scaled track and its pointer band inside the dialog clip.
+    padding-bottom: 6px;
     // Keep the mark directly below the artwork. A long effect description
     // can extend past the visible part of the row.
     .choices {
@@ -476,9 +492,6 @@
   --art-width: clamp(40px, 8dvh, 72px);
   @media (max-height: 600px) {
     --art-width: 38px;
-    .track {
-      margin-top: 2px;
-    }
   }
 }
 :global(html[data-duel-landscape] .duel-docked) .dialog:global(.neos-modal) {
