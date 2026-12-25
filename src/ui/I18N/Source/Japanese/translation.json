@@ -459,7 +459,6 @@
     "KoishiServer": "Koishiサーバー",
     "UltraPreemptiveServer": "先行実装サーバー",
     "PlayerNickname": "プレイヤー名",
-    "CreateTagRoom": "タッグ用パスワードを生成",
     "RoomPasswordOptional": "ルームパスワード（任意）",
     "JoinRoom": "入室",
     "LegacyHint": "408環境では使用可能なカードを表示できません。「混沌の黒魔術師」「ドル・ドラ」「死のデッキ破壊ウイルス」など一部のカードは旧効果を使用します。",

@@ -164,15 +164,18 @@ for (const firstTeam of [0, 1]) {
           await page.getByTestId("match-modal-player").fill(names[seat]);
         }),
       );
+      await pages[0].getByTestId("match-advanced-toggle").click();
+      await pages[0].getByTestId("match-advanced-mode").click();
       await pages[0]
-        .getByRole("button", { name: "生成双人组队房密码" })
+        .locator(".neos-select-item-option")
+        .filter({ hasText: "双人组队（2v2）" })
         .click();
       const generated = await pages[0]
         .getByTestId("match-modal-password")
         .inputValue();
-      expect(generated).toMatch(/^TAG#[\da-f]{8}$/);
+      expect(generated).toMatch(/^T#Neos-[a-z0-9]{4}$/);
       // Deterministic order while retaining the server's deck legality checks and clock.
-      const password = generated.replace("TAG#", "TAG,NS#");
+      const password = generated.replace("T#", "T,NS#");
       for (const [seat, page] of pages.entries()) {
         await page.getByTestId("match-modal-password").fill(password);
         await page.getByTestId("match-modal-join").click();

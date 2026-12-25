@@ -106,6 +106,26 @@ test("an empty room name shrinks its generated name to fit the limit", async ({
   await expect(page).toHaveURL(/\/waitroom/);
 });
 
+test("tag mode is chosen from the advanced duel-mode selector", async ({
+  page,
+}) => {
+  await mockLobbyResources(page);
+  const passwords = await recordKoishiJoins(page);
+  await openCustomRoom(page);
+  await expect(
+    page.getByRole("button", { name: "生成双人组队房密码" }),
+  ).toHaveCount(0);
+  await page.getByTestId("match-advanced-toggle").click();
+  await pick(page, "match-advanced-mode", "双人组队（2v2）");
+  await page.getByTestId("match-advanced-room-name").fill("tag room");
+  await expect(page.getByTestId("match-advanced-preview")).toHaveText(
+    "T#tag room",
+  );
+  await page.getByTestId("match-modal-join").click();
+  await expect.poll(() => passwords).toEqual(["T#tag room"]);
+  await expect(page).toHaveURL(/\/waitroom/);
+});
+
 test("advanced values outside the server ranges are reported and block submission", async ({
   page,
 }) => {

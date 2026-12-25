@@ -59,6 +59,10 @@ with the current length shown; when the selected codes leave no room for a name 
 player must remove options. Invalid numeric values are described inline, block submission
 and never reach the socket.
 
+The old one-click tag-room password button is removed: Tag (2v2) is selected in the
+same advanced duel-mode control, which emits `T` and leaves name/LP defaults to the
+same code path as the other modes.
+
 The draft is a single-select model (one mode, one pool, one duel rule, one banlist choice),
 so conflicting codes cannot be composed. Options that imply a banlist are applied in the
 same order as the server parser: an explicit `LF`/`NF` choice is placed after the pool

@@ -2,7 +2,6 @@ import { DownOutlined } from "@ant-design/icons";
 import React, { ChangeEvent, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useLocation, useNavigate } from "react-router-dom";
-import { v4 as uuid } from "uuid";
 import { proxy, useSnapshot } from "valtio";
 
 import { forbidden, sendChat } from "@/api";
@@ -362,14 +361,6 @@ export const MatchModal: React.FC = ({}) => {
                 })}
               </div>
             )}
-          {serverId === KOISHI_INDEX && (
-            <Button
-              disabled={confirmLoading}
-              onClick={() => setPasswd("TAG#" + uuid().slice(0, 8))}
-            >
-              {i18n("CreateTagRoom")}
-            </Button>
-          )}
         </div>
         {roomCodeSupported && (
           <div className={styles.advanced}>

@@ -459,7 +459,6 @@
     "KoishiServer": "Koishi服",
     "UltraPreemptiveServer": "超先行服",
     "PlayerNickname": "玩家昵称",
-    "CreateTagRoom": "生成双人组队房密码",
     "RoomPasswordOptional": "房间密码(可选)",
     "JoinRoom": "加入房间",
     "LegacyHint": "由于技术原因，408环境卡池内可用卡牌暂无法直接标出，某些卡片实际使用的是旧效果，例如混沌之黑魔术师、多尔·多拉、死之卡组破坏病毒...",
