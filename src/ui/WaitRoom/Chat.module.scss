@@ -9,16 +9,25 @@
 }
 .input {
   display: flex;
-  align-items: end;
+  align-items: center;
   gap: 6px;
   border-top: 1px solid var(--edge);
   background: var(--raised);
   padding: 10px;
 }
 .input textarea {
+  box-sizing: border-box;
+  padding: 6px 10px;
   color: var(--ink-light);
   background: var(--panel);
   border: 1px solid var(--edge);
+  border-radius: 9px;
+  box-shadow: var(--well);
+  overflow-y: auto;
+  &:focus {
+    outline: 2px solid var(--signal);
+    outline-offset: -1px;
+  }
 }
 .item {
   margin: 0 14px;
