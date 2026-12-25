@@ -132,11 +132,11 @@ export function AdvancedRoomOptions({
     <section
       id="match-advanced-panel"
       className={styles.panel}
-      aria-labelledby="match-advanced-title"
+      aria-label={t("AdvancedOptions")}
       data-testid="match-advanced-panel"
     >
       <div className={styles.heading}>
-        <h3 id="match-advanced-title">{t("AdvancedOptions")}</h3>
+        <p className={styles.hint}>{t("AdvancedHint")}</p>
         <Button
           type="text"
           size="small"
@@ -146,7 +146,6 @@ export function AdvancedRoomOptions({
           {t("ResetAdvanced")}
         </Button>
       </div>
-      <p className={styles.hint}>{t("AdvancedHint")}</p>
       <div className={styles.grid}>
         <label className={styles.field} htmlFor="match-advanced-room-name">
           {t("RoomName")}

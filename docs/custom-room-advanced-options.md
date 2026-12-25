@@ -76,7 +76,9 @@ split, auto-death flag, and deck-rule controls remain. Defaults still come from
 
 ## Accessibility and layout
 
-The section uses a button with `aria-expanded`/`aria-controls` and a labelled form section.
+The section stays in the dialog flow behind one hairline divider instead of a second
+bordered card or repeated heading. It uses a button with `aria-expanded`/`aria-controls`
+and an `aria-label` form section.
 Inputs have explicit labels, min/max values, `aria-invalid` and error descriptions; selects
 use the existing accessible controls. The room-code panel collapses from two columns to
 one on a phone; the MyCard field grid keeps its compact two-column layout. Both fit the

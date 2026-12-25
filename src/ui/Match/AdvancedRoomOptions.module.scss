@@ -3,22 +3,17 @@
   min-width: 0;
   display: grid;
   gap: 10px;
-  padding: 12px;
-  border: 1px solid var(--edge);
-  border-left: 3px solid var(--gold);
-  background: var(--raised);
+  padding-top: 12px;
+  border-top: 1px solid var(--edge);
 }
 .heading {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
   gap: 8px;
-  h3 {
-    margin: 0;
-    font-size: 15px;
-  }
 }
 .hint {
+  flex: 1 1 auto;
   margin: 0;
   color: var(--muted);
   font-size: 12px;

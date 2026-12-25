@@ -120,10 +120,8 @@
 .advancedPanel {
   display: grid;
   gap: 12px;
-  padding: 12px;
-  border: 1px solid var(--edge);
-  border-left: 3px solid var(--gold);
-  background: var(--raised);
+  padding-top: 12px;
+  border-top: 1px solid var(--edge);
 }
 .advancedHint {
   margin: 0;
