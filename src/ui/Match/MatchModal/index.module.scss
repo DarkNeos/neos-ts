@@ -39,3 +39,11 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+.advanced {
+  grid-column: 1/-1;
+  display: grid;
+  gap: 10px;
+}
+.advancedToggle {
+  justify-self: start;
+}

@@ -110,3 +110,22 @@
     width: 100%;
   }
 }
+.advanced {
+  display: grid;
+  gap: 10px;
+  > button {
+    justify-self: start;
+  }
+}
+.advancedPanel {
+  display: grid;
+  gap: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--edge);
+}
+.error {
+  color: var(--warning);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.35;
+}

@@ -1,17 +1,27 @@
+import { DownOutlined } from "@ant-design/icons";
 import React, { ChangeEvent, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useLocation, useNavigate } from "react-router-dom";
-import { v4 as uuid } from "uuid";
 import { proxy, useSnapshot } from "valtio";
 
-import { sendChat } from "@/api";
+import { forbidden, sendChat } from "@/api";
 import { useConfig } from "@/config";
 import { normalizeWebSocketAddress, WebSocketStream } from "@/infra";
+import {
+  buildRoomCode,
+  createRoomCodeFallbackName,
+  initialRoomCodeOptions,
+  ROOM_CODE_MAX_LENGTH,
+  type RoomCodeIssue,
+  type RoomCodeOptions,
+  supportsRoomCode,
+} from "@/service/room/roomCode";
 import { accountStore, roomStore } from "@/stores";
 import { Button, Input, Select, useFeedback } from "@/ui/controls";
 import i18next from "@/ui/I18N/resources";
 import { LobbyDialog } from "@/ui/Shared/LobbyDialog";
 
+import { AdvancedRoomOptions } from "../AdvancedRoomOptions";
 import { connectSrvpro, disconnectSession } from "../util";
 import styles from "./index.module.scss";
 
@@ -62,12 +72,39 @@ export const MatchModal: React.FC = ({}) => {
   });
   const [addressError, setAddressError] = useState("");
   const [confirmLoading, setConfirmLoading] = useState(false);
+  const [advancedOpen, setAdvancedOpen] = useState(false);
+  const [advanced, setAdvanced] = useState<RoomCodeOptions>(
+    initialRoomCodeOptions,
+  );
+  const [roomName, setRoomName] = useState("");
+  const [fallbackName, setFallbackName] = useState(createRoomCodeFallbackName);
+  const [advancedApplied, setAdvancedApplied] = useState(false);
   const navigate = useNavigate();
   const { t: i18n } = useTranslation("MatchModal");
   const isCustomServer = serverId === CUSTOM_SERVER;
+  const roomCodeSupported = supportsRoomCode(serverId);
   const serverAddress = isCustomServer
     ? customAddress
     : normalizeWebSocketAddress(genServerAddress(serverId));
+  const roomCodeBuild = buildRoomCode(
+    advanced,
+    roomName,
+    fallbackName,
+    forbidden.items.length,
+  );
+  const roomCodeIssues: RoomCodeIssue[] = [];
+  if (roomCodeSupported) {
+    if (advancedApplied)
+      roomCodeIssues.push(
+        ...roomCodeBuild.issues.filter((issue) => issue.field !== "password"),
+      );
+    if (passwd.length > ROOM_CODE_MAX_LENGTH)
+      roomCodeIssues.push({
+        field: "password",
+        kind: "tooLong",
+        length: passwd.length,
+      });
+  }
 
   useEffect(() => {
     try {
@@ -81,17 +118,53 @@ export const MatchModal: React.FC = ({}) => {
     setPlayer(event.target.value);
   };
   const handleServerChange = (value: number) => {
+    if (value === serverId) return;
     setServerId(value);
     setAddressError("");
+    setAdvancedOpen(false);
+    setAdvanced(initialRoomCodeOptions);
+    setRoomName("");
+    setFallbackName(createRoomCodeFallbackName());
+    setAdvancedApplied(false);
+    setPasswd(defaultPassword);
   };
   const handlePasswdChange = (event: ChangeEvent<HTMLInputElement>) => {
     setPasswd(event.target.value);
+  };
+  const applyRoomCode = (next: RoomCodeOptions, name = roomName) => {
+    setAdvanced(next);
+    setRoomName(name);
+    setAdvancedApplied(true);
+    setPasswd(
+      buildRoomCode(next, name, fallbackName, forbidden.items.length).password,
+    );
+  };
+  const changeRoomName = (name: string) => applyRoomCode(advanced, name);
+  const toggleAdvanced = () => {
+    if (!advancedOpen && !roomName.trim() && passwd.trim()) {
+      const delimiter = passwd.lastIndexOf("#");
+      setRoomName(
+        delimiter === -1 ? passwd.trim() : passwd.slice(delimiter + 1),
+      );
+    }
+    setAdvancedOpen((current) => !current);
   };
   const send408Hint = (conn: WebSocketStream) => {
     setTimeout(() => sendChat(conn, i18next.t("MatchModal:LegacyHint")), 1000);
   };
 
   const handleSubmit = async () => {
+    if (roomCodeIssues.length > 0) {
+      message.error(
+        roomCodeIssues.some((issue) => issue.field === "password")
+          ? i18n("PasswordTooLong", {
+              length: passwd.length,
+              max: ROOM_CODE_MAX_LENGTH,
+            })
+          : i18n("AdvancedInvalid"),
+      );
+      return;
+    }
     let address: string;
     try {
       address = normalizeWebSocketAddress(serverAddress);
@@ -263,17 +336,59 @@ export const MatchModal: React.FC = ({}) => {
             autoCorrect="off"
             placeholder={i18n("RoomPasswordOptional")}
             value={passwd}
+            aria-invalid={
+              (roomCodeSupported && passwd.length > ROOM_CODE_MAX_LENGTH) ||
+              undefined
+            }
+            aria-describedby={
+              roomCodeSupported && passwd.length > ROOM_CODE_MAX_LENGTH
+                ? "match-password-length-error"
+                : undefined
+            }
             onChange={handlePasswdChange}
           />
-          {serverId === KOISHI_INDEX && (
-            <Button
-              disabled={confirmLoading}
-              onClick={() => setPasswd("TAG#" + uuid().slice(0, 8))}
-            >
-              {i18n("CreateTagRoom")}
-            </Button>
-          )}
+          {roomCodeSupported &&
+            passwd.length > ROOM_CODE_MAX_LENGTH &&
+            !advancedOpen && (
+              <div
+                id="match-password-length-error"
+                className={styles["address-error"]}
+                role="alert"
+              >
+                {i18n("PasswordTooLong", {
+                  length: passwd.length,
+                  max: ROOM_CODE_MAX_LENGTH,
+                })}
+              </div>
+            )}
         </div>
+        {roomCodeSupported && (
+          <div className={styles.advanced}>
+            <Button
+              type="text"
+              className={styles.advancedToggle}
+              data-testid="match-advanced-toggle"
+              aria-expanded={advancedOpen}
+              aria-controls="match-advanced-panel"
+              icon={
+                <DownOutlined rotate={advancedOpen ? 180 : 0} aria-hidden />
+              }
+              onClick={toggleAdvanced}
+            >
+              {i18n("AdvancedOptions")}
+            </Button>
+            {advancedOpen && (
+              <AdvancedRoomOptions
+                value={advanced}
+                roomName={roomName}
+                password={passwd}
+                issues={roomCodeIssues}
+                onChange={(next) => applyRoomCode(next)}
+                onRoomNameChange={changeRoomName}
+              />
+            )}
+          </div>
+        )}
       </div>
     </LobbyDialog>
   );

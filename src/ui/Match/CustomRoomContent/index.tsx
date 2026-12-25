@@ -1,13 +1,19 @@
 import {
   ArrowRightOutlined,
   CopyOutlined,
+  DownOutlined,
   KeyOutlined,
   PlusOutlined,
 } from "@ant-design/icons";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { proxy, useSnapshot } from "valtio";
 
 import { defaultOptions, getPrivateRoomID, type Options } from "@/api";
+import {
+  mycardRoomNumberLimits,
+  validateMycardRoomNumbers,
+} from "@/service/room/mycardRoomOptions";
 import { accountStore } from "@/stores";
 import {
   Button,
@@ -33,7 +39,17 @@ export function CustomRoomContent({ onCreateRoom, onJoinRoom, busy }: Props) {
   const { message } = useFeedback();
   const { t } = useTranslation("CustomRoomContent");
   const { t: tDeck } = useTranslation("DeckSelect");
+  const [advancedOpen, setAdvancedOpen] = useState(false);
   const roomCode = String(getPrivateRoomID(user?.external_id ?? 0));
+  const numberIssues = validateMycardRoomNumbers(options);
+  const issueFor = (field: (typeof numberIssues)[number]["field"]) =>
+    numberIssues.find((issue) => issue.field === field);
+  const parameterLabel = (field: (typeof numberIssues)[number]["field"]) =>
+    field === "start_hand"
+      ? t("InitialHandSize")
+      : field === "draw_count"
+      ? t("DrawPerTurn")
+      : t("Initial");
 
   const copyCode = async () => {
     try {
@@ -119,8 +135,10 @@ export function CustomRoomContent({ onCreateRoom, onJoinRoom, busy }: Props) {
           children: (
             <form
               className={styles.form}
+              noValidate
               onSubmit={(e) => {
                 e.preventDefault();
+                if (numberIssues.length > 0) return;
                 void onCreateRoom({ ...room.options });
               }}
             >
@@ -138,53 +156,106 @@ export function CustomRoomContent({ onCreateRoom, onJoinRoom, busy }: Props) {
                   onClick={copyCode}
                 />
               </div>
-              <div className={styles.parameters}>
-                {parameters.map(({ key, value, label }) => (
-                  <label key={key}>
-                    {label}
-                    <Input
-                      type="number"
-                      value={value}
-                      onChange={(e) => {
-                        room.options[key] = Number(e.target.value);
-                      }}
-                    />
-                  </label>
-                ))}
-                {selects.map(({ key, label, choices, start, value }) => (
-                  <div key={key}>
-                    <label htmlFor={"mc-room-" + key}>{label}</label>
-                    <Select
-                      id={"mc-room-" + key}
-                      value={value}
-                      options={choices.map((text, i) => ({
-                        value: start + i,
-                        label: text,
-                      }))}
-                      onChange={(v) => {
-                        room.options[key] = v;
-                      }}
-                    />
-                  </div>
-                ))}
-              </div>
-              <div className={styles.flags}>
-                {flags.map(({ key, checked, label }) => (
-                  <Checkbox
-                    key={key}
-                    checked={checked}
-                    onChange={(e) => {
-                      room.options[key] = e.target.checked;
-                    }}
+              <div className={styles.advanced}>
+                <Button
+                  type="text"
+                  data-testid="mc-room-advanced-toggle"
+                  aria-expanded={advancedOpen}
+                  aria-controls="mc-room-advanced-panel"
+                  icon={
+                    <DownOutlined rotate={advancedOpen ? 180 : 0} aria-hidden />
+                  }
+                  onClick={() => setAdvancedOpen((open) => !open)}
+                >
+                  {t("AdvancedOptions")}
+                </Button>
+                {advancedOpen && (
+                  <div
+                    id="mc-room-advanced-panel"
+                    className={styles.advancedPanel}
+                    data-testid="mc-room-advanced-panel"
+                    role="group"
+                    aria-label={t("AdvancedOptions")}
                   >
-                    {t(label)}
-                  </Checkbox>
-                ))}
+                    <div className={styles.parameters}>
+                      {parameters.map(({ key, value, label }) => {
+                        const issue = issueFor(key);
+                        const { min, max } = mycardRoomNumberLimits[key];
+                        return (
+                          <label key={key}>
+                            {label}
+                            <Input
+                              data-testid={`mc-room-${key}`}
+                              type="number"
+                              min={min}
+                              max={max}
+                              step={1}
+                              inputMode="numeric"
+                              value={value}
+                              aria-invalid={!!issue || undefined}
+                              aria-describedby={
+                                issue ? `mc-room-${key}-error` : undefined
+                              }
+                              onChange={(e) => {
+                                room.options[key] = Number(e.target.value);
+                              }}
+                            />
+                            {issue && (
+                              <span
+                                id={`mc-room-${key}-error`}
+                                className={styles.error}
+                                role="alert"
+                              >
+                                {t("InvalidNumberRange", {
+                                  label: parameterLabel(key),
+                                  min: issue.min,
+                                  max: issue.max,
+                                })}
+                              </span>
+                            )}
+                          </label>
+                        );
+                      })}
+                      {selects.map(({ key, label, choices, start, value }) => (
+                        <div key={key}>
+                          <label htmlFor={"mc-room-" + key}>{label}</label>
+                          <Select
+                            id={"mc-room-" + key}
+                            data-testid={"mc-room-" + key}
+                            value={value}
+                            options={choices.map((text, i) => ({
+                              value: start + i,
+                              label: text,
+                            }))}
+                            onChange={(v) => {
+                              room.options[key] = v;
+                            }}
+                          />
+                        </div>
+                      ))}
+                    </div>
+                    <div className={styles.flags}>
+                      {flags.map(({ key, checked, label }) => (
+                        <Checkbox
+                          key={key}
+                          data-testid={`mc-room-${key}`}
+                          checked={checked}
+                          onChange={(e) => {
+                            room.options[key] = e.target.checked;
+                          }}
+                        >
+                          {t(label)}
+                        </Checkbox>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </div>
               <div className={styles.actions}>
                 <Button
                   type="primary"
                   htmlType="submit"
+                  data-testid="mc-room-create"
                   icon={<PlusOutlined />}
                   loading={busy}
                 >

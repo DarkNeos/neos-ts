@@ -1,6 +1,6 @@
 # Playing a live tag duel
 
-In the lobby choose the custom room on the Koishi server, select **Generate tag room password** and share the room password with the other three players. Each player chooses their own deck and joins in a separate session. The host can start once the server acknowledges all four ready seats. The generated password begins with `TAG#`. Share the entire password and use the same server. On MyCard the private-room mode selector encodes tag as mode 2. The waiting room shows the mode confirmed by the server.
+In the lobby open the custom room dialog and use **高级选项** → **对局模式** → **双人组队（2v2）** (Tag) on either Koishi or Ultra Preemptive. The advanced selector fills the password with `T#<room name>` (for example `T#Neos-xxxx` when the room name is left blank); share that room password with the other three players. Each player chooses their own deck and joins in a separate session. The host can start once the server acknowledges all four ready seats. Share the entire password and use the same server. On MyCard the private-room mode selector encodes tag as mode 2. The waiting room shows the mode confirmed by the server.
 
 ## Seats and the board
 
