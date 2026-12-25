@@ -43,6 +43,39 @@ test("empty room names still get a legal '#name' suffix", () => {
   );
 });
 
+test("an empty room name shortens its generated name to stay within the limit", () => {
+  const result = buildRoomCode(
+    options({
+      timeLimit: "10",
+      startHand: "6",
+      drawCount: "2",
+      banlist: "1",
+    }),
+    "",
+    "Neos-itfm",
+    105,
+  );
+  assert.equal(result.password, "TIME10,ST6,DR2,LF1#N");
+  assert.equal(result.password.length, 20);
+  assert.deepEqual(result.issues, []);
+});
+
+test("codes that leave no room for a room name still block submission", () => {
+  const bare = options({
+    mode: "match",
+    timeLimit: "10",
+    startHand: "6",
+    drawCount: "2",
+    banlist: "none",
+  });
+  assert.equal(roomCodeTokens(bare).join(","), "M,TIME10,ST6,DR2,NF");
+  const result = buildRoomCode(bare, "", "Neos-itfm", 105);
+  assert.equal(result.password, "M,TIME10,ST6,DR2,NF#Neos-itfm");
+  assert.deepEqual(result.issues, [
+    { field: "password", kind: "tooLong", length: 29 },
+  ]);
+});
+
 test("each choice emits at most one room-name code", () => {
   for (const [mode, token] of [
     ["single", undefined],

@@ -86,6 +86,26 @@ test("Koishi advanced options fill the password with the selected room-name code
   await expect(page.getByRole("heading", { name: /比赛模式/ })).toBeVisible();
 });
 
+test("an empty room name shrinks its generated name to fit the limit", async ({
+  page,
+}) => {
+  await mockLobbyResources(page);
+  const passwords = await recordKoishiJoins(page);
+  await openCustomRoom(page);
+  await page.getByTestId("match-advanced-toggle").click();
+  await page.getByTestId("match-advanced-time-limit").fill("10");
+  await page.getByTestId("match-advanced-start-hand").fill("6");
+  await page.getByTestId("match-advanced-draw-count").fill("2");
+  await pick(page, "match-advanced-duel-rule", "大师规则3");
+  await expect(page.getByTestId("match-advanced-preview")).toHaveText(
+    "TIME10,ST6,DR2,MR3#N",
+  );
+  await expect(page.getByTestId("match-advanced-issues")).toHaveCount(0);
+  await page.getByTestId("match-modal-join").click();
+  await expect.poll(() => passwords).toEqual(["TIME10,ST6,DR2,MR3#N"]);
+  await expect(page).toHaveURL(/\/waitroom/);
+});
+
 test("advanced values outside the server ranges are reported and block submission", async ({
   page,
 }) => {

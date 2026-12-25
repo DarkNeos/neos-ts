@@ -208,11 +208,17 @@ export function buildRoomCode(
   const issues = validateRoomCodeOptions(options, banlistCount);
   const name = roomName.trim();
   if (name.includes("#")) issues.push({ field: "roomName", kind: "hash" });
-  const effectiveName = name || fallbackName;
   const tokens = roomCodeTokens(options);
-  const password = tokens.length
-    ? `${tokens.join(",")}#${effectiveName}`
-    : effectiveName;
+  const prefix = tokens.length ? `${tokens.join(",")}#` : "";
+  const available = ROOM_CODE_MAX_LENGTH - prefix.length;
+  // An auto-generated name yields to the option codes: use as much of the
+  // fallback as the 20-unit limit leaves. A name the player typed is never
+  // shortened. When the codes leave no room for a character, keeping the
+  // full fallback lets the usual length issue block the submission.
+  const generatedName =
+    available > 0 ? fallbackName.slice(0, available) : fallbackName;
+  const effectiveName = name || generatedName;
+  const password = `${prefix}${effectiveName}`;
   if (password.length > ROOM_CODE_MAX_LENGTH)
     issues.push({
       field: "password",

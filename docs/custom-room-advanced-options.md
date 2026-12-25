@@ -46,10 +46,13 @@ case-insensitive. The form uses one canonical spelling:
 Only non-default choices are emitted. The draft is converted to a single password string;
 the password field is filled with that exact string and is still editable. An explicit
 preview shows the string that will be sent. Empty room names get a generated `Neos-xxxx`
-name, so codes never lose their required `#` suffix. A room name may not contain `#`.
-A composed password over 20 UTF-16 units is rejected before submit with the current
-length shown; the player can shorten the name or remove options. Invalid numeric values
-are described inline, block submission and never reach the socket.
+name, shortened to the room the selected codes leave (for example
+`TIME10,ST6,DR2,LF1#N` at the 20-unit limit), so choosing options does not by itself
+make the password too long. A name the player typed is never truncated. A room name may
+not contain `#`. A composed password over 20 UTF-16 units is rejected before submit
+with the current length shown; when the selected codes leave no room for a name the
+player must remove options. Invalid numeric values are described inline, block submission
+and never reach the socket.
 
 The draft is a single-select model (one mode, one pool, one duel rule, one banlist choice),
 so conflicting codes cannot be composed. Options that imply a banlist are applied in the
