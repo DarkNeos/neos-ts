@@ -315,6 +315,8 @@ export const connectSrvpro = async (
     customOnConnected?: (conn: WebSocketStream) => void;
     singlePlayer?: boolean;
     deferDeckUpload?: boolean;
+    allowRoomAI?: boolean;
+    allowSpectatorSwitch?: boolean;
     training?: TrainingSession;
     signal?: AbortSignal;
   } & (
@@ -343,10 +345,12 @@ export const connectSrvpro = async (
   roomStore.isSinglePlayer = params.singlePlayer ?? false;
   roomStore.allowsRoomAI =
     source === "custom" &&
+    params.allowRoomAI !== false &&
     !params.training &&
     !params.singlePlayer &&
     isCustomAIRoom(params.passWd);
   roomStore.deferDeckUpload = params.deferDeckUpload ?? false;
+  roomStore.allowSpectatorSwitch = params.allowSpectatorSwitch !== false;
   connectionStore.set("initializing");
   let initialized = false;
   try {

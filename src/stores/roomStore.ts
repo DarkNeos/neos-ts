@@ -45,6 +45,7 @@ export class RoomStore implements NeosStore {
   choiceGeneration = 0;
   enteredWithoutCode = false;
   allowsRoomAI = false;
+  allowSpectatorSwitch = true;
   localPlayerName = ""; // Nickname sent in PLAYER_INFO for this connection.
   players: (Player | undefined)[] = Array.from({ length: 4 }).map(
     (_) => undefined,
@@ -151,6 +152,7 @@ export class RoomStore implements NeosStore {
     this.choiceGeneration = 0;
     this.enteredWithoutCode = false;
     this.allowsRoomAI = false;
+    this.allowSpectatorSwitch = true;
     this.observerCount = 0;
     this.isHost = false;
     this.selfType = SelfType.UNKNOWN;

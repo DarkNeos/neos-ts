@@ -1,0 +1,109 @@
+# 1103 custom-room support
+
+## Problem and scope
+
+Neos already exposes several custom-room WebSocket servers, but 1103 was only
+reachable through the free-form custom-server field. That field also dropped
+the path users had to remember. This change adds a first-class 1103 entry for
+the verified live-room flow, while keeping the format's unverified deck and
+feature boundaries explicit.
+
+The 1103 server was checked on 2026-12-25 (Asia/Shanghai):
+
+- `wss://ws.ocg1103nexus.com/neos` accepts the Neos client version 4962.
+- Its WebSocket endpoint has an exact-origin allowlist. Requests without an
+  `Origin`, or from the assignment port `http://127.0.0.1:15172`, receive
+  HTTP 403. `https://neos.moecube.com`, `https://ocg1103nexus.com`, and the
+  Vite preview origins `http://127.0.0.1:4173` / `http://localhost:4173` were
+  accepted. No credentials are sent in the handshake.
+- `STOC_JOIN_GAME` reports lflist `0x73ec4051` (1944862801), `mode: 0`,
+  `duel_rule: 2`, `no_check_deck: 0`, `no_shuffle_deck: 0`, 8000 starting LP,
+  a five-card starting hand, one card drawn per turn, and a 180-second room
+  timer. The sequence `STOC_SELECT_HAND` → `STOC_HAND_RESULT` →
+  `STOC_SELECT_TP` → `STOC_DUEL_START` → real `MSG_START` frames works for two
+  players in one named room.
+- The operators' public environment manifest identifies the format as
+  1103-706, the 2011-03-01 banlist, an effective card pool through 2011-08-31,
+  and 5392 cards:
+  `https://ocg1103nexus.com/environment/current.json` →
+  `https://ocg1103nexus.com/environment/1103-201103-v8/manifest.json`.
+  The operators' public documentation also describes the 2011 OCG list and
+  Master Rule 2.
+
+## UI and connection behavior
+
+Both `neos.config.json` and `neos.config.prod.json` add a `1103` preset. Unlike
+the older host/port presets it has an empty port and `path: "/neos"`. The small
+`formatServerAddress` helper appends a port only when one exists and then the
+path, so the selected address is exactly
+`wss://ws.ocg1103nexus.com/neos`; the path is not discarded by
+`URL`/`normalizeWebSocketAddress`.
+
+The 1103 choice is only in the lobby's custom-room server selector. It uses the
+existing room name field (labelled as the 1103 room name) and the normal live
+room flow: join, wait room, upload deck, ready, host start, rock-paper-scissors,
+turn choice and duel. The room name creates or joins a named room; leaving it
+blank lets the server assign a room. The 1103 entry does not render the
+SRVPro2-only room-code advanced controls.
+
+The 1103 selection also disables two other-room features whose compatibility
+with this server was not established:
+
+- `allowRoomAI` is false, so the wait room does not render the Add AI dialog.
+- `allowSpectatorSwitch` is false, so the wait room does not render its
+  Join Spectator button.
+
+There is no dedicated 1103 matchmaking or spectator-list entry. Existing MC
+lobby entries continue to point at their own servers and are unrelated to the
+1103 preset.
+
+## Deck-editor boundary
+
+The 1103 card list is not the current OCG/TCG/408 database. Its old banlist,
+5392-card pool, and errata-era effect text require a separate resource and
+parser path. This task does not bundle or load that resource and does not add a
+false 1103 environment option to the editor.
+
+Instead, the deck editor shows a persistent localized limitation notice:
+1103 deck building is not provided, and the current OCG/TCG/408 selection must
+not be treated as 1103 legality. The server still validates the uploaded deck;
+the editor remains a way to prepare the 40-card deck used by the live flow.
+This deliberately avoids reusing another format's banlist or effect text under
+a 1103 label.
+
+## State and compatibility
+
+- Selecting 1103 recomputes the displayed endpoint, notice, room-field label
+  and placeholder from the current server id. It never reuses a previous
+  custom address.
+- A server change keeps the existing reset logic for room password, advanced
+  options and generated codes. The tests cover 1103 → 408 → 1103.
+- No wire schema changed. The existing ordered socket stream, room bookkeeping,
+  chat and replay code remain untouched. The default behavior of all existing
+  server presets is unchanged (`allowRoomAI`/`allowSpectatorSwitch` default
+  true when not explicitly disabled).
+- All new player-facing copy is in Chinese, English, Japanese, and Brazilian
+  Portuguese.
+
+## Verification
+
+- `npm run typecheck` and `npm run lint`.
+- `node --test tests/unit/server-address.test.ts tests/unit/language.test.ts`
+  and `npm run test:unit` (396 tests total).
+- `PLAYWRIGHT_BASE_URL=http://127.0.0.1:15172 npm run test:e2e --
+--project=chrome tests/e2e/environment-1103.spec.ts`: URL/path, localized
+  limits, state reset, mock join, and suppression of unverified controls.
+- Existing `custom-server.spec.ts` and `room-advanced-options.spec.ts`
+  regressions.
+- `PLAYWRIGHT_LIVE=1 PLAYWRIGHT_BASE_URL=http://127.0.0.1:4173 npm run
+test:e2e:live -- tests/e2e/live/environment-1103.spec.ts`: two real players
+  on the real 1103 server, named-room entry, both ready, hand selection, turn
+  choice, chat, a normal summon and end turn by player A, then a normal summon
+  by player B on turn 2. This test connects from the allowed Vite preview
+  origin. When run on the assignment port it uses a test-only relay that
+  preserves both the URL path and the production Origin; production builds do
+  not use that relay.
+
+The live proof also observes the server's `0x73ec4051` banlist hash and its
+room settings in `roomStore`. The Lexmount Browser and iOS Safari trial results
+live in the task report, outside this repository.

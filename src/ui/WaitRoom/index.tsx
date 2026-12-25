@@ -568,29 +568,31 @@ const Controller: React.FC<{
           onOpen={onBeforeDeckEdit}
         />
       )}
-      <Button
-        disabled={
-          snapRoom.stage !== RoomStage.WAITING ||
-          snapRoom.selfType === SelfType.UNKNOWN
-        }
-        icon={<IconFont type="icon-record" size={18} />}
-        onClick={() => {
-          if (snapRoom.selfType !== SelfType.OBSERVER) {
-            sendHsToObserver(container.conn);
-          } else {
-            sendHsToDuelList(container.conn);
+      {snapRoom.allowSpectatorSwitch && (
+        <Button
+          disabled={
+            snapRoom.stage !== RoomStage.WAITING ||
+            snapRoom.selfType === SelfType.UNKNOWN
           }
-        }}
-      >
-        {snapRoom.selfType === SelfType.OBSERVER
-          ? i18n("JoinDuelist")
-          : i18n("JoinSpectator")}
-        {!!snapRoom.observerCount && (
-          <Avatar size="small" style={{ marginLeft: 8 }}>
-            {snapRoom.observerCount}
-          </Avatar>
-        )}
-      </Button>
+          icon={<IconFont type="icon-record" size={18} />}
+          onClick={() => {
+            if (snapRoom.selfType !== SelfType.OBSERVER) {
+              sendHsToObserver(container.conn);
+            } else {
+              sendHsToDuelList(container.conn);
+            }
+          }}
+        >
+          {snapRoom.selfType === SelfType.OBSERVER
+            ? i18n("JoinDuelist")
+            : i18n("JoinSpectator")}
+          {!!snapRoom.observerCount && (
+            <Avatar size="small" style={{ marginLeft: 8 }}>
+              {snapRoom.observerCount}
+            </Avatar>
+          )}
+        </Button>
+      )}
       {snapRoom.canAddAI && <AddAI />}
     </div>
   );

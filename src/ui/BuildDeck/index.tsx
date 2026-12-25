@@ -603,6 +603,13 @@ export const DeckEditor: React.FC<{
             <SaveReplayButton previous alwaysVisible size="small" type="text" />
           </div>
         </div>
+        <p
+          className={styles.environmentLimitation}
+          role="note"
+          data-testid="build-1103-limitation"
+        >
+          {i18n("1103Limitation")}
+        </p>
       </header>
       <ScrollableArea className={styles["deck-zone"]}>
         {(["main", "extra", "side"] as const).map((type) => (

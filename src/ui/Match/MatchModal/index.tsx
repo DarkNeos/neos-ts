@@ -6,6 +6,7 @@ import { proxy, useSnapshot } from "valtio";
 
 import { forbidden, sendChat } from "@/api";
 import { useConfig } from "@/config";
+import { formatServerAddress } from "@/config/server";
 import { normalizeWebSocketAddress, WebSocketStream } from "@/infra";
 import {
   buildRoomCode,
@@ -31,6 +32,7 @@ const serverConfig = NeosConfig.servers;
 const KOISHI_INDEX = 0;
 const PRERELEASE_INDEX = 3;
 const ENV_408 = 4;
+const ENV_1103 = serverConfig.findIndex((server) => server.name === "1103");
 const CUSTOM_SERVER = -1;
 const CUSTOM_SERVER_ADDRESS_KEY = "neos.customServerAddress";
 
@@ -82,6 +84,7 @@ export const MatchModal: React.FC = ({}) => {
   const navigate = useNavigate();
   const { t: i18n } = useTranslation("MatchModal");
   const isCustomServer = serverId === CUSTOM_SERVER;
+  const is1103 = serverId === ENV_1103;
   const roomCodeSupported = supportsRoomCode(serverId);
   const serverAddress = isCustomServer
     ? customAddress
@@ -185,6 +188,8 @@ export const MatchModal: React.FC = ({}) => {
           i18next.t("MatchModal:Guest"),
         ip: address,
         passWd: passwd,
+        allowRoomAI: !is1103,
+        allowSpectatorSwitch: !is1103,
         customOnConnected: serverId === ENV_408 ? send408Hint : undefined,
       });
     } catch (error) {
@@ -264,6 +269,14 @@ export const MatchModal: React.FC = ({}) => {
                 value: ENV_408,
                 label: i18n("408"),
               },
+              ...(ENV_1103 === -1
+                ? []
+                : [
+                    {
+                      value: ENV_1103,
+                      label: i18n("1103"),
+                    },
+                  ]),
               {
                 value: CUSTOM_SERVER,
                 label: i18n("CustomServer"),
@@ -315,6 +328,16 @@ export const MatchModal: React.FC = ({}) => {
             </div>
           ) : null}
         </div>
+        {is1103 && (
+          <p
+            id="match-1103-notice"
+            className={styles["environment-note"]}
+            role="note"
+            data-testid="match-1103-notice"
+          >
+            {i18n("1103Notice")}
+          </p>
+        )}
         <div className={styles.field}>
           <label htmlFor="match-player">{i18n("PlayerNickname")}</label>
           <Input
@@ -328,13 +351,17 @@ export const MatchModal: React.FC = ({}) => {
           />
         </div>
         <div className={styles.field}>
-          <label htmlFor="match-password">{i18n("RoomPasswordOptional")}</label>
+          <label htmlFor="match-password">
+            {i18n(is1103 ? "1103RoomName" : "RoomPasswordOptional")}
+          </label>
           <Input
             id="match-password"
             data-testid="match-modal-password"
             type="text"
             autoCorrect="off"
-            placeholder={i18n("RoomPasswordOptional")}
+            placeholder={i18n(
+              is1103 ? "1103RoomNamePlaceholder" : "RoomPasswordOptional",
+            )}
             value={passwd}
             aria-invalid={
               (roomCodeSupported && passwd.length > ROOM_CODE_MAX_LENGTH) ||
@@ -343,6 +370,8 @@ export const MatchModal: React.FC = ({}) => {
             aria-describedby={
               roomCodeSupported && passwd.length > ROOM_CODE_MAX_LENGTH
                 ? "match-password-length-error"
+                : is1103
+                ? "match-1103-notice"
                 : undefined
             }
             onChange={handlePasswdChange}
@@ -395,5 +424,5 @@ export const MatchModal: React.FC = ({}) => {
 };
 
 const genServerAddress = (id: number) => {
-  return `${serverConfig[id].ip}:${serverConfig[id].port}`;
+  return formatServerAddress(serverConfig[id]);
 };

@@ -51,8 +51,9 @@ test("shows preset addresses and remembers the custom address across reloads", a
   const address = page.getByTestId("match-modal-server-address");
   const presets = await page.evaluate(async () => {
     const { useConfig } = await import("/src/config/index.ts");
+    const { formatServerAddress } = await import("/src/config/server.ts");
     return useConfig().servers.map(
-      (server) => new URL(`wss://${server.ip}:${server.port}`).href,
+      (server) => new URL(`wss://${formatServerAddress(server)}`).href,
     );
   });
   await expect(address).toHaveValue(presets[0]);

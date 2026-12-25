@@ -264,7 +264,8 @@
     "SizeLimit": "Limit of {{count}} cards exceeded",
     "CopyLimit": "Limit of {{count}} copies exceeded",
     "SideSuccess": "Side Deck updated. Waiting for other players",
-    "SideMouseHint": "Drag or right-click cards to side deck"
+    "SideMouseHint": "Drag or right-click cards to side deck",
+    "1103Limitation": "1103 deck building is not yet supported: this page does not provide its card pool, March 2011 banlist, or older effect text. Do not treat the selected environment as 1103 legality."
   },
   "Filter": {
     "UnknownStatHint": "Enter -2 to search for ? ATK or DEF.",
@@ -486,7 +487,11 @@
     "PasswordLength": "{{length}} / {{max}} chars",
     "PasswordTooLong": "The room password is {{length}} characters; the limit is {{max}}.",
     "AdvancedInvalid": "Some advanced option values are invalid, so the room cannot be created.",
-    "IssueHash": "The room name cannot contain #."
+    "IssueHash": "The room name cannot contain #.",
+    "1103": "1103 Environment",
+    "1103Notice": "This entry uses the March 2011 OCG banlist and Master Rule 2, with a card pool through 2011-08-31 (5,392 cards). Neos deck editing does not yet provide the 1103 card pool, banlist, or older effect text. Do not treat another environment selection as 1103 legality. Only the verified live-room flow is offered here; this entry does not provide 1103 AI rooms, matchmaking, or spectating.",
+    "1103RoomName": "Room name (optional)",
+    "1103RoomNamePlaceholder": "Enter a room name to create or join; leave blank for server assignment"
   },
   "ReplayModal": {
     "TooLarge": "This replay exceeds the {{limit}} MiB link limit. Download it and open it from the lobby.",
