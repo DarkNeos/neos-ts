@@ -298,6 +298,12 @@
     "ShortDefence": "DEF"
   },
   "WaitRoom": {
+    "AddAI": "添加 AI",
+    "RefreshAI": "刷新 AI 名单",
+    "SearchAI": "搜索角色名或卡组",
+    "AIListUnavailable": "无法获取这个服务器的 AI 名单。可以选择随机 AI，或在聊天框输入 /ai 和角色名。",
+    "AmbiguousAI": "无法唯一匹配",
+    "AddAIFailed": "添加 AI 失败，请检查连接后重试",
     "RoomTitle": "决斗准备室",
     "Teammate": "队友",
     "Duelists": "决斗席位",

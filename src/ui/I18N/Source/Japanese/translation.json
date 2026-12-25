@@ -298,6 +298,12 @@
     "ShortDefence": "DEF"
   },
   "WaitRoom": {
+    "AddAI": "AIを追加",
+    "RefreshAI": "AIリストを更新",
+    "SearchAI": "キャラ名またはデッキで検索",
+    "AIListUnavailable": "このサーバーのAI一覧を取得できません。ランダムを選ぶか、チャットで /ai の後に名前を入力してください。",
+    "AmbiguousAI": "一意に特定できません",
+    "AddAIFailed": "AIを追加できませんでした。接続を確認して再度お試しください。",
     "RoomTitle": "デュエル準備室",
     "Teammate": "チームメイト",
     "Duelists": "対戦席",
