@@ -110,3 +110,34 @@
     width: 100%;
   }
 }
+.advanced {
+  display: grid;
+  gap: 10px;
+  > button {
+    justify-self: start;
+  }
+}
+.advancedPanel {
+  display: grid;
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid var(--edge);
+  border-left: 3px solid var(--gold);
+  background: var(--raised);
+}
+.advancedHint {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.45;
+}
+.error {
+  color: var(--warning);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.35;
+}
+.advancedActions {
+  display: flex;
+  justify-content: flex-end;
+}
