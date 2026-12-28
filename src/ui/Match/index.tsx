@@ -4,6 +4,7 @@ import {
   CoffeeOutlined,
   ControlOutlined,
   EyeOutlined,
+  HistoryOutlined,
   LoadingOutlined,
   PlaySquareOutlined,
   RobotOutlined,
@@ -31,7 +32,7 @@ import {
 import { useConfig } from "@/config";
 import { type AIBot, getAIPassword } from "@/config/aiBots";
 import { AudioActionType, changeScene } from "@/infra/audio";
-import { isClassicServer } from "@/service/room/roomCode";
+import { classicServers } from "@/service/room/roomCode";
 import { accountStore, initStore, resetUniverse, roomStore } from "@/stores";
 import { connectionStore } from "@/stores/connectionStore";
 import { deckLibraryStore } from "@/stores/deckLibraryStore";
@@ -88,20 +89,15 @@ export const Component: React.FC = () => {
   const navigate = useNavigate();
   const { state, pathname, search, hash } = useLocation();
   const inLobby = useMatch("/match/*") !== null;
-  const [customRoom, setCustomRoom] = useState<number | null>(() => {
-    if (isClassicServer(state?.classicServer)) {
-      const id = serverList.findIndex(
-        (server) => server.name === state.classicServer,
-      );
-      return id === -1 ? null : id;
-    }
-    return state?.openCustomRoom ? 0 : null;
-  });
+  const [roomDialog, setRoomDialog] = useState<"classic" | number | null>(
+    state?.openCustomRoom ? 0 : null,
+  );
+  const customRoom = typeof roomDialog === "number" ? roomDialog : null;
 
   useEffect(() => {
-    if (!inLobby || (!state?.classicServer && !state?.openCustomRoom)) return;
-    // Keep the nickname, but don't replay a dismissed shortcut on Back or reload.
-    const { classicServer: _classic, openCustomRoom: _open, ...rest } = state;
+    if (!inLobby || !state?.openCustomRoom) return;
+    // Consume the waiting-room shortcut once, keeping the nickname.
+    const { openCustomRoom: _open, ...rest } = state;
     navigate({ pathname, search, hash }, { replace: true, state: rest });
   }, [inLobby, state, pathname, search, hash, navigate]);
 
@@ -324,18 +320,25 @@ export const Component: React.FC = () => {
               onClick={() => openMC("watch")}
             />
             <Mode
+              title={i18n("CustomRoomTitle")}
+              desc={i18n("CustomRoomDesc")}
+              icon={<ControlOutlined />}
+              testId="match-mode-custom-room"
+              onClick={() => setRoomDialog(0)}
+            />
+            <Mode
+              title={i18n("ClassicServers")}
+              desc={i18n("ClassicServersDesc")}
+              icon={<HistoryOutlined />}
+              testId="match-mode-classic"
+              onClick={() => setRoomDialog("classic")}
+            />
+            <Mode
               title={i18n("SinglePlayerModeTitle")}
               desc={i18n("SinglePlayerModeDesc")}
               icon={singleLoading ? <LoadingOutlined /> : <RobotOutlined />}
               testId="match-mode-single-player"
               onClick={() => setSingleOpen(true)}
-            />
-            <Mode
-              title={i18n("CustomRoomTitle")}
-              desc={i18n("CustomRoomDesc")}
-              icon={<ControlOutlined />}
-              testId="match-mode-custom-room"
-              onClick={() => setCustomRoom(0)}
             />
             <Mode
               title={i18n("ReplayTitle")}
@@ -445,11 +448,37 @@ export const Component: React.FC = () => {
           onChange={setSelectedAI}
         />
       </LobbyDialog>
+      <LobbyDialog
+        open={inLobby && roomDialog === "classic"}
+        title={i18n("ClassicServers")}
+        width={480}
+        footer={null}
+        onCancel={() => setRoomDialog(null)}
+      >
+        <div className={styles.choices}>
+          {classicServers.map((name) => {
+            const id = serverList.findIndex((server) => server.name === name);
+            return (
+              <button
+                key={name}
+                type="button"
+                data-testid={`classic-${name}`}
+                disabled={id === -1}
+                onClick={() => setRoomDialog(id)}
+              >
+                <strong>{i18n(`Classic${name}`)}</strong>
+                <span>{i18n(`Restrictions${name}`)}</span>
+                <ArrowRightOutlined aria-hidden="true" />
+              </button>
+            );
+          })}
+        </div>
+      </LobbyDialog>
       <MatchModal
         key={customRoom ?? 0}
         open={inLobby && !joined && customRoom !== null}
         initialServerId={customRoom ?? 0}
-        onClose={() => setCustomRoom(null)}
+        onClose={() => setRoomDialog(null)}
       />
       <ReplayModal />
       <Appearance

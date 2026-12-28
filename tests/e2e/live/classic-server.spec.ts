@@ -16,7 +16,7 @@ for (const [name, address, lflist, seconds] of [
   for (const advanced of [false, true]) {
     test(`live ${name} confirms ${
       advanced ? "match and ten minutes" : "plain room defaults"
-    } from home`, async ({ page, context }) => {
+    } from the lobby`, async ({ page, context }) => {
       test.setTimeout(120000);
       await mockLobbyResources(page);
       let reply: YGOProStocJoinGame["info"] | undefined;
@@ -35,8 +35,8 @@ for (const [name, address, lflist, seconds] of [
           });
       });
       if (name === "1103") await prepare1103(context, receive);
-      await page.goto("/", { waitUntil: "domcontentloaded" });
-      await page.getByTestId("start-classic").click();
+      await page.goto("/match", { waitUntil: "domcontentloaded" });
+      await page.getByTestId("match-mode-classic").click();
       await page.getByTestId("classic-" + name).click();
       await expect(page.getByTestId("match-modal-server-address")).toHaveValue(
         address,

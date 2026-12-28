@@ -20,8 +20,12 @@ function joinConfirmation() {
 }
 
 async function openClassic(page: Page, name: keyof typeof addresses) {
-  await page.goto("/", { waitUntil: "domcontentloaded" });
-  await page.getByRole("button", { name: "怀旧服" }).click();
+  await page.goto("/match", { waitUntil: "domcontentloaded" });
+  await chooseClassic(page, name);
+}
+
+async function chooseClassic(page: Page, name: keyof typeof addresses) {
+  await page.getByRole("button", { name: "怀旧服", exact: true }).click();
   const picker = page.getByRole("dialog", { name: "怀旧服" });
   await expect(picker.locator(".neos-modal-body button")).toHaveText([
     "408 环境不包含同调、超量、灵摆、链接召唤。",
@@ -65,11 +69,41 @@ test.beforeEach(async ({ page }) => {
   await mockLobbyResources(page);
 });
 
+test("Classic servers is a separate lobby action next to Custom Room", async ({
+  page,
+}) => {
+  await page.goto("/", { waitUntil: "domcontentloaded" });
+  const start = page.getByRole("button", { name: "开始游戏" });
+  await expect(start).toBeVisible();
+  const classic = page.getByRole("button", { name: "怀旧服", exact: true });
+  await expect(classic).toHaveCount(0);
+  await start.click();
+  await expect(page).toHaveURL(/\/match$/);
+  const custom = page.getByRole("button", { name: "自定义房间", exact: true });
+  await expect(custom).toBeVisible();
+  await expect(classic).toBeVisible();
+  await expect(
+    page.locator(
+      '[data-testid="match-mode-custom-room"] + [data-testid="match-mode-classic"]',
+    ),
+  ).toBeVisible();
+  await classic.click();
+  const picker = page.getByRole("dialog", { name: "怀旧服" });
+  await expect(picker).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(picker).toBeHidden();
+  await expect(page.getByTestId("match-modal-join")).toBeHidden();
+  await custom.click();
+  await expect(page.getByTestId("match-modal-server")).toContainText(
+    "Koishi服",
+  );
+});
+
 for (const name of ["408", "1103"] as const) {
   for (const advanced of [false, true]) {
     test(`${name} sends the ${
       advanced ? "advanced" : "plain"
-    } password from home`, async ({ page }) => {
+    } password from the lobby`, async ({ page }) => {
       const joins: string[] = [];
       await page.routeWebSocket(addresses[name], (socket) => {
         socket.onMessage((data) => {
@@ -183,7 +217,9 @@ test("returning home cancels a pending classic join without reopening it on ordi
       closed = true;
     });
   });
-  await openClassic(page, "1103");
+  await page.goto("/", { waitUntil: "domcontentloaded" });
+  await page.getByRole("button", { name: "开始游戏" }).click();
+  await chooseClassic(page, "1103");
   await expect(page.getByTestId("route-veil")).toBeHidden();
   await page.getByTestId("match-modal-password").fill("pending");
   await page.getByTestId("match-modal-join").click();
@@ -191,14 +227,14 @@ test("returning home cancels a pending classic join without reopening it on ordi
   // A route transition can keep the outgoing lobby mounted after Back.
   await page.goBack();
   confirmJoin!();
-  await expect(page.getByTestId("start-classic")).toBeVisible();
+  await expect(page.getByRole("button", { name: "开始游戏" })).toBeVisible();
   await expect.poll(() => closed).toBe(true);
   await page.getByRole("button", { name: "开始游戏" }).click();
   await expect(page.getByTestId("match-mode-custom-room")).toBeVisible();
   await expect(page.getByTestId("match-modal-join")).toBeHidden();
 });
 
-test("reload does not replay a dismissed shortcut", async ({ page }) => {
+test("reload does not reopen a dismissed classic room", async ({ page }) => {
   await openClassic(page, "408");
   await page.keyboard.press("Escape");
   await expect(page.getByTestId("match-modal-join")).toBeHidden();

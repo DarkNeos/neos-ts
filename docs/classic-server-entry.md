@@ -1,19 +1,21 @@
-# Classic rooms from the home page
+# Classic rooms in the duel lobby
 
-Players should see the summoning restrictions before choosing a format. Home
-opens a localized dialog with just 408 and 1103. The choice navigates to
-`/match` with the preset name in router state. The lobby resolves the name
-against configured servers and opens its existing MatchModal. No password,
-address or rule travels in router state or the URL.
+The duel lobby at `/match` offers Classic servers next to Custom Room. The
+home page keeps its existing Start Game action. Both desktop and mobile
+layouts keep the two lobby actions next to each other. The classic picker
+shows the summoning restrictions for 408 and 1103 before a player chooses
+a format. Each choice resolves its configured server index by name.
 
-The lobby owns dialog visibility for its lifetime. After opening a shortcut it
-replaces the current history entry without the opening flags, preserving any
-nickname and other state. Reloading the page will not reopen a closed dialog. Entering from the waiting
-room still opens the same dialog with the player's nickname. Closing a classic
-shortcut discards its draft before ordinary lobby entry. Changing server in
-the form resets the password, fallback name, rule fields and validation. The
-lobby loader resets the session, and its existing joined observer routes to
-the waiting room after server confirmation. The route veil can retain a
+The lobby owns one room dialog state. It can be closed, show the format
+picker, or open the existing MatchModal at a server index. Choosing a
+format stays on the current page and keeps the selected deck and browser
+history intact. The waiting room can still request Custom Room with a
+nickname. The lobby consumes that request once so a reload will not
+reopen the dialog. Closing a classic room discards its draft before
+ordinary lobby entry. Changing server resets the password, fallback name,
+rule fields and validation. The lobby loader resets the session,
+and its existing joined observer routes to the waiting room after server
+confirmation. The route veil can retain a
 departing lobby until the animation finishes. Abort a pending join when the
 path changes and only navigate on confirmation while the lobby route matches.
 A successful join closes the dialog immediately. Ignore submit and cancel
@@ -45,9 +47,10 @@ endpoint keeps plain password entry only.
 
 ## Verification
 
-Check eligibility and code generation with unit tests. In Chrome, verify the
-two descriptions, address, password, rule visibility, both switching directions,
-cancellation and ordinary lobby re-entry. Exercise fresh plain and advanced
+Check eligibility and code generation with unit tests. In Chrome, open
+`/match` directly and via Start Game. Verify the separate entry, picker
+cancellation, history, descriptions, addresses, passwords, visible rules,
+switching in both directions and ordinary lobby re-entry. Exercise fresh plain and advanced
 rooms on both live endpoints, checking outgoing join passwords and server
 replies. Check small screens and the retained preview using a local origin
 accepted by 1103 (127.0.0.1 on port 4173 or 5173).
