@@ -348,6 +348,30 @@ test("auto-sync uploads saved decks privately, follows renames and catches up af
   }
 });
 
+test("auto-sync respects a persisted opt-out even before the storage event arrives", async ({
+  page,
+}) => {
+  const state = await mockLibrary(page);
+  await page.route("**/deck/deckId", async (route) => {
+    // Same-tab setItem reproduces the interval before another tab receives the event.
+    await page.evaluate(() =>
+      localStorage.setItem("neos.auto-sync-local-decks", "false"),
+    );
+    await route.fulfill({ json: { code: 0, data: "blocked-id" } });
+  });
+  await openLibrary(page, [localDeck]);
+  await expect
+    .poll(() =>
+      page.evaluate(() => localStorage.getItem("neos.auto-sync-local-decks")),
+    )
+    .toBe("false");
+  await page.evaluate(async () => {
+    const { localDeckSync } = await import("/src/stores/localDeckSyncStore.ts");
+    await localDeckSync.request();
+  });
+  expect(state.writes).toEqual([]);
+});
+
 test("re-enabling sync after signing in elsewhere never uploads through the previous tab's account", async ({
   page,
   context,

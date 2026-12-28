@@ -474,7 +474,7 @@ export class PersonalCloudDecks {
     return this.saveRecord(deckId, deck);
   }
 
-  async syncLocal(
+  async prepareLocalSync(
     deck: IDeck,
     link: CloudLink,
     current: () => boolean,
@@ -490,9 +490,10 @@ export class PersonalCloudDecks {
     // A reserved ID may already exist after a lost acknowledgement. Verify
     // retries against the server before applying any creation defaults.
     if (
-      !fresh &&
-      (link.status === "reserved" ||
-        !this.state.decks.some((item) => item.deckId === deckId))
+      (fresh && this.state.error) ||
+      (!fresh &&
+        (link.status === "reserved" ||
+          !this.state.decks.some((item) => item.deckId === deckId)))
     ) {
       const list = this.refresh(owner);
       const revision = this.revision;
@@ -502,7 +503,7 @@ export class PersonalCloudDecks {
     }
     if (owner !== this.account || !current())
       throw new Error(i18next.t("Errors:Account"));
-    if (this.isDeleted(deckId))
+    if (this.isDeleted(deckId) || (fresh && this.knownDecks.has(deckId)))
       throw new Error(i18next.t("Errors:Unavailable"));
     const record = this.state.decks.find((item) => item.deckId === deckId);
     if (record) {
@@ -511,29 +512,43 @@ export class PersonalCloudDecks {
       const checked = await this.confirmForWrite(deckId);
       if (!checked || record.isPublic || !current())
         throw new Error(i18next.t("Errors:Unavailable"));
-      return checked.saveUpgrade(deck);
+      return () => {
+        if (!current())
+          return Promise.reject(new Error(i18next.t("Errors:Account")));
+        return checked.saveUpgrade(deck);
+      };
     }
     if (link.status !== "reserved")
       throw new Error(i18next.t("Errors:Unavailable"));
-    return this.saveRecord(
-      deckId,
-      deck,
-      {
+    const revision = this.revision;
+    return async () => {
+      if (
+        !current() ||
+        owner !== this.account ||
+        this.revision !== revision ||
+        this.isDeleted(deckId)
+      )
+        throw new Error(i18next.t("Errors:ListUpdated"));
+      await this.saveRecord(
         deckId,
-        userId: owner.id,
-        deckContributor: owner.username,
-        deckName: deck.deckName,
-        deckYdk: new YGOProDeck(deck).toYdkString(),
-        deckCase: DEFAULT_DECK_CASE,
-        deckProtector: 0,
-        deckCoverCard1: 0,
-        deckCoverCard2: 0,
-        deckCoverCard3: 0,
-        deckType: "",
-        isPublic: false,
-      },
-      true,
-    );
+        deck,
+        {
+          deckId,
+          userId: owner.id,
+          deckContributor: owner.username,
+          deckName: deck.deckName,
+          deckYdk: new YGOProDeck(deck).toYdkString(),
+          deckCase: DEFAULT_DECK_CASE,
+          deckProtector: 0,
+          deckCoverCard1: 0,
+          deckCoverCard2: 0,
+          deckCoverCard3: 0,
+          deckType: "",
+          isPublic: false,
+        },
+        true,
+      );
+    };
   }
 
   private async saveRecord(

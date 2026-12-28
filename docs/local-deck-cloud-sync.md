@@ -17,16 +17,19 @@ a local copy do not request a cloud write or a cloud deletion.
   deck ID and sync state. Legacy rows start with no links. Preserve links in
   the same transaction as a rename. An edit marks synced links dirty for all
   accounts. A new copy or a reused name starts with no links.
-- Read pending work from disk. Reserve a newly generated MDPro ID in the row
+- Read pending work from disk. After the cloud list and any required detail
+  reads, recheck the local row and reserve a new, unused MDPro ID in that row
   **before** sending cards, so even a lost acknowledgement can retry that ID.
-  Check the saved name, ordered zones and link when reserving and acknowledging.
+  Reject IDs already reserved by another local row for that account in the
+  same transaction. Check the saved name, ordered zones and link when
+  reserving and acknowledging.
   A concurrent rename or save must remain eligible for the next pass. No token,
   draft or authentication data is stored in the link.
 - Coalesce wakeups and run one pass at a time, using a browser lock across tabs
   where available. Without locks, an obsolete response marks the latest row
   dirty again and schedules a repair even if another tab already acknowledged
-  that row. Recheck the live login cookie, account, token and switch before issuing
-  writes and after asynchronous preparation. Turning the switch off stops pending
+  that row. Recheck the live login cookie, account, token and persisted switch
+  before issuing writes and after asynchronous preparation. Turning the switch off stops pending
   work. Record success for an already sent request even when disabled, so
   re-enabling cannot replay it over a subsequent cloud edit. Verify a reserved
   ID against a fresh server list before retrying. Each deck can fail independently,

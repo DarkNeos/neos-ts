@@ -79,6 +79,12 @@ test("private sync links survive a rename, stay account scoped and never follow 
     await changeCloudLink(initial, 1, undefined, a);
     const secondReservation = await changeCloudLink(initial, 1, undefined, b);
     await changeCloudLink(initial, 2, undefined, b);
+    const other = { ...initial, deckName: "other" };
+    await deckStore.add(other);
+    const duplicate = await changeCloudLink(other, 1, undefined, a).catch(
+      () => "blocked",
+    );
+    await deckStore.delete(other.deckName);
     await deckStore.update(initial.deckName, renamed, initial);
     // In browsers without Web Locks the new version can finish first.
     await acknowledgeLocalDeck(renamed, 1, a.deckId);
@@ -90,6 +96,7 @@ test("private sync links survive a rename, stay account scoped and never follow 
     await deckStore.add(renamed);
     return {
       secondReservation,
+      duplicate,
       lateAck,
       links,
       keys,
@@ -97,6 +104,7 @@ test("private sync links survive a rename, stay account scoped and never follow 
     };
   });
   expect(result.secondReservation).toBe(false);
+  expect(result.duplicate).toBe("blocked");
   expect(result.lateAck).toBe(false);
   expect(result.links.map(([row]) => row.link)).toEqual([
     { deckId: "account-a", status: "changed" },

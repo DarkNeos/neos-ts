@@ -56,6 +56,11 @@ export function changeCloudLink(
     )
       return false;
     if (expected === next) return true;
+    // A failed upload can still own an ID absent from the server list.
+    // Check and reserve in one transaction, including across tabs.
+    const all = await promisifyRequest<StoredDeck[]>(store.getAll());
+    if (all.some((item) => item.cloudLinks?.[userId]?.deckId === next.deckId))
+      throw new Error(i18next.t("Errors:MissingId"));
     row.cloudLinks ??= {};
     row.cloudLinks[userId] = next;
     store.put(row, deck.deckName);

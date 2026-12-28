@@ -35,7 +35,7 @@ function setup() {
       return true;
     },
     generate: async () => String(++generated),
-    save: async (_deck, link) => {
+    prepare: async (_deck, link) => async () => {
       writes.push(link.deckId);
     },
   };
@@ -57,15 +57,19 @@ test("a guest opt-out prevents backfill on login and enabling drains each row on
 
 test("a lost response leaves a durable ID, continues the batch and retries only the failed deck", async () => {
   const { deps, sync, writes, links } = setup();
-  const save = deps.save;
-  deps.save = async (...args) => {
-    await save(...args);
-    if (args[0] === first) throw Error("offline");
-  };
+  const prepare = deps.prepare;
+  deps.prepare =
+    async (...args) =>
+    async () => {
+      await (
+        await prepare(...args)
+      )();
+      if (args[0] === first) throw Error("offline");
+    };
   await sync.request();
   assert.equal(sync.state.failed, true);
   assert.deepEqual(links.get("1one"), { deckId: "1", status: "reserved" });
-  deps.save = save;
+  deps.prepare = prepare;
   await new LocalDeckSync(deps).request();
   assert.deepEqual(writes, ["1", "2", "1"]);
   assert.equal(links.get("1one")?.status, "synced");
@@ -93,14 +97,18 @@ test("a switch while generating a deck ID never writes a stale account's work", 
 
 test("disabling during an upload remembers success and never replays it over later cloud edits", async () => {
   const { deps, sync, writes } = setup();
-  const save = deps.save;
-  deps.save = async (...args) => {
-    await save(...args);
-    void sync.reset(false);
-  };
+  const prepare = deps.prepare;
+  deps.prepare =
+    async (...args) =>
+    async () => {
+      await (
+        await prepare(...args)
+      )();
+      void sync.reset(false);
+    };
   await sync.request();
   assert.deepEqual(writes, ["1"]);
-  deps.save = save;
+  deps.prepare = prepare;
   await sync.reset(true);
   assert.deepEqual(writes, ["1", "2"]);
 });
@@ -118,4 +126,30 @@ test("a new local commit during upload remains pending for a follow-up pass", as
   await sync.request();
   assert.deepEqual(writes, ["1", "2", "1"]);
   assert.equal(links.get("1one")?.status, "synced");
+});
+
+test("a collision during list loading leaves no reservation for the next pass", async () => {
+  const { deps, sync, writes, links } = setup();
+  const prepare = deps.prepare;
+  deps.prepare = async (...args) => {
+    if (args[0] === first) throw new Error("ID already in the cloud list");
+    return prepare(...args);
+  };
+  await sync.request();
+  assert.equal(links.has("1one"), false);
+  deps.prepare = prepare;
+  await sync.request();
+  assert.deepEqual(writes, ["2", "3"]);
+});
+
+test("a row deleted during cloud preparation cannot authorize a stale update", async () => {
+  const { deps, sync, writes, links } = setup();
+  links.set("1one", { deckId: "existing", status: "changed" });
+  const prepare = deps.prepare;
+  deps.prepare = async (...args) => {
+    if (args[0] === first) links.delete("1one");
+    return prepare(...args);
+  };
+  await sync.request();
+  assert.deepEqual(writes, ["1"]);
 });

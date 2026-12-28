@@ -16,7 +16,10 @@ import { personalCloudDeckStore } from "./personalCloudDeckStore";
 
 const preferenceKey = "neos.auto-sync-local-decks";
 
+let tabPreference: boolean | undefined;
+
 function enabled() {
+  if (tabPreference !== undefined) return tabPreference;
   try {
     return localStorage.getItem(preferenceKey) !== "false";
   } catch {
@@ -27,7 +30,7 @@ function enabled() {
 export const localDeckSync = new LocalDeckSync({
   account: () => {
     const user = accountStore.user;
-    if (!user || !personalCloudDeckStore.matches(user)) return;
+    if (!user || !enabled() || !personalCloudDeckStore.matches(user)) return;
     // Signing out or switching accounts in another tab does not update this tab's store.
     try {
       const signedIn = getCookie<User>(CookieKeys.USER);
@@ -52,8 +55,8 @@ export const localDeckSync = new LocalDeckSync({
       throw new Error(i18next.t("Errors:MissingId"));
     return result.data;
   },
-  save: (deck, link, current, fresh) =>
-    personalCloudDeckStore.syncLocal(deck, link, current, fresh),
+  prepare: (deck, link, current, fresh) =>
+    personalCloudDeckStore.prepareLocalSync(deck, link, current, fresh),
   exclusive: async (run) =>
     navigator.locks ? navigator.locks.request(preferenceKey, run) : run(),
 });
@@ -63,15 +66,19 @@ localDeckSync.state.enabled = enabled();
 export function setLocalDeckSync(value: boolean) {
   try {
     localStorage.setItem(preferenceKey, String(value));
+    tabPreference = undefined;
   } catch {
     // The switch still controls this tab when browser storage is disabled.
+    tabPreference = value;
   }
   void localDeckSync.reset(value);
 }
 
 window.addEventListener("storage", (event) => {
-  if (event.key === preferenceKey || event.key === null)
+  if (event.key === preferenceKey || event.key === null) {
+    tabPreference = undefined;
     void localDeckSync.reset(enabled());
+  }
 });
 
 subscribeKey(deckStore, "savedRevision", () => void localDeckSync.request());

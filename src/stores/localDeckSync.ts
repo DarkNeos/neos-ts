@@ -18,12 +18,12 @@ export interface LocalSyncDependencies {
   ): Promise<boolean>;
   acknowledge(deck: IDeck, userId: number, deckId: string): Promise<boolean>;
   generate(): Promise<string>;
-  save(
+  prepare(
     deck: IDeck,
     link: CloudLink,
     current: () => boolean,
     fresh: boolean,
-  ): Promise<void>;
+  ): Promise<() => Promise<void>>;
   account(): DeckAccount | undefined;
   exclusive(run: () => Promise<void>): Promise<void>;
 }
@@ -85,14 +85,22 @@ export class LocalDeckSync {
                   deckId: await this.dependencies.generate(),
                   status: "reserved",
                 };
-                // Persist the ID first. A timeout can still mean the server saved the deck.
+                if (!current()) return;
+                // Resolve ownership, collisions and detail before reserving an ID.
+                // The transaction then rechecks the local version immediately before sending.
+                const send = await this.dependencies.prepare(
+                  deck,
+                  target,
+                  current,
+                  !link,
+                );
                 if (
                   !current() ||
                   !(await this.dependencies.changeLink(deck, id, link, target))
                 )
                   continue;
                 if (!current()) return;
-                await this.dependencies.save(deck, target, current, !link);
+                await send();
                 // Turning sync off stops new requests but cannot undo this acknowledged write.
                 if (
                   !(await this.dependencies.acknowledge(

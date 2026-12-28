@@ -705,9 +705,13 @@ test("local sync reserves a new private identity and only installs acknowledged 
       data: saved.length === 1 ? "false" : "true",
     };
   };
-  await assert.rejects(cloud.syncLocal(deck, link, () => true));
+  await assert.rejects(
+    (await cloud.prepareLocalSync(deck, link, () => true, true))(),
+  );
   assert.equal(cloud.state.decks.length, 1);
-  await cloud.syncLocal(deck, link, () => true);
+  await (
+    await cloud.prepareLocalSync(deck, link, () => true)
+  )();
   assert.equal(saved[1].isPublic, false);
   assert.equal(saved[1].userId, account.id);
   assert.equal(saved[1].deckId, "new");
@@ -732,9 +736,11 @@ test("local sync checks private ownership and rechecks the switch after loading 
     enabled = false;
     return detail(...args);
   };
-  await assert.rejects(cloud.syncLocal(deck, link, () => enabled));
+  await assert.rejects(cloud.prepareLocalSync(deck, link, () => enabled));
   dependencies.detail = detail;
-  await cloud.syncLocal(deck, link, () => true);
+  await (
+    await cloud.prepareLocalSync(deck, link, () => true)
+  )();
   assert.equal(saved[0].deckType, "saved group");
   assert.match(saved[0].deckYdk!, /#custom metadata/);
   assert.equal(saved[0].deckName, "renamed");
@@ -743,9 +749,9 @@ test("local sync checks private ownership and rechecks the switch after loading 
     message: "",
     data: { ...saved[0], isPublic: true },
   });
-  await assert.rejects(cloud.syncLocal(deck, link, () => true));
+  await assert.rejects(cloud.prepareLocalSync(deck, link, () => true));
   await assert.rejects(
-    cloud.syncLocal(deck, { ...link, deckId: "missing" }, () => true),
+    cloud.prepareLocalSync(deck, { ...link, deckId: "missing" }, () => true),
   );
   assert.equal(saved.length, 1);
 });
@@ -764,18 +770,36 @@ test("a reserved ID with a lost acknowledgement needs a fresh list and must not 
     throw new Error("offline");
   };
   await assert.rejects(
-    cloud.syncLocal(deck, link, () => true),
+    cloud.prepareLocalSync(deck, link, () => true),
     /offline/,
   );
   const remote = { ...record("reserved"), isPublic: true };
   dependencies.list = async () => ({ code: 0, message: "", data: [remote] });
-  await assert.rejects(cloud.syncLocal(deck, link, () => true));
+  await assert.rejects(cloud.prepareLocalSync(deck, link, () => true));
   assert.equal(saves.length, 0);
   remote.isPublic = false;
   dependencies.detail = async () => ({ code: 0, message: "", data: remote });
-  await cloud.syncLocal(deck, link, () => true);
+  await (
+    await cloud.prepareLocalSync(deck, link, () => true)
+  )();
   assert.equal(saves.length, 1);
   assert.equal(saves[0].deckType, remote.deckType);
   assert.equal(saves[0].deckCase, remote.deckCase);
   assert.match(saves[0].deckYdk!, /#custom metadata/);
+});
+
+test("an existing ID discovered during initial loading never authorizes creation", async () => {
+  const { cloud, dependencies } = setup();
+  const list = deferred<MdproResp<MdproDeck[]>>();
+  dependencies.list = () => list.promise;
+  const loading = cloud.setAccount(account);
+  const preparing = cloud.prepareLocalSync(
+    { deckName: "local", main: [1], extra: [], side: [] },
+    { deckId: "one", status: "reserved" },
+    () => true,
+    true,
+  );
+  list.resolve({ code: 0, message: "", data: [record()] });
+  await loading;
+  await assert.rejects(preparing);
 });
