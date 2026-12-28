@@ -110,8 +110,12 @@ export const editDeckStore = proxy({
   ): { result: boolean; reason: string } {
     const historical = banlistStore.environment === "1103";
     const pool = historical ? banlistStore.pool1103?.cards : undefined;
-    if (historical && source === "search" && !pool?.has(card.id))
-      return { result: false, reason: i18next.t("BuildDeck:Outside1103") };
+    if (historical && source === "search") {
+      if (!pool)
+        return { result: false, reason: i18next.t("DeckSelect:Loading") };
+      if (!pool.has(card.id))
+        return { result: false, reason: i18next.t("BuildDeck:Outside1103") };
+    }
     const deckType = editDeckStore[type];
     const cardType = card.data.type ?? 0;
 

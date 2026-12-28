@@ -158,6 +158,14 @@ test("1103 waits for its own database, ignores stale failures and retries", asyn
   await expect(page.locator('[data-card-source="search"]')).toHaveCount(0);
   await expect(detail).toContainText("正在加载");
   await expect(detail).not.toContainText("现行效果");
+  const desktop = page.viewportSize()!;
+  await page.setViewportSize({ width: 390, height: 844 });
+  const add = detail.getByRole("button", { name: "添加到主卡组" });
+  await expect(add).toBeDisabled();
+  await expect(
+    detail.getByRole("button", { name: "添加到副卡组" }),
+  ).toBeDisabled();
+  await page.setViewportSize(desktop);
   await choose(page, "408");
   await expect(detail).toContainText("现行效果");
   const response = page.waitForResponse("**/1103/zh-CN.cdb");
@@ -170,4 +178,8 @@ test("1103 waits for its own database, ignores stale failures and retries", asyn
   await choose(page, "1103");
   await expect(page.getByText("(5314)", { exact: true })).toBeVisible();
   expect(attempts).toBe(3);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(add).toBeEnabled();
+  await add.click();
+  await expect(card(page, 77565204)).toHaveCount(2);
 });

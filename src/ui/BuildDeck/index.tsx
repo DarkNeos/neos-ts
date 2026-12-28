@@ -680,7 +680,13 @@ export const DeckEditor: React.FC<{
   );
 };
 
-const CardQuantities = ({ card }: { card: CardMeta }) => {
+const CardQuantities = ({
+  card,
+  loading,
+}: {
+  card: CardMeta;
+  loading: boolean;
+}) => {
   const deck = useSnapshot(editDeckStore);
   const { zone: selectedZone } = useSnapshot(selectedCard);
   const { t } = useTranslation("BuildDeck");
@@ -716,6 +722,7 @@ const CardQuantities = ({ card }: { card: CardMeta }) => {
               : undefined
           }
           aria-label={t("AddToZone", { zone })}
+          disabled={loading}
           onClick={() => add(card, type)}
         >
           +
@@ -744,7 +751,9 @@ const HigherCardDetail: React.FC = () => {
       override={card}
       notice={notice}
       onClose={() => (selectedCard.open = false)}
-      renderFooter={(card) => <CardQuantities card={card} />}
+      renderFooter={(card) => (
+        <CardQuantities card={card} loading={historical && !pool1103} />
+      )}
     />
   );
 };
