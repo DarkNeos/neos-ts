@@ -39,7 +39,10 @@ export const banlistStore = proxy({
   revision: 0,
   pool1103: undefined as Pool1103 | undefined,
 });
-subscribe(banlistStore, () => {
+subscribe(banlistStore, (changes) => {
+  // A background database load must not overwrite preferences from another tab.
+  if (!changes.some(([, [key]]) => key === "environment" || key === "selected"))
+    return;
   try {
     localStorage.setItem(
       STORAGE_KEY,

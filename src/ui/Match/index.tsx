@@ -281,6 +281,9 @@ export const Component: React.FC = () => {
       setAthleticMatchLoading(false);
       setEntertainMatchLoading(false);
       setMcDialog(null);
+      // Retire the draft before the lazy route loads, without refocusing the lobby.
+      classicTrigger.current = null;
+      closeRoom();
       navigate(`/waitroom`);
     }
   }, [inLobby, joined]);
