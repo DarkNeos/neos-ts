@@ -2,7 +2,6 @@
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
-  margin-bottom: 1rem;
   min-width: 0;
 }
 
@@ -61,17 +60,6 @@
   > div {
     background: transparent;
   }
-}
-
-.note {
-  margin: 0;
-  color: var(--muted);
-  font-size: 0.75rem;
-  line-height: 1.5;
-}
-
-.preview > .note {
-  margin-top: 0.75rem;
 }
 
 @media (max-width: 540px) {

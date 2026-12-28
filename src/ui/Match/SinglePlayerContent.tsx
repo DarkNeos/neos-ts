@@ -35,7 +35,7 @@ export const SinglePlayerContent: React.FC<{
         ]}
         notFoundContent={t("AINotFound")}
       />
-      {selected ? (
+      {selected && (
         <div
           key={selected.deck}
           className={styles.preview}
@@ -73,12 +73,8 @@ export const SinglePlayerContent: React.FC<{
               );
             })}
           </div>
-          <p className={styles.note}>{t("AIDeckPreviewNote")}</p>
         </div>
-      ) : (
-        <p className={styles.note}>{t("RandomAIHint")}</p>
       )}
-      <p className={styles.note}>{t("AIChooseServer")}</p>
     </div>
   );
 };
