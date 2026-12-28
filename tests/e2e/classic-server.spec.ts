@@ -143,6 +143,13 @@ test("the classic cards stay usable on narrow and landscape screens and the room
     for (const era of ["408", "1103"]) {
       const card = page.getByTestId("classic-" + era);
       await expect(card).toBeInViewport({ ratio: 1 });
+      const artwork = card.locator("img");
+      const sleeve = era === "408" ? "1070059" : "1070095";
+      await expect(artwork).toHaveAttribute(
+        "src",
+        new RegExp(`/sleeves/${sleeve}\\.webp$`),
+      );
+      await artwork.evaluate((img: HTMLImageElement) => img.decode());
       await expect(card).toHaveAccessibleName(
         new RegExp(era + " 环境.*不包含"),
       );
@@ -432,6 +439,7 @@ test("temporary address edits never redirect a saved custom password", async ({
   await custom.click();
   await selectCustom();
   await address.click();
+  await expect(page.getByText(/自动记住上次输入/)).toBeVisible();
   await address.fill(saved);
   await expect(address).toHaveValue(saved);
   await password.fill("only-for-a");
@@ -441,6 +449,7 @@ test("temporary address edits never redirect a saved custom password", async ({
   await selectCustom();
   await expect(password).toHaveValue("");
   await address.click();
+  await expect(page.getByText(/仅在本次房间设置中使用/)).toBeVisible();
   await address.fill("wss://room-b.example.test/socket");
   await expect(address).toHaveValue("wss://room-b.example.test/socket");
   await password.fill("only-for-b");

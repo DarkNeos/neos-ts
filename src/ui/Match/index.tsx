@@ -33,6 +33,7 @@ import { type AIBot, getAIPassword } from "@/config/aiBots";
 import { AudioActionType, changeScene } from "@/infra/audio";
 import { classicServers, isClassicServer } from "@/service/room/roomCode";
 import { accountStore, initStore, resetUniverse, roomStore } from "@/stores";
+import { sleeveUrl } from "@/stores/appearanceStore";
 import { connectionStore } from "@/stores/connectionStore";
 import { deckLibraryStore } from "@/stores/deckLibraryStore";
 import { Button, useFeedback } from "@/ui/controls";
@@ -59,6 +60,11 @@ import { connectSrvpro, disconnectSession } from "./util";
 import { WatchContent } from "./WatchContent";
 
 const { assetsPath, servers: serverList } = useConfig();
+
+const classicArtwork = {
+  "408": sleeveUrl("1070059"), // Dark Magician
+  "1103": sleeveUrl("1070095"), // Stardust Dragon
+};
 
 export const loader: LoaderFunction = () => {
   // 在加载这个页面之前先重置一些store，清掉上局游戏遗留的数据
@@ -525,7 +531,9 @@ export const Component: React.FC = () => {
                   {i18n(`Classic${name}`)}
                   <ArrowRightOutlined aria-hidden="true" />
                 </strong>
-                <span className={classicStyles.art} aria-hidden="true" />
+                <span className={classicStyles.art} aria-hidden="true">
+                  <img src={classicArtwork[name]} alt="" draggable={false} />
+                </span>
                 <span className={classicStyles.rules}>
                   {i18n(`Restrictions${name}`)}
                 </span>
@@ -540,6 +548,7 @@ export const Component: React.FC = () => {
           !joined &&
           (roomDialog === "custom" || temporaryDraft !== null)
         }
+        temporary={temporaryDraft !== null}
         draft={temporaryDraft ?? customDraft}
         onChange={temporaryDraft ? setRoomDialog : setCustomDraft}
         onClose={closeRoom}

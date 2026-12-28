@@ -95,6 +95,7 @@ export function useCustomRoomDraft(nickname?: string) {
 
 interface Props {
   open: boolean;
+  temporary: boolean;
   draft: RoomDraft;
   onChange: (draft: RoomDraft) => void;
   onClose: () => void;
@@ -102,6 +103,7 @@ interface Props {
 
 export const MatchModal: React.FC<Props> = ({
   open,
+  temporary,
   draft,
   onChange: changeDraft,
   onClose,
@@ -385,7 +387,7 @@ export const MatchModal: React.FC<Props> = ({
               id="match-server-address-hint"
               className={styles["address-hint"]}
             >
-              {i18n("CustomServerHint")}
+              {i18n(temporary ? "TemporaryServerHint" : "CustomServerHint")}
             </div>
           ) : null}
         </div>

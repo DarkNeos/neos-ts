@@ -164,16 +164,38 @@
   }
 }
 .art {
+  position: relative;
+  overflow: hidden;
   margin-inline: 4px;
   aspect-ratio: 4/3;
   border: 2px solid #241c1a;
-  background: url("./sun.svg") center/cover;
+  background: var(--seal);
   box-shadow:
     0 0 0 2px #8e755d,
-    0 0 0 3px #372727,
-    inset 0 0 10px #130b22b3;
-  [data-era="1103"] & {
-    background-image: url("./moon.svg");
+    0 0 0 3px #372727;
+
+  // Restore the sleeve's printed proportions and keep each face in frame
+  // when short landscape screens crop the illustration more tightly.
+  img {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 116%;
+    max-width: none;
+    aspect-ratio: 59/86;
+    transform: translate(-50%, -32%);
+    pointer-events: none;
+  }
+  [data-era="1103"] & img {
+    width: 122%;
+    transform: translate(-50%, -44%);
+  }
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    box-shadow: inset 0 0 10px #130b22b3;
+    pointer-events: none;
   }
 }
 .rules {

@@ -469,6 +469,7 @@
     "CustomServer": "カスタムサーバー",
     "ServerAddress": "サーバーアドレス",
     "ServerAddressPlaceholder": "例 wss://example.com:443",
+    "TemporaryServerHint": "ドメイン名とポート番号、または wss:// で始まる URL を指定できます。このルームでのみ使用します。",
     "CustomServerHint": "ドメイン名とポート番号、またはwss://で始まるURLを指定できます。前回の入力は自動保存されます。",
     "ClassicRoom": "{{environment}}・ルーム設定",
     "PleaseEnterCustomRoomInformation": "ルーム情報を入力してください",

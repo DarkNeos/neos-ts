@@ -468,6 +468,7 @@
     "CustomServer": "Custom server",
     "ServerAddress": "Server address",
     "ServerAddressPlaceholder": "e.g. wss://example.com:443",
+    "TemporaryServerHint": "Enter host:port or a full wss:// address for this room only.",
     "CustomServerHint": "Enter host:port or a full wss:// address. Your last entry is saved automatically.",
     "ClassicRoom": "{{environment}} · Room settings",
     "PleaseEnterCustomRoomInformation": "Please enter custom room information",

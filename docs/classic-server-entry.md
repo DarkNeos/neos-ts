@@ -8,8 +8,10 @@ format. Each choice resolves its configured server index by name.
 
 Use an antique card frame for the Classic servers button, the two picker
 cards and the shared room form when its current preset is 408 or 1103.
-The picker uses original sun and moon illustrations. Carry their brass
-and silver palettes into the room form. Keep the illustrations decorative,
+Reuse Dark Magician (sleeve 1070059) for 408 and Stardust Dragon (1070095)
+for 1103. Crop each local sleeve around the monster's face without showing
+the sleeve border or tournament logo. The brass and silver palettes carry
+into the corresponding room forms. Keep the illustrations decorative,
 the instructions in localized text and each entire card a single button.
 Do not derive the theme from the entry route or keep a separate theme
 preference. Switching to an ordinary server must restore the ordinary form.
