@@ -14,7 +14,6 @@
   padding: 20px clamp(18px, 3vw, 52px);
   color: #eef5f2;
   @include glass.pane(16px);
-  border-left: 3px solid var(--gold);
   text-decoration: none;
   @include lobby.reveal(8);
   &:hover {

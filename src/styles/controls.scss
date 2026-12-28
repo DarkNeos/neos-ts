@@ -283,7 +283,6 @@
 }
 .neos-list li:has(input:checked) {
   background: var(--raised);
-  box-shadow: inset 3px 0 var(--gold);
 }
 .neos-upload-drag {
   border: 1px dashed var(--edge);
@@ -638,7 +637,7 @@
 .neos-select-item-option-selected {
   color: var(--gold);
   background: linear-gradient(105deg, #98662885, #6e4f3f55);
-  box-shadow: inset 3px 0 var(--gold);
+  box-shadow: none;
   font-weight: 650;
 }
 .neos-select-item-option-selected.neos-select-item-option-active {
@@ -873,9 +872,6 @@
 .neos-tabs-tab-active {
   color: var(--gold);
   box-shadow: inset 0 -3px var(--gold);
-}
-.neos-tabs-left .neos-tabs-tab-active {
-  box-shadow: inset 3px 0 var(--gold);
 }
 .neos-tabs-ink-bar {
   position: absolute;

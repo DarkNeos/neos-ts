@@ -58,7 +58,6 @@
   }
   &[aria-pressed="true"] {
     border-color: var(--gold);
-    box-shadow: inset 3px 0 var(--gold);
     &::after {
       content: "✓";
       position: absolute;

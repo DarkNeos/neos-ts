@@ -83,17 +83,8 @@
     transform: scale(0.94);
     transition-duration: 0.08s;
   }
-  &:global(.active)::before {
-    content: "";
-    position: absolute;
-    inset: 0 auto 0 0;
-    width: 4px;
-    background: var(--raised);
-    box-shadow: 2px 0 0 var(--gold);
-    transform-origin: center;
-    @media (prefers-reduced-motion: no-preference) {
-      animation: railMarker 0.24s cubic-bezier(0.16, 0.84, 0.24, 1) both;
-    }
+  &:global(.active) .routeIcon {
+    color: var(--gold);
   }
 }
 .routeIcon {
@@ -104,11 +95,6 @@
     width: clamp(23px, 1.85vw, 32px);
     height: auto;
     transition: transform 0.3s cubic-bezier(0.16, 0.84, 0.24, 1);
-  }
-}
-@keyframes railMarker {
-  from {
-    transform: scaleY(0);
   }
 }
 .routeName {

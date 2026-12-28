@@ -71,16 +71,12 @@
 .chatPanel h2 {
   margin: 0;
   padding: 12px 18px;
-  border-left: 5px solid var(--gold);
   background:
     repeating-linear-gradient(125deg, transparent 0 7px, #ffffff09 7px 8px)
       right / 32% 100% no-repeat,
     var(--metal);
   color: var(--ink-light);
   font-size: 18px;
-}
-.chatPanel h2 {
-  border-color: var(--edge);
 }
 .roster {
   display: grid;
