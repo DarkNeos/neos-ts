@@ -111,6 +111,7 @@ test("a second click during picker dismissal cannot replace or reopen a room", a
   await picker.evaluate((dialog) => {
     dialog.querySelector<HTMLButtonElement>('[data-era="408"]')!.click();
     dialog.querySelector<HTMLButtonElement>('[data-era="1103"]')!.click();
+    dialog.querySelector<HTMLButtonElement>(".neos-modal-close")!.click();
   });
   await expect(picker).toBeHidden();
   await expect(page.getByTestId("match-modal-server-address")).toHaveValue(
@@ -419,23 +420,29 @@ test("temporary address edits never redirect a saved custom password", async ({
   });
   const selectCustom = async () => {
     await page.getByTestId("match-modal-server").click();
-    await page
+    const option = page
       .locator(".neos-select-item-option")
-      .filter({ hasText: "自定义服务器" })
-      .click();
+      .filter({ hasText: "自定义服务器" });
+    await option.click();
+    await expect(option).toBeHidden();
+    await expect(address).toBeEditable();
   };
 
   await page.goto("/match", { waitUntil: "domcontentloaded" });
   await custom.click();
   await selectCustom();
+  await address.click();
   await address.fill(saved);
+  await expect(address).toHaveValue(saved);
   await password.fill("only-for-a");
   await closeRoom(page);
 
   await chooseClassic(page, "408");
   await selectCustom();
   await expect(password).toHaveValue("");
+  await address.click();
   await address.fill("wss://room-b.example.test/socket");
+  await expect(address).toHaveValue("wss://room-b.example.test/socket");
   await password.fill("only-for-b");
   await closeRoom(page);
 

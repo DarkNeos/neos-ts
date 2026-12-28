@@ -10,7 +10,7 @@ import {
   SkinOutlined,
   TrophyOutlined,
 } from "@ant-design/icons";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   LoaderFunction,
@@ -105,6 +105,16 @@ export const Component: React.FC = () => {
   // The picker and the room form share one return target. Restoring it
   // between the dialogs would steal focus from the newly opened form.
   const classicTrigger = useRef<HTMLButtonElement | null>(null);
+  useLayoutEffect(() => {
+    if (roomDialog !== null) return;
+    classicTrigger.current?.focus({ preventScroll: true });
+    classicTrigger.current = null;
+  }, [roomDialog]);
+
+  // Only the first selection or dismissal counts, even during the exit animation.
+  const finishPicker = (next: RoomDraft | null) => {
+    setRoomDialog((current) => (current === "classic" ? next : current));
+  };
   const closeRoom = () => {
     if (
       roomDialog === "custom" &&
@@ -115,8 +125,6 @@ export const Component: React.FC = () => {
       );
     }
     setRoomDialog(null);
-    classicTrigger.current?.focus({ preventScroll: true });
-    classicTrigger.current = null;
   };
 
   useEffect(() => {
@@ -489,7 +497,7 @@ export const Component: React.FC = () => {
         showEmblem={false}
         footer={null}
         focusTriggerAfterClose={false}
-        onCancel={closeRoom}
+        onCancel={() => finishPicker(null)}
       >
         <div className={classicStyles.choices}>
           {classicServers.map((name) => {
@@ -507,10 +515,7 @@ export const Component: React.FC = () => {
                     state?.roomNickname,
                     customDraft.customAddress,
                   );
-                  // Ignore clicks from the picker while it animates out.
-                  setRoomDialog((current) =>
-                    current === "classic" ? draft : current,
-                  );
+                  finishPicker(draft);
                 }}
               >
                 <strong>
