@@ -193,3 +193,17 @@ test("an ambiguous stale write schedules a repair and wakes other signed-in tabs
   assert.equal(notices, 1);
   assert.deepEqual(writes, ["1", "2", "1"]);
 });
+
+test("a new session rescans after the previous session releases an unsent ID", async () => {
+  const { sync, deps, links, writes } = setup();
+  links.set("1one", { deckId: "old", status: "reserved" });
+  const prepare = deps.prepare;
+  deps.prepare = async (...args) => {
+    const send = await prepare(...args);
+    if (args[1].deckId === "old") links.delete("1one");
+    return send;
+  };
+  await sync.request();
+  assert.deepEqual(writes, ["1", "2"]);
+  assert.deepEqual(links.get("1one"), { deckId: "2", status: "synced" });
+});

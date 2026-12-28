@@ -39,7 +39,10 @@ a local copy do not request a cloud write or a cloud deletion.
   completions also advance it, including a lost response. An acknowledgement
   for a previous revision cannot clear the pending repair. Drop a fresh
   reservation if a refresh or session change stops creation before the request,
-  unless a retry has already adopted that ID in a transaction. A repair also
+  unless a retry has already adopted that ID in a transaction. A retry that
+  loses the reservation during preparation rescans disk for the current ID.
+  If a peer uploads first, refresh My cloud decks to see the peer’s updates.
+  A repair also
   wakes other tabs in case the original session no longer matches the cookie.
   Recheck the live login cookie, account, token and persisted switch
   before issuing writes and after asynchronous preparation. Turning the switch off stops pending

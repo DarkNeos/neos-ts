@@ -107,11 +107,15 @@ export class LocalDeckSync {
                   current,
                   !link,
                 );
+                if (!current()) return;
                 if (
-                  !current() ||
                   !(await this.dependencies.changeLink(deck, id, link, target))
-                )
+                ) {
+                  // The previous session may have released this unsent ID
+                  // during preparation. Re-read the row before retrying.
+                  if (link?.status === "reserved") this.requested = true;
                   continue;
+                }
                 // A new reservation only becomes retryable once creation starts.
                 // A previous attempt may already be on the server.
                 let outcome: SyncOutcome = link ? "uncertain" : "unsent";
