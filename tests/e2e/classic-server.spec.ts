@@ -13,6 +13,12 @@ const addresses = {
   "1103": "wss://ws.ocg1103nexus.com/neos",
 };
 
+function joinConfirmation() {
+  return Buffer.from(
+    new YGOProStocJoinGame().fromPartial({ info: { mode: 0 } }).toFullPayload(),
+  );
+}
+
 async function openClassic(page: Page, name: keyof typeof addresses) {
   await page.goto("/", { waitUntil: "domcontentloaded" });
   await page.getByRole("button", { name: "怀旧服" }).click();
@@ -74,9 +80,7 @@ for (const name of ["408", "1103"] as const) {
           );
           socket.send(
             Buffer.concat([
-              new YGOProStocJoinGame()
-                .fromPartial({ info: { mode: 0 } })
-                .toFullPayload(),
+              joinConfirmation(),
               new YGOProStocTypeChange()
                 .fromPartial({ type: 16 })
                 .toFullPayload(),
@@ -119,11 +123,7 @@ test("a confirmed join hides the dialog while the waiting room loads", async ({
     });
     socket.onMessage((data) => {
       if (Buffer.from(data)[2] !== YGOProCtosJoinGame.identifier) return;
-      socket.send(
-        new YGOProStocJoinGame()
-          .fromPartial({ info: { mode: 0 } })
-          .toFullPayload(),
-      );
+      socket.send(joinConfirmation());
     });
   });
   await openClassic(page, "1103");
@@ -178,12 +178,7 @@ test("returning home cancels a pending classic join without reopening it on ordi
       if (Buffer.from(data)[2] === YGOProCtosJoinGame.identifier)
         joining = true;
     });
-    confirmJoin = () =>
-      socket.send(
-        new YGOProStocJoinGame()
-          .fromPartial({ info: { mode: 0 } })
-          .toFullPayload(),
-      );
+    confirmJoin = () => socket.send(joinConfirmation());
     socket.onClose(() => {
       closed = true;
     });
