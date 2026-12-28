@@ -24,3 +24,34 @@
     button { flex: 1; padding-inline: 2px; min-width: 0; }
   }
 }
+
+// Center the undragged panel and keep notices and chain links below it.
+:global(html[data-duel-landscape] body):has(:global(.duel-docked) .card) {
+  // Keep the buttons still when a transient notice fits in the lower gap.
+  --duel-question-gap: calc(
+    var(--duel-dock-space) - var(--duel-prompt-height, 0px)
+  );
+  --duel-dock-top: clamp(
+    0px,
+    (var(--duel-question-gap) + var(--duel-notice-space)) / 2,
+    var(--duel-question-gap) - 4px
+  );
+
+  .question:global(.neos-modal) {
+    // Leave one gap for the empty notice row above the toolbar.
+    --duel-dock-limit: calc(var(--duel-dock-space) - 4px);
+    // Reserve two lines (38px) even when a notice and chain share a short screen.
+    // Allow 10px each for the banner and artwork spacing, plus the 2px frame.
+    --art-height: min(
+      58px / var(--card-ratio),
+      var(--duel-dock-limit) - 38px - 22px
+    );
+    --duel-question-limit: calc(
+      var(--duel-dock-limit) - var(--art-height) - 22px
+    );
+
+    .card {
+      width: calc(var(--art-height) * var(--card-ratio));
+    }
+  }
+}

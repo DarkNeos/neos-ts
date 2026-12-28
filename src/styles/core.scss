@@ -405,10 +405,10 @@ html[data-duel-landscape] {
     ) {
     --duel-notice-space: 42px;
   }
-  --duel-dock-limit: min(
-    235px,
-    calc(var(--duel-surface-height) - 48px - var(--duel-notice-space))
+  --duel-dock-space: calc(
+    var(--duel-surface-height) - 48px - var(--duel-notice-space)
   );
+  --duel-dock-limit: min(235px, var(--duel-dock-space));
   // The latest decision wins over a previously open reader. The player can
   // still inspect a pile or open chat during that decision, then return to it.
   @each $reader in chat, history, inspection-list {
@@ -421,14 +421,16 @@ html[data-duel-landscape] {
   }
   body:has(.duel-docked) {
     .duel-right-rail {
-      top: calc(var(--duel-prompt-height, 0px) + 4px);
+      top: calc(
+        var(--duel-dock-top, 0px) + var(--duel-prompt-height, 0px) + 4px
+      );
     }
     @media (min-height: 301px) {
       &:has(.duel-chain-panel) {
-        --duel-dock-limit: min(
-          220px,
-          calc(var(--duel-surface-height) - 130px - var(--duel-notice-space))
+        --duel-dock-space: calc(
+          var(--duel-surface-height) - 130px - var(--duel-notice-space)
         );
+        --duel-dock-limit: min(220px, var(--duel-dock-space));
       }
     }
     @media (max-height: 300px) {

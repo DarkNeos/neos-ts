@@ -124,7 +124,10 @@
       overflow: visible;
     }
     .prompt {
-      max-height: min(84px, calc(var(--duel-dock-limit) * 0.32));
+      max-height: var(
+        --duel-question-limit,
+        min(84px, calc(var(--duel-dock-limit) * 0.32))
+      );
     }
   }
 }

@@ -1563,6 +1563,178 @@ test.describe("landscape touch dialogs", () => {
     viewport: { width: 844, height: 295 },
   });
 
+  test("centers a summon question above the training toolbar and preserves both answers", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 924, height: 505 });
+    await setup(page);
+    const question =
+      "怪兽召唤成功 是否在怪兽区发动『鹰身女郎-魅惑之舞-』的诱发类效果？";
+    await page.evaluate(async () => {
+      const { trainingStore } = await import("/src/stores/index.ts");
+      const { defaultTrainingOptions } = await import(
+        "/src/ui/Training/util.ts"
+      );
+      trainingStore.start({
+        ...defaultTrainingOptions,
+        deck: { deckName: "训练", main: [1000001], extra: [], side: [] },
+      });
+    });
+    const panel = page.getByTestId("duel-movable-selection");
+    const prompt = page.getByTestId("duel-selection-prompt");
+    const card = page.getByTestId("duel-yesno-card");
+    await expect(page.getByTestId("training-restart")).toBeVisible();
+    for (const answer of ["no", "yes"]) {
+      await page.evaluate(async (text) => {
+        const { fetchCard } = await import("/src/api/index.ts");
+        const { showCardModal, displayYesNoModal } = await import(
+          "/src/ui/Duel/Message/index.ts"
+        );
+        showCardModal({ meta: fetchCard(1000001) });
+        void displayYesNoModal(text, false, 1000001);
+      }, question);
+      await expect(prompt).toHaveText(question);
+      await expect(card).toBeInViewport({ ratio: 1 });
+      await expect(page.getByTestId("duel-card-detail")).toBeVisible();
+      await expect
+        .poll(() =>
+          prompt.evaluate((node) => {
+            const box = node
+              .closest(".neos-modal-content")!
+              .getBoundingClientRect();
+            const top = document.body.getBoundingClientRect().top;
+            const bar = document
+              .querySelector('[data-testid="duel-toolbar"]')!
+              .getBoundingClientRect();
+            return (
+              Math.abs(box.left - bar.left) < 1 &&
+              Math.abs(box.top - top - (bar.top - box.bottom)) < 6 &&
+              node.scrollHeight === node.clientHeight
+            );
+          }),
+        )
+        .toBe(true);
+      if (answer === "yes") {
+        // A short question still leaves room for a chain below the centered panel.
+        await page.evaluate(async () => {
+          const { matStore } = await import("/src/stores/index.ts");
+          matStore.chainCards = [
+            { code: 1000002, controller: 1, solved: false },
+          ];
+        });
+        const chain = page.getByTestId("duel-chain-cards");
+        await expect(chain).toBeVisible();
+        await expect
+          .poll(async () => {
+            const box = (await panel.boundingBox())!;
+            return (await chain.boundingBox())!.y - (box.y + box.height);
+          })
+          .toBeGreaterThan(0);
+        const start = (await panel.boundingBox())!;
+        const grip = (await panel.locator("[data-drag-grip]").boundingBox())!;
+        await page.mouse.move(grip.x + 12, grip.y + 12);
+        await page.mouse.down();
+        await page.mouse.move(grip.x - 40, grip.y + 42, { steps: 5 });
+        await page.mouse.up();
+        await expect
+          .poll(async () => (await panel.boundingBox())!.x)
+          .toBeLessThan(start.x - 30);
+        const minimize = panel.locator(".neos-modal-close");
+        await minimize.tap();
+        await expect(card).toBeHidden();
+        await minimize.tap();
+        await expect(card).toBeVisible();
+      }
+      await page.getByTestId("duel-yesno-" + answer).tap();
+      await expect(prompt).toBeHidden();
+    }
+    expect(
+      await page.evaluate(() => window.__sent.map((p) => p.slice(3))),
+    ).toEqual([
+      [0, 0, 0, 0],
+      [1, 0, 0, 0],
+    ]);
+  });
+
+  test("scrolls only the question beside a chain and keeps the request through rotation", async ({
+    page,
+  }) => {
+    await setup(page);
+    await page.evaluate(async () => {
+      const { matStore } = await import("/src/stores/index.ts");
+      const { displayYesNoModal } = await import(
+        "/src/ui/Duel/Message/index.ts"
+      );
+      matStore.chainCards = [1000001, 1000002].map((code) => ({
+        code,
+        controller: 0,
+        solved: false,
+      }));
+      void displayYesNoModal(
+        "请核对以下效果条件。".repeat(50) + "是否发动？",
+        false,
+        1000001,
+      );
+    });
+    const prompt = page.getByTestId("duel-selection-prompt");
+    for (const [width, height] of [
+      [844, 330],
+      [568, 240],
+    ]) {
+      await page.setViewportSize({ width, height });
+      await expect
+        .poll(() =>
+          prompt.evaluate((node) => {
+            const panel = node
+              .closest(".neos-modal-content")!
+              .getBoundingClientRect();
+            const chain = document
+              .querySelector(".duel-chain-panel")!
+              .getBoundingClientRect();
+            const bar = document
+              .querySelector('[data-testid="duel-toolbar"]')!
+              .getBoundingClientRect();
+            return (
+              (innerHeight > 300
+                ? panel.bottom <= chain.top
+                : chain.right <= panel.left) &&
+              chain.height >= 48 &&
+              chain.bottom <= bar.top &&
+              panel.bottom < bar.top &&
+              bar.bottom <= innerHeight &&
+              node.scrollHeight > node.clientHeight &&
+              node.clientHeight > 20
+            );
+          }),
+        )
+        .toBe(true);
+      await prompt.evaluate((el) => el.scrollTo(0, el.scrollHeight));
+      await expect
+        .poll(() =>
+          prompt.evaluate(
+            (el) => el.scrollHeight - el.clientHeight - el.scrollTop,
+          ),
+        )
+        .toBeLessThan(1);
+      await expect(page.getByTestId("duel-yesno-card")).toBeInViewport({
+        ratio: 0.99,
+      });
+      for (const answer of ["no", "yes"]) {
+        await page.getByTestId("duel-yesno-" + answer).tap({ trial: true });
+      }
+    }
+    await page.setViewportSize({ width: 390, height: 797 });
+    await expect(page.locator("html")).toHaveAttribute(
+      "data-duel-portrait",
+      "",
+    );
+    await page.getByTestId("duel-yesno-no").tap();
+    await expect(prompt).toBeHidden();
+    expect(
+      await page.evaluate(() => window.__sent.map((p) => p.slice(3))),
+    ).toEqual([[0, 0, 0, 0]]);
+  });
+
   test("reads the last effect, submits a sort and dismisses a long yes/no prompt", async ({
     page,
     browserName,
