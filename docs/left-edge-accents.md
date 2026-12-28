@@ -19,7 +19,11 @@ thin glass rims, give both waiting room headings the same inset and let the
 seat label identify the local player. Drop decorative rules on panels and
 drawers. Use fills and icons for pressed items and notices. Avoid single-edge
 stripes on any side. Keep thin dividers between sections and full keyboard
-focus rings.
+focus rings. Use a soft shadow for depth on the phase control. Check both
+outer and inset shadows on hovered rows, including online deck results.
+Remove the home panel highlight and let the dialog glint cross the full
+title background.
+
 Keep checks, active icons, text and filled buttons. A selected item must
 remain recognizable when another item has keyboard focus. In the editor
 tour, keep the drop target blue as described in the instructions. Highlight

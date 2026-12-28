@@ -8,7 +8,7 @@
       var(--block-outside-offset-x) / 2
   );
   top: 50%;
-  // 将按钮底部 7px 的立体边框也计入垂直居中。
+  // 将按钮底部 7px 的投影也计入垂直居中。
   padding-bottom: 7px;
   transform: translate(-50%, -50%) translateZ(1px);
 
@@ -39,9 +39,7 @@
     #070e17 74%
   );
   box-shadow:
-    0 5px 0 #0a1420,
-    0 7px 0 #576470,
-    0 11px 16px #0009,
+    0 7px 16px #0009,
     inset 0 0 0 4px #151e27,
     inset 0 0 0 6px #75818a;
   font-family: inherit;
@@ -162,14 +160,14 @@
   &:disabled .disc {
     border-color: #47535e;
     background: #19222c;
-    box-shadow: 0 5px 0 #080e16;
+    box-shadow: 0 5px 8px #080e16;
   }
   &[data-current="true"] .disc {
     border-color: var(--signal);
     box-shadow:
       0 0 0 3px #1a2530,
       0 0 0 4px #8cb5c6,
-      0 5px 0 4px #070e17;
+      0 5px 8px 4px #070e17;
   }
   &[data-current="true"] .nodeMark {
     color: var(--gold);
@@ -178,7 +176,7 @@
     border-color: var(--signal);
     color: #d8f5ff;
     box-shadow:
-      0 5px 0 #080e16,
+      0 5px 8px #080e16,
       inset 0 0 20px #42acdf26;
   }
   &[data-phase="end"][data-available="true"] .disc {

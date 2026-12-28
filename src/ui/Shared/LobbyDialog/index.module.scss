@@ -117,16 +117,8 @@ $dialog-ease: cubic-bezier(0.16, 0.84, 0.24, 1);
   position: absolute;
   left: 0;
   width: 60%;
-  bottom: 0;
-  height: 2px;
-  background: linear-gradient(
-    90deg,
-    transparent,
-    var(--signal),
-    white 62%,
-    var(--signal),
-    transparent
-  );
+  inset-block: 0;
+  background: linear-gradient(90deg, transparent, #cbf3ff14, transparent);
   opacity: 0;
   pointer-events: none;
 }

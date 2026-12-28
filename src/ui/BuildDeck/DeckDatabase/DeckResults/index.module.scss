@@ -17,8 +17,7 @@
   color: var(--ink-light);
   &:hover,
   &:focus-within {
-    border-color: var(--edge);
-    box-shadow: 0 2px 0 #90cbd0;
+    background: var(--hover);
   }
 }
 .mdpro-deck {
