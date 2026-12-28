@@ -30,7 +30,6 @@
   justify-content: space-between;
   gap: 18px;
   padding-bottom: 18px;
-  border-bottom: 4px solid var(--edge);
 }
 .header {
   gap: clamp(12px, 2vw, 24px);
@@ -197,7 +196,6 @@
 .offline {
   max-width: 660px;
   padding: clamp(22px, 4vw, 48px);
-  border-top: 5px solid var(--edge);
 }
 .offline p {
   margin: 22px 0;

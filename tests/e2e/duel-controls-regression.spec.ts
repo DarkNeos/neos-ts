@@ -584,6 +584,7 @@ test("Japanese chat and unsupported message feedback keep the surrender action",
   await expect(page.locator(".duel-chat")).toContainText("システム");
   const alert = page.getByRole("alert").filter({ hasText: "コード 254" });
   await expect(alert).toContainText("サレンダーしてロビーに戻ります");
+  await expect(alert).toHaveCSS("border-width", "1px");
   await expect(alert.getByRole("img")).toHaveCount(0);
   await alert.getByRole("button", { name: "閉じる" }).click();
   await expect(page).toHaveURL(/\/match/);

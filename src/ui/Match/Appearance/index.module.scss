@@ -30,8 +30,8 @@
   &[aria-pressed="true"] {
     border-color: var(--hover);
     background: var(--hover);
-    color: var(--ink-light);
-    box-shadow: inset 0 -3px var(--signal);
+    color: var(--signal);
+    font-weight: 700;
   }
 }
 .previews button {

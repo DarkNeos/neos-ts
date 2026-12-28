@@ -170,7 +170,13 @@ for (const command of ["idle", "battle"] as const) {
     await page
       .locator('[data-testid="duel-card"][data-card-code="92472273"]')
       .click();
-    await page.getByTestId("duel-action-activate").click();
+    const activate = page.getByTestId("duel-action-activate");
+    await activate.hover();
+    await expect(activate).toHaveClass(/neos-dropdown-menu-item-active/);
+    await expect(activate).toHaveCSS("background-color", "rgb(35, 73, 98)");
+    await expect(activate).toHaveCSS("box-shadow", "none");
+    await expect(activate).toHaveCSS("border-width", "0px");
+    await activate.click();
     const options = page.getByTestId("duel-option-item");
     await expect(options).toHaveText(["特殊召唤", "破坏卡片并提升攻击力"]);
     await options.last().dblclick();

@@ -54,7 +54,7 @@ $ease: cubic-bezier(0.16, 0.84, 0.24, 1);
       color 0.3s ease;
   }
   :global(.neos-tabs-tab-active) {
-    background: #0617315e;
+    background: var(--raised);
   }
   :global(.neos-tabs-tab-active .neos-tabs-tab-btn) {
     color: var(--ink-light) !important;
@@ -62,9 +62,6 @@ $ease: cubic-bezier(0.16, 0.84, 0.24, 1);
   }
   :global(.neos-tabs-tab-active .anticon) {
     color: var(--gold);
-  }
-  &:global(.neos-tabs-top) :global(.neos-tabs-ink-bar) {
-    background: var(--signal);
   }
   &:global(.neos-tabs-left) > :global(.neos-tabs-nav) {
     flex: 0 0 155px;

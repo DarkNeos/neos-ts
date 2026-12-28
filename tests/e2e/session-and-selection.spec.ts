@@ -899,6 +899,7 @@ test("duel feedback remains readable and closable over the board", async ({
     .locator(".neos-notification-notice")
     .filter({ hasText: "欢迎带截图来社区举报" });
   await expect(toast).toHaveCSS("background-color", "rgb(16, 31, 50)");
+  await expect(toast).toHaveCSS("border-width", "1px");
   await expect(chat).toHaveCSS("background-color", "rgb(16, 31, 50)");
   await expect(chat.getByText("系统", { exact: true })).toBeVisible();
   await expect(chat.locator(".neos-notification-notice-message")).toHaveCSS(

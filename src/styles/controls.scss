@@ -187,8 +187,8 @@
 .neos-btn[aria-pressed="true"]:where(
     :enabled:not(.neos-btn-primary, [aria-disabled="true"])
   ) {
+  background: var(--hover);
   color: var(--gold);
-  box-shadow: inset 0 -3px var(--signal);
 }
 .neos-btn-loading:disabled {
   cursor: progress;
@@ -628,17 +628,14 @@
 .neos-dropdown-menu-item-active,
 .neos-dropdown-menu-submenu-title:hover {
   background: var(--hover);
-  box-shadow: inset 2px 0 var(--signal);
 }
 .neos-select-item-option-selected {
   color: var(--gold);
   background: linear-gradient(105deg, #98662885, #6e4f3f55);
-  box-shadow: none;
   font-weight: 650;
 }
 .neos-select-item-option-selected.neos-select-item-option-active {
-  outline: 1px solid var(--signal);
-  outline-offset: -1px;
+  background: #594328;
 }
 .neos-select-item-option-disabled,
 .neos-dropdown-menu-item-disabled {
@@ -866,16 +863,11 @@
   outline-offset: 4px;
 }
 .neos-tabs-tab-active {
+  background: var(--hover);
   color: var(--gold);
-  box-shadow: inset 0 -3px var(--signal);
 }
 .neos-tabs-ink-bar {
-  position: absolute;
-  pointer-events: none;
-}
-.neos-tabs-top .neos-tabs-ink-bar {
-  bottom: 0;
-  height: 3px;
+  display: none;
 }
 .neos-tabs-content-holder {
   flex: auto;
@@ -961,7 +953,6 @@
   padding: 12px;
   border: 1px solid var(--edge);
   background: #19334c;
-  border-left: 3px solid var(--signal);
   color: var(--ink-light);
 }
 .neos-alert-error {
@@ -998,7 +989,6 @@
   background: #101f32;
   border: 1px solid var(--edge);
   padding: 8px 14px;
-  border-left: 3px solid var(--signal);
   box-shadow: var(--panel-shadow);
   overflow-wrap: anywhere;
 }
@@ -1006,11 +996,8 @@
   margin-right: 8px;
   color: var(--signal);
 }
-.neos-message-success {
-  border-left-color: #86ebc3;
-}
-.neos-message-error {
-  border-left-color: var(--warning);
+.neos-message-success > .anticon {
+  color: #86ebc3;
 }
 .neos-message-error > .anticon {
   color: var(--warning);

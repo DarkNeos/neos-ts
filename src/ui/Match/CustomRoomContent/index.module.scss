@@ -17,10 +17,6 @@
     color: var(--ink-light) !important;
     text-shadow: none;
   }
-  :global(.neos-tabs-ink-bar) {
-    background: var(--gold);
-    height: 3px !important;
-  }
 }
 .form {
   display: grid;
