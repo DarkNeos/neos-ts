@@ -65,9 +65,12 @@ test("private sync links survive a rename, stay account scoped and never follow 
   );
   await page.goto("/local-deck-test");
   const result = await page.evaluate(async () => {
-    const { deckStore, pendingLocalDecks, changeCloudLink } = await import(
-      "/src/stores/deckStore.ts"
-    );
+    const {
+      deckStore,
+      pendingLocalDecks,
+      changeCloudLink,
+      acknowledgeLocalDeck,
+    } = await import("/src/stores/deckStore.ts");
     const initial = { deckName: "first", main: [1], extra: [2], side: [3] };
     const renamed = { ...initial, deckName: "renamed", side: [3, 4] };
     await deckStore.add(initial);
@@ -77,10 +80,9 @@ test("private sync links survive a rename, stay account scoped and never follow 
     const secondReservation = await changeCloudLink(initial, 1, undefined, b);
     await changeCloudLink(initial, 2, undefined, b);
     await deckStore.update(initial.deckName, renamed, initial);
-    const lateAck = await changeCloudLink(initial, 1, a, {
-      ...a,
-      status: "synced",
-    });
+    // In browsers without Web Locks the new version can finish first.
+    await acknowledgeLocalDeck(renamed, 1, a.deckId);
+    const lateAck = await acknowledgeLocalDeck(initial, 1, a.deckId);
     await deckStore.initialize();
     const links = [await pendingLocalDecks(1), await pendingLocalDecks(2)];
     const keys = Object.keys(deckStore.get(renamed.deckName)!);
@@ -97,7 +99,7 @@ test("private sync links survive a rename, stay account scoped and never follow 
   expect(result.secondReservation).toBe(false);
   expect(result.lateAck).toBe(false);
   expect(result.links.map(([row]) => row.link)).toEqual([
-    { deckId: "account-a", status: "reserved" },
+    { deckId: "account-a", status: "changed" },
     { deckId: "account-b", status: "changed" },
   ]);
   expect(result.keys.sort()).toEqual(["deckName", "extra", "main", "side"]);

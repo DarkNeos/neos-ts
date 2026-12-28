@@ -29,6 +29,11 @@ function setup() {
       links.set(key, next);
       return true;
     },
+    acknowledge: async (deck, id, deckId) => {
+      const key = id + deck.deckName;
+      links.set(key, { deckId, status: "synced" });
+      return true;
+    },
     generate: async () => String(++generated),
     save: async (_deck, link) => {
       writes.push(link.deckId);
@@ -86,7 +91,7 @@ test("a switch while generating a deck ID never writes a stale account's work", 
   assert.deepEqual(writes, ["1", "2"]);
 });
 
-test("disabling while saving stops the next upload and reuses the reserved ID later", async () => {
+test("disabling during an upload remembers success and never replays it over later cloud edits", async () => {
   const { deps, sync, writes } = setup();
   const save = deps.save;
   deps.save = async (...args) => {
@@ -97,18 +102,18 @@ test("disabling while saving stops the next upload and reuses the reserved ID la
   assert.deepEqual(writes, ["1"]);
   deps.save = save;
   await sync.reset(true);
-  assert.deepEqual(writes, ["1", "1", "2"]);
+  assert.deepEqual(writes, ["1", "2"]);
 });
 
 test("a new local commit during upload remains pending for a follow-up pass", async () => {
   const { deps, sync, writes, links } = setup();
-  const save = deps.save;
-  deps.save = async (...args) => {
-    await save(...args);
+  const acknowledge = deps.acknowledge;
+  deps.acknowledge = async (...args) => {
     if (args[0] === first && writes.length === 1) {
       links.set("1one", { deckId: "1", status: "changed" });
-      void sync.request();
+      return false;
     }
+    return acknowledge(...args);
   };
   await sync.request();
   assert.deepEqual(writes, ["1", "2", "1"]);

@@ -474,7 +474,12 @@ export class PersonalCloudDecks {
     return this.saveRecord(deckId, deck);
   }
 
-  async syncLocal(deck: IDeck, link: CloudLink, current: () => boolean) {
+  async syncLocal(
+    deck: IDeck,
+    link: CloudLink,
+    current: () => boolean,
+    fresh = false,
+  ) {
     const owner = this.account;
     const { deckId } = link;
     if (!owner || !current()) throw new Error(i18next.t("Errors:Account"));
@@ -482,19 +487,27 @@ export class PersonalCloudDecks {
     if (this.reading) await this.reading;
     if (owner !== this.account || !current())
       throw new Error(i18next.t("Errors:Account"));
-    // Another tab can have created this record since our last list.
+    // A reserved ID may already exist after a lost acknowledgement. Verify
+    // retries against the server before applying any creation defaults.
     if (
-      link.status === "changed" &&
-      !this.state.decks.some((item) => item.deckId === deckId)
-    )
-      await this.refresh(owner);
+      !fresh &&
+      (link.status === "reserved" ||
+        !this.state.decks.some((item) => item.deckId === deckId))
+    ) {
+      const list = this.refresh(owner);
+      const revision = this.revision;
+      await list;
+      if (revision !== this.revision)
+        throw new Error(i18next.t("Errors:ListUpdated"));
+    }
     if (owner !== this.account || !current())
       throw new Error(i18next.t("Errors:Account"));
     if (this.isDeleted(deckId))
       throw new Error(i18next.t("Errors:Unavailable"));
     const record = this.state.decks.find((item) => item.deckId === deckId);
     if (record) {
-      if (record.isPublic) throw new Error(i18next.t("Errors:Unavailable"));
+      if (fresh || record.isPublic)
+        throw new Error(i18next.t("Errors:Unavailable"));
       const checked = await this.confirmForWrite(deckId);
       if (!checked || record.isPublic || !current())
         throw new Error(i18next.t("Errors:Unavailable"));

@@ -16,8 +16,14 @@ export interface LocalSyncDependencies {
     expected: CloudLink | undefined,
     next: CloudLink,
   ): Promise<boolean>;
+  acknowledge(deck: IDeck, userId: number, deckId: string): Promise<boolean>;
   generate(): Promise<string>;
-  save(deck: IDeck, link: CloudLink, current: () => boolean): Promise<void>;
+  save(
+    deck: IDeck,
+    link: CloudLink,
+    current: () => boolean,
+    fresh: boolean,
+  ): Promise<void>;
   account(): DeckAccount | undefined;
   exclusive(run: () => Promise<void>): Promise<void>;
 }
@@ -86,12 +92,16 @@ export class LocalDeckSync {
                 )
                   continue;
                 if (!current()) return;
-                await this.dependencies.save(deck, target, current);
-                if (!current()) return;
-                await this.dependencies.changeLink(deck, id, target, {
-                  ...target,
-                  status: "synced",
-                });
+                await this.dependencies.save(deck, target, current, !link);
+                // Turning sync off stops new requests but cannot undo this acknowledged write.
+                if (
+                  !(await this.dependencies.acknowledge(
+                    deck,
+                    id,
+                    target.deckId,
+                  ))
+                )
+                  this.requested = true;
               } catch {
                 failed = true;
               }

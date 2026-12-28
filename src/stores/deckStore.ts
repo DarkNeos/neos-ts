@@ -64,6 +64,33 @@ export function changeCloudLink(
   });
 }
 
+/** Return false when a newer local version still needs to be sent. */
+export function acknowledgeLocalDeck(
+  deck: IDeck,
+  userId: number,
+  deckId: string,
+): Promise<boolean> {
+  return deckIdb("readwrite", async (store) => {
+    let row = await promisifyRequest<StoredDeck | undefined>(
+      store.get(deck.deckName),
+    );
+    // A rename can move the link while the request is in flight.
+    if (row?.cloudLinks?.[userId]?.deckId !== deckId) {
+      const all = await promisifyRequest<StoredDeck[]>(store.getAll());
+      row = all.find((item) => item.cloudLinks?.[userId]?.deckId === deckId);
+    }
+    const link = row?.cloudLinks?.[userId];
+    if (!row || !link) return true; // Local copy deleted.
+    const latest = deckVersion(row) === deckVersion(deck);
+    // Without Web Locks, an older write can finish after another tab has
+    // acknowledged the newest cards. Durably requeue the current row in that case.
+    link.status = latest ? "synced" : "changed";
+    store.put(row, row.deckName);
+    await promisifyRequest(store.transaction);
+    return latest;
+  });
+}
+
 async function writeDeck(
   deck: IDeck,
   previousName?: string,

@@ -749,3 +749,33 @@ test("local sync checks private ownership and rechecks the switch after loading 
   );
   assert.equal(saved.length, 1);
 });
+
+test("a reserved ID with a lost acknowledgement needs a fresh list and must not reset a public deck", async () => {
+  const { cloud, dependencies } = setup();
+  await cloud.setAccount(account);
+  const deck = { deckName: "local", main: [101], extra: [], side: [] };
+  const link = { deckId: "reserved", status: "reserved" } as const;
+  const saves: MdproDeck[] = [];
+  dependencies.save = async (_owner, item) => {
+    saves.push(item);
+    return { code: 0, message: "", data: "true" };
+  };
+  dependencies.list = async () => {
+    throw new Error("offline");
+  };
+  await assert.rejects(
+    cloud.syncLocal(deck, link, () => true),
+    /offline/,
+  );
+  const remote = { ...record("reserved"), isPublic: true };
+  dependencies.list = async () => ({ code: 0, message: "", data: [remote] });
+  await assert.rejects(cloud.syncLocal(deck, link, () => true));
+  assert.equal(saves.length, 0);
+  remote.isPublic = false;
+  dependencies.detail = async () => ({ code: 0, message: "", data: remote });
+  await cloud.syncLocal(deck, link, () => true);
+  assert.equal(saves.length, 1);
+  assert.equal(saves[0].deckType, remote.deckType);
+  assert.equal(saves[0].deckCase, remote.deckCase);
+  assert.match(saves[0].deckYdk!, /#custom metadata/);
+});

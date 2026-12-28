@@ -1,10 +1,16 @@
 import { subscribeKey } from "valtio/utils";
 
+import { CookieKeys, getCookie } from "@/api/cookies";
 import { generateDeck } from "@/api/mdproDeck";
 import i18next from "@/infra/i18n";
 
-import { accountStore } from "./accountStore";
-import { changeCloudLink, deckStore, pendingLocalDecks } from "./deckStore";
+import { accountStore, type User } from "./accountStore";
+import {
+  acknowledgeLocalDeck,
+  changeCloudLink,
+  deckStore,
+  pendingLocalDecks,
+} from "./deckStore";
 import { LocalDeckSync } from "./localDeckSync";
 import { personalCloudDeckStore } from "./personalCloudDeckStore";
 
@@ -21,10 +27,18 @@ function enabled() {
 export const localDeckSync = new LocalDeckSync({
   account: () => {
     const user = accountStore.user;
-    return user && personalCloudDeckStore.matches(user) ? user : undefined;
+    if (!user || !personalCloudDeckStore.matches(user)) return;
+    // Signing out or switching accounts in another tab does not update this tab's store.
+    try {
+      const signedIn = getCookie<User>(CookieKeys.USER);
+      if (signedIn && personalCloudDeckStore.matches(signedIn)) return user;
+    } catch {
+      // Without a readable login cookie we cannot confirm the current account.
+    }
   },
   pending: pendingLocalDecks,
   changeLink: changeCloudLink,
+  acknowledge: acknowledgeLocalDeck,
   async generate() {
     const result = await generateDeck();
     if (
@@ -38,8 +52,8 @@ export const localDeckSync = new LocalDeckSync({
       throw new Error(i18next.t("Errors:MissingId"));
     return result.data;
   },
-  save: (deck, link, current) =>
-    personalCloudDeckStore.syncLocal(deck, link, current),
+  save: (deck, link, current, fresh) =>
+    personalCloudDeckStore.syncLocal(deck, link, current, fresh),
   exclusive: async (run) =>
     navigator.locks ? navigator.locks.request(preferenceKey, run) : run(),
 });
