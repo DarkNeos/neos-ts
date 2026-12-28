@@ -1,0 +1,152 @@
+import assert from "node:assert/strict";
+
+export async function renderer(page) {
+  return page.evaluate(() => {
+    const canvas = document.querySelector('[data-testid="duel-pixi-canvas"]');
+    const gl = canvas?.getContext("webgl2") ?? canvas?.getContext("webgl");
+    const ext = gl?.getExtension("WEBGL_debug_renderer_info");
+    return {
+      mode: document.querySelector(".duel-mat")?.dataset.renderer ?? "dom",
+      images: document.querySelectorAll('[data-testid="duel-card"] img').length,
+      canvas: canvas ? [canvas.width, canvas.height] : null,
+      device: ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : null,
+    };
+  });
+}
+
+export async function replay(page, shot) {
+  await page.getByTestId("match-mode-replay").click();
+  await page
+    .locator('input[type="file"]')
+    .setInputFiles("tests/e2e/fixtures/replays/1/replay.yrp3d");
+  await page.evaluate(() => {
+    const frames = [],
+      changes = [],
+      tasks = [];
+    const observer = new PerformanceObserver((list) => {
+      for (const t of list.getEntries()) tasks.push([t.startTime, t.duration]);
+    });
+    observer.observe({ type: "longtask" });
+    const all = (id) =>
+      Array.from(document.querySelectorAll('[data-testid="' + id + '"]'));
+    const state = { frames, changes, tasks };
+    window.sample = state;
+    let lastIndex = -2;
+    function tick(time) {
+      const toggle = all("replay-toggle")[0];
+      if (toggle) {
+        const index = Number(toggle.dataset.replayIndex);
+        frames.push([time, index]);
+        if (lastIndex !== index) {
+          lastIndex = index;
+          const cards = all("duel-card")
+            .map((n) => n.dataset)
+            .filter((d) =>
+              ["HAND", "MZONE", "GRAVE", "SZONE"].includes(d.cardZone),
+            )
+            .map((d) =>
+              [
+                d.cardController,
+                d.cardZone,
+                d.cardSequence,
+                d.cardCode,
+                d.cardPosition,
+              ].join("/"),
+            )
+            .sort();
+          const life = all("duel-player-life")
+            .map((n) => [n.dataset.player, n.dataset.life].join("/"))
+            .sort();
+          changes.push({
+            index,
+            time,
+            cards,
+            life,
+            chain: all("duel-chain-marker").map((n) => n.dataset.chainIndex),
+          });
+        }
+        if (
+          !state.opening &&
+          index >= 11 &&
+          !toggle.disabled &&
+          !all("route-veil").length
+        ) {
+          const hand = all("duel-card").filter(
+            (n) => n.dataset.cardZone === "HAND",
+          );
+          if (
+            hand.length === 10 &&
+            hand.every((n) => n.getBoundingClientRect().width > 10) &&
+            toggle.getBoundingClientRect().width > 0
+          )
+            state.opening = performance.now() - state.start;
+        }
+        if (index >= 114) {
+          setTimeout(() => {
+            observer.disconnect();
+            state.done = true;
+          }, 100);
+          return;
+        }
+      }
+      requestAnimationFrame(tick);
+    }
+    window.addEventListener(
+      "click",
+      (e) => {
+        state.start = e.timeStamp;
+        requestAnimationFrame(tick);
+      },
+      { capture: true, once: true },
+    );
+  });
+  await page.getByRole("button", { name: "开始回放", exact: true }).click();
+  if (shot) {
+    await page.waitForFunction(() => window.sample.opening);
+    await shot("opening");
+    await page.waitForFunction(() =>
+      window.sample.changes.some((x) => x.chain.length),
+    );
+    await shot("chain");
+  }
+  await page.waitForFunction(() => window.sample.done, null, {
+    timeout: 45000,
+  });
+  const data = await page.evaluate(() => window.sample);
+  data.renderer = await renderer(page);
+  if (shot) await shot("end");
+  return data;
+}
+
+export function checkReplay(data, expected) {
+  const { changes, opening } = data;
+  assert.ok(opening > 0);
+  const firstAt = (index) => changes.find((c) => c.index >= index);
+  assert.equal(firstAt(3).index, 3);
+  for (const [actual, i] of [
+    [firstAt(11), 2],
+    [changes.at(-1), 9],
+  ]) {
+    const ref = expected.checkpoints[i];
+    assert.deepEqual(
+      actual.cards,
+      ref.cards
+        .map((c) =>
+          [c.controller, c.zone, c.sequence, c.code, c.position].join("/"),
+        )
+        .sort(),
+    );
+    assert.deepEqual(
+      actual.life,
+      ref.lifePoints.map((l) => l.player + "/" + l.life).sort(),
+    );
+    assert.deepEqual(actual.chain, []);
+  }
+  for (const [index, count] of [
+    [47, 1],
+    [78, 1],
+    [86, 2],
+  ])
+    assert.equal(firstAt(index).chain.length, count);
+  assert.ok(changes.at(-1).index < 121);
+}
