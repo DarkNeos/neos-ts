@@ -26,7 +26,9 @@ the lower gap without moving the buttons. Use the panel's existing
 untransformed height so a drag never pushes the other controls around.
 
 Allow the title to use the remaining height after the artwork and answers.
-Only the question scrolls when it runs out of space. Keep the grip separate
+Only the question scrolls when it runs out of space. Key that text by the
+illustrated request ID so the next question starts at the first line, even
+when the same modal is reused with identical text. Keep the grip separate
 from the scrolling text. Minimize, restore and rotation continue to use the
 same request and the existing movement and resize handlers.
 

@@ -21,6 +21,7 @@ export const YesNoModal: React.FC = () => {
       showEmblem={false}
       flush={code <= 0}
       className={styles.question}
+      promptKey={code > 0 ? request?.id : undefined}
       title={msg}
       open={!!request}
       onRightClickCancel={confirmOnly ? undefined : () => submit?.(false)}

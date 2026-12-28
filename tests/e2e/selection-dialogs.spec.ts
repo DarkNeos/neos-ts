@@ -1662,19 +1662,11 @@ test.describe("landscape touch dialogs", () => {
     await setup(page);
     await page.evaluate(async () => {
       const { matStore } = await import("/src/stores/index.ts");
-      const { displayYesNoModal } = await import(
-        "/src/ui/Duel/Message/index.ts"
-      );
       matStore.chainCards = [1000001, 1000002].map((code) => ({
         code,
         controller: 0,
         solved: false,
       }));
-      void displayYesNoModal(
-        "请核对以下效果条件。".repeat(50) + "是否发动？",
-        false,
-        1000001,
-      );
     });
     const prompt = page.getByTestId("duel-selection-prompt");
     for (const [width, height] of [
@@ -1682,6 +1674,18 @@ test.describe("landscape touch dialogs", () => {
       [568, 240],
     ]) {
       await page.setViewportSize({ width, height });
+      await page.evaluate(async () => {
+        const { displayYesNoModal } = await import(
+          "/src/ui/Duel/Message/index.ts"
+        );
+        void displayYesNoModal(
+          "请核对以下效果条件。".repeat(50) + "是否发动？",
+          false,
+          1000001,
+        );
+      });
+      await expect(prompt).toBeVisible();
+      await expect(prompt).toHaveJSProperty("scrollTop", 0);
       await expect
         .poll(() =>
           prompt.evaluate((node) => {
@@ -1722,6 +1726,10 @@ test.describe("landscape touch dialogs", () => {
       for (const answer of ["no", "yes"]) {
         await page.getByTestId("duel-yesno-" + answer).tap({ trial: true });
       }
+      if (height === 330) {
+        await page.getByTestId("duel-yesno-yes").tap();
+        await expect(prompt).toBeHidden();
+      }
     }
     await page.setViewportSize({ width: 390, height: 797 });
     await expect(page.locator("html")).toHaveAttribute(
@@ -1732,7 +1740,10 @@ test.describe("landscape touch dialogs", () => {
     await expect(prompt).toBeHidden();
     expect(
       await page.evaluate(() => window.__sent.map((p) => p.slice(3))),
-    ).toEqual([[0, 0, 0, 0]]);
+    ).toEqual([
+      [1, 0, 0, 0],
+      [0, 0, 0, 0],
+    ]);
   });
 
   test("reads the last effect, submits a sort and dismisses a long yes/no prompt", async ({
