@@ -14,6 +14,7 @@ import i18next from "@/ui/I18N/resources";
 
 import { usePanelBounds } from "../../usePanelBounds";
 import styles from "./index.module.scss";
+import { playerTimer } from "./playerTimer";
 import { useClockNow } from "./useClockNow";
 
 export const LifeBar: React.FC = () => {
@@ -31,22 +32,21 @@ export const LifeBar: React.FC = () => {
     clock.activePlayer !== null && isMe(clock.activePlayer, view);
   const opClockActive =
     clock.activePlayer !== null && !isMe(clock.activePlayer, view);
-  const unlimited = snapPlayer.timeLimit === 0 && clock.limit === 0;
+  const totalTime =
+    isReplay || snapPlayer.timeLimit === 0
+      ? 0
+      : Math.max(clock.limit, snapPlayer.timeLimit ?? 0);
   const now = useClockNow(
     myClockActive ? clock.me : clock.op,
     clock.receivedAt,
-    clock.activePlayer !== null && !isReplay && !unlimited,
+    clock.activePlayer !== null && totalTime > 0,
   );
   const myTimeLimit = myClockActive
     ? remainingTime(clock.me, clock.receivedAt, now)
-    : clock.me >= 0
-    ? clock.me
-    : snapPlayer.timeLimit ?? -1;
+    : clock.me;
   const opTimeLimit = opClockActive
     ? remainingTime(clock.op, clock.receivedAt, now)
-    : clock.op >= 0
-    ? clock.op
-    : snapPlayer.timeLimit ?? -1;
+    : clock.op;
 
   return createPortal(
     <div ref={setPlayers} className={styles.container}>
@@ -56,9 +56,7 @@ export const LifeBar: React.FC = () => {
         life={snapInitInfo.op.life}
         timeLimit={opTimeLimit}
         clockActive={opClockActive}
-        totalTime={Math.max(clock.limit, snapPlayer.timeLimit ?? 0)}
-        unlimited={unlimited}
-        isReplay={isReplay}
+        totalTime={totalTime}
         isMe={false}
         hints={playerHints[1 - me] ?? {}}
       />
@@ -68,9 +66,7 @@ export const LifeBar: React.FC = () => {
         life={snapInitInfo.me.life}
         timeLimit={myTimeLimit}
         clockActive={myClockActive}
-        totalTime={Math.max(clock.limit, snapPlayer.timeLimit ?? 0)}
-        unlimited={unlimited}
-        isReplay={isReplay}
+        totalTime={totalTime}
         isMe={true}
         hints={playerHints[me] ?? {}}
       />
@@ -87,8 +83,6 @@ const LifeBarItem: React.FC<{
   clockActive: boolean;
   totalTime: number;
   isMe: boolean;
-  unlimited: boolean;
-  isReplay: boolean;
   hints: Readonly<Record<number, number>>;
 }> = ({
   active,
@@ -98,19 +92,12 @@ const LifeBarItem: React.FC<{
   clockActive,
   totalTime,
   isMe,
-  unlimited,
-  isReplay,
   hints,
 }) => {
   const [player, setPlayer] = useState<HTMLDivElement | null>(null);
   usePanelBounds(player, isMe ? "--duel-me-height" : "--duel-op-height");
   const animatedLife = useAnimatedLifeNumber(life);
-  const mm = Math.floor(timeLimit / 60);
-  const ss = timeLimit % 60;
-  const timeText =
-    timeLimit < 0
-      ? "--:--"
-      : `${mm < 10 ? "0" + mm : mm}:${ss < 10 ? "0" + ss : ss}`;
+  const timer = playerTimer(timeLimit, totalTime);
   return (
     <div
       ref={setPlayer}
@@ -144,50 +131,34 @@ const LifeBarItem: React.FC<{
         >
           {animatedLife}
         </div>
-        {!isReplay && !unlimited && timeLimit >= 0 && (
+        {timer && (
           <span className={styles.clock} aria-hidden="true">
-            {timeText}
+            {timer.text}
           </span>
         )}
       </div>
-      <div
-        className={styles["timer-container"]}
-        data-testid="duel-player-timer"
-        data-player={isMe ? "me" : "op"}
-        data-active={clockActive}
-      >
+      {timer && (
         <div
-          className={styles["timer-track"]}
-          role="progressbar"
-          aria-label={i18next.t("Duel:Remaining", {
-            side: i18next.t(isMe ? "Menu:HistoryOwn" : "Menu:HistoryOther"),
-          })}
-          aria-valuemin={0}
-          aria-valuemax={totalTime || undefined}
-          aria-valuenow={
-            !isReplay && !unlimited && timeLimit >= 0 ? timeLimit : undefined
-          }
-          aria-valuetext={
-            isReplay
-              ? i18next.t("Duel:Untimed")
-              : unlimited
-              ? i18next.t("Duel:Unlimited")
-              : timeLimit < 0
-              ? i18next.t("Duel:Unsynced")
-              : timeText
-          }
+          className={styles["timer-container"]}
+          data-testid="duel-player-timer"
+          data-player={isMe ? "me" : "op"}
+          data-active={clockActive}
         >
           <div
-            style={{
-              width: `${
-                !isReplay && !unlimited && totalTime > 0 && timeLimit >= 0
-                  ? Math.min(100, Math.max(0, (timeLimit / totalTime) * 100))
-                  : 0
-              }%`,
-            }}
-          />
+            className={styles["timer-track"]}
+            role="progressbar"
+            aria-label={i18next.t("Duel:Remaining", {
+              side: i18next.t(isMe ? "Menu:HistoryOwn" : "Menu:HistoryOther"),
+            })}
+            aria-valuemin={0}
+            aria-valuemax={totalTime}
+            aria-valuenow={timeLimit}
+            aria-valuetext={timer.text}
+          >
+            <div style={{ width: timer.width }} />
+          </div>
         </div>
-      </div>
+      )}
     </div>
   );
 };

@@ -54,6 +54,8 @@ test.describe("managed replay fixtures", () => {
       );
       await uploadReplay(page, replayCase.replayPath);
       await pauseReplay(page);
+      await expect(page.getByTestId("duel-player-life")).toHaveCount(2);
+      await expect(page.getByTestId("duel-player-timer")).toHaveCount(0);
       // 资源加载耗时不固定；从重建后的开局状态开始逐步比较。
       await page.getByTestId("replay-restart").click();
       await expect(page.getByTestId("replay-toggle")).toHaveAttribute(
