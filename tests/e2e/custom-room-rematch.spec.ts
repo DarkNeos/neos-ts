@@ -32,7 +32,10 @@ function seats(mode: number, type: number) {
       .fromPartial({ info: { mode, start_lp: 6000 } })
       .toFullPayload(),
     new wire.YGOProStocTypeChange().fromPartial({ type }).toFullPayload(),
-    ...["Host", "Guest"].map((name, pos) =>
+    ...(mode === 2
+      ? ["Host", "Partner", "Guest", "Other"]
+      : ["Host", "Guest"]
+    ).map((name, pos) =>
       new wire.YGOProStocHsPlayerEnter()
         .fromPartial({ name, pos })
         .toFullPayload(),
@@ -40,7 +43,8 @@ function seats(mode: number, type: number) {
   ]);
 }
 
-type Entry = "host" | "guest" | "match" | "queue";
+const matches = { match: "M,LP6000#test", tag: "M,T,LP6000#test" };
+type Entry = "host" | "guest" | "queue" | keyof typeof matches;
 async function setup(
   page: Page,
   entry: Entry,
@@ -50,6 +54,7 @@ async function setup(
   let server: WebSocketRoute;
   let secrets = 0;
   const joins: string[] = [];
+  const uploads: number[] = [];
   await page.route("**/accounts/authUser", (route) =>
     route.fulfill({ json: { u16Secret: ++secrets } }),
   );
@@ -61,21 +66,28 @@ async function setup(
   await page.routeWebSocket(/tiramisu.*:(7912|8912)|koishi.*:7211/, (ws) => {
     ws.onMessage((bytes) => {
       const packet = Buffer.from(bytes);
+      if (packet[2] === wire.YGOProCtosUpdateDeck.identifier)
+        uploads.push(joins.length);
       if (packet[2] !== wire.YGOProCtosJoinGame.identifier) return;
       joins.push(
         new wire.YGOProCtosJoinGame().fromPayload(packet.subarray(3)).pass,
       );
       server = ws;
       if (joins.length > 1 && reply) return reply(ws, joins.length);
-      ws.send(seats(entry === "match" ? 1 : 0, entry === "guest" ? 1 : 16));
+      ws.send(
+        seats(
+          entry === "match" ? 1 : entry === "tag" ? 2 : 0,
+          entry === "guest" ? 1 : 16,
+        ),
+      );
     });
   });
   await page.goto("/match", { waitUntil: "domcontentloaded" });
   await expect(page.getByTestId("match-mode-custom-room")).toBeVisible();
-  if (entry === "match") {
+  if (entry === "match" || entry === "tag") {
     await page.getByTestId("match-mode-custom-room").click();
     await page.getByTestId("match-modal-player").fill("Host");
-    await page.getByTestId("match-modal-password").fill("M,LP6000#test");
+    await page.getByTestId("match-modal-password").fill(matches[entry]);
     await page.getByTestId("match-modal-join").click();
   } else {
     await page.evaluate(async (guest) => {
@@ -117,7 +129,7 @@ async function setup(
   await expect(page.getByTestId("waitroom-ready-toggle")).toBeVisible();
   server!.send(start);
   await expect(page).toHaveURL(/\/duel/);
-  return { server: server!, joins, secretCount: () => secrets };
+  return { server: server!, joins, uploads, secretCount: () => secrets };
 }
 async function skip(page: Page, server: WebSocketRoute, side = false) {
   server.send(
@@ -199,27 +211,54 @@ test("leaving while awaiting the host cancels further attempts", async ({
   await expect(page).toHaveURL(/\/match$/);
 });
 
-test("a match continues through siding before a final DUEL_END", async ({
-  page,
-}) => {
-  const { server, joins } = await setup(page, "match");
-  await skip(page, server, true);
-  await expect(page).toHaveURL(/\/side/);
-  await expect(
-    page.getByRole("heading", { name: "副卡组", exact: true }),
-  ).toBeVisible();
-  expect(joins).toHaveLength(1);
-  server.send(start);
-  await expect(page).toHaveURL(/\/duel/);
-  await skip(page, server);
-  await page.getByRole("button", { name: "返回候场" }).click();
-  await expect(page).toHaveURL(/\/waitroom/);
-  expect(joins).toEqual(["M,LP6000#test", "M,LP6000#test"]);
-});
+for (const entry of ["match", "tag"] as const) {
+  test(`a ${entry} room continues through siding before a final DUEL_END`, async ({
+    page,
+  }) => {
+    const { server, joins } = await setup(page, entry);
+    await skip(page, server, true);
+    await expect(page).toHaveURL(/\/side/);
+    await expect(
+      page.getByRole("heading", { name: "副卡组", exact: true }),
+    ).toBeVisible();
+    expect(joins).toHaveLength(1);
+    server.send(start);
+    await expect(page).toHaveURL(/\/duel/);
+    await skip(page, server);
+    await page.getByRole("button", { name: "返回候场" }).click();
+    await expect(page).toHaveURL(/\/waitroom/);
+    expect(joins).toEqual([matches[entry], matches[entry]]);
+  });
+}
 
 test("ranked matchmaking keeps its lobby exit", async ({ page }) => {
   const { server, joins } = await setup(page, "queue");
   await skip(page, server);
   await expect(page).toHaveURL(/\/match$/);
   expect(joins).toHaveLength(1);
+});
+
+test("skipping before DUEL_END never uploads a deck to an old reconnect offer", async ({
+  page,
+}) => {
+  const { server, joins, uploads } = await setup(page, "host", (ws, n) => {
+    if (n === 2)
+      ws.send(
+        new wire.YGOProStocChat()
+          .fromPartial({
+            player_type: wire.ChatColor.BABYBLUE,
+            msg: "[Server]: You will be reconnected to your previous game. Please pick your previous deck.",
+          })
+          .toFullPayload(),
+      );
+    ws.send(seats(0, 16));
+  });
+  server.send(win);
+  await page.getByRole("button", { name: "不保存", exact: true }).click();
+  await page.getByRole("button", { name: "返回候场" }).click();
+  await page.waitForTimeout(1000);
+  expect(joins).toHaveLength(1);
+  await expect(page).toHaveURL(/\/waitroom/);
+  expect(joins).toHaveLength(3);
+  expect(uploads).not.toContain(2);
 });

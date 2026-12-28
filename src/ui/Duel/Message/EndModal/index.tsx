@@ -65,11 +65,11 @@ export const EndModal: React.FC = () => {
       navigate("/build", { replace: true });
       return;
     }
-    // WIN is final for singles and tag. In matches let the dispatcher reach
+    // Tag mode can also represent a match. Let the dispatcher reach
     // CHANGE_SIDE or DUEL_END, even if the socket closed behind the dialog.
     if (customRoomResult()) {
       closeEndModal();
-      if (roomStore.mode !== 1) matStore.duelEnd = true;
+      if (roomStore.mode === 0) matStore.duelEnd = true;
       else if (container.conn.isClosed() && !queuedRoomEnd()) {
         message.info(t("ServerClosed"));
         navigate("/match");

@@ -34,9 +34,15 @@ not a guarantee about every deployment. Reuse the existing join protocols.
 Keep the return details only on a live session created by the two lobby
 forms. Exclude menus, random codes, solo, matchmaking, observers, training,
 Agent sessions and playback. The result dialog still owns recording. For
-singles a dismissed WIN suffices. For matches only the ordered DUEL_END
-opens the choice, so CHANGE_SIDE continues through the existing side editor.
+singles a dismissed WIN suffices. Only the ordered DUEL_END opens the choice
+for matches and tag, as a tag match can also report mode 2. CHANGE_SIDE
+continues through the existing side editor.
 Keep incoming replay packets flowing while the result is displayed.
+
+If WIN was dismissed before DUEL_END, give the old server its five-second
+replay window before joining. Reject the server's [pre-reconnect notice](https://github.com/purerosefallen/srvpro2/blob/9ff7ba15ed6b96ccb9832abb3e82d9193302a3b4/src/feats/reconnect/index.ts#L338-L381)
+before it can send a convincing copy of the old roster and request a deck.
+Trim the room list lookup as the server does, keeping the full join code.
 
 Use a single cancelable sequence with a deadline. End the previous session
 and reset duel, recording, side and room state. Preserve the deck library.

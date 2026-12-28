@@ -1,3 +1,5 @@
+import { ChatColor } from "ygopro-msg-encode";
+
 import type { ygopro } from "../../api/ocgcore/protocol.ts";
 
 export interface PreviousRoom {
@@ -9,9 +11,15 @@ export interface PreviousRoom {
 // The list clips long names at 19 UTF-16 units including the status prefix.
 // Only the original full code may be sent to JOIN_GAME.
 export function waitingTitle(code: string) {
-  const title = "W|" + code;
+  const title = "W|" + code.trim();
   return title.length <= 19 ? title : title.slice(0, 17) + "..";
 }
+
+// SRVPro and SRVPro2 announce pre_reconnecting_to_room in system chat
+// before replaying the old JOIN_GAME and seats. Sending the deck at that
+// point would resume the old duel. Match the server notices, not player text.
+const reconnectNotice =
+  /你有未完成的对局|reconnected to your previous game|reconectado a tu juego anterior|이전 게임에 다시 연결|先程のゲームに再接続|pre_reconnecting_to_room/i;
 
 // The old room can still accept an observer and even send its duel history.
 // Hold the entire handshake until the server confirms a fresh player seat.
@@ -60,6 +68,13 @@ export class RematchHandshake {
         break;
       }
       case "stoc_chat":
+        if (
+          !this.joined &&
+          message.stoc_chat.player === ChatColor.BABYBLUE &&
+          reconnectNotice.test(message.stoc_chat.msg)
+        )
+          throw new Error("Previous duel is still reconnectable");
+        break;
       case "stoc_hs_watch_change":
       case "stoc_hs_player_change":
         break;

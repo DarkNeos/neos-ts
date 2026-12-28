@@ -70,6 +70,7 @@ test("reject an observer, an accidental host, a different opponent, changed rule
 });
 
 test("the room list distinguishes waiting entries from games and handles clipped codes", () => {
+  assert.equal(waitingTitle(" test "), "W|test");
   const list = new RoomMenu(4, "L");
   const title = waitingTitle("NC,LP6000#1234567890");
   assert.equal(title, "W|NC,LP6000#12345..");
@@ -96,4 +97,24 @@ test("the room list distinguishes waiting entries from games and handles clipped
   const invalid = new RoomMenu(2, "L");
   invalid.enter(0, "player");
   assert.throws(() => invalid.enter(1, ""));
+});
+
+test("only pre-join system notices identify a reconnect offer", () => {
+  for (const msg of [
+    "[Server]: 你有未完成的对局，即将重新连接",
+    "You will be reconnected to your previous game.",
+  ]) {
+    const notice = (player: number) =>
+      ({ msg: "stoc_chat", stoc_chat: { player, msg } }) as const;
+    const check = guest();
+    check.accept(notice(0));
+    assert.throws(() => check.accept(notice(14)));
+    const normal = guest();
+    normal.accept({
+      msg: "stoc_chat",
+      stoc_chat: { player: 14, msg: "Welcome" },
+    });
+    normal.accept(joined);
+    normal.accept(notice(14));
+  }
 });

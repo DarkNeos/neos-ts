@@ -484,7 +484,10 @@ export function customRoomResult() {
     allowSpectatorSwitch: roomStore.allowSpectatorSwitch,
     deferDeckUpload: roomStore.deferDeckUpload,
   };
-  return { previous, params };
+  // A single can be dismissed before DUEL_END. SRVPro may still be
+  // finishing its replay for up to five seconds after WIN.
+  const joinAfter = queuedRoomEnd() ? 0 : Date.now() + 5000;
+  return { previous, params, joinAfter };
 }
 
 export type RoomResult = NonNullable<ReturnType<typeof customRoomResult>>;
@@ -536,9 +539,12 @@ export async function returnToRoom(room: RoomResult) {
   }, 60_000);
   try {
     resetUniverse();
-    for (let index = 0; index < (previous.host ? 5 : 16); index++) {
+    const delay = room.joinAfter - Date.now();
+    if (delay > 0) await pause(delay, signal);
+    const limit = previous.host ? 5 : 16;
+    for (let index = 0; !signal.aborted && index < limit; index++) {
       if (index || (!previous.host && params.rematch.kind === "named"))
-        await pause(previous.host ? 1200 : 3000, signal);
+        await pause(previous.host ? 1800 : 3000, signal);
       if (signal.aborted) break;
       try {
         const passWd = await nextPassword(room, signal);
