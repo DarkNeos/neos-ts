@@ -26,7 +26,6 @@
   padding: 10px 12px;
 
   &:global(.life-bar-activated) {
-    border-top-color: var(--gold);
     .name {
       color: var(--gold);
     }
@@ -79,7 +78,7 @@
 
 .timer-container[data-active="true"] {
   .timer-track > div {
-    background: var(--gold);
+    background: var(--signal);
   }
 }
 

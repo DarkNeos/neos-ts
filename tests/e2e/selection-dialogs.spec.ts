@@ -984,7 +984,7 @@ test("incremental selection retains highlighted frames across requests and sends
       await expect
         .poll(() =>
           card.evaluate((node) =>
-            getComputedStyle(node).borderColor.includes("rgb(255, 218, 130)"),
+            getComputedStyle(node).borderColor.includes("rgb(115, 225, 255)"),
           ),
         )
         .toBe(selected.includes(index));

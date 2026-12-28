@@ -48,11 +48,11 @@
     height: var(--block-height-s);
   }
   &.highlight {
-    background: #e1eb5154;
-    outline: 2px dashed #ebf57a;
+    background: #74f5ba54;
+    outline: 2px dashed var(--playable);
     cursor: pointer;
     &:hover {
-      background: #e1eb5178;
+      background: #74f5ba78;
     }
   }
 }
@@ -212,11 +212,10 @@
 }
 
 .block.glowing {
-  --shadow-color: #dfea53;
   box-shadow:
-    0 0 3px 3px var(--shadow-color),
-    0 0 25px 2px #dfea5355;
-  background: var(--shadow-color);
+    0 0 3px 3px var(--playable),
+    0 0 25px 2px #74f5ba55;
+  background: var(--playable);
   border-radius: 2px;
   .triangle {
     display: none;
@@ -230,6 +229,6 @@
   background-color: #287b9940;
 }
 .block.hinted {
-  box-shadow: inset 0 0 0 2px #e5c76a;
-  background-color: #b7994540;
+  box-shadow: inset 0 0 0 2px #c6a5f5;
+  background-color: #986add40;
 }

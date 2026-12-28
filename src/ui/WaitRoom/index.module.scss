@@ -93,11 +93,10 @@
   min-height: 171px;
   padding: clamp(12px, 1.4vw, 22px);
   border: 1px solid var(--edge);
-  border-top: 4px solid var(--edge);
   background: linear-gradient(145deg, #99d4ff23, #172a5755);
   border-radius: 12px;
-  &.own {
-    border-top-color: var(--gold);
+  &.own .seatTop {
+    color: var(--signal);
   }
   &.empty {
     background: repeating-linear-gradient(

@@ -37,8 +37,8 @@
     width: 38px;
     padding: 4px;
     border-radius: 12px 4px;
-    background: var(--trim);
-    box-shadow: 0 2px 12px #ffd27638;
+    background: var(--metal);
+    box-shadow: 0 2px 12px #08162838;
     transform: rotate(-6deg);
   }
 }
@@ -124,7 +124,7 @@ $dialog-ease: cubic-bezier(0.16, 0.84, 0.24, 1);
     transparent,
     var(--signal),
     white 62%,
-    var(--gold),
+    var(--signal),
     transparent
   );
   opacity: 0;

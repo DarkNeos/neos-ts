@@ -17,7 +17,7 @@
   text-decoration: none;
   @include lobby.reveal(8);
   &:hover {
-    border-color: var(--gold);
+    border-color: var(--signal);
   }
   &:focus-visible {
     @include lobby.focus;

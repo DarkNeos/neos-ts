@@ -57,7 +57,7 @@
     border-color: var(--signal);
   }
   &[aria-pressed="true"] {
-    border-color: var(--gold);
+    background: var(--hover);
     &::after {
       content: "✓";
       position: absolute;

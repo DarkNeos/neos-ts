@@ -11,10 +11,10 @@
 .highlight {
   position: absolute;
   border-radius: 8px;
-  outline: 2px solid var(--gold);
+  outline: 2px solid var(--signal);
   box-shadow:
     0 0 0 4px #071329,
-    0 0 20px 4px #ffcf615e;
+    0 0 20px 4px #73e1ff5e;
   &[data-destination="true"] {
     outline-color: var(--signal);
     box-shadow:

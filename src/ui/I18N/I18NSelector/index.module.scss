@@ -83,7 +83,7 @@ $ease: cubic-bezier(0.16, 0.84, 0.24, 1);
       transform: scale(0.985);
     }
     &:has(input:checked) {
-      box-shadow: inset 0 -3px var(--gold);
+      box-shadow: inset 0 -3px var(--signal);
     }
     &:has(input:focus-visible) {
       outline: 2px solid var(--signal);

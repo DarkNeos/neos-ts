@@ -183,16 +183,12 @@
   margin: 14px 0 0 calc((var(--lobby-rail) - 40px) / 2);
   background: repeating-linear-gradient(-48deg, #222 0 3px, #151515 3px 7px);
   border: 0;
-  border-bottom: 2px solid var(--gold);
   color: #fff;
   cursor: pointer;
   font-size: 18px;
-  transition:
-    border-color 0.25s ease,
-    color 0.25s ease;
+  transition: color 0.25s ease;
   &:hover {
     color: var(--gold);
-    border-bottom-color: #fff;
   }
 }
 .mobileFullscreen,
@@ -385,12 +381,12 @@ $part: cubic-bezier(0.62, 0, 0.2, 1);
   background: linear-gradient(
     90deg,
     transparent,
-    var(--gold) 28%,
+    var(--signal) 28%,
     white 50%,
-    var(--gold) 72%,
+    var(--signal) 72%,
     transparent
   );
-  box-shadow: 0 0 14px #ffda8280;
+  box-shadow: 0 0 14px #73e1ff80;
 }
 .veilMark {
   position: relative;
@@ -428,7 +424,7 @@ $part: cubic-bezier(0.62, 0, 0.2, 1);
   &::after {
     inset: -16%;
     border: 2px solid transparent;
-    border-block-color: var(--gold);
+    border-block-color: var(--signal);
     animation: calibrate 0.5s ease-out backwards;
   }
 }

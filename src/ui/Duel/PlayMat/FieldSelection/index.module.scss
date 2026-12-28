@@ -311,6 +311,10 @@
         font-size: 12px;
         line-height: 16px;
         font-weight: 600;
+        &[aria-pressed="true"]:enabled {
+          background: var(--hover);
+          color: var(--ink-light);
+        }
         &:focus-visible {
           outline-offset: -2px;
         }
@@ -345,7 +349,7 @@
         left: var(--thumb-left);
         width: var(--thumb-width);
         height: 100%;
-        background: var(--gold);
+        background: var(--signal);
         border-radius: inherit;
       }
     }
@@ -357,7 +361,7 @@
       font-weight: 400;
     }
     .previous {
-      border: 2px solid var(--gold);
+      border: 2px solid var(--signal);
     }
     .art {
       flex-shrink: 0;
@@ -372,7 +376,7 @@
       place-items: center;
       width: 24px;
       height: 24px;
-      background: var(--trim);
+      background: var(--signal);
       color: var(--void);
       border-radius: 0 6px 0 8px;
       font-size: 16px;

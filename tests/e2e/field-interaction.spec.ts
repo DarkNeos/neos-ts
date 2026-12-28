@@ -1821,7 +1821,7 @@ test("overlay candidates keep their identity and can be unselected without bindi
   await expect(option).toHaveAttribute("data-card-code", "89631139");
   await expect(option.locator(".neos-choice")).toHaveCSS(
     "border-top-color",
-    "rgb(255, 218, 130)",
+    "rgb(115, 225, 255)",
   );
   await option.click();
   await page.locator('[data-testid="duel-select-card-submit"]:visible').click();

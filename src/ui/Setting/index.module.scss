@@ -64,7 +64,7 @@ $ease: cubic-bezier(0.16, 0.84, 0.24, 1);
     color: var(--gold);
   }
   &:global(.neos-tabs-top) :global(.neos-tabs-ink-bar) {
-    background: var(--gold);
+    background: var(--signal);
   }
   &:global(.neos-tabs-left) > :global(.neos-tabs-nav) {
     flex: 0 0 155px;

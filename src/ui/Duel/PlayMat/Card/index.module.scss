@@ -178,7 +178,7 @@
 }
 
 .mat-card.shining {
-  --shadow-color: #f4ff00;
+  --shadow-color: var(--playable);
 }
 
 // 已选状态覆盖可选状态，只绘制一层高亮。
@@ -351,7 +351,7 @@
     width: 33px;
     height: 20px;
     padding: 2px;
-    border: 1px solid #a6905a;
+    border: 1px solid var(--edge);
     border-radius: 10px;
     background: #101e2be8;
     color: #efd68f;
@@ -368,10 +368,10 @@
     }
     &[data-active="true"] {
       background: #263747;
-      border-color: currentColor;
+      border-color: var(--signal);
     }
     &:focus-visible {
-      outline: 2px solid currentColor;
+      outline: 2px solid var(--signal);
       outline-offset: 2px;
     }
     &::after {
@@ -409,7 +409,7 @@
   font-size: 13px;
   border-radius: 50%;
   background: #202834e8;
-  border: 1px solid currentColor;
+  border: 1px solid var(--edge);
 }
 .pendulum-scale {
   position: absolute;

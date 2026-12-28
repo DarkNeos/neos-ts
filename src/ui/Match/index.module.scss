@@ -126,10 +126,10 @@ $hover-ease: cubic-bezier(0.16, 0.84, 0.24, 1);
   }
   &:not(:disabled):hover,
   &:focus-visible {
-    border-color: var(--strip);
+    border-color: var(--signal);
     box-shadow:
       0 8px 26px #030b2680,
-      0 0 0 1px var(--strip);
+      0 0 0 1px var(--signal);
   }
   &:nth-child(2) {
     --strip: var(--signal);
