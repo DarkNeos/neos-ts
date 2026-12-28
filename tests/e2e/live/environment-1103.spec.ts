@@ -1,4 +1,3 @@
-import WebSocket from "ws";
 import initSqlJs from "sql.js";
 
 import { expect, type BrowserContext, type Page, test } from "@playwright/test";
@@ -12,6 +11,7 @@ import {
   LIVE_E2E_ENABLED,
   normalSummonToMainMonsterZone,
 } from "../helpers/live";
+import { prepare1103 } from "../helpers/live1103";
 
 // Forty unique Normal Monsters from the 1103 card pool. Their simple effects
 // leave the turn flow deterministic while still exercising real deck checks.
@@ -23,48 +23,6 @@ const DECK = [
   23635815, 50930991, 84696266, 39256679, 96005454, 97240270, 5053103, 5388481,
   78861134, 84620194,
 ] as const;
-
-/**
- * The live server allows the production Neos origin but rejects a localhost
- * origin. Keep the browser at localhost while the test relay opens the exact
- * endpoint with the allowed origin, including its `/neos` path.
- */
-async function bridge1103(context: BrowserContext) {
-  await context.routeWebSocket("wss://ws.ocg1103nexus.com/neos", (route) => {
-    const upstream = new WebSocket("wss://ws.ocg1103nexus.com/neos", {
-      origin: "https://neos.moecube.com",
-      handshakeTimeout: 20000,
-    });
-    const pending: (string | Buffer)[] = [];
-    route.onMessage((message) => {
-      if (upstream.readyState === WebSocket.OPEN) upstream.send(message);
-      else pending.push(message);
-    });
-    upstream.on("open", () => {
-      for (const message of pending) upstream.send(message);
-      pending.length = 0;
-    });
-    upstream.on("message", (data) => route.send(data));
-    upstream.on("unexpected-response", (_request, response) => {
-      response.resume();
-      route.close();
-    });
-    upstream.on("close", () => route.close());
-    upstream.on("error", () => route.close());
-    route.onClose(() => upstream.close());
-  });
-}
-
-function usesAllowedLocalOrigin() {
-  const url = new URL(
-    process.env.PLAYWRIGHT_BASE_URL ?? "http://127.0.0.1:4173",
-  );
-  return (
-    url.protocol === "http:" &&
-    ["localhost", "127.0.0.1"].includes(url.hostname) &&
-    ["4173", "5173"].includes(url.port)
-  );
-}
 
 /** Avoid a production card-download dependency while keeping exact deck codes. */
 async function mockCardResources(context: BrowserContext) {
@@ -188,7 +146,7 @@ test.describe("live 1103 environment", () => {
   }, testInfo) => {
     testInfo.setTimeout(Number(process.env.LIVE_E2E_TIMEOUT ?? 300000));
     await mockCardResources(context);
-    if (!usesAllowedLocalOrigin()) await bridge1103(context);
+    await prepare1103(context);
 
     const suffix = `${Date.now().toString(36)}-${Math.random()
       .toString(36)

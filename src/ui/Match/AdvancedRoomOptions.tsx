@@ -15,8 +15,10 @@ import { initStore } from "@/stores";
 import { Checkbox, Input, Select } from "@/ui/controls";
 
 import styles from "./AdvancedRoomOptions.module.scss";
+import classicStyles from "./classic/index.module.scss";
 
 interface Props {
+  classic: boolean;
   value: RoomCodeOptions;
   roomName: string;
   password: string;
@@ -36,6 +38,7 @@ const cardPoolValues: RoomCodeCardPool[] = [
 ];
 
 export function AdvancedRoomOptions({
+  classic,
   value,
   roomName,
   password,
@@ -153,6 +156,7 @@ export function AdvancedRoomOptions({
           {tRoom("DuelMode")}
           <Select<RoomCodeMode>
             id="match-advanced-mode"
+            popupClassName={classic ? classicStyles.menu : undefined}
             data-testid="match-advanced-mode"
             aria-label={tRoom("DuelMode")}
             value={value.mode}
@@ -160,17 +164,19 @@ export function AdvancedRoomOptions({
             onChange={(mode) => update({ mode })}
           />
         </label>
-        <label className={styles.field} htmlFor="match-advanced-card-pool">
-          {tRoom("CardsAllowed")}
-          <Select<RoomCodeCardPool>
-            id="match-advanced-card-pool"
-            data-testid="match-advanced-card-pool"
-            aria-label={tRoom("CardsAllowed")}
-            value={value.cardPool}
-            options={cardPoolOptions}
-            onChange={(cardPool) => update({ cardPool })}
-          />
-        </label>
+        {!classic && (
+          <label className={styles.field} htmlFor="match-advanced-card-pool">
+            {tRoom("CardsAllowed")}
+            <Select<RoomCodeCardPool>
+              id="match-advanced-card-pool"
+              data-testid="match-advanced-card-pool"
+              aria-label={tRoom("CardsAllowed")}
+              value={value.cardPool}
+              options={cardPoolOptions}
+              onChange={(cardPool) => update({ cardPool })}
+            />
+          </label>
+        )}
         <label className={styles.field} htmlFor="match-advanced-start-lp">
           {tRoom("Initial")}
           <Input
@@ -205,6 +211,7 @@ export function AdvancedRoomOptions({
             />
             <Select<RoomCodeTimeUnit>
               id="match-advanced-time-unit"
+              popupClassName={classic ? classicStyles.menu : undefined}
               data-testid="match-advanced-time-unit"
               aria-label={t("TimeUnit")}
               value={value.timeUnit}
@@ -252,29 +259,33 @@ export function AdvancedRoomOptions({
             onChange={(event) => update({ drawCount: event.target.value })}
           />
         </label>
-        <label className={styles.field} htmlFor="match-advanced-banlist">
-          {t("Banlist")}
-          <Select<string>
-            id="match-advanced-banlist"
-            data-testid="match-advanced-banlist"
-            aria-label={t("Banlist")}
-            value={value.banlist}
-            options={banlistOptions}
-            onChange={(banlist) => update({ banlist })}
-            allowClear={false}
-          />
-        </label>
-        <label className={styles.field} htmlFor="match-advanced-duel-rule">
-          {tRoom("DuelRules")}
-          <Select<string>
-            id="match-advanced-duel-rule"
-            data-testid="match-advanced-duel-rule"
-            aria-label={tRoom("DuelRules")}
-            value={value.duelRule}
-            options={duelRuleOptions}
-            onChange={(duelRule) => update({ duelRule })}
-          />
-        </label>
+        {!classic && (
+          <>
+            <label className={styles.field} htmlFor="match-advanced-banlist">
+              {t("Banlist")}
+              <Select<string>
+                id="match-advanced-banlist"
+                data-testid="match-advanced-banlist"
+                aria-label={t("Banlist")}
+                value={value.banlist}
+                options={banlistOptions}
+                onChange={(banlist) => update({ banlist })}
+                allowClear={false}
+              />
+            </label>
+            <label className={styles.field} htmlFor="match-advanced-duel-rule">
+              {tRoom("DuelRules")}
+              <Select<string>
+                id="match-advanced-duel-rule"
+                data-testid="match-advanced-duel-rule"
+                aria-label={tRoom("DuelRules")}
+                value={value.duelRule}
+                options={duelRuleOptions}
+                onChange={(duelRule) => update({ duelRule })}
+              />
+            </label>
+          </>
+        )}
         <div className={styles.checks}>
           <Checkbox
             data-testid="match-advanced-no-check-deck"

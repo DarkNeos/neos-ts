@@ -1,8 +1,14 @@
 import { DownOutlined } from "@ant-design/icons";
-import React, { ChangeEvent, useEffect, useState } from "react";
+import React, {
+  ChangeEvent,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { useTranslation } from "react-i18next";
-import { useLocation, useNavigate } from "react-router-dom";
-import { proxy, useSnapshot } from "valtio";
+import { useLocation } from "react-router-dom";
+import { useSnapshot } from "valtio";
 
 import { forbidden, sendChat } from "@/api";
 import { useConfig } from "@/config";
@@ -11,8 +17,10 @@ import { normalizeWebSocketAddress, WebSocketStream } from "@/infra";
 import { isCustomAIRoom } from "@/service/room/aiMenu";
 import {
   buildRoomCode,
+  classicServers,
   createRoomCodeFallbackName,
   initialRoomCodeOptions,
+  isClassicServer,
   ROOM_CODE_MAX_LENGTH,
   type RoomCodeIssue,
   type RoomCodeOptions,
@@ -24,6 +32,7 @@ import i18next from "@/ui/I18N/resources";
 import { LobbyDialog } from "@/ui/Shared/LobbyDialog";
 
 import { AdvancedRoomOptions } from "../AdvancedRoomOptions";
+import classicStyles from "../classic/index.module.scss";
 import { connectSrvpro, disconnectSession } from "../util";
 import styles from "./index.module.scss";
 
@@ -32,8 +41,6 @@ const serverConfig = NeosConfig.servers;
 
 const KOISHI_INDEX = 0;
 const PRERELEASE_INDEX = 3;
-const ENV_408 = 4;
-const ENV_1103 = serverConfig.findIndex((server) => server.name === "1103");
 const CUSTOM_SERVER = -1;
 const CUSTOM_SERVER_ADDRESS_KEY = "neos.customServerAddress";
 
@@ -42,60 +49,116 @@ const {
   automation: { isAiMode },
 } = useConfig();
 
-interface Props {
-  open?: boolean;
+export function createRoomDraft(
+  serverId: number,
+  nickname: string | undefined,
+  customAddress: string,
+) {
+  return {
+    serverId,
+    nickname,
+    customAddress,
+    passwd: defaultPassword,
+    advancedOpen: false,
+    advanced: initialRoomCodeOptions,
+    advancedApplied: false,
+    roomName: "",
+    fallbackName: createRoomCodeFallbackName(),
+  };
 }
 
-const defaultProps: Props = {
-  open: false,
-};
+export type RoomDraft = ReturnType<typeof createRoomDraft>;
 
-export const matchStore = proxy<Props>(defaultProps);
+// Only the ordinary draft owns the saved endpoint. A temporary address must
+// never replace the destination associated with an ordinary room password.
+export function useCustomRoomDraft(nickname?: string) {
+  const [draft, setDraft] = useState(() => {
+    let address = "";
+    try {
+      address = localStorage.getItem(CUSTOM_SERVER_ADDRESS_KEY) ?? "";
+    } catch {
+      // Storage can be unavailable in private browsing.
+    }
+    return createRoomDraft(KOISHI_INDEX, nickname, address);
+  });
+  const { customAddress } = draft;
+  useEffect(() => {
+    try {
+      localStorage.setItem(CUSTOM_SERVER_ADDRESS_KEY, customAddress);
+    } catch {
+      // 浏览器禁用本地存储时，仍可填写地址并连接。
+    }
+  }, [customAddress]);
 
-export const MatchModal: React.FC = ({}) => {
+  return [draft, setDraft] as const;
+}
+
+interface Props {
+  open: boolean;
+  temporary: boolean;
+  draft: RoomDraft;
+  onChange: (draft: RoomDraft) => void;
+  onClose: () => void;
+}
+
+export const MatchModal: React.FC<Props> = ({
+  open,
+  temporary,
+  draft,
+  onChange: changeDraft,
+  onClose,
+}) => {
   const { message } = useFeedback();
-  const { open } = useSnapshot(matchStore);
   const { user } = useSnapshot(accountStore);
-  const { joined, errorMsg } = useSnapshot(roomStore);
+  const { errorMsg } = useSnapshot(roomStore);
   const location = useLocation();
-  const [nickname, setPlayer] = useState<string | undefined>(
-    location.state?.roomNickname,
-  );
+  const {
+    serverId,
+    nickname,
+    customAddress,
+    passwd,
+    advancedOpen,
+    advanced,
+    advancedApplied,
+    roomName,
+    fallbackName,
+  } = draft;
+  // rc-dialog retains the last open draft and its callbacks during exit.
+  const interactive = useRef(open);
+  useLayoutEffect(() => {
+    interactive.current = open;
+  }, [open]);
+  const onChange = (next: RoomDraft) => {
+    if (interactive.current) changeDraft(next);
+  };
+  const update = (patch: Partial<RoomDraft>) =>
+    onChange({ ...draft, ...patch });
   const player =
     nickname ??
     (user?.username || defaultPlayer || i18next.t("MatchModal:Guest"));
-  const [passwd, setPasswd] = useState(defaultPassword);
-  const [serverId, setServerId] = useState(0);
-  const [customAddress, setCustomAddress] = useState(() => {
-    try {
-      return localStorage.getItem(CUSTOM_SERVER_ADDRESS_KEY) ?? "";
-    } catch {
-      return "";
-    }
-  });
   const [addressError, setAddressError] = useState("");
-  const [confirmLoading, setConfirmLoading] = useState(false);
-  const [advancedOpen, setAdvancedOpen] = useState(false);
-  const [advanced, setAdvanced] = useState<RoomCodeOptions>(
-    initialRoomCodeOptions,
+  const pendingJoin = useRef<AbortController>();
+  // The lobby can remain mounted behind the closing route veil after Back.
+  useLayoutEffect(
+    () => () => pendingJoin.current?.abort(),
+    [location.pathname],
   );
-  const [roomName, setRoomName] = useState("");
-  const [fallbackName, setFallbackName] = useState(createRoomCodeFallbackName);
-  const [advancedApplied, setAdvancedApplied] = useState(false);
-  const navigate = useNavigate();
+  const [confirmLoading, setConfirmLoading] = useState(false);
   const { t: i18n } = useTranslation("MatchModal");
   const isCustomServer = serverId === CUSTOM_SERVER;
-  const is1103 = ENV_1103 !== -1 && serverId === ENV_1103;
-  const roomCodeSupported = supportsRoomCode(serverId);
+  const serverName = serverConfig[serverId]?.name;
+  const classic = isClassicServer(serverName);
+  const is1103 = serverName === "1103";
+  const roomCodeSupported = supportsRoomCode(serverName);
+  // Only these presets have a confirmed L menu for guests returning to a room.
+  const roomListSupported =
+    serverName === "koishi" || serverName === "pre-release";
   const serverAddress = isCustomServer
     ? customAddress
     : normalizeWebSocketAddress(genServerAddress(serverId));
-  const roomCodeBuild = buildRoomCode(
-    advanced,
-    roomName,
-    fallbackName,
-    forbidden.items.length,
-  );
+  const composeRoom = (options: RoomCodeOptions, name: string) =>
+    buildRoomCode(options, name, fallbackName, forbidden.items.length, classic);
+  const roomCodeBuild = composeRoom(advanced, roomName);
   const roomCodeIssues: RoomCodeIssue[] = [];
   if (roomCodeSupported) {
     if (advancedApplied)
@@ -110,54 +173,39 @@ export const MatchModal: React.FC = ({}) => {
       });
   }
 
-  useEffect(() => {
-    try {
-      localStorage.setItem(CUSTOM_SERVER_ADDRESS_KEY, customAddress);
-    } catch {
-      // 浏览器禁用本地存储时，仍可填写地址并连接。
-    }
-  }, [customAddress]);
-
   const handlePlayerChange = (event: ChangeEvent<HTMLInputElement>) => {
-    setPlayer(event.target.value);
+    update({ nickname: event.target.value });
   };
   const handleServerChange = (value: number) => {
     if (value === serverId) return;
-    setServerId(value);
     setAddressError("");
-    setAdvancedOpen(false);
-    setAdvanced(initialRoomCodeOptions);
-    setRoomName("");
-    setFallbackName(createRoomCodeFallbackName());
-    setAdvancedApplied(false);
-    setPasswd(defaultPassword);
+    onChange(createRoomDraft(value, nickname, customAddress));
   };
   const handlePasswdChange = (event: ChangeEvent<HTMLInputElement>) => {
-    setPasswd(event.target.value);
+    update({ passwd: event.target.value });
   };
   const applyRoomCode = (next: RoomCodeOptions, name = roomName) => {
-    setAdvanced(next);
-    setRoomName(name);
-    setAdvancedApplied(true);
-    setPasswd(
-      buildRoomCode(next, name, fallbackName, forbidden.items.length).password,
-    );
+    update({
+      advanced: next,
+      roomName: name,
+      advancedApplied: true,
+      passwd: composeRoom(next, name).password,
+    });
   };
   const changeRoomName = (name: string) => applyRoomCode(advanced, name);
   const toggleAdvanced = () => {
-    if (!advancedOpen && !roomName.trim() && passwd.trim()) {
-      const delimiter = passwd.lastIndexOf("#");
-      setRoomName(
-        delimiter === -1 ? passwd.trim() : passwd.slice(delimiter + 1),
-      );
-    }
-    setAdvancedOpen((current) => !current);
+    const prefill = !advancedOpen && !roomName.trim() && passwd.trim();
+    update({
+      advancedOpen: !advancedOpen,
+      roomName: prefill ? passwd.slice(passwd.lastIndexOf("#") + 1) : roomName,
+    });
   };
   const send408Hint = (conn: WebSocketStream) => {
     setTimeout(() => sendChat(conn, i18next.t("MatchModal:LegacyHint")), 1000);
   };
 
-  const handleSubmit = async () => {
+  const joinRoom = async () => {
+    if (roomStore.joined) return;
     if (roomCodeIssues.length > 0) {
       message.error(
         roomCodeIssues.some((issue) => issue.field === "password")
@@ -179,10 +227,13 @@ export const MatchModal: React.FC = ({}) => {
       );
       return;
     }
+    const request = new AbortController();
+    pendingJoin.current = request;
     setConfirmLoading(true);
     try {
       await connectSrvpro({
         source: "custom",
+        signal: request.signal,
         player:
           player.trim() ||
           accountStore.user?.username ||
@@ -192,36 +243,31 @@ export const MatchModal: React.FC = ({}) => {
         rematch: isCustomAIRoom(passwd)
           ? {
               kind:
-                roomCodeSupported && !passwd.includes("$") ? "listed" : "named",
+                roomListSupported && !passwd.includes("$") ? "listed" : "named",
             }
           : undefined,
         allowRoomAI: !is1103,
         allowSpectatorSwitch: !is1103,
-        customOnConnected: serverId === ENV_408 ? send408Hint : undefined,
+        customOnConnected: serverName === "408" ? send408Hint : undefined,
       });
     } catch (error) {
       message.error(
         error instanceof Error ? error.message : i18n("Match:ConnectionFailed"),
       );
     } finally {
-      setConfirmLoading(false);
+      if (pendingJoin.current === request) {
+        pendingJoin.current = undefined;
+        setConfirmLoading(false);
+      }
     }
   };
 
   useEffect(() => {
     // 如果开启了AI模式，直接进入房间
     if (isAiMode) {
-      handleSubmit();
+      joinRoom();
     }
   }, []);
-
-  useEffect(() => {
-    // 如果一切顺利的话，后端传来已加入房间的信号，这时候跳转到房间页面
-    if (joined) {
-      matchStore.open = false;
-      navigate(`/waitroom`);
-    }
-  }, [joined]);
 
   useEffect(() => {
     // 出现错误
@@ -235,17 +281,32 @@ export const MatchModal: React.FC = ({}) => {
   return (
     <LobbyDialog
       open={open}
-      title={i18n("PleaseEnterCustomRoomInformation")}
+      className={classic ? classicStyles.dialog : undefined}
+      data-era={classic ? serverName : undefined}
+      showEmblem={!classic}
+      title={
+        classic
+          ? i18n("ClassicRoom", {
+              environment: i18n(`Match:Classic${serverName}`),
+            })
+          : i18n("PleaseEnterCustomRoomInformation")
+      }
       onCancel={() => {
+        // The closing animation may outlast the server's confirmation.
+        if (!interactive.current || roomStore.joined) return;
+        interactive.current = false;
         disconnectSession();
         setConfirmLoading(false);
-        matchStore.open = false;
+        setAddressError("");
+        onClose();
       }}
       footer={
         <Button
           type="primary"
           data-testid="match-modal-join"
-          onClick={handleSubmit}
+          onClick={() => {
+            if (interactive.current) void joinRoom();
+          }}
           loading={confirmLoading}
         >
           {i18n("JoinRoom")}
@@ -259,6 +320,7 @@ export const MatchModal: React.FC = ({}) => {
           <label htmlFor="match-server">{i18n("Server")}</label>
           <Select
             id="match-server"
+            popupClassName={classic ? classicStyles.menu : undefined}
             data-testid="match-modal-server"
             aria-label={i18n("Server")}
             disabled={confirmLoading}
@@ -272,18 +334,12 @@ export const MatchModal: React.FC = ({}) => {
                 value: PRERELEASE_INDEX,
                 label: i18n("UltraPreemptiveServer"),
               },
-              {
-                value: ENV_408,
-                label: i18n("408"),
-              },
-              ...(ENV_1103 === -1
-                ? []
-                : [
-                    {
-                      value: ENV_1103,
-                      label: i18n("1103"),
-                    },
-                  ]),
+              ...classicServers.flatMap((name) => {
+                const value = serverConfig.findIndex(
+                  (server) => server.name === name,
+                );
+                return value === -1 ? [] : [{ value, label: i18n(name) }];
+              }),
               {
                 value: CUSTOM_SERVER,
                 label: i18n("CustomServer"),
@@ -314,7 +370,7 @@ export const MatchModal: React.FC = ({}) => {
                 : undefined
             }
             onChange={(event) => {
-              setCustomAddress(event.target.value);
+              update({ customAddress: event.target.value });
               setAddressError("");
             }}
           />
@@ -331,7 +387,7 @@ export const MatchModal: React.FC = ({}) => {
               id="match-server-address-hint"
               className={styles["address-hint"]}
             >
-              {i18n("CustomServerHint")}
+              {i18n(temporary ? "TemporaryServerHint" : "CustomServerHint")}
             </div>
           ) : null}
         </div>
@@ -399,6 +455,7 @@ export const MatchModal: React.FC = ({}) => {
             </Button>
             {advancedOpen && (
               <AdvancedRoomOptions
+                classic={classic}
                 value={advanced}
                 roomName={roomName}
                 password={passwd}

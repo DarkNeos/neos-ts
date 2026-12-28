@@ -1,5 +1,6 @@
 @use "/src/styles/glass";
 @use "../../styles/lobby";
+@use "./classic/foil";
 @include lobby.reveal-keyframes;
 .container {
   @include lobby.page;
@@ -56,11 +57,8 @@
     }
   }
 }
-.queues,
-.tools {
-  display: grid;
-}
 .queues {
+  display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 18px;
   margin-bottom: 24px;
@@ -86,7 +84,7 @@
     @include lobby.reveal($i + 1);
   }
 }
-@for $i from 1 through 6 {
+@for $i from 1 through 7 {
   .tools .mode:nth-child(#{$i}) {
     @include lobby.reveal($i + 3, rise, 0.32s);
   }
@@ -188,9 +186,11 @@ $hover-ease: cubic-bezier(0.16, 0.84, 0.24, 1);
   }
 }
 .tools {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  display: flex;
+  flex-wrap: wrap;
   gap: 12px 14px;
   .mode {
+    flex: 1 1 22%;
     grid-template-columns: 29px 1fr 16px;
     gap: 7px 10px;
     padding: 16px;
@@ -247,9 +247,47 @@ $hover-ease: cubic-bezier(0.16, 0.84, 0.24, 1);
     }
   }
 }
+// The classic entry occupies the same grid cell as the other lobby tools.
+.tools .mode[data-classic] {
+  @include foil.frame(linear-gradient(110deg, #562f1d, #27171a 70%, #613a24));
+  color: #ffe3a0;
+  padding: 14px;
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 4px;
+    border: 1px solid #dca65c80;
+    pointer-events: none;
+  }
+  .icon {
+    width: 32px;
+    height: 32px;
+    background: transparent;
+    border: none;
+    box-shadow: none;
+    img {
+      width: 100%;
+    }
+  }
+  .title {
+    font-family: foil.$serif;
+    letter-spacing: 0.08em;
+    text-shadow: 0 2px 1px #190810;
+  }
+  .arrow {
+    opacity: 1;
+  }
+  &:hover,
+  &:focus-visible {
+    filter: brightness(1.22);
+  }
+  @media (max-width: 767px) {
+    padding: 10px 8px;
+  }
+}
 @media (max-width: 950px) {
-  .tools {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  .tools .mode {
+    flex-basis: 45%;
   }
 }
 @media (max-width: 767px) {

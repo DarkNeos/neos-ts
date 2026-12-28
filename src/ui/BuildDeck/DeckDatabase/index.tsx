@@ -8,7 +8,13 @@ import {
 } from "@ant-design/icons";
 import { isEqual } from "lodash-es";
 import { OverlayScrollbarsComponentRef } from "overlayscrollbars-react";
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { useDrop } from "react-dnd";
 import { useTranslation } from "react-i18next";
 import { useSnapshot } from "valtio";
@@ -16,6 +22,7 @@ import { useSnapshot } from "valtio";
 import { CardMeta, searchCards } from "@/api";
 import { isToken } from "@/common";
 import { emptySearchConditions, FtsConditions } from "@/middleware/sqlite/fts";
+import { banlistStore } from "@/stores/banlistStore";
 import { mdproDeckStore } from "@/stores/mdproDeckStore";
 import {
   Button,
@@ -25,7 +32,7 @@ import {
   type InputRef,
   type MenuProps,
 } from "@/ui/controls";
-import { DeckCardDragItem, ScrollableArea, Select } from "@/ui/Shared";
+import { DeckCardDragItem, Loading, ScrollableArea, Select } from "@/ui/Shared";
 import { useRequireLogin } from "@/ui/Shared/useRequireLogin";
 
 import { Filter } from "../Filter";
@@ -125,21 +132,31 @@ export const DeckDatabase: React.FC<{
     ] as const
   ).map(([label, onClick], key) => ({ key, label, onClick }));
 
-  const handleSearch = (conditions: FtsConditions = searchConditions) => {
-    if (showMdproDecks) {
-      void mdproDeckStore.search(searchWord);
-    } else {
-      const result = searchCards({ query: searchWord, conditions, namesOnly })
+  const { environment, pool1103 } = useSnapshot(banlistStore);
+  const historical = environment === "1103";
+  const loading1103 = historical && !pool1103;
+
+  const searchPool = (conditions: FtsConditions) => {
+    const params = { query: cardQuery, conditions, namesOnly };
+    const cards = historical
+      ? banlistStore.pool1103?.search(params) ?? []
+      : searchCards(params);
+    setSearchCardResult(
+      cards
         .filter((card) => !isToken(card.data.type ?? 0))
-        .sort(sortRef.current); // 衍生物不显示
-      setSearchCardResult(() => result);
-    }
+        .sort(sortRef.current),
+    );
   };
 
-  useEffect(() => {
-    // 搜索范围变化后立即更新已经显示的结果。
-    handleSearch();
-  }, [namesOnly]);
+  const handleSearch = (conditions: FtsConditions = searchConditions) => {
+    if (showMdproDecks) void mdproDeckStore.search(searchWord);
+    else searchPool(conditions);
+  };
+
+  // Refresh the local tab even if the player is browsing online decks.
+  useLayoutEffect(() => {
+    searchPool(searchConditions);
+  }, [namesOnly, historical, pool1103]);
 
   const [_, dropRef] = useDrop({
     accept: ["Card"], // 指明该区域允许接收的拖放物。可以是单个，也可以是数组
@@ -306,6 +323,8 @@ export const DeckDatabase: React.FC<{
       <ScrollableArea className={styles["search-cards-container"]} ref={ref}>
         {showMdproDecks ? (
           <DeckResults />
+        ) : loading1103 ? (
+          <Loading />
         ) : (
           <CardResults
             guideAdd={guideAdd}

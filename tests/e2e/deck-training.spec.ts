@@ -1452,7 +1452,7 @@ for (const ending of ["duel-end", "server-close", "open-connection"] as const) {
   });
 }
 
-test("custom single-game discard exits before a delayed server end notification", async ({
+test("a custom single-game player can leave for the lobby before a delayed server end notification", async ({
   page,
 }) => {
   const sessions = await mockServer(page, { mode: 0 });
@@ -1481,6 +1481,9 @@ test("custom single-game discard exits before a delayed server end notification"
     .getByRole("dialog")
     .getByRole("button", { name: "不保存", exact: true })
     .click();
+  // A named room offers a rematch even while the server delays DUEL_END.
+  await expect(page.getByRole("button", { name: "返回候场" })).toBeVisible();
+  await page.getByRole("button", { name: "返回大厅", exact: true }).click();
   await expect(page).toHaveURL(/\/match$/, { timeout: 2000 });
   await expect(page.getByTestId("duel-player-life")).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "页面加载失败" })).toHaveCount(

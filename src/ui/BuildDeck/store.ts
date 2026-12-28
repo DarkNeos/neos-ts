@@ -1,8 +1,9 @@
 import { shuffle } from "lodash-es";
 import { type INTERNAL_Snapshot as Snapshot, proxy } from "valtio";
 
-import { type CardMeta } from "@/api";
+import { type CardMeta, fetchCard } from "@/api";
 import { isExtraDeckCard, isToken } from "@/common";
+import { banlistStore } from "@/stores/banlistStore";
 import type { IDeck } from "@/stores/deckStore";
 import i18next from "@/ui/I18N/resources";
 import { Type } from "@/ui/Shared/DeckZone";
@@ -37,7 +38,10 @@ export const editDeckStore = proxy({
   // 方法
   /** 新卡追加到末尾，保留用户为不洗牌训练安排的现有顺序。 */
   add(type: Type, card: CardMeta) {
-    editDeckStore[type].push(card);
+    // 切回其他环境时，草稿仍需保留通用库的卡片数据。
+    const current =
+      banlistStore.environment === "1103" ? fetchCard(card.id) : card;
+    editDeckStore[type].push(current);
     editDeckStore.edited = true;
   },
   /** 优先按位置删除指定副本，兼容没有索引的搜索和旧调用入口。 */
@@ -82,7 +86,13 @@ export const editDeckStore = proxy({
     editDeckStore.edited = true;
   },
   sort(deck: EditingDeck, type: Type = "main") {
-    editDeckStore[type] = deck[type].sort(compareCards);
+    const pool =
+      banlistStore.environment === "1103"
+        ? banlistStore.pool1103?.cards
+        : undefined;
+    editDeckStore[type] = deck[type].sort((a, b) =>
+      compareCards(pool?.get(a.id) ?? a, pool?.get(b.id) ?? b),
+    );
     editDeckStore.edited = true;
   },
   getAll() {
@@ -98,6 +108,14 @@ export const editDeckStore = proxy({
     type: Type,
     source: Type | "search",
   ): { result: boolean; reason: string } {
+    const historical = banlistStore.environment === "1103";
+    const pool = historical ? banlistStore.pool1103?.cards : undefined;
+    if (historical && source === "search") {
+      if (!pool)
+        return { result: false, reason: i18next.t("DeckSelect:Loading") };
+      if (!pool.has(card.id))
+        return { result: false, reason: i18next.t("BuildDeck:Outside1103") };
+    }
     const deckType = editDeckStore[type];
     const cardType = card.data.type ?? 0;
 
@@ -124,14 +142,15 @@ export const editDeckStore = proxy({
     }
     const max = 3; // 这里无需参考禁卡表
     const numOfSameCards =
-      editDeckStore
-        .getAll()
-        .filter(
-          (c) =>
-            c.id === card.id ||
-            c.data.alias === card.id ||
-            c.id === card.data.alias,
-        ).length - (source !== "search" ? 1 : 0);
+      editDeckStore.getAll().filter((copy) => {
+        const c = pool?.get(copy.id) ?? copy;
+        return (
+          c.id === card.id ||
+          c.data.alias === card.id ||
+          c.id === card.data.alias ||
+          (historical && !!card.data.alias && c.data.alias === card.data.alias)
+        );
+      }).length - (source !== "search" ? 1 : 0);
 
     if (numOfSameCards >= max) {
       result = false;

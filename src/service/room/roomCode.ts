@@ -1,5 +1,5 @@
-// Short room-name codes accepted by the SRVPro2 servers used for Koishi and
-// Ultra Preemptive custom rooms. The server parses comma-separated tokens
+// Short room-name codes accepted by the SRVPro2 servers used for direct
+// custom rooms. The server parses comma-separated tokens
 // before the last '#', in its own fixed order, so the builder never emits two
 // choices for the same field.
 
@@ -204,7 +204,17 @@ export function buildRoomCode(
   roomName: string,
   fallbackName: string,
   banlistCount: number,
+  classic = false,
 ): RoomCodeBuild {
+  // The modern list catalogue and format overrides do not belong to classic rooms.
+  if (classic) {
+    options = {
+      ...options,
+      cardPool: "default",
+      banlist: "default",
+      duelRule: "default",
+    };
+  }
   const issues = validateRoomCodeOptions(options, banlistCount);
   const name = roomName.trim();
   if (name.includes("#")) issues.push({ field: "roomName", kind: "hash" });
@@ -232,8 +242,14 @@ export function createRoomCodeFallbackName(): string {
   return `Neos-${Math.random().toString(36).slice(2, 6)}`;
 }
 
-export const roomCodeServerIds: readonly number[] = [0, 3];
+export const classicServers = ["408", "1103"] as const;
 
-export function supportsRoomCode(serverId: number): boolean {
-  return roomCodeServerIds.includes(serverId);
+export function isClassicServer(
+  name: unknown,
+): name is (typeof classicServers)[number] {
+  return classicServers.some((server) => server === name);
+}
+
+export function supportsRoomCode(name: string | undefined): boolean {
+  return name === "koishi" || name === "pre-release" || isClassicServer(name);
 }

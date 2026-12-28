@@ -24,6 +24,7 @@ export const steps = [
   "Remove",
   "Move",
   "Import",
+  "Environment",
   "Filter",
   "Publish",
   "Find",
@@ -128,6 +129,15 @@ function targets(step: Step, addingFirstCard: boolean) {
     case "Import":
       return {
         target: menuItem("file") ?? find('[data-testid="deck-library-add"]'),
+      };
+    case "Environment":
+      // The select menu lives in a portal. Leave space for the active menu
+      // or, once closed, the banlist next to the highlighted selector.
+      return {
+        target: find('[data-testid="deck-environment-select"]'),
+        avoid:
+          find(".neos-select-dropdown:not(.neos-select-dropdown-hidden)") ??
+          find('[data-testid="banlist-select"]'),
       };
     case "Filter":
       return { target: cardsTab ?? control("filter") };
@@ -241,10 +251,8 @@ export function DeckTour({
         onVisit(undefined, true);
         return;
       }
-      const { target, destination, hint, instruction, needsCard } = targets(
-        step,
-        addingFirstCard,
-      );
+      const { target, destination, hint, instruction, needsCard, avoid } =
+        targets(step, addingFirstCard);
       addingFirstCard = !!needsCard;
       if (!paused && target && target !== current) {
         current = target;
@@ -260,7 +268,7 @@ export function DeckTour({
       const measured = new Set<Element>();
       const value = {
         menu: visible(
-          target?.closest('[role="menu"]'),
+          avoid ?? target?.closest('[role="menu"]'),
           screen,
           origin,
           measured,
