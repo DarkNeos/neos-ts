@@ -2375,6 +2375,8 @@ test.describe("deck editor tour", () => {
         .getByRole("menuitem", { name: /从剪贴板导入/ })
         .tap({ trial: true });
       await next(page).tap();
+      await pointsAt(page, page.getByTestId("deck-environment-select"));
+      await next(page).tap();
       await pointsAt(
         page,
         page.getByRole("button", { name: "筛选", exact: true }),
@@ -2397,7 +2399,7 @@ test.describe("deck editor tour", () => {
       await page.setViewportSize({ width: 844, height: 390 });
       await pointsAt(page, search(page));
       await next(page).tap();
-      await expect(page.getByText("第 9 步，共 9 步")).toBeVisible();
+      await expect(page.getByText("第 10 步，共 10 步")).toBeVisible();
       await expect(page.locator("#tour-body")).toContainText("若没有结果");
       await page.getByRole("button", { name: "完成", exact: true }).tap();
       await expect(highlights(page)).toHaveCount(0);
@@ -2521,7 +2523,7 @@ test.describe("deck editor tour", () => {
       page,
       page.getByRole("button", { name: "卡片数据库", exact: true }),
     );
-    for (let i = 1; i <= 7; i++) await next(page).click();
+    for (let i = 1; i <= 8; i++) await next(page).click();
     await pointsAt(page, scope);
     await expect(search(page)).toHaveValue("私人搜索");
     await next(page).click();
@@ -2538,7 +2540,7 @@ test.describe("deck editor tour", () => {
     await toggle.click();
     await expect(toggle).toHaveAttribute("aria-expanded", "false");
     await start(page).click();
-    for (let i = 0; i < 6; i++) await next(page).click();
+    for (let i = 0; i < 7; i++) await next(page).click();
     await pointsAt(page, toggle);
     await expect(page.locator("#tour-body")).toContainText("请先展开");
     await toggle.click();
@@ -2608,6 +2610,12 @@ test.describe("deck editor tour", () => {
     await dialog.getByRole("button", { name: "上传", exact: true }).click();
     await expect(entry(page, "local:导入示例")).toBeVisible();
     await next(page).click();
+    const environment = page.getByTestId("deck-environment-select");
+    await pointsAt(page, environment);
+    await expect(page.locator("#tour-body")).toContainText("1103");
+    await next(page).click();
+    await expect(environment).toHaveText("OCG");
+    await expect(page.locator("#tour-title")).toHaveText("筛选卡片");
     await search(page).fill("测试卡");
     await page.getByRole("button", { name: "筛选", exact: true }).click();
     const filter = page.getByRole("dialog", { name: "卡片筛选" });
@@ -2684,8 +2692,8 @@ test.describe("deck editor tour", () => {
       route.fulfill({ json: { code: 0, data: other } }),
     );
     await start(page).click();
-    for (let i = 1; i <= 6; i++) {
-      await expect(page.getByText(`第 ${i} 步，共 9 步`)).toBeVisible();
+    for (let i = 1; i <= 7; i++) {
+      await expect(page.getByText(`第 ${i} 步，共 10 步`)).toBeVisible();
       await next(page).click();
     }
     await entry(page, "local:同名卡组")

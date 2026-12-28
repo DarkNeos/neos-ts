@@ -3,7 +3,7 @@ import { expect, type Page, test } from "@playwright/test";
 import { mockLobbyResources } from "./helpers/lobbyResources";
 
 const start = (page: Page) => page.getByRole("button", { name: "组卡引导" });
-const first = (page: Page) => page.getByText("第 1 步，共 9 步");
+const first = (page: Page) => page.getByText("第 1 步，共 10 步");
 const title = (page: Page) => page.locator("#tour-title");
 
 async function expectQuietEditor(page: Page) {
@@ -75,6 +75,33 @@ test.describe("first visit on a phone", () => {
     await expect(title(page)).toHaveText("添加卡");
   });
 
+  test("keeps the environment menu usable on the first tour and continues to filters", async ({
+    page,
+  }) => {
+    await mockLobbyResources(page);
+    // The historical database is a local Vite asset, not a lobby fixture.
+    await page.route("**/1103/zh-CN.cdb", (route) => route.continue());
+    await page.goto("/build");
+    const next = page.getByRole("button", { name: "下一步" });
+    for (let i = 1; i < 6; i++) await next.tap();
+    await expect(title(page)).toHaveText("切换环境");
+    await expect(page.getByText("第 6 步，共 10 步")).toBeVisible();
+    const environment = page.getByTestId("deck-environment-select");
+    await expect(environment).toHaveText("OCG");
+    await expect(environment).toBeInViewport();
+    await environment.tap();
+    const options = page.getByRole("option");
+    await expect(options).toHaveText(["OCG", "TCG", "408", "1103"]);
+    for (const option of await options.all()) await option.tap({ trial: true });
+    await page.getByRole("option", { name: "1103", exact: true }).tap();
+    await expect(page.getByTestId("banlist-select")).toContainText("2011.3.1");
+    await expect(page.getByText("(5314)", { exact: true })).toBeVisible();
+    await next.tap();
+    await expect(title(page)).toHaveText("筛选卡片");
+    await page.getByRole("button", { name: "关闭引导" }).tap();
+    await expect(environment).toHaveText("1103");
+  });
+
   test("opens on entry once, stays closed after dismissal and can restart from the header", async ({
     page,
   }) => {
@@ -90,7 +117,7 @@ test.describe("first visit on a phone", () => {
     await start(page).tap();
     await expect(first(page)).toBeInViewport();
     await expect(title(page)).toHaveText("搜卡");
-    for (let i = 1; i < 9; i++)
+    for (let i = 1; i < 10; i++)
       await page.getByRole("button", { name: "下一步" }).tap();
     await page.getByRole("button", { name: "完成", exact: true }).tap();
     await page.reload();

@@ -162,6 +162,8 @@
     "MoveHint": "Segure uma carta do Deck Principal, arraste até a área azul do Deck Auxiliar e solte.",
     "Import": "Importar um deck",
     "ImportHint": "Toque em + ao lado de Meus Decks. Escolha um arquivo YDK local ou importe da área de transferência.",
+    "Environment": "Trocar de formato",
+    "EnvironmentHint": "Em Formato, escolha OCG, TCG, 408 ou 1103. Ao escolher 1103, a busca usa as cartas da época e a lista de restrições muda para 2011.3.1.",
     "Filter": "Filtrar cartas",
     "FilterHint": "Abra o filtro no Banco de Dados de Cartas. Selecione atributo, tipo ou outros critérios e confirme para filtrar.",
     "Publish": "Publicar um deck",
