@@ -54,6 +54,30 @@ test("same-name candidates remain distinct and a response is sent once", async (
   assert.equal(selection.state.active, false);
 });
 
+test("a legal partial selection stays editable until explicitly submitted", async () => {
+  const selection = new CardSelectionProcess<Card>();
+  const sent: SelectionResponse[] = [];
+  const completed = selection.open(request(), ({ response }) => {
+    if (response) sent.push(response);
+  });
+  const controls = selection.controls(selection.state.id);
+  controls.toggle(1);
+  assert.equal(selection.state.valid, true);
+  controls.quick(1);
+  assert.deepEqual(sent, []);
+  controls.toggle(0);
+  assert.equal(selection.state.valid, true);
+  controls.toggle(2);
+  assert.equal(selection.state.valid, false);
+  controls.submit();
+  assert.deepEqual(sent, []);
+  controls.toggle(2);
+  controls.toggle(1);
+  controls.submit();
+  assert.deepEqual(await completed, [cards[0]]);
+  assert.deepEqual(sent, [{ kind: "multiple", values: [0] }]);
+});
+
 test("single-choice replacement and quick submission share the same validity", async () => {
   const selection = new CardSelectionProcess<Card>();
   const completed = selection.open(request({ max: 1 }));

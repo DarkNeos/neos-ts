@@ -585,6 +585,11 @@
   "SelectCardModal": {
     "PleaseSelect": "Please select",
     "Cards": "Cards",
+    "ChooseRange": "{{count}} selected · Choose {{min}}–{{max}}",
+    "CanSelectMore": "{{count}} selected · Up to {{more}} more",
+    "LimitReached": "{{count}} selected · Limit reached",
+    "DeselectExcess": "{{count}} selected · Deselect {{excess}}",
+    "ConfirmCount": "{{- action}} ({{count}})",
     "SelectOneCardAtTime": "Select one card at a time"
   },
   "SystemSettings": {

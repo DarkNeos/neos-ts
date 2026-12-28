@@ -26,6 +26,13 @@ test.beforeAll(async () => {
       `候选 ${code} 的效果文本`,
     ]);
   }
+  for (const [id, name] of [
+    [8662794, "零日"],
+    [84121193, "病毒剑士"],
+  ]) {
+    db.run("INSERT INTO datas (id, type) VALUES (?, 33)", [id]);
+    db.run("INSERT INTO texts VALUES (?, ?, '')", [id, name]);
+  }
   db.run("INSERT INTO datas (id, type) VALUES (1000020, 16385)");
   db.run("INSERT INTO texts VALUES (1000020, '候选衍生物', '')");
   db.run("ALTER TABLE texts ADD COLUMN str1 TEXT");
@@ -1161,6 +1168,130 @@ test("click sorting renumbers removed cards, supports reset and preserves origin
     1, 2, 0,
   ]);
   await expect(surface).toHaveCount(0);
+});
+
+test.describe("optional multiple cards", () => {
+  test.use({
+    hasTouch: true,
+    isMobile: true,
+    viewport: { width: 1180, height: 680 },
+    deviceScaleFactor: 2,
+  });
+
+  test("shows what each graveyard tap will submit and allows stopping at one", async ({
+    page,
+  }) => {
+    await setup(page);
+    const options = page.getByTestId("duel-select-card-option");
+    const progress = page.getByTestId("duel-select-card-progress");
+    const submit = page.getByTestId("duel-select-card-submit");
+    const sent = () =>
+      page.evaluate(() => window.__sent.map((packet) => packet.slice(3)));
+    const responses: number[][] = [];
+
+    for (const { taps, chosen } of [
+      { taps: [1], chosen: [1] },
+      { taps: [0], chosen: [0] },
+      { taps: [1, 0], chosen: [1, 0] },
+      { taps: [0, 1], chosen: [0, 1] },
+      { taps: [1, 0, 1], chosen: [0] },
+    ]) {
+      await page.evaluate(async () => {
+        const { decodeGame } = await import(
+          "/src/api/ocgcore/ocgAdapter/decodeGame.ts"
+        );
+        const { default: selectCard } = await import(
+          "/src/service/duel/selectCard.ts"
+        );
+        const { getUIContainer } = await import("/src/container/compat.ts");
+        // MSG_SELECT_CARD during Virus Berserker's resolution.
+        const zeroDay = [10, 47, 132, 0, 0, 16, 3, 5];
+        const swordsman = [105, 150, 3, 5, 0, 16, 2, 5];
+        const packet = Uint8Array.of(
+          15,
+          0,
+          0,
+          1,
+          2,
+          2,
+          ...zeroDay,
+          ...swordsman,
+        );
+        void selectCard(getUIContainer(), decodeGame(packet).select_card);
+      });
+      await expect(options.first()).toHaveAccessibleName(/零日/);
+      await expect(options.last()).toHaveAccessibleName(/病毒剑士/);
+      await expect(progress).toHaveText("已选 0 张，请选 1–2 张");
+      await expect(submit).toBeDisabled();
+      await expect(submit).toHaveText("确认（0 张）");
+      for (const index of taps) await options.nth(index).tap();
+      for (const index of [0, 1]) {
+        const checked = chosen.includes(index);
+        await expect(options.nth(index)).toHaveAttribute(
+          "aria-pressed",
+          String(checked),
+        );
+        await expect(
+          options.nth(index).getByTestId("duel-select-card-mark"),
+        ).toHaveCount(checked ? 1 : 0);
+      }
+      await expect(progress).toHaveText(
+        chosen.length === 1 ? "已选 1 张，还可选 1 张" : "已选 2 张，已达上限",
+      );
+      await expect(submit).toHaveText(`确认（${chosen.length} 张）`);
+      await expect(submit).toBeEnabled();
+      expect(await sent()).toEqual(responses);
+      await submit.tap();
+      responses.push([chosen.length, ...chosen]);
+      await expect.poll(sent).toEqual(responses);
+    }
+  });
+
+  test("caps remaining picks at the candidate count and warns about excess picks", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 568, height: 240 });
+    await setup(page);
+    const progress = page.getByTestId("duel-select-card-progress");
+    const submit = page.getByTestId("duel-select-card-submit");
+    for (const max of [4, 2]) {
+      await page.evaluate(async (max) => {
+        const { default: selectCard } = await import(
+          "/src/service/duel/selectCard.ts"
+        );
+        const { getUIContainer } = await import("/src/container/compat.ts");
+        const { ygopro } = await import("/src/api/index.ts");
+        void selectCard(getUIContainer(), {
+          min: 1,
+          max,
+          cancelable: true,
+          cards: [0, 1, 2].map((response) => ({
+            response,
+            code: 1000001 + response,
+            location: new ygopro.CardLocation({
+              controller: 0,
+              zone: ygopro.CardZone.GRAVE,
+              sequence: response,
+            }),
+          })),
+        });
+      }, max);
+      await expect(progress).toHaveText(
+        `已选 0 张，请选 1–${Math.min(max, 3)} 张`,
+      );
+      for (const option of await page
+        .getByTestId("duel-select-card-option")
+        .all())
+        await option.tap();
+      await expect(progress).toHaveText(
+        max === 4 ? "已选 3 张，已达上限" : "已选 3 张，请取消 1 张",
+      );
+      await expect(progress).toBeInViewport({ ratio: 1 });
+      await expect(submit).toBeInViewport({ ratio: 1 });
+      await expect(submit).toBeEnabled({ enabled: max === 4 });
+      await page.getByTestId("duel-select-card-cancel").tap();
+    }
+  });
 });
 
 test("off-field tribute progress uses the same contribution as confirmation", async ({
@@ -2348,6 +2479,7 @@ test.describe("add-to-hand dialog scrollbar", () => {
       initialBand.boxBottom + 3.5,
     );
     await expect(progress).toHaveText("0 / 1");
+    await expect(submit).toHaveText("确认");
     await expect(submit).toBeDisabled();
 
     const range = await row.evaluate((el) => el.scrollWidth - el.clientWidth);

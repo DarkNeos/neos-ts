@@ -585,6 +585,11 @@
   "SelectCardModal": {
     "PleaseSelect": "请选择",
     "Cards": "张卡",
+    "ChooseRange": "已选 {{count}} 张，请选 {{min}}–{{max}} 张",
+    "CanSelectMore": "已选 {{count}} 张，还可选 {{more}} 张",
+    "LimitReached": "已选 {{count}} 张，已达上限",
+    "DeselectExcess": "已选 {{count}} 张，请取消 {{excess}} 张",
+    "ConfirmCount": "{{- action}}（{{count}} 张）",
     "SelectOneCardAtTime": "每次选择一张"
   },
   "SystemSettings": {
