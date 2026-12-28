@@ -164,6 +164,7 @@ export const MatchModal: React.FC<Props> = ({
   };
 
   const handleSubmit = async () => {
+    if (roomStore.joined) return;
     if (roomCodeIssues.length > 0) {
       message.error(
         roomCodeIssues.some((issue) => issue.field === "password")
@@ -235,6 +236,8 @@ export const MatchModal: React.FC<Props> = ({
       open={open}
       title={i18n("PleaseEnterCustomRoomInformation")}
       onCancel={() => {
+        // The closing animation may outlast the server's confirmation.
+        if (roomStore.joined) return;
         disconnectSession();
         setConfirmLoading(false);
         onClose();

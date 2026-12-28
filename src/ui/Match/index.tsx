@@ -447,7 +447,7 @@ export const Component: React.FC = () => {
       </LobbyDialog>
       <MatchModal
         key={customRoom ?? 0}
-        open={customRoom !== null}
+        open={inLobby && !joined && customRoom !== null}
         initialServerId={customRoom ?? 0}
         onClose={() => setCustomRoom(null)}
       />

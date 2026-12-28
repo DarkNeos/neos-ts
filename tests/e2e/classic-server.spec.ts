@@ -109,6 +109,42 @@ for (const name of ["408", "1103"] as const) {
   }
 }
 
+test("a confirmed join hides the dialog while the waiting room loads", async ({
+  page,
+}) => {
+  let closed = false;
+  await page.routeWebSocket(addresses["1103"], (socket) => {
+    socket.onClose(() => {
+      closed = true;
+    });
+    socket.onMessage((data) => {
+      if (Buffer.from(data)[2] !== YGOProCtosJoinGame.identifier) return;
+      socket.send(
+        new YGOProStocJoinGame()
+          .fromPartial({ info: { mode: 0 } })
+          .toFullPayload(),
+      );
+    });
+  });
+  await openClassic(page, "1103");
+  // Hold the lazy route, independent of the production chunk name.
+  const gate = Promise.withResolvers<void>();
+  await page.route("**/*", async (route) => {
+    if (route.request().resourceType() === "script") await gate.promise;
+    await route.fallback();
+  });
+  try {
+    await page.getByTestId("match-modal-join").click();
+    await expect(page.getByTestId("match-modal-join")).toBeHidden();
+    await expect(page).toHaveURL(/\/match$/);
+    await page.keyboard.press("Escape");
+  } finally {
+    gate.resolve();
+  }
+  await expect(page).toHaveURL(/\/waitroom/);
+  expect(closed).toBe(false);
+});
+
 test("switching both ways and reopening from the lobby discards classic drafts", async ({
   page,
 }) => {

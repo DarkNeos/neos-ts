@@ -16,8 +16,10 @@ lobby loader resets the session, and its existing joined observer routes to
 the waiting room after server confirmation. The route veil can retain a
 departing lobby until the animation finishes. Abort a pending join when the
 path changes and only navigate on confirmation while the lobby route matches.
-Keep the 408 hint and the 1103
-path, AI and spectator restrictions. No changes to packets, decks or replay.
+A successful join closes the dialog immediately. Ignore submit and cancel
+during its exit so neither can replace or disconnect the confirmed session
+while the waiting-room module loads. Keep the 408 hint and the 1103 path,
+AI and spectator restrictions. No changes to packets, decks or replay.
 
 ## Rules and transport
 
