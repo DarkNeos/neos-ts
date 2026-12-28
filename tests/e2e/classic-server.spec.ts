@@ -224,6 +224,32 @@ test("switching both ways and reopening from the lobby discards classic drafts",
   await expect(page.getByTestId("match-advanced-banlist")).toBeVisible();
 });
 
+test("cancelling a classic preset selected inside Custom Room clears its draft", async ({
+  page,
+}) => {
+  await page.goto("/match", { waitUntil: "domcontentloaded" });
+  const custom = page.getByTestId("match-mode-custom-room");
+  const password = page.getByTestId("match-modal-password");
+  await custom.click();
+  for (const name of ["408", "1103"] as const) {
+    await switchServer(page, name);
+    await page.getByTestId("match-advanced-room-name").fill("discard");
+    await page.getByTestId("match-advanced-time-limit").fill("10");
+    await expect(password).toHaveValue("TM10#discard");
+    await page.keyboard.press("Escape");
+    await expect(password).toBeHidden();
+    await custom.click();
+    await expect(page.getByTestId("match-modal-server")).toContainText(
+      "Koishi服",
+    );
+    await expect(password).toHaveValue("");
+    await expect(page.getByTestId("match-advanced-toggle")).toHaveAttribute(
+      "aria-expanded",
+      "false",
+    );
+  }
+});
+
 test("returning home cancels a pending classic join without reopening it on ordinary entry", async ({
   page,
 }) => {

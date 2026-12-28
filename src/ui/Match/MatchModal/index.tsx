@@ -240,6 +240,8 @@ export const MatchModal: React.FC<Props> = ({
         if (roomStore.joined) return;
         disconnectSession();
         setConfirmLoading(false);
+        // Custom Room stays mounted when its server selector opens a classic preset.
+        if (classic) handleServerChange(initialServerId);
         onClose();
       }}
       footer={
