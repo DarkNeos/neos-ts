@@ -728,11 +728,21 @@ const CardQuantities = ({ card }: { card: CardMeta }) => {
 const HigherCardDetail: React.FC = () => {
   const { id, open } = useSnapshot(selectedCard);
   const { environment, pool1103 } = useSnapshot(banlistStore);
+  const { t } = useTranslation("BuildDeck");
+  const historical = environment === "1103";
+  const card = historical ? pool1103?.cards.get(id) : undefined;
+  const notice =
+    historical && !card
+      ? pool1103
+        ? t("Outside1103")
+        : t("DeckSelect:Loading")
+      : undefined;
   return (
     <CardDetail
       open={open}
       code={id}
-      override={environment === "1103" ? pool1103?.cards.get(id) : undefined}
+      override={card}
+      notice={notice}
       onClose={() => (selectedCard.open = false)}
       renderFooter={(card) => <CardQuantities card={card} />}
     />

@@ -102,7 +102,7 @@ interface Props {
 export const MatchModal: React.FC<Props> = ({
   open,
   draft,
-  onChange,
+  onChange: changeDraft,
   onClose,
 }) => {
   const { message } = useFeedback();
@@ -120,6 +120,14 @@ export const MatchModal: React.FC<Props> = ({
     roomName,
     fallbackName,
   } = draft;
+  // rc-dialog retains the last open draft and its callbacks during exit.
+  const interactive = useRef(open);
+  useLayoutEffect(() => {
+    interactive.current = open;
+  }, [open]);
+  const onChange = (next: RoomDraft) => {
+    if (interactive.current) changeDraft(next);
+  };
   const update = (patch: Partial<RoomDraft>) =>
     onChange({ ...draft, ...patch });
   const player =
@@ -193,7 +201,7 @@ export const MatchModal: React.FC<Props> = ({
     setTimeout(() => sendChat(conn, i18next.t("MatchModal:LegacyHint")), 1000);
   };
 
-  const handleSubmit = async () => {
+  const joinRoom = async () => {
     if (roomStore.joined) return;
     if (roomCodeIssues.length > 0) {
       message.error(
@@ -254,7 +262,7 @@ export const MatchModal: React.FC<Props> = ({
   useEffect(() => {
     // 如果开启了AI模式，直接进入房间
     if (isAiMode) {
-      handleSubmit();
+      joinRoom();
     }
   }, []);
 
@@ -273,7 +281,8 @@ export const MatchModal: React.FC<Props> = ({
       title={i18n("PleaseEnterCustomRoomInformation")}
       onCancel={() => {
         // The closing animation may outlast the server's confirmation.
-        if (roomStore.joined) return;
+        if (!interactive.current || roomStore.joined) return;
+        interactive.current = false;
         disconnectSession();
         setConfirmLoading(false);
         setAddressError("");
@@ -283,7 +292,9 @@ export const MatchModal: React.FC<Props> = ({
         <Button
           type="primary"
           data-testid="match-modal-join"
-          onClick={handleSubmit}
+          onClick={() => {
+            if (interactive.current) void joinRoom();
+          }}
           loading={confirmLoading}
         >
           {i18n("JoinRoom")}

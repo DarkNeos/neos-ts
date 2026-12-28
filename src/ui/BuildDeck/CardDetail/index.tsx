@@ -31,11 +31,20 @@ const isCompactScreen = () => compactScreen.matches;
 export const CardDetail: React.FC<{
   code: number;
   override?: CardMeta;
+  notice?: string;
   open: boolean;
   onClose?: () => void;
   portraitAction?: React.ReactNode;
   renderFooter?: (card: CardMeta) => React.ReactNode;
-}> = ({ code, override, open, onClose, portraitAction, renderFooter }) => {
+}> = ({
+  code,
+  override,
+  notice,
+  open,
+  onClose,
+  portraitAction,
+  renderFooter,
+}) => {
   const compact = useSyncExternalStore(subscribe, isCompactScreen) && !!onClose;
   const styles = onClose ? editorStyles : matchStyles;
   const { t: i18n } = useTranslation("CardDetails");
@@ -58,6 +67,7 @@ export const CardDetail: React.FC<{
 
   const items = useMemo(() => {
     const result: DescriptionsProps["items"] = [];
+    if (notice) return result;
     if (card?.data.level) {
       result.push({
         key: "Level",
@@ -124,10 +134,10 @@ export const CardDetail: React.FC<{
       }
     }
     return result;
-  }, [card, cardType, i18n]);
+  }, [card, cardType, i18n, notice]);
 
   // Preserve the paragraph index when a Pendulum card only has a monster effect.
-  const effects = desc.flatMap((paragraph, index) =>
+  const paragraphs = desc.flatMap((paragraph, index) =>
     paragraph
       ? [
           {
@@ -144,6 +154,16 @@ export const CardDetail: React.FC<{
         ]
       : [],
   );
+  const effects = notice
+    ? [
+        {
+          key: "notice",
+          label: null,
+          span: 3,
+          children: <span role="status">{notice}</span>,
+        },
+      ]
+    : paragraphs;
   const artwork = (
     <a
       href={`https://ygocdb.com/card/${code}`}

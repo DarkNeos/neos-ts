@@ -69,7 +69,9 @@ against the manifest when updating the release.
 
 Keep this SQLite connection separate from CardSources. Use the normal search
 and filter implementation over this database alone. Look up card details,
-including historical effect text, in the same pool. Keep existing deck IDs,
+including historical effect text, in the same pool. Hide modern stats and
+effects immediately while loading the pool. For unavailable cards, keep the
+name, artwork and removal controls alongside the reason. Keep existing deck IDs,
 order and edits across format switches. Mark cards outside the pool with the
 forbidden badge and prevent adding more copies. As in other formats, list
 limits are badges, with final legality checked by the room server. Side decking

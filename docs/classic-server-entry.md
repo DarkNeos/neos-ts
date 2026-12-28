@@ -16,6 +16,8 @@ button only when dismissing the picker or the form. The waiting room can
 still request Custom Room with a nickname.
 
 The lobby consumes that request once so a reload will not reopen the dialog.
+During exit rc-dialog keeps the last visible form and its event handlers.
+Ignore further input and join clicks from that form as soon as it closes.
 Closing a classic room discards its draft before ordinary lobby entry, even
 when the player selected the classic preset from inside Custom Room. Keep
 ordinary server drafts and the saved custom endpoint unchanged. Verify that

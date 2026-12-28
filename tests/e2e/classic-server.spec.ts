@@ -262,6 +262,37 @@ async function closeRoom(page: Page) {
   await expect(room).toBeHidden();
 }
 
+test("the closing classic dialog cannot submit either draft", async ({
+  page,
+}) => {
+  const sockets: string[] = [];
+  await page.routeWebSocket(/^wss:/, (socket) => {
+    sockets.push(socket.url());
+  });
+  await page.goto("/match", { waitUntil: "domcontentloaded" });
+  await page.getByTestId("match-mode-custom-room").click();
+  const password = page.getByTestId("match-modal-password");
+  await password.fill("ordinary");
+  await closeRoom(page);
+  await chooseClassic(page, "1103");
+  await password.fill("temporary");
+  // Fire the second click while rc-dialog still displays its closing content.
+  const exiting = await password.evaluate(async (input: HTMLInputElement) => {
+    const dialog = input.closest('[role="dialog"]')!;
+    dialog.querySelector<HTMLButtonElement>(".neos-modal-close")!.click();
+    await new Promise(requestAnimationFrame);
+    dialog
+      .querySelector<HTMLButtonElement>('[data-testid="match-modal-join"]')!
+      .click();
+    return input.value;
+  });
+  expect(exiting).toBe("temporary");
+  await expect(password).toBeHidden();
+  await page.getByTestId("match-mode-custom-room").click();
+  await expect(password).toHaveValue("ordinary");
+  expect(sockets).toEqual([]);
+});
+
 test("the classic shortcut leaves an ordinary custom draft intact", async ({
   page,
 }) => {

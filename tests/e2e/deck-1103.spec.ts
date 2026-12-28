@@ -33,7 +33,7 @@ test.beforeEach(async ({ page }) => {
   const empty = Buffer.from(db.export());
   db.run(`
     INSERT INTO datas (id,type) VALUES (14558127,33),(77565204,2),(83764718,2);
-    INSERT INTO texts VALUES (14558127,'灰流丽',''),(77565204,'未来融合','现行效果'),(83764718,'死者苏生','');
+    INSERT INTO texts VALUES (14558127,'灰流丽','池外现行效果'),(77565204,'未来融合','现行效果'),(83764718,'死者苏生','');
   `);
   const release = Buffer.from(db.export());
   db.close();
@@ -87,6 +87,9 @@ test("1103 filters the pool, refreshes details and badges and preserves the draf
   await expect(badge(page, 14558127)).toHaveAttribute("src", /Limit00/);
   await card(page, 14558127).dblclick();
   await expect(card(page, 14558127)).toHaveCount(1);
+  await card(page, 14558127).click();
+  await expect(detail).toContainText("这张卡不在 1103 卡池中");
+  await expect(detail).not.toContainText("池外现行效果");
   await expect(badge(page, 55144522)).toHaveAttribute("src", /Limit00/);
   await expect(badge(page, 83764718)).toHaveAttribute("src", /Limit01/);
   await expect(badge(page, 83764719, "side")).toHaveAttribute("src", /Limit01/);
@@ -132,10 +135,16 @@ test("1103 waits for its own database, ignores stale failures and retries", asyn
     if (attempts <= 2) await route.fulfill({ body: "invalid database" });
     else await route.continue();
   });
+  await card(page, 77565204).click();
+  const detail = page.getByTestId("deck-card-detail");
+  await expect(detail).toContainText("现行效果");
   await choose(page, "1103");
   await expect.poll(() => attempts).toBe(1);
   await expect(page.locator('[data-card-source="search"]')).toHaveCount(0);
+  await expect(detail).toContainText("正在加载");
+  await expect(detail).not.toContainText("现行效果");
   await choose(page, "408");
+  await expect(detail).toContainText("现行效果");
   const response = page.waitForResponse("**/1103/zh-CN.cdb");
   fail();
   await response;
