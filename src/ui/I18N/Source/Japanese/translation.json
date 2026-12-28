@@ -192,7 +192,7 @@
     "UnsavedChanges": "未保存の変更",
     "CloudDeckSaved": "クラウドデッキ・保存済み",
     "LocalDeck": "ローカルデッキ",
-    "SaveToCloud": "クラウドに保存",
+    "SaveChanges": "変更を保存",
     "SaveLocally": "端末に保存",
     "DeleteDeck": "削除",
     "MainZone": "メインデッキ",
@@ -396,6 +396,8 @@
   },
   "DeckSelect": {
     "MyDecks": "マイデッキ",
+    "AutoSyncLocal": "ローカルデッキをクラウドに自動同期",
+    "AutoSyncFailed": "一部のデッキを同期できませんでした。上の更新ボタンで再試行してください。",
     "SearchMyDecks": "マイデッキを検索",
     "AddOrImport": "デッキの新規作成・インポート",
     "SignInForCloud": "MyCardにログインするとクラウドデッキを自動で読み込みます",

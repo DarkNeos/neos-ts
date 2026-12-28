@@ -1,3 +1,5 @@
+export const DEFAULT_DECK_CASE = 1082012;
+
 export interface MdproResp<T> {
   code: number;
   message: string;

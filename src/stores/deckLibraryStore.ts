@@ -8,6 +8,7 @@ import {
 import i18next from "@/infra/i18n";
 
 import { deckStore, type IDeck } from "./deckStore";
+import { localDeckSync } from "./localDeckSyncStore";
 import type { DeckAccount } from "./onlineDecks";
 import type { CloudDeckRecord } from "./personalCloudDecks";
 import { personalCloudDeckStore } from "./personalCloudDeckStore";
@@ -170,6 +171,7 @@ export const deckLibraryStore = proxy({
     account = next ? { ...next } : undefined;
     deckLibraryStore.selectingId = "";
     const loading = personalCloudDeckStore.setAccount(next);
+    void localDeckSync.reset();
     Object.assign(deckLibraryStore, readPreferences());
     if (deckLibraryStore.selectedId.startsWith("local:"))
       deckStore.selectedDeckName = deckLibraryStore.selectedId.slice(6);

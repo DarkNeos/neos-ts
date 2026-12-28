@@ -1,10 +1,15 @@
 import { proxy } from "valtio";
 import YGOProDeck from "ygopro-deck-encode";
 
-import type { MdproDeck, MdproResp } from "../api/mdproDeck/schema";
+import {
+  DEFAULT_DECK_CASE,
+  type MdproDeck,
+  type MdproResp,
+} from "../api/mdproDeck/schema.ts";
 import { updateCloudDeckYdk } from "../api/mdproDeck/ydk.ts";
 import i18next from "../infra/i18n.ts";
 import type { IDeck } from "./deckStore";
+import type { CloudLink } from "./localDeckSync";
 import type { DeckAccount } from "./onlineDecks";
 
 // sync/single 会回写这些字段。列表摘要可以省略其中一部分，省略不等于已清空。
@@ -109,7 +114,7 @@ export class PersonalCloudDecks {
     this.dependencies = dependencies;
   }
 
-  private matches(account?: DeckAccount) {
+  matches(account?: DeckAccount) {
     return (
       account?.id === this.account?.id && account?.token === this.account?.token
     );
@@ -469,7 +474,98 @@ export class PersonalCloudDecks {
     return this.saveRecord(deckId, deck);
   }
 
-  private async saveRecord(deckId: string, deck: IDeck, original?: MdproDeck) {
+  async prepareLocalSync(
+    deck: IDeck,
+    link: CloudLink,
+    current: () => boolean,
+    fresh = false,
+  ) {
+    const owner = this.account;
+    const { deckId } = link;
+    if (!owner || !current()) throw new Error(i18next.t("Errors:Account"));
+    if (this.state.restoring) await this.ready;
+    if (this.reading) await this.reading;
+    if (owner !== this.account || !current())
+      throw new Error(i18next.t("Errors:Account"));
+    if (fresh) {
+      // A different tab or device may have created this ID since the last
+      // refresh. Check without invalidating the open editor's detail reads.
+      const revision = this.revision;
+      const result = await this.dependencies.list(owner);
+      if (
+        revision !== this.revision ||
+        result.code !== 0 ||
+        !result.data ||
+        result.data.some((item) => item.deckId === deckId)
+      )
+        throw new Error(i18next.t("Errors:Unavailable"));
+    } else if (
+      link.status === "reserved" ||
+      !this.state.decks.some((item) => item.deckId === deckId)
+    ) {
+      // A lost acknowledgement can leave a reserved ID on the server.
+      const list = this.refresh(owner);
+      const revision = this.revision;
+      await list;
+      if (revision !== this.revision)
+        throw new Error(i18next.t("Errors:ListUpdated"));
+    }
+    if (owner !== this.account || !current())
+      throw new Error(i18next.t("Errors:Account"));
+    if (this.isDeleted(deckId) || (fresh && this.knownDecks.has(deckId)))
+      throw new Error(i18next.t("Errors:Unavailable"));
+    const record = this.state.decks.find((item) => item.deckId === deckId);
+    if (record) {
+      if (fresh || record.isPublic)
+        throw new Error(i18next.t("Errors:Unavailable"));
+      const checked = await this.confirmForWrite(deckId);
+      if (!checked || record.isPublic || !current())
+        throw new Error(i18next.t("Errors:Unavailable"));
+      return () => {
+        if (!current())
+          return Promise.reject(new Error(i18next.t("Errors:Account")));
+        return checked.saveUpgrade(deck);
+      };
+    }
+    if (link.status !== "reserved")
+      throw new Error(i18next.t("Errors:Unavailable"));
+    const revision = this.revision;
+    return async (onCreate?: () => void) => {
+      if (
+        !current() ||
+        owner !== this.account ||
+        this.revision !== revision ||
+        this.isDeleted(deckId)
+      )
+        throw new Error(i18next.t("Errors:ListUpdated"));
+      await this.saveRecord(
+        deckId,
+        deck,
+        {
+          deckId,
+          userId: owner.id,
+          deckContributor: owner.username,
+          deckName: deck.deckName,
+          deckYdk: new YGOProDeck(deck).toYdkString(),
+          deckCase: DEFAULT_DECK_CASE,
+          deckProtector: 0,
+          deckCoverCard1: 0,
+          deckCoverCard2: 0,
+          deckCoverCard3: 0,
+          deckType: "",
+          isPublic: false,
+        },
+        { onCreate },
+      );
+    };
+  }
+
+  private async saveRecord(
+    deckId: string,
+    deck: IDeck,
+    original?: MdproDeck,
+    creation?: { onCreate?: () => void },
+  ) {
     const owner = this.account;
     if (!owner) throw new Error(i18next.t("Match:SignInFirst"));
     const key = `${owner.id}:${deckId}`;
@@ -485,6 +581,7 @@ export class PersonalCloudDecks {
     const timestamp = Date.now();
     this.saving.add(key);
     try {
+      creation?.onCreate?.();
       const response = await this.dependencies.save(owner, {
         ...record,
         // 自动换号保留详情中缺席的可选字段，避免发送清空分组的指令。
@@ -511,6 +608,15 @@ export class PersonalCloudDecks {
             current.knownUpdateDate ?? current.deckUpdateDate ?? timestamp,
           ),
           verifyAgainst: undefined,
+        });
+      else if (creation)
+        this.state.decks.push({
+          ...record,
+          deckYdk,
+          content: deck,
+          needsRefresh: false,
+          deckUpdateDate: timestamp,
+          knownUpdateDate: timestamp,
         });
       await this.persist(owner.id);
     } finally {

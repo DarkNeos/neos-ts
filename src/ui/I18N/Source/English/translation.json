@@ -192,7 +192,7 @@
     "UnsavedChanges": "Unsaved changes",
     "CloudDeckSaved": "Cloud deck · Saved",
     "LocalDeck": "Local deck",
-    "SaveToCloud": "Save to cloud",
+    "SaveChanges": "Save changes",
     "SaveLocally": "Save locally",
     "DeleteDeck": "Delete",
     "MainZone": "Main Deck",
@@ -396,6 +396,8 @@
   },
   "DeckSelect": {
     "MyDecks": "My decks",
+    "AutoSyncLocal": "Auto-sync local decks to the cloud",
+    "AutoSyncFailed": "Some local decks didn’t sync. Refresh above to retry.",
     "SearchMyDecks": "Search my decks",
     "AddOrImport": "Create or import a deck",
     "SignInForCloud": "Sign in to MyCard to load your cloud decks.",

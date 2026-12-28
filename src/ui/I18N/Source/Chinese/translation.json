@@ -192,7 +192,7 @@
     "UnsavedChanges": "未保存的修改",
     "CloudDeckSaved": "云端卡组 · 已保存",
     "LocalDeck": "本地卡组",
-    "SaveToCloud": "保存到卡组广场",
+    "SaveChanges": "保存修改",
     "SaveLocally": "保存到本地",
     "DeleteDeck": "删除",
     "MainZone": "主卡组",
@@ -396,6 +396,8 @@
   },
   "DeckSelect": {
     "MyDecks": "我的卡组",
+    "AutoSyncLocal": "自动同步本地卡组到云端",
+    "AutoSyncFailed": "部分本地卡组未同步，请点击上方刷新按钮重试。",
     "SearchMyDecks": "搜索我的卡组",
     "AddOrImport": "新建或导入卡组",
     "SignInForCloud": "登录萌卡后自动加载个人云卡组",

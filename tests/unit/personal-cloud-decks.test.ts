@@ -690,3 +690,155 @@ test("guest access skips the account cache and personal deck transport even afte
   await assert.rejects(cloud.save("one", deck), /登录/);
   assert.deepEqual(calls, ["cache", "list"]);
 });
+
+test("local sync reserves a new private identity and only installs acknowledged cards", async () => {
+  const { cloud, dependencies, cache } = setup();
+  await cloud.setAccount(account);
+  const deck = { deckName: "one", main: [101, 101], extra: [201], side: [301] };
+  const link = { deckId: "new", status: "reserved" } as const;
+  const saved: MdproDeck[] = [];
+  dependencies.save = async (_owner, record) => {
+    saved.push(record);
+    return {
+      code: 0,
+      message: "",
+      data: saved.length === 1 ? "false" : "true",
+    };
+  };
+  await assert.rejects(
+    (await cloud.prepareLocalSync(deck, link, () => true, true))(),
+  );
+  assert.equal(cloud.state.decks.length, 1);
+  await (
+    await cloud.prepareLocalSync(deck, link, () => true)
+  )();
+  assert.equal(saved[1].isPublic, false);
+  assert.equal(saved[1].userId, account.id);
+  assert.equal(saved[1].deckId, "new");
+  assert.deepEqual(cache.get(1)?.[1].content, deck);
+  assert.deepEqual((await cloud.resolve("one")).main, [100]);
+  assert.deepEqual(await cloud.resolve("new"), deck);
+});
+
+test("local sync checks private ownership and rechecks the switch after loading detail", async () => {
+  const { cloud, dependencies } = setup();
+  const link = { deckId: "one", status: "changed" } as const;
+  const deck = { deckName: "renamed", main: [101], extra: [201], side: [301] };
+  const saved: MdproDeck[] = [];
+  dependencies.save = async (_owner, record) => {
+    saved.push(record);
+    return { code: 0, message: "", data: "true" };
+  };
+  await cloud.setAccount(account);
+  let enabled = true;
+  const detail = dependencies.detail;
+  dependencies.detail = (...args) => {
+    enabled = false;
+    return detail(...args);
+  };
+  await assert.rejects(cloud.prepareLocalSync(deck, link, () => enabled));
+  dependencies.detail = detail;
+  await (
+    await cloud.prepareLocalSync(deck, link, () => true)
+  )();
+  assert.equal(saved[0].deckType, "saved group");
+  assert.match(saved[0].deckYdk!, /#custom metadata/);
+  assert.equal(saved[0].deckName, "renamed");
+  dependencies.detail = async () => ({
+    code: 0,
+    message: "",
+    data: { ...saved[0], isPublic: true },
+  });
+  await assert.rejects(cloud.prepareLocalSync(deck, link, () => true));
+  await assert.rejects(
+    cloud.prepareLocalSync(deck, { ...link, deckId: "missing" }, () => true),
+  );
+  assert.equal(saved.length, 1);
+});
+
+test("a reserved ID with a lost acknowledgement needs a fresh list and must not reset a public deck", async () => {
+  const { cloud, dependencies } = setup();
+  await cloud.setAccount(account);
+  const deck = { deckName: "local", main: [101], extra: [], side: [] };
+  const link = { deckId: "reserved", status: "reserved" } as const;
+  const saves: MdproDeck[] = [];
+  dependencies.save = async (_owner, item) => {
+    saves.push(item);
+    return { code: 0, message: "", data: "true" };
+  };
+  dependencies.list = async () => {
+    throw new Error("offline");
+  };
+  await assert.rejects(
+    cloud.prepareLocalSync(deck, link, () => true),
+    /offline/,
+  );
+  const remote = { ...record("reserved"), isPublic: true };
+  dependencies.list = async () => ({ code: 0, message: "", data: [remote] });
+  await assert.rejects(cloud.prepareLocalSync(deck, link, () => true));
+  assert.equal(saves.length, 0);
+  remote.isPublic = false;
+  dependencies.detail = async () => ({ code: 0, message: "", data: remote });
+  await (
+    await cloud.prepareLocalSync(deck, link, () => true)
+  )();
+  assert.equal(saves.length, 1);
+  assert.equal(saves[0].deckType, remote.deckType);
+  assert.equal(saves[0].deckCase, remote.deckCase);
+  assert.match(saves[0].deckYdk!, /#custom metadata/);
+});
+
+test("an existing ID discovered during initial loading never authorizes creation", async () => {
+  const { cloud, dependencies } = setup();
+  const list = deferred<MdproResp<MdproDeck[]>>();
+  dependencies.list = () => list.promise;
+  const loading = cloud.setAccount(account);
+  const preparing = cloud.prepareLocalSync(
+    { deckName: "local", main: [1], extra: [], side: [] },
+    { deckId: "one", status: "reserved" },
+    () => true,
+    true,
+  );
+  list.resolve({ code: 0, message: "", data: [record()] });
+  await loading;
+  await assert.rejects(preparing);
+});
+
+test("a refresh during reservation rejects a colliding ID before creation starts", async () => {
+  const { cloud, dependencies } = setup();
+  await cloud.setAccount(account);
+  const send = await cloud.prepareLocalSync(
+    { deckName: "local", main: [1], extra: [], side: [] },
+    { deckId: "collision", status: "reserved" },
+    () => true,
+    true,
+  );
+  dependencies.list = async () => ({
+    code: 0,
+    message: "",
+    data: [record("collision")],
+  });
+  await cloud.refresh();
+  let started = false;
+  await assert.rejects(
+    send(() => {
+      started = true;
+    }),
+  );
+  assert.equal(started, false);
+});
+
+test("a new private deck created elsewhere after loading blocks a fresh ID", async () => {
+  const { cloud, dependencies } = setup();
+  await cloud.setAccount(account);
+  const deck = { deckName: "local", main: [1], extra: [], side: [] };
+  const link = { deckId: "elsewhere", status: "reserved" } as const;
+  dependencies.list = async () => ({
+    code: 0,
+    message: "",
+    data: [record("elsewhere")],
+  });
+  await assert.rejects(cloud.prepareLocalSync(deck, link, () => true, true));
+  dependencies.list = async () => ({ code: 1, message: "offline", data: [] });
+  await assert.rejects(cloud.prepareLocalSync(deck, link, () => true, true));
+});
