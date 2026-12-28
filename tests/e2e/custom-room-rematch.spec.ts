@@ -244,16 +244,19 @@ test("skipping before DUEL_END never uploads a deck to an old reconnect offer", 
   const { server, joins, uploads } = await setup(page, "host", (ws, n) => {
     if (n === 2)
       ws.send(
-        new wire.YGOProStocChat()
-          .fromPartial({
-            player_type: wire.ChatColor.BABYBLUE,
-            msg: "[Server]: You will be reconnected to your previous game. Please pick your previous deck.",
-          })
-          .toFullPayload(),
+        Buffer.from(
+          new wire.YGOProStocChat()
+            .fromPartial({
+              player_type: wire.ChatColor.BABYBLUE,
+              msg: "[Server]: You will be reconnected to your previous game. Please pick your previous deck.",
+            })
+            .toFullPayload(),
+        ),
       );
     ws.send(seats(0, 16));
   });
-  server.send(win);
+  server.send(Buffer.from(win));
+  await expect(page.getByTestId("duel-end-modal")).toBeVisible();
   await page.getByRole("button", { name: "不保存", exact: true }).click();
   await page.getByRole("button", { name: "返回候场" }).click();
   await page.waitForTimeout(1000);
