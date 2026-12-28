@@ -44,7 +44,7 @@ function seats(mode: number, type: number) {
 }
 
 const matches = { match: "M,LP6000#test", tag: "M,T,LP6000#test" };
-type Entry = "host" | "guest" | "queue" | keyof typeof matches;
+type Entry = "host" | "guest" | "queue" | "408" | "1103" | keyof typeof matches;
 async function setup(
   page: Page,
   entry: Entry,
@@ -63,7 +63,11 @@ async function setup(
       json: { address: "tiramisu.moenext.com", port: 8911, password: "ranked" },
     }),
   );
-  await page.routeWebSocket(/tiramisu.*:(7912|8912)|koishi.*:7211/, (ws) => {
+  const classic = entry === "408" || entry === "1103";
+  const roomSocket = classic
+    ? /koishi.*:1408|ws\.ocg1103nexus\.com\/neos/
+    : /tiramisu.*:(7912|8912)|koishi.*:7211/;
+  await page.routeWebSocket(roomSocket, (ws) => {
     ws.onMessage((bytes) => {
       const packet = Buffer.from(bytes);
       if (packet[2] === wire.YGOProCtosUpdateDeck.identifier)
@@ -77,14 +81,20 @@ async function setup(
       ws.send(
         seats(
           entry === "match" ? 1 : entry === "tag" ? 2 : 0,
-          entry === "guest" ? 1 : 16,
+          entry === "guest" || classic ? 1 : 16,
         ),
       );
     });
   });
   await page.goto("/match", { waitUntil: "domcontentloaded" });
   await expect(page.getByTestId("match-mode-custom-room")).toBeVisible();
-  if (entry === "match" || entry === "tag") {
+  if (classic) {
+    await page.getByTestId("match-mode-classic").click();
+    await page.getByTestId("classic-" + entry).click();
+    await page.getByTestId("match-modal-player").fill("Guest");
+    await page.getByTestId("match-modal-password").fill("LP6000#test");
+    await page.getByTestId("match-modal-join").click();
+  } else if (entry === "match" || entry === "tag") {
     await page.getByTestId("match-mode-custom-room").click();
     await page.getByTestId("match-modal-player").fill("Host");
     await page.getByTestId("match-modal-password").fill(matches[entry]);
@@ -142,6 +152,24 @@ async function skip(page: Page, server: WebSocketRoute, side = false) {
   if (!side) await server.close();
   await page.getByRole("button", { name: "不保存", exact: true }).click();
 }
+
+for (const entry of ["408", "1103"] as const) {
+  test(`a ${entry} guest rejoins by room code without querying a room menu`, async ({
+    page,
+  }) => {
+    const { server, joins } = await setup(page, entry);
+    await skip(page, server);
+    await page.getByRole("button", { name: "返回候场" }).click();
+    await expect.poll(() => joins.length).toBeGreaterThan(1);
+    expect(joins).toEqual(["LP6000#test", "LP6000#test"]);
+    await expect(page).toHaveURL(/\/waitroom/);
+    await expect(page.getByTestId("waitroom-start")).toHaveAttribute(
+      "data-room-is-host",
+      "false",
+    );
+  });
+}
+
 for (const entry of ["host", "guest"] as const) {
   test(`MyCard ${entry} refreshes the private handshake and discards a stale room`, async ({
     page,

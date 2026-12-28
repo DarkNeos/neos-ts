@@ -139,6 +139,9 @@ export const MatchModal: React.FC<Props> = ({
   const classic = isClassicServer(serverName);
   const is1103 = serverName === "1103";
   const roomCodeSupported = supportsRoomCode(serverName);
+  // Only these presets have a confirmed L menu for guests returning to a room.
+  const roomListSupported =
+    serverName === "koishi" || serverName === "pre-release";
   const serverAddress = isCustomServer
     ? customAddress
     : normalizeWebSocketAddress(genServerAddress(serverId));
@@ -229,7 +232,7 @@ export const MatchModal: React.FC<Props> = ({
         rematch: isCustomAIRoom(passwd)
           ? {
               kind:
-                roomCodeSupported && !passwd.includes("$") ? "listed" : "named",
+                roomListSupported && !passwd.includes("$") ? "listed" : "named",
             }
           : undefined,
         allowRoomAI: !is1103,

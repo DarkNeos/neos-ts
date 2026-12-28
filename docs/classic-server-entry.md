@@ -39,6 +39,11 @@ the 408 hint and the 1103 path, AI and spectator restrictions. The [1103 editor 
 is independent of the room preset. Packet layout, saved deck IDs and
 replays remain unchanged.
 
+After a duel, guests on both classic servers use the named-room return
+path with the original room code. Keep menu lookup limited to Koishi and
+Ultra Preemptive, the two presets with verified room lists. The guest
+tests in `custom-room-rematch.spec.ts` check the second join on both servers.
+
 ## Rules and transport
 
 Both servers accept the existing 20 UTF-16 unit join password. A plain
