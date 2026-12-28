@@ -1,5 +1,11 @@
 import { DownOutlined } from "@ant-design/icons";
-import React, { ChangeEvent, useEffect, useRef, useState } from "react";
+import React, {
+  ChangeEvent,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { useTranslation } from "react-i18next";
 import { useLocation } from "react-router-dom";
 import { useSnapshot } from "valtio";
@@ -73,7 +79,11 @@ export const MatchModal: React.FC<Props> = ({
   });
   const [addressError, setAddressError] = useState("");
   const pendingJoin = useRef<AbortController>();
-  useEffect(() => () => pendingJoin.current?.abort(), []);
+  // The lobby can remain mounted behind the closing route veil after Back.
+  useLayoutEffect(
+    () => () => pendingJoin.current?.abort(),
+    [location.pathname],
+  );
   const [confirmLoading, setConfirmLoading] = useState(false);
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const [advanced, setAdvanced] = useState<RoomCodeOptions>(

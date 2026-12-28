@@ -6,12 +6,17 @@ opens a localized dialog with just 408 and 1103. The choice navigates to
 against configured servers and opens its existing MatchModal. No password,
 address or rule travels in router state or the URL.
 
-The lobby owns dialog visibility for its lifetime. Entering from the waiting
+The lobby owns dialog visibility for its lifetime. After opening a shortcut it
+replaces the current history entry without the opening flags, preserving any
+nickname and other state. Reloading the page will not reopen a closed dialog. Entering from the waiting
 room still opens the same dialog with the player's nickname. Closing a classic
 shortcut discards its draft before ordinary lobby entry. Changing server in
 the form resets the password, fallback name, rule fields and validation. The
 lobby loader resets the session, and its existing joined observer routes to
-the waiting room after server confirmation. Keep the 408 hint and the 1103
+the waiting room after server confirmation. The route veil can retain a
+departing lobby until the animation finishes. Abort a pending join when the
+path changes and only navigate on confirmation while the lobby route matches.
+Keep the 408 hint and the 1103
 path, AI and spectator restrictions. No changes to packets, decks or replay.
 
 ## Rules and transport

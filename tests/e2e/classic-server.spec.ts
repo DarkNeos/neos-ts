@@ -134,6 +134,7 @@ test("switching both ways and reopening from the lobby discards classic drafts",
 test("returning home cancels a pending classic join without reopening it on ordinary entry", async ({
   page,
 }) => {
+  let confirmJoin: () => void;
   let joining = false;
   let closed = false;
   await page.routeWebSocket(addresses["1103"], (socket) => {
@@ -141,17 +142,36 @@ test("returning home cancels a pending classic join without reopening it on ordi
       if (Buffer.from(data)[2] === YGOProCtosJoinGame.identifier)
         joining = true;
     });
+    confirmJoin = () =>
+      socket.send(
+        new YGOProStocJoinGame()
+          .fromPartial({ info: { mode: 0 } })
+          .toFullPayload(),
+      );
     socket.onClose(() => {
       closed = true;
     });
   });
   await openClassic(page, "1103");
+  await expect(page.getByTestId("route-veil")).toBeHidden();
   await page.getByTestId("match-modal-password").fill("pending");
   await page.getByTestId("match-modal-join").click();
   await expect.poll(() => joining).toBe(true);
+  // A route transition can keep the outgoing lobby mounted after Back.
   await page.goBack();
+  confirmJoin!();
+  await expect(page.getByTestId("start-classic")).toBeVisible();
   await expect.poll(() => closed).toBe(true);
   await page.getByRole("button", { name: "开始游戏" }).click();
+  await expect(page.getByTestId("match-mode-custom-room")).toBeVisible();
+  await expect(page.getByTestId("match-modal-join")).toBeHidden();
+});
+
+test("reload does not replay a dismissed shortcut", async ({ page }) => {
+  await openClassic(page, "408");
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("match-modal-join")).toBeHidden();
+  await page.reload({ waitUntil: "domcontentloaded" });
   await expect(page.getByTestId("match-mode-custom-room")).toBeVisible();
   await expect(page.getByTestId("match-modal-join")).toBeHidden();
 });

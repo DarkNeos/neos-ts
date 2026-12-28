@@ -1,5 +1,8 @@
 import { expect, test } from "@playwright/test";
 
+import { YGOProStocJoinGame } from "ygopro-msg-encode";
+
+import { YgoProPacket } from "../../../src/api/ocgcore/ocgAdapter/packet";
 import { LIVE_E2E_ENABLED } from "../helpers/live";
 import { prepare1103 } from "../helpers/live1103";
 import { mockLobbyResources } from "../helpers/lobbyResources";
@@ -16,7 +19,22 @@ for (const [name, address, lflist, seconds] of [
     } from home`, async ({ page, context }) => {
       test.setTimeout(120000);
       await mockLobbyResources(page);
-      if (name === "1103") await prepare1103(context);
+      let reply: YGOProStocJoinGame["info"] | undefined;
+      const receive = (frame: Buffer) => {
+        for (const packet of YgoProPacket.deserialize(
+          Uint8Array.from(frame).buffer,
+        )) {
+          if (packet.proto === YGOProStocJoinGame.identifier)
+            reply = new YGOProStocJoinGame().fromPayload(packet.exData).info;
+        }
+      };
+      page.on("websocket", (socket) => {
+        if (socket.url() === address)
+          socket.on("framereceived", ({ payload }) => {
+            if (Buffer.isBuffer(payload)) receive(payload);
+          });
+      });
+      if (name === "1103") await prepare1103(context, receive);
       await page.goto("/", { waitUntil: "domcontentloaded" });
       await page.getByTestId("start-classic").click();
       await page.getByTestId("classic-" + name).click();
@@ -39,17 +57,9 @@ for (const [name, address, lflist, seconds] of [
       await expect(password).toHaveValue(advanced ? "M,TM10#" + room : room);
       await page.getByTestId("match-modal-join").click();
       await expect(page).toHaveURL(/\/waitroom/, { timeout: 45000 });
-      const reply = await page.evaluate(async () => {
-        const { roomStore } = await import("/src/stores/index.ts");
-        return {
-          mode: roomStore.mode,
-          timeLimit: roomStore.timeLimit,
-          lflist: roomStore.lflist,
-        };
-      });
-      expect(reply).toEqual({
+      expect(reply).toMatchObject({
         mode: advanced ? 1 : 0,
-        timeLimit: advanced ? 600 : seconds,
+        time_limit: advanced ? 600 : seconds,
         lflist,
       });
     });

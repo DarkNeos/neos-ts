@@ -6,7 +6,10 @@ import WebSocket from "ws";
  * Neos origin. Keep the browser at localhost while the test relay opens the exact
  * endpoint with the allowed origin, including its `/neos` path.
  */
-export async function prepare1103(context: BrowserContext) {
+export async function prepare1103(
+  context: BrowserContext,
+  onReply?: (frame: Buffer) => void,
+) {
   if (usesAllowedLocalOrigin()) return;
   await context.routeWebSocket("wss://ws.ocg1103nexus.com/neos", (route) => {
     const upstream = new WebSocket("wss://ws.ocg1103nexus.com/neos", {
@@ -22,7 +25,10 @@ export async function prepare1103(context: BrowserContext) {
       for (const message of pending) upstream.send(message);
       pending.length = 0;
     });
-    upstream.on("message", (data) => route.send(data));
+    upstream.on("message", (data) => {
+      if (Buffer.isBuffer(data)) onReply?.(data);
+      route.send(data);
+    });
     upstream.on("unexpected-response", (_request, response) => {
       response.resume();
       route.close();

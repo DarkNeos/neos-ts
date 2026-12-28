@@ -12,7 +12,12 @@ import {
 } from "@ant-design/icons";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { LoaderFunction, useLocation, useNavigate } from "react-router-dom";
+import {
+  LoaderFunction,
+  useLocation,
+  useMatch,
+  useNavigate,
+} from "react-router-dom";
 import { useSnapshot } from "valtio";
 
 import {
@@ -80,7 +85,9 @@ export const Component: React.FC = () => {
   const [athleticMatchLoading, setAthleticMatchLoading] = useState(false); // 竞技匹配的loading状态
   const [entertainMatchLoading, setEntertainMatchLoading] = useState(false); // 娱乐匹配的loading状态
   // 自定义房间
-  const { state } = useLocation();
+  const navigate = useNavigate();
+  const { state, pathname, search, hash } = useLocation();
+  const inLobby = useMatch("/match/*") !== null;
   const [customRoom, setCustomRoom] = useState<number | null>(() => {
     if (isClassicServer(state?.classicServer)) {
       const id = serverList.findIndex(
@@ -90,6 +97,13 @@ export const Component: React.FC = () => {
     }
     return state?.openCustomRoom ? 0 : null;
   });
+
+  useEffect(() => {
+    if (!inLobby || (!state?.classicServer && !state?.openCustomRoom)) return;
+    // Keep the nickname, but don't replay a dismissed shortcut on Back or reload.
+    const { classicServer: _classic, openCustomRoom: _open, ...rest } = state;
+    navigate({ pathname, search, hash }, { replace: true, state: rest });
+  }, [inLobby, state, pathname, search, hash, navigate]);
 
   const [mcDialog, setMcDialog] = useState<"private" | "watch" | null>(null);
   const [mcBusy, setMcBusy] = useState(false);
@@ -101,7 +115,6 @@ export const Component: React.FC = () => {
     },
     [],
   );
-  const navigate = useNavigate();
   const { t: i18n } = useTranslation("Match");
   const { t: privateI18n } = useTranslation("CustomRoomContent");
   const { t: roomI18n } = useTranslation("MatchModal");
@@ -229,7 +242,7 @@ export const Component: React.FC = () => {
   };
 
   useEffect(() => {
-    if (joined) {
+    if (inLobby && joined) {
       setSingleLoading(false);
       setSingleOpen(false);
       setAthleticMatchLoading(false);
@@ -237,7 +250,7 @@ export const Component: React.FC = () => {
       setMcDialog(null);
       navigate(`/waitroom`);
     }
-  }, [joined]);
+  }, [inLobby, joined]);
 
   return (
     <>
