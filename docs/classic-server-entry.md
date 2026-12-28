@@ -26,7 +26,8 @@ Keep a manually entered address with its draft so a temporary address never
 gets paired with an ordinary room password. Only Custom Room writes its
 address to local storage. Passwords remain in memory.
 
-Changing server resets the password, fallback name, rule fields and
+Changing servers or cancelling a classic preset in Custom Room preserves
+the edited nickname. It resets the password, fallback name, rule fields and
 validation. The lobby loader resets the session, and its existing joined
 observer routes to the waiting room after server confirmation. The route
 veil can retain a departing lobby until the animation finishes. Abort a

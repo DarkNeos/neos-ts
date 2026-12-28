@@ -110,7 +110,7 @@ export const Component: React.FC = () => {
       isClassicServer(serverList[customDraft.serverId]?.name)
     ) {
       setCustomDraft(
-        createRoomDraft(0, state?.roomNickname, customDraft.customAddress),
+        createRoomDraft(0, customDraft.nickname, customDraft.customAddress),
       );
     }
     setRoomDialog(null);

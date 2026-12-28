@@ -225,13 +225,15 @@ test("switching both ways and reopening from the lobby discards classic drafts",
   await expect(page.getByTestId("match-advanced-banlist")).toBeVisible();
 });
 
-test("cancelling a classic preset selected inside Custom Room clears its draft", async ({
+test("cancelling a classic preset selected inside Custom Room clears rules but keeps the nickname", async ({
   page,
 }) => {
   await page.goto("/match", { waitUntil: "domcontentloaded" });
   const custom = page.getByTestId("match-mode-custom-room");
   const password = page.getByTestId("match-modal-password");
+  const player = page.getByTestId("match-modal-player");
   await custom.click();
+  await player.fill("my-player");
   for (const name of ["408", "1103"] as const) {
     await switchServer(page, name);
     await page.getByTestId("match-advanced-room-name").fill("discard");
@@ -243,6 +245,7 @@ test("cancelling a classic preset selected inside Custom Room clears its draft",
     await expect(page.getByTestId("match-modal-server")).toContainText(
       "Koishi服",
     );
+    await expect(player).toHaveValue("my-player");
     await expect(password).toHaveValue("");
     await expect(page.getByTestId("match-advanced-toggle")).toHaveAttribute(
       "aria-expanded",
