@@ -76,6 +76,7 @@ async function packets(page: Page) {
 test("searching the shared deck picker preserves selection in the room and sends the correct cards", async ({
   page,
 }) => {
+  await mockLobbyResources(page);
   await setup(page);
   const select = page.getByTestId("match-deck-select");
   await select.click();
@@ -85,6 +86,11 @@ test("searching the shared deck picker preserves selection in the room and sends
   await navigate(page, "/waitroom");
   const roomSelect = page.getByTestId("waitroom-deck-select");
   await expect(roomSelect).toContainText("Deck B");
+  for (const player of ["me", "op"]) {
+    const seat = page.getByTestId("waitroom-player-" + player);
+    await expect(seat).toHaveCSS("border-width", "1px");
+    await expect(seat).toHaveCSS("border-color", "rgba(144, 194, 231, 0.36)");
+  }
   await expect
     .poll(async () => (await packets(page)).filter((p) => p[2] === 2).length)
     .toBeGreaterThan(0);
@@ -268,6 +274,7 @@ test.describe("landscape player controls", () => {
 test("field controls follow the EX zone and own deck across viewport sizes and remain operable", async ({
   page,
 }, testInfo) => {
+  await mockLobbyResources(page);
   await setup(page);
   await navigate(page, "/duel");
   await page.evaluate(async () => {
@@ -357,6 +364,29 @@ test("field controls follow the EX zone and own deck across viewport sizes and r
   }
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.evaluate(() => window.__phaseMessage([11,0,0,0,0,0,0,0,1,1,0]));
+  await expect(chain).toHaveCSS("border-color", "rgb(115, 225, 255)");
+  await expect(phase).toHaveCSS("border-color", "rgb(115, 225, 255)");
+  const inactive = page.locator(
+    '[data-testid="duel-player-life"] > div:first-child:not(.life-bar-activated)',
+  );
+  const active = page.locator(".life-bar-activated");
+  for (const bar of [active, inactive]) {
+    await expect(bar).toHaveCSS("border-inline-start-width", "1px");
+  }
+  await expect(active).toHaveCSS(
+    "border-inline-start-color",
+    await inactive.evaluate(
+      (bar) => getComputedStyle(bar).borderInlineStartColor,
+    ),
+  );
+  await expect(active.locator("div[title]")).toHaveCSS(
+    "color",
+    "rgb(255, 218, 130)",
+  );
+  await expect(inactive.locator("div[title]")).toHaveCSS(
+    "color",
+    "rgb(255, 255, 255)",
+  );
   await phase.click();
   await expect(page.getByTestId("duel-phase-picker")).toBeVisible();
   await expect(page.getByRole("dialog", {name: "选择阶段"})).toHaveCSS("transform", "none");
@@ -369,6 +399,7 @@ test("field controls follow the EX zone and own deck across viewport sizes and r
 test("position choices show the actual card or its back with counterclockwise defense and send the selected position", async ({
   page,
 }, testInfo) => {
+  await mockLobbyResources(page);
   await setup(page);
   await navigate(page, "/duel");
   await expect(page.getByTestId("duel-phase-select")).toBeVisible();
@@ -410,6 +441,8 @@ test("position choices show the actual card or its back with counterclockwise de
         ),
       ),
     );
+  await choices.nth(3).hover();
+  await expect(choices.nth(3)).toHaveCSS("border-color", "rgb(115, 225, 255)");
   await page.screenshot({ path: testInfo.outputPath("position-choices.png") });
   await choices.nth(3).click();
   expect((await packets(page)).at(-1)!.slice(2)).toEqual([1, 8, 0, 0, 0]);
@@ -565,6 +598,7 @@ test("Japanese chat and unsupported message feedback keep the surrender action",
   await expect(page.locator(".duel-chat")).toContainText("システム");
   const alert = page.getByRole("alert").filter({ hasText: "コード 254" });
   await expect(alert).toContainText("サレンダーしてロビーに戻ります");
+  await expect(alert).toHaveCSS("border-width", "1px");
   await expect(alert.getByRole("img")).toHaveCount(0);
   await alert.getByRole("button", { name: "閉じる" }).click();
   await expect(page).toHaveURL(/\/match/);

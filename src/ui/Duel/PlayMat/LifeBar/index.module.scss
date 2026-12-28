@@ -25,9 +25,10 @@
   font-family: var(--theme-font);
   padding: 10px 12px;
 
-  border-inline-start: 4px solid #8b9b98;
   &:global(.life-bar-activated) {
-    border-inline-start-color: var(--gold);
+    .name {
+      color: var(--gold);
+    }
   }
 
   display: flex;
@@ -77,7 +78,7 @@
 
 .timer-container[data-active="true"] {
   .timer-track > div {
-    background: var(--gold);
+    background: var(--signal);
   }
 }
 

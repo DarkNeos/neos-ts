@@ -1798,6 +1798,14 @@ test.describe("deck editor tour", () => {
       const drop = page.locator('[data-deck-zone="side"] h2');
       await pointsAt(page, source);
       await pointsAt(page, drop, 1);
+      await expect(highlights(page).first()).toHaveCSS(
+        "outline-color",
+        "rgb(198, 165, 245)",
+      );
+      await expect(highlights(page).last()).toHaveCSS(
+        "outline-color",
+        "rgb(115, 225, 255)",
+      );
       await expect(source).toBeInViewport({ ratio: 1 });
       await expect(drop).toBeInViewport({ ratio: 0.99 });
       const center = async (locator: Locator) => {

@@ -20,7 +20,6 @@
   padding: 12px;
   overflow: hidden;
   background: var(--panel);
-  border-top: 3px solid var(--edge);
   color: var(--ink-light);
   box-shadow: 0 4px 16px #1d363832;
 }
@@ -42,7 +41,6 @@
 .title {
   margin: 12px 0 8px;
   padding-bottom: 8px;
-  border-bottom: 2px solid var(--edge);
   font:
     760 17px/1.25 system-ui,
     sans-serif;
@@ -59,7 +57,6 @@
   }
   .container {
     border: 1px solid var(--edge);
-    border-top-width: 4px;
     padding: 14px;
   }
 }
@@ -84,7 +81,6 @@
   color: var(--ink-light);
   background: var(--panel);
   border: 1px solid var(--edge);
-  border-top: 3px solid var(--edge);
   box-shadow: 0 -3px 14px #1d363832;
   touch-action: pan-y pinch-zoom;
   overflow-wrap: anywhere;

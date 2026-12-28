@@ -31,7 +31,7 @@
   cursor: pointer;
 
   &:focus-visible {
-    outline: 3px solid #f8dc84;
+    outline: 3px solid var(--signal);
     outline-offset: 2px;
   }
 }
@@ -41,9 +41,9 @@
   position: absolute;
   bottom: 0;
   inset-inline: 0;
-  background: var(--trim);
+  background: var(--signal);
   border-radius: 2px 2px 8px 8px;
-  box-shadow: 0 2px 7px #ffce6e55;
+  box-shadow: 0 2px 7px #73e1ff55;
   color: var(--void);
   font:
     700 11px/16px system-ui,
@@ -125,12 +125,12 @@
   border: 2px solid var(--edge);
   border-radius: 3px;
   .option:hover &:not(:global(.neos-choice-checked)):not(.selected) {
-    border-color: var(--signal);
+    border-color: var(--muted);
   }
   &:global(.neos-choice-checked),
   &.selected {
-    border-color: var(--gold);
-    box-shadow: 0 0 10px #ffda8270;
+    border-color: var(--signal);
+    box-shadow: 0 0 10px #73e1ff70;
   }
 }
 .card {

@@ -40,7 +40,14 @@ async function dismiss(page: Page, reason: RegExp) {
 test("guests can enter from home and reload either route", async ({ page }) => {
   const requests = await watchGuestRequests(page);
   await page.goto("/", { waitUntil: "domcontentloaded" });
-  await page.getByRole("button", { name: "开始游戏" }).click();
+  const start = page.getByRole("button", { name: "开始游戏" });
+  await expect(start).toBeVisible();
+  expect(
+    await start.evaluate((button) =>
+      getComputedStyle(button.parentElement!, "::before").content,
+    ),
+  ).toBe("none");
+  await start.click();
   await expect(picker(page)).toBeVisible();
   await page.getByRole("link", { name: "主页" }).click();
   await expect(page.getByRole("button", { name: "开始游戏" })).toBeVisible();

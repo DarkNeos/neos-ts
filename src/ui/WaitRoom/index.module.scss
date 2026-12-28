@@ -30,7 +30,6 @@
   justify-content: space-between;
   gap: 18px;
   padding-bottom: 18px;
-  border-bottom: 4px solid var(--edge);
 }
 .header {
   gap: clamp(12px, 2vw, 24px);
@@ -71,16 +70,12 @@
 .chatPanel h2 {
   margin: 0;
   padding: 12px 18px;
-  border-left: 5px solid var(--gold);
   background:
     repeating-linear-gradient(125deg, transparent 0 7px, #ffffff09 7px 8px)
       right / 32% 100% no-repeat,
     var(--metal);
   color: var(--ink-light);
   font-size: 18px;
-}
-.chatPanel h2 {
-  border-color: var(--edge);
 }
 .roster {
   display: grid;
@@ -97,11 +92,10 @@
   min-height: 171px;
   padding: clamp(12px, 1.4vw, 22px);
   border: 1px solid var(--edge);
-  border-top: 4px solid var(--edge);
   background: linear-gradient(145deg, #99d4ff23, #172a5755);
   border-radius: 12px;
-  &.own {
-    border-top-color: var(--gold);
+  &.own .seatTop {
+    color: var(--signal);
   }
   &.empty {
     background: repeating-linear-gradient(
@@ -202,7 +196,6 @@
 .offline {
   max-width: 660px;
   padding: clamp(22px, 4vw, 48px);
-  border-top: 5px solid var(--edge);
 }
 .offline p {
   margin: 22px 0;

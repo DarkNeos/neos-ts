@@ -1,9 +1,5 @@
 @use "/src/styles/utils.scss";
 
-.drawer :global(.neos-drawer-content) {
-  border-top: 3px solid var(--gold);
-}
-
 .card {
   display: flex;
   flex-direction: column;

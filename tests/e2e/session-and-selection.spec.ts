@@ -524,6 +524,14 @@ for (const width of [1440, 390, 320]) {
       "data-active",
       "true",
     );
+    await expect(own.locator("i").first()).toHaveCSS(
+      "border-color",
+      "rgb(198, 165, 245)",
+    );
+    await expect(own.locator("i").nth(1)).toHaveCSS(
+      "background-color",
+      "rgb(198, 165, 245)",
+    );
     await expect(unknown).toHaveAttribute(
       "aria-label",
       "对方魔陷区，从左第 5 格",
@@ -891,6 +899,7 @@ test("duel feedback remains readable and closable over the board", async ({
     .locator(".neos-notification-notice")
     .filter({ hasText: "欢迎带截图来社区举报" });
   await expect(toast).toHaveCSS("background-color", "rgb(16, 31, 50)");
+  await expect(toast).toHaveCSS("border-width", "1px");
   await expect(chat).toHaveCSS("background-color", "rgb(16, 31, 50)");
   await expect(chat.getByText("系统", { exact: true })).toBeVisible();
   await expect(chat.locator(".neos-notification-notice-message")).toHaveCSS(

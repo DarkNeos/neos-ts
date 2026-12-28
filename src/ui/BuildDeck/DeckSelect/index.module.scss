@@ -6,7 +6,6 @@
   display: flex;
   flex-direction: column;
   @include glass.pane(16px, 16px);
-  border-top-color: #98eeff9e;
   color: var(--ink-light);
 }
 .libraryHeader {
@@ -96,7 +95,6 @@
     }
     background: var(--raised);
     color: var(--ink-light);
-    box-shadow: inset 3px 0 var(--gold);
     border-color: transparent;
   }
   .btns {
