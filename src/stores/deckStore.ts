@@ -55,14 +55,19 @@ export function changeCloudLink(
       link?.status !== expected?.status
     )
       return false;
-    if (expected === next) return true;
-    // A failed upload can still own an ID absent from the server list.
-    // Check and reserve in one transaction, including across tabs.
-    const all = await promisifyRequest<StoredDeck[]>(store.getAll());
-    if (all.some((item) => item.cloudLinks?.[userId]?.deckId === next.deckId))
-      throw new Error(i18next.t("Errors:MissingId"));
-    row.cloudLinks ??= {};
-    row.cloudLinks[userId] = next;
+    if (link) {
+      // A second tab may be taking over while the creator is about to cancel.
+      // Mark the reservation before a retry can send, in the same transaction.
+      if (link.status !== "reserved" || link.adopted) return true;
+      link.adopted = true;
+    } else {
+      // A failed upload can still own an ID absent from the server list.
+      const all = await promisifyRequest<StoredDeck[]>(store.getAll());
+      if (all.some((item) => item.cloudLinks?.[userId]?.deckId === next.deckId))
+        throw new Error(i18next.t("Errors:MissingId"));
+      row.cloudLinks ??= {};
+      row.cloudLinks[userId] = next;
+    }
     store.put(row, deck.deckName);
     await promisifyRequest(store.transaction);
     return true;
@@ -90,7 +95,7 @@ export function finishLocalDeckSync(
     const latest = deckVersion(row) === deckVersion(deck);
     if (outcome === "unsent") {
       // A list refresh or account change invalidated creation during reservation.
-      if (link.status !== "reserved") return true;
+      if (link.status !== "reserved" || link.adopted) return true;
       delete row.cloudLinks[userId];
     } else if (outcome === "uncertain") {
       // A lost reply can hide a stale write that landed after the latest one.
@@ -98,6 +103,7 @@ export function finishLocalDeckSync(
       if (latest || link.status !== "synced") return true;
       link.status = "changed";
     } else {
+      delete link.adopted;
       link.status = latest ? "synced" : "changed";
     }
     store.put(row, row.deckName);

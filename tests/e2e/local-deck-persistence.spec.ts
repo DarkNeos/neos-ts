@@ -99,6 +99,13 @@ test("private sync links survive a rename, stay account scoped and never follow 
     await changeCloudLink(renamed, 3, undefined, a);
     await finishLocalDeckSync(renamed, 3, a.deckId, "unsent");
     const unclaimed = (await pendingLocalDecks(3))[0].link;
+    // A retry that claimed the reservation must keep its ID even if the first tab cancels.
+    await changeCloudLink(renamed, 4, undefined, a);
+    const adopted = await changeCloudLink(renamed, 4, a, a);
+    await finishLocalDeckSync(renamed, 4, a.deckId, "unsent");
+    const inFlight = (await pendingLocalDecks(4))[0].link?.deckId;
+    await finishLocalDeckSync(renamed, 4, a.deckId, "synced");
+    const afterRetry = await pendingLocalDecks(4);
     await deckStore.initialize();
     const links = [await pendingLocalDecks(1), await pendingLocalDecks(2)];
     const keys = Object.keys(deckStore.get(renamed.deckName)!);
@@ -110,6 +117,9 @@ test("private sync links survive a rename, stay account scoped and never follow 
       lateAck,
       lostAck,
       unclaimed,
+      adopted,
+      inFlight,
+      afterRetry,
       links,
       keys,
       reused: (await pendingLocalDecks(1))[0].link,
@@ -120,6 +130,9 @@ test("private sync links survive a rename, stay account scoped and never follow 
   expect(result.lateAck).toBe(false);
   expect(result.lostAck).toBe(false);
   expect(result.unclaimed).toBeUndefined();
+  expect(result.adopted).toBe(true);
+  expect(result.inFlight).toBe("account-a");
+  expect(result.afterRetry).toEqual([]);
   expect(result.links.map(([row]) => row.link)).toEqual([
     { deckId: "account-a", status: "changed" },
     { deckId: "account-b", status: "changed" },

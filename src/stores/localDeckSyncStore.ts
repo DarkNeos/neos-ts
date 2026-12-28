@@ -24,7 +24,8 @@ function enabled() {
   try {
     return localStorage.getItem(preferenceKey) !== "false";
   } catch {
-    return true;
+    // An unreadable preference may be a saved opt-out.
+    return false;
   }
 }
 
@@ -43,6 +44,7 @@ export const localDeckSync = new LocalDeckSync({
   pending: pendingLocalDecks,
   changeLink: changeCloudLink,
   finish: finishLocalDeckSync,
+  notifyPeers,
   async generate() {
     const result = await generateDeck();
     if (
@@ -67,6 +69,8 @@ localDeckSync.state.enabled = enabled();
 export function setLocalDeckSync(value: boolean) {
   try {
     localStorage.setItem(preferenceKey, String(value));
+    // Some environments reject reads even when setItem succeeds.
+    localStorage.getItem(preferenceKey);
     tabPreference = undefined;
   } catch {
     // The switch still controls this tab when browser storage is disabled.
@@ -86,19 +90,25 @@ window.addEventListener("storage", (event) => {
 
 // A stale tab can commit locally while only another tab has the live session.
 // Send a wakeup only. Each recipient re-reads its own session and IndexedDB.
-const commits =
-  typeof BroadcastChannel === "undefined"
-    ? undefined
-    : new BroadcastChannel(commitKey);
-if (commits) commits.onmessage = () => void localDeckSync.request();
+let commits: BroadcastChannel | undefined;
+try {
+  commits = new BroadcastChannel(commitKey);
+  commits.onmessage = () => void localDeckSync.request();
+} catch {
+  // Older or restricted browsers use the storage event instead.
+}
 
-subscribeKey(deckStore, "savedRevision", () => {
-  void localDeckSync.request();
-  if (commits) return commits.postMessage(null);
+function notifyPeers() {
   try {
+    if (commits) return commits.postMessage(null);
     localStorage.setItem(commitKey, "1");
     localStorage.removeItem(commitKey);
   } catch {
     // This browser only supports the local wakeup.
   }
+}
+
+subscribeKey(deckStore, "savedRevision", () => {
+  void localDeckSync.request();
+  notifyPeers();
 });

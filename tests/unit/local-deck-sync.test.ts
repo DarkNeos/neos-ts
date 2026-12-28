@@ -17,6 +17,7 @@ function setup() {
   let generated = 0;
   const deps: LocalSyncDependencies = {
     account: () => account,
+    notifyPeers() {},
     exclusive: (run) => run(),
     pending: async (id) =>
       [first, second].flatMap((deck) => {
@@ -171,8 +172,12 @@ test("a reservation invalidated before creation is released and a retry uses a n
   assert.deepEqual(writes, ["2", "3"]);
 });
 
-test("an ambiguous stale write schedules a repair even on failure", async () => {
+test("an ambiguous stale write schedules a repair and wakes other signed-in tabs", async () => {
   const { deps, sync, writes } = setup();
+  let notices = 0;
+  deps.notifyPeers = () => {
+    ++notices;
+  };
   const finish = deps.finish;
   const prepare = deps.prepare;
   deps.prepare = async (...args) => {
@@ -185,5 +190,6 @@ test("an ambiguous stale write schedules a repair even on failure", async () => 
   deps.finish = async (...args) =>
     args[3] === "uncertain" ? false : finish(...args);
   await sync.request();
+  assert.equal(notices, 1);
   assert.deepEqual(writes, ["1", "2", "1"]);
 });

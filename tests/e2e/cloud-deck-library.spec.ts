@@ -348,6 +348,32 @@ test("auto-sync uploads saved decks privately, follows renames and catches up af
   }
 });
 
+test("auto-sync pauses on unreadable preferences until a player explicitly enables it", async ({
+  page,
+}) => {
+  const state = await mockLibrary(page);
+  await page.addInitScript(() => {
+    const key = "neos.auto-sync-local-decks";
+    localStorage.setItem(key, "false");
+    const read = Storage.prototype.getItem;
+    Storage.prototype.getItem = function (name) {
+      if (name === key) throw new DOMException("blocked", "SecurityError");
+      return read.call(this, name);
+    };
+  });
+  await page.route("**/deck/deckId", (route) =>
+    route.fulfill({ json: { code: 0, data: "manual" } }),
+  );
+  await openLibrary(page, [localDeck]);
+  const toggle = page.getByRole("checkbox", { name: "自动同步本地卡组到云端" });
+  await expect(toggle).not.toBeChecked();
+  await expect(entry(page, "cloud:12345:alpha")).toBeVisible();
+  expect(state.writes).toEqual([]);
+  await toggle.check();
+  await expect(entry(page, "cloud:12345:manual")).toBeVisible();
+  expect(state.writes).toHaveLength(1);
+});
+
 test("auto-sync respects a persisted opt-out even before the storage event arrives", async ({
   page,
 }) => {

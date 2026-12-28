@@ -6,6 +6,8 @@ import type { DeckAccount } from "./onlineDecks";
 export interface CloudLink {
   deckId: string;
   status: "reserved" | "synced" | "changed";
+  // Once adopted by a retry, the initial creator may no longer release this ID.
+  adopted?: true;
 }
 
 export type SyncOutcome = "unsent" | "uncertain" | "synced";
@@ -24,6 +26,7 @@ export interface LocalSyncDependencies {
     deckId: string,
     outcome: SyncOutcome,
   ): Promise<boolean>;
+  notifyPeers(): void;
   generate(): Promise<string>;
   prepare(
     deck: IDeck,
@@ -124,8 +127,10 @@ export class LocalDeckSync {
                       target.deckId,
                       outcome,
                     ))
-                  )
+                  ) {
                     this.requested = true;
+                    this.dependencies.notifyPeers();
+                  }
                 }
               } catch {
                 failed = true;

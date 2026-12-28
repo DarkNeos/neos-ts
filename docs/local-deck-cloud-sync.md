@@ -3,8 +3,10 @@
 ## Player contract
 
 The My decks switch in the editor defaults to on. Its browser-wide preference
-follows the local library across guest access, reloads and sign-in. On login,
-after local initialization, on a successful local commit and when re-enabled,
+follows the local library across guest access, reloads and sign-in. If reading
+the preference fails, pause until the player explicitly chooses in this tab.
+On login, after local initialization, on successful local commits and when
+re-enabled,
 scan the saved library for pending work for the current account. This includes
 the starter decks saved by initialization. Refreshing My cloud decks also retries
 failed uploads. Editing a draft, entering training, selecting a deck and deleting
@@ -27,11 +29,13 @@ a local copy do not request a cloud write or a cloud deletion.
   draft or authentication data is stored in the link.
 - Broadcast a wakeup without card or account data so a commit in an older
   tab reaches the currently signed-in tab. Coalesce wakeups and run one pass
-  at a time, using a browser lock across tabs
-  where available. Without locks, an obsolete response marks the latest row
+  at a time, using a browser lock across tabs where available. Without locks,
+  an obsolete response marks the latest row
   dirty again and schedules a repair even if another tab already acknowledged
   that row. This includes lost responses to older writes. Drop a fresh
-  reservation if a refresh or session change stops creation before the request.
+  reservation if a refresh or session change stops creation before the request,
+  unless a retry has already adopted that ID in a transaction. A repair also
+  wakes other tabs in case the original session no longer matches the cookie.
   Recheck the live login cookie, account, token and persisted switch
   before issuing writes and after asynchronous preparation. Turning the switch off stops pending
   work. Record success for an already sent request even when disabled, so
