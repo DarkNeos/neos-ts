@@ -8,7 +8,7 @@ $brass: linear-gradient(
   #ffe29a 85%,
   #93562d
 );
-$stock: url("./stock.svg");
+$stock: url("/src/ui/Match/classic/stock.svg");
 
 // Layer a printed face over a narrow, bevelled foil edge.
 @mixin frame($face, $edge: $brass) {
