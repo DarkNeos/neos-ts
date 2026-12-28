@@ -5,6 +5,8 @@
 The My decks switch in the editor defaults to on. Its browser-wide preference
 follows the local library across guest access, reloads and sign-in. If reading
 the preference fails, pause until the player explicitly chooses in this tab.
+If the player turns sync on while storage is unavailable, use the in-memory
+choice only while reads still fail. Once readable, a persisted opt-out wins.
 On login, after local initialization, on successful local commits and when
 re-enabled,
 scan the saved library for pending work for the current account. This includes
@@ -32,9 +34,10 @@ a local copy do not request a cloud write or a cloud deletion.
   at a time, using a browser lock across tabs where available. Without locks,
   an obsolete response marks the latest row
   dirty again and schedules a repair even if another tab already acknowledged
-  that row. Each obsolete completion advances the link’s repair generation,
-  including a lost response. An overlapping acknowledgement for a previous
-  generation cannot clear the pending repair. Drop a fresh
+  that row. Each committed name or card change advances the link’s
+  revision even if a later edit restores the exact original deck. Obsolete
+  completions also advance it, including a lost response. An acknowledgement
+  for a previous revision cannot clear the pending repair. Drop a fresh
   reservation if a refresh or session change stops creation before the request,
   unless a retry has already adopted that ID in a transaction. A repair also
   wakes other tabs in case the original session no longer matches the cookie.

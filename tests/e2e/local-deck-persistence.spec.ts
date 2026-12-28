@@ -87,9 +87,10 @@ test("private sync links survive a rename, stay account scoped and never follow 
     await deckStore.delete(other.deckName);
     await deckStore.update(initial.deckName, renamed, initial);
     // In browsers without Web Locks the new version can finish first.
-    await finishLocalDeckSync(renamed, 1, a.deckId, "synced");
+    const revision = (await pendingLocalDecks(1))[0].link!.revision;
+    await finishLocalDeckSync(renamed, 1, a.deckId, "synced", revision);
     const lateAck = await finishLocalDeckSync(initial, 1, a.deckId, "synced");
-    const repair = (await pendingLocalDecks(1))[0].link!.repair;
+    const repair = (await pendingLocalDecks(1))[0].link!.revision;
     await finishLocalDeckSync(renamed, 1, a.deckId, "synced", repair);
     const lostAck = await finishLocalDeckSync(
       initial,
@@ -135,8 +136,8 @@ test("private sync links survive a rename, stay account scoped and never follow 
   expect(result.inFlight).toBe("account-a");
   expect(result.afterRetry).toEqual([]);
   expect(result.links.map(([row]) => row.link)).toEqual([
-    { deckId: "account-a", status: "changed", repair: 2 },
-    { deckId: "account-b", status: "changed" },
+    { deckId: "account-a", status: "changed", revision: 3 },
+    { deckId: "account-b", status: "changed", revision: 1 },
   ]);
   expect(result.keys.sort()).toEqual(["deckName", "extra", "main", "side"]);
   expect(result.reused).toBeUndefined();
@@ -181,7 +182,7 @@ test("a lost stale write before the latest acknowledgement still requires repair
         user,
         link.deckId,
         "synced",
-        link.repair,
+        link.revision,
       );
       const retry = (await pendingLocalDecks(user))[0]?.link;
       if (retry) {
@@ -191,7 +192,7 @@ test("a lost stale write before the latest acknowledgement still requires repair
           user,
           retry.deckId,
           "synced",
-          retry.repair,
+          retry.revision,
         );
       }
       results.push({
@@ -205,4 +206,33 @@ test("a lost stale write before the latest acknowledgement still requires repair
   expect(results).toEqual(
     Array(2).fill({ clean: false, pending: "existing", repaired: [] }),
   );
+});
+
+test("a delayed first save cannot acknowledge a restored version after another edit", async ({
+  page,
+}) => {
+  await page.route("**/local-deck-test", (route) =>
+    route.fulfill({ contentType: "text/html", body: "<!doctype html>" }),
+  );
+  await page.goto("/local-deck-test");
+  const pending = await page.evaluate(async () => {
+    const {
+      deckStore,
+      pendingLocalDecks,
+      changeCloudLink,
+      finishLocalDeckSync,
+    } = await import("/src/stores/deckStore.ts");
+    const first = { deckName: "A", main: [1], extra: [], side: [] };
+    const next = { ...first, main: [2] };
+    const link = { deckId: "existing", status: "changed" } as const;
+    await deckStore.add(first);
+    await changeCloudLink(first, 1, undefined, link);
+    await deckStore.update(first.deckName, next, first);
+    const current = (await pendingLocalDecks(1))[0].link!;
+    await finishLocalDeckSync(next, 1, link.deckId, "synced", current.revision);
+    await deckStore.update(next.deckName, first, next);
+    await finishLocalDeckSync(first, 1, link.deckId, "synced");
+    return (await pendingLocalDecks(1)).map((row) => row.deck.main);
+  });
+  expect(pending).toEqual([[1]]);
 });

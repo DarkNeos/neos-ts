@@ -407,6 +407,43 @@ test("a transient preference read failure pauses an active tab through later ref
   expect(state.writes).toHaveLength(1);
 });
 
+test("a temporary opt-in honors a saved opt-out as soon as reads recover", async ({
+  page,
+}) => {
+  const state = await mockLibrary(page);
+  await page.addInitScript(() =>
+    localStorage.setItem("neos.auto-sync-local-decks", "false"),
+  );
+  await openLibrary(page, [localDeck]);
+  await expect(entry(page, "cloud:12345:alpha")).toBeVisible();
+  await page.route("**/deck/deckId", async (route) => {
+    await page.evaluate(() => {
+      localStorage.setItem("neos.auto-sync-local-decks", "false");
+    });
+    await route.fulfill({ json: { code: 0, data: "paused" } });
+  });
+  await page.evaluate(async () => {
+    const { localDeckSync, setLocalDeckSync } = await import(
+      "/src/stores/localDeckSyncStore.ts"
+    );
+    const read = Storage.prototype.getItem;
+    Storage.prototype.getItem = function (key) {
+      if (key === "neos.auto-sync-local-decks") {
+        if (read.call(this, key) === "true")
+          throw new DOMException("blocked", "SecurityError");
+        Storage.prototype.getItem = read;
+      }
+      return read.call(this, key);
+    };
+    setLocalDeckSync(true);
+    await localDeckSync.request();
+  });
+  expect(state.writes).toEqual([]);
+  await expect(
+    page.getByRole("checkbox", { name: "自动同步本地卡组到云端" }),
+  ).not.toBeChecked();
+});
+
 test("auto-sync respects a persisted opt-out even before the storage event arrives", async ({
   page,
 }) => {

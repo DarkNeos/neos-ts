@@ -20,10 +20,15 @@ const commitKey = "neos.local-decks.saved";
 let tabPreference: boolean | "blocked" | undefined;
 
 function enabled() {
-  if (tabPreference !== undefined) return tabPreference === true;
+  if (tabPreference === "blocked" || tabPreference === false) return false;
   try {
-    return localStorage.getItem(preferenceKey) !== "false";
+    const allowed = localStorage.getItem(preferenceKey) !== "false";
+    tabPreference = undefined;
+    if (!allowed) localDeckSync.state.enabled = false;
+    return allowed;
   } catch {
+    // A manual opt-in only stands in for storage while it is unreadable.
+    if (tabPreference === true) return true;
     // Do not silently resume after a transient read error, even on a peer wakeup.
     tabPreference = "blocked";
     localDeckSync.state.enabled = false;

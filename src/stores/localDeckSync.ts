@@ -8,8 +8,8 @@ export interface CloudLink {
   status: "reserved" | "synced" | "changed";
   // Once adopted by a retry, the initial creator may no longer release this ID.
   adopted?: true;
-  // Stale completions invalidate acknowledgements from overlapping writes.
-  repair?: number;
+  // Each local edit and stale completion invalidates earlier acknowledgements.
+  revision?: number;
 }
 
 export type SyncOutcome = "unsent" | "uncertain" | "synced";
@@ -27,7 +27,7 @@ export interface LocalSyncDependencies {
     userId: number,
     deckId: string,
     outcome: SyncOutcome,
-    repair?: number,
+    revision?: number,
   ): Promise<boolean>;
   notifyPeers(): void;
   generate(): Promise<string>;
@@ -129,7 +129,7 @@ export class LocalDeckSync {
                       id,
                       target.deckId,
                       outcome,
-                      target.repair,
+                      target.revision,
                     ))
                   ) {
                     this.requested = true;

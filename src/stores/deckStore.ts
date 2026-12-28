@@ -53,7 +53,7 @@ export function changeCloudLink(
       deckVersion(row) !== deckVersion(deck) ||
       link?.deckId !== expected?.deckId ||
       link?.status !== expected?.status ||
-      link?.repair !== expected?.repair
+      link?.revision !== expected?.revision
     )
       return false;
     if (link) {
@@ -81,7 +81,7 @@ export function finishLocalDeckSync(
   userId: number,
   deckId: string,
   outcome: SyncOutcome,
-  repair?: number,
+  revision?: number,
 ): Promise<boolean> {
   return deckIdb("readwrite", async (store) => {
     let row = await promisifyRequest<StoredDeck | undefined>(
@@ -102,12 +102,12 @@ export function finishLocalDeckSync(
     } else if (!latest) {
       // Even if the newer response is still in flight, the obsolete write
       // could have reached the server last. Only a later pass can clear it.
-      link.repair = (link.repair ?? 0) + 1;
+      link.revision = (link.revision ?? 0) + 1;
       if (outcome === "synced" || link.status === "synced")
         link.status = "changed";
     } else {
       if (outcome === "uncertain") return true;
-      if (repair !== link.repair) return link.status === "synced";
+      if (revision !== link.revision) return link.status === "synced";
       delete link.adopted;
       link.status = "synced";
     }
@@ -146,8 +146,11 @@ async function writeDeck(
           throw new Error(i18next.t("Errors:LocalChanged"));
         if (current?.cloudLinks) {
           if (deckVersion(current) !== deckVersion(saved))
-            for (const link of Object.values(current.cloudLinks))
+            for (const link of Object.values(current.cloudLinks)) {
+              // Restoring an earlier set of cards is still a new local save.
+              link.revision = (link.revision ?? 0) + 1;
               if (link.status === "synced") link.status = "changed";
+            }
           row = { ...saved, cloudLinks: current.cloudLinks };
         }
       }
