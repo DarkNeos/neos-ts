@@ -6,17 +6,22 @@ layouts keep the two lobby actions next to each other. The classic picker
 shows the summoning restrictions for 408 and 1103 before a player chooses a
 format. Each choice resolves its configured server index by name.
 
-The lobby owns one room dialog state. It can be closed, show the format
-picker, or open the existing MatchModal at a server index. Choosing a format
-stays on the current page and keeps the selected deck and browser history
-intact. Keep keyboard focus inside the room form while the picker closes.
-Restore focus to the Classic servers button only when dismissing the picker
-or the form. The waiting room can still request Custom Room with a nickname.
+The lobby keeps one MatchModal mounted. Custom Room edits a persistent lobby
+draft. Choosing a format from the picker creates a separate draft which
+lasts only while the room form is open. Both use the same fields and
+connection handler. Choosing a format stays on the current page and keeps
+the selected deck and browser history intact. Keep keyboard focus inside the
+room form while the picker closes. Restore focus to the Classic servers
+button only when dismissing the picker or the form. The waiting room can
+still request Custom Room with a nickname.
 
 The lobby consumes that request once so a reload will not reopen the dialog.
 Closing a classic room discards its draft before ordinary lobby entry, even
 when the player selected the classic preset from inside Custom Room. Keep
-ordinary server drafts and the saved custom endpoint unchanged.
+ordinary server drafts and the saved custom endpoint unchanged. Verify that
+a nickname, password and rules entered on Ultra Preemptive survive opening
+and cancelling both picker choices.
+
 Changing server resets the password, fallback name, rule fields and
 validation. The lobby loader resets the session, and its existing joined
 observer routes to the waiting room after server confirmation. The route

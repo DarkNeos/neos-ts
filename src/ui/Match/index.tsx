@@ -32,7 +32,7 @@ import {
 import { useConfig } from "@/config";
 import { type AIBot, getAIPassword } from "@/config/aiBots";
 import { AudioActionType, changeScene } from "@/infra/audio";
-import { classicServers } from "@/service/room/roomCode";
+import { classicServers, isClassicServer } from "@/service/room/roomCode";
 import { accountStore, initStore, resetUniverse, roomStore } from "@/stores";
 import { connectionStore } from "@/stores/connectionStore";
 import { deckLibraryStore } from "@/stores/deckLibraryStore";
@@ -46,7 +46,7 @@ import { useRequireLogin } from "@/ui/Shared/useRequireLogin";
 import { Appearance } from "./Appearance";
 import { CustomRoomContent } from "./CustomRoomContent";
 import styles from "./index.module.scss";
-import { MatchModal } from "./MatchModal";
+import { createRoomDraft, MatchModal, type RoomDraft } from "./MatchModal";
 import { ReplayModal, replayOpen } from "./ReplayModal";
 import { SinglePlayerContent } from "./SinglePlayerContent";
 import { connectSrvpro, disconnectSession } from "./util";
@@ -90,14 +90,24 @@ export const Component: React.FC = () => {
   const navigate = useNavigate();
   const { state, pathname, search, hash } = useLocation();
   const inLobby = useMatch("/match/*") !== null;
-  const [roomDialog, setRoomDialog] = useState<"classic" | number | null>(
-    state?.openCustomRoom ? 0 : null,
+  const [customDraft, setCustomDraft] = useState(() =>
+    createRoomDraft(0, state?.roomNickname),
   );
-  const customRoom = typeof roomDialog === "number" ? roomDialog : null;
+  // Only the dedicated picker uses a temporary draft.
+  const [roomDialog, setRoomDialog] = useState<
+    "classic" | "custom" | RoomDraft | null
+  >(state?.openCustomRoom ? "custom" : null);
+  const temporaryDraft = typeof roomDialog === "object" ? roomDialog : null;
   // The picker and the room form share one return target. Restoring it
   // between the dialogs would steal focus from the newly opened form.
   const classicTrigger = useRef<HTMLButtonElement | null>(null);
   const closeRoom = () => {
+    if (
+      roomDialog === "custom" &&
+      isClassicServer(serverList[customDraft.serverId]?.name)
+    ) {
+      setCustomDraft(createRoomDraft(0, state?.roomNickname));
+    }
     setRoomDialog(null);
     classicTrigger.current?.focus({ preventScroll: true });
     classicTrigger.current = null;
@@ -333,7 +343,7 @@ export const Component: React.FC = () => {
               desc={i18n("CustomRoomDesc")}
               icon={<ControlOutlined />}
               testId="match-mode-custom-room"
-              onClick={() => setRoomDialog(0)}
+              onClick={() => setRoomDialog("custom")}
             />
             <Mode
               title={i18n("ClassicServers")}
@@ -477,7 +487,9 @@ export const Component: React.FC = () => {
                 type="button"
                 data-testid={`classic-${name}`}
                 disabled={id === -1}
-                onClick={() => setRoomDialog(id)}
+                onClick={() =>
+                  setRoomDialog(createRoomDraft(id, state?.roomNickname))
+                }
               >
                 <strong>{i18n(`Classic${name}`)}</strong>
                 <span>{i18n(`Restrictions${name}`)}</span>
@@ -488,9 +500,13 @@ export const Component: React.FC = () => {
         </div>
       </LobbyDialog>
       <MatchModal
-        key={customRoom ?? 0}
-        open={inLobby && !joined && customRoom !== null}
-        initialServerId={customRoom ?? 0}
+        open={
+          inLobby &&
+          !joined &&
+          (roomDialog === "custom" || temporaryDraft !== null)
+        }
+        draft={temporaryDraft ?? customDraft}
+        onChange={temporaryDraft ? setRoomDialog : setCustomDraft}
         onClose={closeRoom}
       />
       <ReplayModal />

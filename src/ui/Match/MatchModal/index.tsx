@@ -47,29 +47,53 @@ const {
   automation: { isAiMode },
 } = useConfig();
 
+export function createRoomDraft(serverId: number, nickname?: string) {
+  return {
+    serverId,
+    nickname,
+    passwd: defaultPassword,
+    advancedOpen: false,
+    advanced: initialRoomCodeOptions,
+    advancedApplied: false,
+    roomName: "",
+    fallbackName: createRoomCodeFallbackName(),
+  };
+}
+
+export type RoomDraft = ReturnType<typeof createRoomDraft>;
+
 interface Props {
   open: boolean;
-  initialServerId: number;
+  draft: RoomDraft;
+  onChange: (draft: RoomDraft) => void;
   onClose: () => void;
 }
 
 export const MatchModal: React.FC<Props> = ({
   open,
-  initialServerId,
+  draft,
+  onChange,
   onClose,
 }) => {
   const { message } = useFeedback();
   const { user } = useSnapshot(accountStore);
   const { errorMsg } = useSnapshot(roomStore);
   const location = useLocation();
-  const [nickname, setPlayer] = useState<string | undefined>(
-    location.state?.roomNickname,
-  );
+  const {
+    serverId,
+    nickname,
+    passwd,
+    advancedOpen,
+    advanced,
+    advancedApplied,
+    roomName,
+    fallbackName,
+  } = draft;
+  const update = (patch: Partial<RoomDraft>) =>
+    onChange({ ...draft, ...patch });
   const player =
     nickname ??
     (user?.username || defaultPlayer || i18next.t("MatchModal:Guest"));
-  const [passwd, setPasswd] = useState(defaultPassword);
-  const [serverId, setServerId] = useState(initialServerId);
   const [customAddress, setCustomAddress] = useState(() => {
     try {
       return localStorage.getItem(CUSTOM_SERVER_ADDRESS_KEY) ?? "";
@@ -85,13 +109,6 @@ export const MatchModal: React.FC<Props> = ({
     [location.pathname],
   );
   const [confirmLoading, setConfirmLoading] = useState(false);
-  const [advancedOpen, setAdvancedOpen] = useState(false);
-  const [advanced, setAdvanced] = useState<RoomCodeOptions>(
-    initialRoomCodeOptions,
-  );
-  const [roomName, setRoomName] = useState("");
-  const [fallbackName, setFallbackName] = useState(createRoomCodeFallbackName);
-  const [advancedApplied, setAdvancedApplied] = useState(false);
   const { t: i18n } = useTranslation("MatchModal");
   const isCustomServer = serverId === CUSTOM_SERVER;
   const serverName = serverConfig[serverId]?.name;
@@ -127,37 +144,31 @@ export const MatchModal: React.FC<Props> = ({
   }, [customAddress]);
 
   const handlePlayerChange = (event: ChangeEvent<HTMLInputElement>) => {
-    setPlayer(event.target.value);
+    update({ nickname: event.target.value });
   };
   const handleServerChange = (value: number) => {
     if (value === serverId) return;
-    setServerId(value);
     setAddressError("");
-    setAdvancedOpen(false);
-    setAdvanced(initialRoomCodeOptions);
-    setRoomName("");
-    setFallbackName(createRoomCodeFallbackName());
-    setAdvancedApplied(false);
-    setPasswd(defaultPassword);
+    onChange(createRoomDraft(value, nickname));
   };
   const handlePasswdChange = (event: ChangeEvent<HTMLInputElement>) => {
-    setPasswd(event.target.value);
+    update({ passwd: event.target.value });
   };
   const applyRoomCode = (next: RoomCodeOptions, name = roomName) => {
-    setAdvanced(next);
-    setRoomName(name);
-    setAdvancedApplied(true);
-    setPasswd(composeRoom(next, name).password);
+    update({
+      advanced: next,
+      roomName: name,
+      advancedApplied: true,
+      passwd: composeRoom(next, name).password,
+    });
   };
   const changeRoomName = (name: string) => applyRoomCode(advanced, name);
   const toggleAdvanced = () => {
-    if (!advancedOpen && !roomName.trim() && passwd.trim()) {
-      const delimiter = passwd.lastIndexOf("#");
-      setRoomName(
-        delimiter === -1 ? passwd.trim() : passwd.slice(delimiter + 1),
-      );
-    }
-    setAdvancedOpen((current) => !current);
+    const prefill = !advancedOpen && !roomName.trim() && passwd.trim();
+    update({
+      advancedOpen: !advancedOpen,
+      roomName: prefill ? passwd.slice(passwd.lastIndexOf("#") + 1) : roomName,
+    });
   };
   const send408Hint = (conn: WebSocketStream) => {
     setTimeout(() => sendChat(conn, i18next.t("MatchModal:LegacyHint")), 1000);
@@ -240,8 +251,7 @@ export const MatchModal: React.FC<Props> = ({
         if (roomStore.joined) return;
         disconnectSession();
         setConfirmLoading(false);
-        // Custom Room stays mounted when its server selector opens a classic preset.
-        if (classic) handleServerChange(initialServerId);
+        setAddressError("");
         onClose();
       }}
       footer={

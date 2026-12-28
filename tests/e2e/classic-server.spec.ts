@@ -250,6 +250,47 @@ test("cancelling a classic preset selected inside Custom Room clears its draft",
   }
 });
 
+test("the classic shortcut leaves an ordinary custom draft intact", async ({
+  page,
+}) => {
+  await page.goto("/match", { waitUntil: "domcontentloaded" });
+  const custom = page.getByTestId("match-mode-custom-room");
+  const server = page.getByTestId("match-modal-server");
+  const player = page.getByTestId("match-modal-player");
+  const password = page.getByTestId("match-modal-password");
+  const timer = page.getByTestId("match-advanced-time-limit");
+  await custom.click();
+  await server.click();
+  await page
+    .locator(".neos-select-item-option")
+    .filter({ hasText: "超先行服" })
+    .click();
+  await player.fill("ordinary");
+  await password.fill("saved");
+  await page.getByTestId("match-advanced-toggle").click();
+  await timer.fill("10");
+  await expect(password).toHaveValue("TM10#saved");
+  for (const name of ["408", "1103"] as const) {
+    await page.keyboard.press("Escape");
+    await expect(password).toBeHidden();
+    await chooseClassic(page, name);
+    await expect(player).not.toHaveValue("ordinary");
+    await expect(page.getByTestId("match-advanced-toggle")).toHaveAttribute(
+      "aria-expanded",
+      "false",
+    );
+    await player.fill("temporary");
+    await password.fill("discard");
+    await page.keyboard.press("Escape");
+    await expect(password).toBeHidden();
+    await custom.click();
+    await expect(server).toContainText("超先行服");
+    await expect(player).toHaveValue("ordinary");
+    await expect(password).toHaveValue("TM10#saved");
+    await expect(timer).toHaveValue("10");
+  }
+});
+
 test("returning home cancels a pending classic join without reopening it on ordinary entry", async ({
   page,
 }) => {
