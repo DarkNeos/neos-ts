@@ -497,6 +497,16 @@
     --art-width: 38px;
   }
 }
+// At 320 × 568 the picker sits between the hands with only a few pixels
+// to spare. Keep the line height and tap targets, drop the outer row padding.
+@media (max-height: 600px) {
+  :global(html[data-duel-portrait] .duel-docked) .dialog:global(.neos-modal) {
+    :global(.neos-modal-header),
+    :global(.neos-modal-footer) {
+      padding-block: 0;
+    }
+  }
+}
 :global(html[data-duel-landscape] .duel-docked) .dialog:global(.neos-modal) {
   width: min(320px, 100% - 2 * var(--duel-rail) - 8px) !important;
   .gallery {

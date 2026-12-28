@@ -65,7 +65,10 @@ card details, chain, life bars, phase controls, notices, history and chat.
 Reserve tap targets independently of type. Keep editable touch inputs at
 least 16px to avoid focus zoom. Let oversized translations scroll or wrap.
 On the smallest rail, share space between the text, artwork and answers so
-the normal activation can be read without scrolling. No protocol, storage,
+the normal activation can be read without scrolling. Put the two training
+actions first, ahead of the scrollable diagnostic and reader controls. On
+short portrait screens, remove excess padding around the centered card picker
+to keep the outer lines clear of both hands. No protocol, storage,
 session, turn sequencing or replay state changes are needed.
 
 Test the same pending decision across short, medium and large landscape
