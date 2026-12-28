@@ -46,7 +46,12 @@ import { useRequireLogin } from "@/ui/Shared/useRequireLogin";
 import { Appearance } from "./Appearance";
 import { CustomRoomContent } from "./CustomRoomContent";
 import styles from "./index.module.scss";
-import { createRoomDraft, MatchModal, type RoomDraft } from "./MatchModal";
+import {
+  createRoomDraft,
+  MatchModal,
+  type RoomDraft,
+  useCustomRoomDraft,
+} from "./MatchModal";
 import { ReplayModal, replayOpen } from "./ReplayModal";
 import { SinglePlayerContent } from "./SinglePlayerContent";
 import { connectSrvpro, disconnectSession } from "./util";
@@ -90,9 +95,7 @@ export const Component: React.FC = () => {
   const navigate = useNavigate();
   const { state, pathname, search, hash } = useLocation();
   const inLobby = useMatch("/match/*") !== null;
-  const [customDraft, setCustomDraft] = useState(() =>
-    createRoomDraft(0, state?.roomNickname),
-  );
+  const [customDraft, setCustomDraft] = useCustomRoomDraft(state?.roomNickname);
   // Only the dedicated picker uses a temporary draft.
   const [roomDialog, setRoomDialog] = useState<
     "classic" | "custom" | RoomDraft | null
@@ -106,7 +109,9 @@ export const Component: React.FC = () => {
       roomDialog === "custom" &&
       isClassicServer(serverList[customDraft.serverId]?.name)
     ) {
-      setCustomDraft(createRoomDraft(0, state?.roomNickname));
+      setCustomDraft(
+        createRoomDraft(0, state?.roomNickname, customDraft.customAddress),
+      );
     }
     setRoomDialog(null);
     classicTrigger.current?.focus({ preventScroll: true });
@@ -488,7 +493,13 @@ export const Component: React.FC = () => {
                 data-testid={`classic-${name}`}
                 disabled={id === -1}
                 onClick={() =>
-                  setRoomDialog(createRoomDraft(id, state?.roomNickname))
+                  setRoomDialog(
+                    createRoomDraft(
+                      id,
+                      state?.roomNickname,
+                      customDraft.customAddress,
+                    ),
+                  )
                 }
               >
                 <strong>{i18n(`Classic${name}`)}</strong>

@@ -47,10 +47,15 @@ const {
   automation: { isAiMode },
 } = useConfig();
 
-export function createRoomDraft(serverId: number, nickname?: string) {
+export function createRoomDraft(
+  serverId: number,
+  nickname: string | undefined,
+  customAddress: string,
+) {
   return {
     serverId,
     nickname,
+    customAddress,
     passwd: defaultPassword,
     advancedOpen: false,
     advanced: initialRoomCodeOptions,
@@ -61,6 +66,30 @@ export function createRoomDraft(serverId: number, nickname?: string) {
 }
 
 export type RoomDraft = ReturnType<typeof createRoomDraft>;
+
+// Only the ordinary draft owns the saved endpoint. A temporary address must
+// never replace the destination associated with an ordinary room password.
+export function useCustomRoomDraft(nickname?: string) {
+  const [draft, setDraft] = useState(() => {
+    let address = "";
+    try {
+      address = localStorage.getItem(CUSTOM_SERVER_ADDRESS_KEY) ?? "";
+    } catch {
+      // Storage can be unavailable in private browsing.
+    }
+    return createRoomDraft(KOISHI_INDEX, nickname, address);
+  });
+  const { customAddress } = draft;
+  useEffect(() => {
+    try {
+      localStorage.setItem(CUSTOM_SERVER_ADDRESS_KEY, customAddress);
+    } catch {
+      // 浏览器禁用本地存储时，仍可填写地址并连接。
+    }
+  }, [customAddress]);
+
+  return [draft, setDraft] as const;
+}
 
 interface Props {
   open: boolean;
@@ -82,6 +111,7 @@ export const MatchModal: React.FC<Props> = ({
   const {
     serverId,
     nickname,
+    customAddress,
     passwd,
     advancedOpen,
     advanced,
@@ -94,13 +124,6 @@ export const MatchModal: React.FC<Props> = ({
   const player =
     nickname ??
     (user?.username || defaultPlayer || i18next.t("MatchModal:Guest"));
-  const [customAddress, setCustomAddress] = useState(() => {
-    try {
-      return localStorage.getItem(CUSTOM_SERVER_ADDRESS_KEY) ?? "";
-    } catch {
-      return "";
-    }
-  });
   const [addressError, setAddressError] = useState("");
   const pendingJoin = useRef<AbortController>();
   // The lobby can remain mounted behind the closing route veil after Back.
@@ -135,21 +158,13 @@ export const MatchModal: React.FC<Props> = ({
       });
   }
 
-  useEffect(() => {
-    try {
-      localStorage.setItem(CUSTOM_SERVER_ADDRESS_KEY, customAddress);
-    } catch {
-      // 浏览器禁用本地存储时，仍可填写地址并连接。
-    }
-  }, [customAddress]);
-
   const handlePlayerChange = (event: ChangeEvent<HTMLInputElement>) => {
     update({ nickname: event.target.value });
   };
   const handleServerChange = (value: number) => {
     if (value === serverId) return;
     setAddressError("");
-    onChange(createRoomDraft(value, nickname));
+    onChange(createRoomDraft(value, nickname, customAddress));
   };
   const handlePasswdChange = (event: ChangeEvent<HTMLInputElement>) => {
     update({ passwd: event.target.value });
@@ -321,7 +336,7 @@ export const MatchModal: React.FC<Props> = ({
                 : undefined
             }
             onChange={(event) => {
-              setCustomAddress(event.target.value);
+              update({ customAddress: event.target.value });
               setAddressError("");
             }}
           />

@@ -22,6 +22,10 @@ ordinary server drafts and the saved custom endpoint unchanged. Verify that
 a nickname, password and rules entered on Ultra Preemptive survive opening
 and cancelling both picker choices.
 
+Keep a manually entered address with its draft so a temporary address never
+gets paired with an ordinary room password. Only Custom Room writes its
+address to local storage. Passwords remain in memory.
+
 Changing server resets the password, fallback name, rule fields and
 validation. The lobby loader resets the session, and its existing joined
 observer routes to the waiting room after server confirmation. The route

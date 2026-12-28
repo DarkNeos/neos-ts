@@ -34,6 +34,7 @@ async function chooseClassic(page: Page, name: keyof typeof addresses) {
   await picker
     .getByRole("button", { name: new RegExp(name + " 环境") })
     .click();
+  await expect(picker).toBeHidden();
   await expect(page).toHaveURL(/\/match$/);
   await expect(page.getByTestId("match-modal-server")).toContainText(
     name + "环境",
@@ -250,6 +251,14 @@ test("cancelling a classic preset selected inside Custom Room clears its draft",
   }
 });
 
+async function closeRoom(page: Page) {
+  const room = page
+    .getByRole("dialog")
+    .filter({ has: page.getByTestId("match-modal-password") });
+  await room.getByRole("button", { name: "关闭", exact: true }).click();
+  await expect(room).toBeHidden();
+}
+
 test("the classic shortcut leaves an ordinary custom draft intact", async ({
   page,
 }) => {
@@ -271,8 +280,7 @@ test("the classic shortcut leaves an ordinary custom draft intact", async ({
   await timer.fill("10");
   await expect(password).toHaveValue("TM10#saved");
   for (const name of ["408", "1103"] as const) {
-    await page.keyboard.press("Escape");
-    await expect(password).toBeHidden();
+    await closeRoom(page);
     await chooseClassic(page, name);
     await expect(player).not.toHaveValue("ordinary");
     await expect(page.getByTestId("match-advanced-toggle")).toHaveAttribute(
@@ -281,14 +289,65 @@ test("the classic shortcut leaves an ordinary custom draft intact", async ({
     );
     await player.fill("temporary");
     await password.fill("discard");
-    await page.keyboard.press("Escape");
-    await expect(password).toBeHidden();
+    await closeRoom(page);
     await custom.click();
     await expect(server).toContainText("超先行服");
     await expect(player).toHaveValue("ordinary");
     await expect(password).toHaveValue("TM10#saved");
     await expect(timer).toHaveValue("10");
   }
+});
+
+test("temporary address edits never redirect a saved custom password", async ({
+  page,
+}) => {
+  const custom = page.getByTestId("match-mode-custom-room");
+  const address = page.getByTestId("match-modal-server-address");
+  const password = page.getByTestId("match-modal-password");
+  const saved = "wss://room-a.example.test/socket";
+  const joins: string[][] = [];
+  await page.routeWebSocket(/^wss:\/\/room-[ab]\.example\.test\//, (socket) => {
+    socket.onMessage((data) => {
+      const frame = Buffer.from(data);
+      if (frame[2] === YGOProCtosJoinGame.identifier)
+        joins.push([
+          socket.url(),
+          new YGOProCtosJoinGame().fromPayload(frame.subarray(3)).pass,
+        ]);
+    });
+  });
+  const selectCustom = async () => {
+    await page.getByTestId("match-modal-server").click();
+    await page
+      .locator(".neos-select-item-option")
+      .filter({ hasText: "自定义服务器" })
+      .click();
+  };
+
+  await page.goto("/match", { waitUntil: "domcontentloaded" });
+  await custom.click();
+  await selectCustom();
+  await address.fill(saved);
+  await password.fill("only-for-a");
+  await closeRoom(page);
+
+  await chooseClassic(page, "408");
+  await selectCustom();
+  await expect(password).toHaveValue("");
+  await address.fill("wss://room-b.example.test/socket");
+  await password.fill("only-for-b");
+  await closeRoom(page);
+
+  await custom.click();
+  await expect(address).toHaveValue(saved);
+  await expect(password).toHaveValue("only-for-a");
+  await page.getByTestId("match-modal-join").click();
+  await expect.poll(() => joins).toEqual([[saved, "only-for-a"]]);
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await custom.click();
+  await selectCustom();
+  await expect(address).toHaveValue(saved);
+  await expect(password).toHaveValue("");
 });
 
 test("returning home cancels a pending classic join without reopening it on ordinary entry", async ({
