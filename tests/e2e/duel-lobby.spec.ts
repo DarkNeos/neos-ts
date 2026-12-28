@@ -798,8 +798,13 @@ test("the deck picker keeps keyboard focus and a checked choice without a left s
     "solid",
   );
   const search = picker.getByRole("combobox");
-  await search.fill("Hero");
   const active = page.locator(".neos-select-item-option-active");
+  await search.press("ArrowDown");
+  await expect(active).toHaveText("Hero");
+  await expect(selected).toHaveText("Drytron");
+  await expect(selected.locator(".anticon-check")).toBeVisible();
+  await expect(active).toHaveCSS("box-shadow", "none");
+  await search.fill("Hero");
   await expect(active).toHaveText("Hero");
   await expect(active).toHaveCSS("box-shadow", "none");
   await expect(active).toHaveCSS("background-color", "rgb(35, 73, 98)");

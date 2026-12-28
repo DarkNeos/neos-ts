@@ -369,9 +369,23 @@ test("field controls follow the EX zone and own deck across viewport sizes and r
   const inactive = page.locator(
     '[data-testid="duel-player-life"] > div:first-child:not(.life-bar-activated)',
   );
-  await expect(page.locator(".life-bar-activated")).toHaveCSS(
-    "border-top-color",
-    await inactive.evaluate((bar) => getComputedStyle(bar).borderTopColor),
+  const active = page.locator(".life-bar-activated");
+  for (const bar of [active, inactive]) {
+    await expect(bar).toHaveCSS("border-inline-start-width", "1px");
+  }
+  await expect(active).toHaveCSS(
+    "border-inline-start-color",
+    await inactive.evaluate(
+      (bar) => getComputedStyle(bar).borderInlineStartColor,
+    ),
+  );
+  await expect(active.locator("div[title]")).toHaveCSS(
+    "color",
+    "rgb(255, 218, 130)",
+  );
+  await expect(inactive.locator("div[title]")).toHaveCSS(
+    "color",
+    "rgb(255, 255, 255)",
   );
   await phase.click();
   await expect(page.getByTestId("duel-phase-picker")).toBeVisible();
