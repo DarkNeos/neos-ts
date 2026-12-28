@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
+import { YGOProStocHsPlayerEnter } from "ygopro-msg-encode";
+
 import { RoomMenu } from "../../src/service/room/aiMenu.ts";
 import {
   RematchHandshake,
@@ -71,6 +73,16 @@ test("reject an observer, an accidental host, a different opponent, changed rule
 
 test("the room list distinguishes waiting entries from games and handles clipped codes", () => {
   assert.equal(waitingTitle(" test "), "W|test");
+  const code = "NC,LP6000#1234🎉AB";
+  const clipped = ("W|" + code).slice(0, 17) + "..";
+  const bytes = new YGOProStocHsPlayerEnter()
+    .fromPartial({ name: clipped, pos: 0 })
+    .toFullPayload();
+  assert.equal(
+    waitingTitle(code),
+    new YGOProStocHsPlayerEnter().fromPayload(bytes.subarray(3)).name,
+  );
+  assert.equal(waitingTitle("NC,LP6000#123🎉ABC"), "W|NC,LP6000#123🎉..");
   const list = new RoomMenu(4, "L");
   const title = waitingTitle("NC,LP6000#1234567890");
   assert.equal(title, "W|NC,LP6000#12345..");
@@ -117,4 +129,29 @@ test("only pre-join system notices identify a reconnect offer", () => {
     normal.accept(joined);
     normal.accept(notice(14));
   }
+});
+
+test("clipped room pages can repeat before the target but paging is bounded", () => {
+  const list = new RoomMenu(4, "L");
+  function page(rows: string[]) {
+    let result;
+    for (const [pos, title] of rows.entries()) result = list.enter(pos, title);
+    return result;
+  }
+  const codes = ["111", "222", "333", "444"].map((suffix) =>
+    waitingTitle("NC,LP6000,TM2,NS#" + suffix),
+  );
+  assert.equal(page(["W|first", "W|second", "W|third", "下一页"]), "next");
+  const middle = ["上一页", codes[0], codes[1], "下一页"];
+  assert.equal(page(middle), "next");
+  assert.equal(page(["上一页", codes[2], codes[3], "下一页"]), "next");
+  const result = page(["上一页", "W|last", "W|target", "W|other"]);
+  assert.ok(Array.isArray(result) && result.includes("W|target"));
+  const loop = new RoomMenu(4, "L");
+  assert.throws(() => {
+    for (let i = 0; i < 130; i++) {
+      const row = i === 0 ? ["W|1", "W|2", "W|3", "下一页"] : middle;
+      for (const [pos, title] of row.entries()) loop.enter(pos, title);
+    }
+  }, /Room list too long/);
 });

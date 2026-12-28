@@ -142,6 +142,7 @@ export class RoomMenu {
   private slots: string[] = [];
   private titles: string[] = [];
   private readonly seenPages = new Set<string>();
+  private roomPages = 0;
 
   private readonly size: 2 | 4;
 
@@ -163,12 +164,16 @@ export class RoomMenu {
     const prev = page[0] === "上一页" || page[0] === "Previous Page";
     const next = page[3] === "下一页" || page[3] === "Next Page";
     if (prev === first) throw new Error("Unexpected room menu navigation");
-    // Identical title prefixes can cross a page boundary. Only a repeated
-    // page, including its navigation slots, looks like a paging loop.
-    const signature = JSON.stringify(page);
-    if (this.seenPages.has(signature))
-      throw new Error("Repeated room menu page");
-    this.seenPages.add(signature);
+    // Different full room codes can produce entire identical clipped pages.
+    // Bound L by page count and the transport deadline, not by title identity.
+    if (this.kind === "L") {
+      if (++this.roomPages > 128) throw new Error("Room list too long");
+    } else {
+      const signature = JSON.stringify(page);
+      if (this.seenPages.has(signature))
+        throw new Error("Repeated room menu page");
+      this.seenPages.add(signature);
+    }
     if (prev) page.shift();
     if (next) page.pop();
     if (first && !next && page.at(-1) === "") page.pop();

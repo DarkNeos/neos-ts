@@ -43,6 +43,9 @@ If WIN was dismissed before DUEL_END, give the old server its five-second
 replay window before joining. Reject the server's [pre-reconnect notice](https://github.com/purerosefallen/srvpro2/blob/9ff7ba15ed6b96ccb9832abb3e82d9193302a3b4/src/feats/reconnect/index.ts#L338-L381)
 before it can send a convincing copy of the old roster and request a deck.
 Trim the room list lookup as the server does, keeping the full join code.
+Match the decoded title if the server cuts a surrogate pair. Distinct names
+can produce identical pages. Bound room browsing to 128 pages per lookup
+and keep the stricter loop check for bot menus.
 
 Use a single cancelable sequence with a deadline. End the previous session
 and reset duel, recording, side and room state. Preserve the deck library.

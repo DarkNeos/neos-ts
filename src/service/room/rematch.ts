@@ -12,7 +12,9 @@ export interface PreviousRoom {
 // Only the original full code may be sent to JOIN_GAME.
 export function waitingTitle(code: string) {
   const title = "W|" + code.trim();
-  return title.length <= 19 ? title : title.slice(0, 17) + "..";
+  if (title.length <= 19) return title;
+  // A cut surrogate pair is decoded as a replacement character on the wire.
+  return title.slice(0, 17).replace(/[\uD800-\uDBFF]$/, "\uFFFD") + "..";
 }
 
 // SRVPro and SRVPro2 announce pre_reconnecting_to_room in system chat
