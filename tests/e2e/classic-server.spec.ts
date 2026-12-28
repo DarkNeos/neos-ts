@@ -101,6 +101,33 @@ test("Classic servers is a separate lobby action next to Custom Room", async ({
   );
 });
 
+test("a second click during picker dismissal cannot replace or reopen a room", async ({
+  page,
+}) => {
+  await page.goto("/match", { waitUntil: "domcontentloaded" });
+  const entry = page.getByTestId("match-mode-classic");
+  const picker = page.getByRole("dialog", { name: "怀旧服" });
+  await entry.click();
+  await picker.evaluate((dialog) => {
+    dialog.querySelector<HTMLButtonElement>('[data-era="408"]')!.click();
+    dialog.querySelector<HTMLButtonElement>('[data-era="1103"]')!.click();
+  });
+  await expect(picker).toBeHidden();
+  await expect(page.getByTestId("match-modal-server-address")).toHaveValue(
+    addresses["408"],
+  );
+  await closeRoom(page);
+
+  await entry.click();
+  await picker.evaluate((dialog) => {
+    dialog.querySelector<HTMLButtonElement>(".neos-modal-close")!.click();
+    dialog.querySelector<HTMLButtonElement>('[data-era="408"]')!.click();
+  });
+  await expect(picker).toBeHidden();
+  await expect(page.getByTestId("match-modal-join")).toBeHidden();
+  await expect(entry).toBeFocused();
+});
+
 test("the classic cards stay usable on narrow and landscape screens and the room follows the preset", async ({
   page,
 }) => {

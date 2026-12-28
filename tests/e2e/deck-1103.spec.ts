@@ -70,6 +70,21 @@ test.beforeEach(async ({ page }) => {
   await expect(card(page, 14558127)).toBeVisible();
 });
 
+test("a card missing from the modern database keeps its ID without leaking 1103 metadata", async ({
+  page,
+}) => {
+  // The fixture has no modern entry for 旋风. One copy was already in the deck.
+  const copies = card(page, 5318639);
+  await choose(page, "1103");
+  await search(page, "旋风");
+  await card(page, 5318639, "search").click({ button: "right" });
+  await expect(copies).toHaveText(["旋风", "旋风"]);
+  await choose(page, "OCG");
+  await expect(copies).toHaveText(["", ""]);
+  await choose(page, "1103");
+  await expect(copies).toHaveText(["旋风", "旋风"]);
+});
+
 test("1103 filters the pool, refreshes details and badges and preserves the draft", async ({
   page,
 }) => {

@@ -41,7 +41,7 @@ export const editDeckStore = proxy({
     // 切回其他环境时，草稿仍需保留通用库的卡片数据。
     const current =
       banlistStore.environment === "1103" ? fetchCard(card.id) : card;
-    editDeckStore[type].push(current.data.type ? current : card);
+    editDeckStore[type].push(current);
     editDeckStore.edited = true;
   },
   /** 优先按位置删除指定副本，兼容没有索引的搜索和旧调用入口。 */
@@ -86,7 +86,13 @@ export const editDeckStore = proxy({
     editDeckStore.edited = true;
   },
   sort(deck: EditingDeck, type: Type = "main") {
-    editDeckStore[type] = deck[type].sort(compareCards);
+    const pool =
+      banlistStore.environment === "1103"
+        ? banlistStore.pool1103?.cards
+        : undefined;
+    editDeckStore[type] = deck[type].sort((a, b) =>
+      compareCards(pool?.get(a.id) ?? a, pool?.get(b.id) ?? b),
+    );
     editDeckStore.edited = true;
   },
   getAll() {

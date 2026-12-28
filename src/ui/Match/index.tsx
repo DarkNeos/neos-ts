@@ -501,15 +501,17 @@ export const Component: React.FC = () => {
                 data-era={name}
                 data-testid={`classic-${name}`}
                 disabled={id === -1}
-                onClick={() =>
-                  setRoomDialog(
-                    createRoomDraft(
-                      id,
-                      state?.roomNickname,
-                      customDraft.customAddress,
-                    ),
-                  )
-                }
+                onClick={() => {
+                  const draft = createRoomDraft(
+                    id,
+                    state?.roomNickname,
+                    customDraft.customAddress,
+                  );
+                  // Ignore clicks from the picker while it animates out.
+                  setRoomDialog((current) =>
+                    current === "classic" ? draft : current,
+                  );
+                }}
               >
                 <strong>
                   {i18n(`Classic${name}`)}
