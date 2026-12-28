@@ -1928,14 +1928,18 @@ test("field markers use live queries and Link highlights respect both players an
     ).toHaveAttribute("data-kind", kind);
   }
   await page.screenshot({ path: info.outputPath("field-markers.png") });
+  await page.emulateMedia({ forcedColors: "active" });
+  const attribute = card(page, "a").getByTestId("field-card-attribute");
+  const changedColor = await attribute.evaluate(
+    (element) => getComputedStyle(element).color,
+  );
   await page.evaluate(() =>
     window.__query(0, 4, 0, 0x8 | 0x40 | 0x80, [1, 1, 1]),
   );
   await expect(card(page, "a").getByTestId("field-card-race")).toHaveCount(0);
   await expect(card(page, "a").getByTestId("field-card-tuner")).toHaveCount(0);
-  await expect(
-    card(page, "a").getByTestId("field-card-attribute"),
-  ).toHaveAttribute("data-changed", "false");
+  await expect(attribute).toHaveAttribute("data-changed", "false");
+  await expect(attribute).not.toHaveCSS("color", changedColor);
 });
 
 for (const layout of ["horizontal", "reverse", "opponent", "vertical"]) {

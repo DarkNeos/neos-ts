@@ -40,7 +40,8 @@ Give destination slots in action history their own violet color so that
 the slot borders do not inherit the gold text color.
 Retain checkmarks and order numbers on choices. Use cyan for the active clock as
 its progress bar touches the player panel on phones. Preserve card artwork,
-attribute icons, attack and summon effects.
+attribute icons, attack and summon effects. In forced colors use the
+system highlight and its text color for changed field signs.
 
 These changes belong to the stylesheets. The library store owns deck
 selection, the room handler confirms entry, and duel state still drives

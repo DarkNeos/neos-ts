@@ -326,6 +326,11 @@
   [data-changed="true"] {
     color: #59d8ff;
     background: #0d354b;
+    @media (forced-colors: active) {
+      forced-color-adjust: none;
+      color: HighlightText;
+      background: Highlight;
+    }
   }
 }
 .field-info[data-opponent="true"] .field-signs {
