@@ -63,7 +63,9 @@ export async function replay(page, shot) {
             time,
             cards,
             life,
-            chain: all("duel-chain-marker").map((n) => n.dataset.chainIndex),
+            chain: all("duel-chain-marker")
+              .filter(window.inView)
+              .map((n) => n.dataset.chainIndex),
           });
         }
         // The second draw (record 4) awaits all card moves. Check the
@@ -159,11 +161,11 @@ export function checkReplay(data, expected) {
     );
     assert.deepEqual(actual.chain, []);
   }
-  for (const [index, count] of [
-    [47, 1],
-    [78, 1],
-    [86, 2],
+  for (const [index, links] of [
+    [47, ["1"]],
+    [78, ["1"]],
+    [86, ["1", "2"]],
   ])
-    assert.equal(firstAt(index).chain.length, count);
+    assert.deepEqual(firstAt(index).chain.toSorted(), links);
   assert.ok(changes.at(-1).index < 121);
 }

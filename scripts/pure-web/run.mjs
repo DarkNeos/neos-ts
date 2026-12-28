@@ -10,6 +10,14 @@ import { servers } from "./server.mjs";
 
 const [root, scenario, rounds = "6", offset = "0"] = process.argv.slice(2);
 assert.ok(root && ["editor", "choices", "replay"].includes(scenario));
+const from = Number(offset),
+  through = Number(rounds);
+assert.ok(
+  Number.isSafeInteger(from) &&
+    Number.isSafeInteger(through) &&
+    from >= 0 &&
+    through >= from,
+);
 const out = join(root, "raw");
 mkdirSync(out, { recursive: true });
 const save = (name, data) =>
@@ -42,7 +50,11 @@ try {
     ).trim();
   save(scenario + "-environment-" + offset, details);
   console.log(details);
-  for (let pair = Number(offset); pair <= Number(rounds); pair++) {
+  // Every new Chrome process gets an unmeasured pair. Keep a resumed
+  // warmup separate so it cannot replace the original samples or screenshots.
+  for (let pair = 0; pair <= through; pair++) {
+    if (pair > 0 && pair < from) continue;
+    const warmingUpAgain = pair === 0 && from > 0;
     for (const build of pair % 2 ? ["main", "parity"] : ["parity", "main"]) {
       const context = await browser.newContext({
         viewport,
@@ -52,7 +64,12 @@ try {
       await context.addInitScript(instrument);
       try {
         for (const cache of ["cold", "warm"]) {
-          const id = [scenario, pair, build, cache].join("-");
+          const id = [
+            scenario,
+            warmingUpAgain ? "warmup-" + from : pair,
+            build,
+            cache,
+          ].join("-");
           const page = await context.newPage();
           page.setDefaultTimeout(12000);
           const url = s.origins[build] + "/match";
@@ -61,7 +78,7 @@ try {
           s.responses.length = 0;
           page.on("pageerror", (e) => errors.push(e.message));
           const shot =
-            !pair && cache === "cold"
+            !pair && !warmingUpAgain && cache === "cold"
               ? (name) =>
                   page.screenshot({
                     path: join(root, build + "-" + name + ".png"),

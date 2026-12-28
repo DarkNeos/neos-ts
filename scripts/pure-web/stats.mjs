@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 
 function sorted(values) {
   assert.ok(values.length && values.every(Number.isFinite));
@@ -136,7 +137,10 @@ export function analyze(rows) {
   }
   return results;
 }
-if (import.meta.main) {
+if (
+  process.argv[1] &&
+  import.meta.url === pathToFileURL(process.argv[1]).href
+) {
   const dir = process.argv[2];
   const rows = readdirSync(dir)
     .filter((name) => /^(editor|choices|replay)-\d+-.+\.json$/.test(name))

@@ -52,7 +52,7 @@ for variant in main parity; do
    npm run build:prod)
 done
 bash scripts/pure-web/freeze.sh "$bench/assets"
-node --test scripts/pure-web/stats.test.mjs
+node --test scripts/pure-web/*.test.mjs
 for scenario in replay editor choices; do
   node scripts/pure-web/run.mjs "$bench" "$scenario"
 done
@@ -71,7 +71,9 @@ Pair zero captures screenshots and warms up the process. Each measured build
 gets a fresh browser context per scenario and pair. Warm visits open a new page
 in that context. A failure stops the run and saves a separate file. To resume
 after diagnosing a failure in pair 3, use `node scripts/pure-web/run.mjs
-"$bench" editor 7 4` for pairs 4 through 7 of that scenario. Use a fresh directory
+"$bench" editor 7 4` for pairs 4 through 7 of that scenario. Each new Chrome
+process prewarms both builds. A resumed run writes its warmup records under
+a separate prefix and keeps the original screenshots. Use a fresh directory
 if changing a measurement. Only complete pairs enter the statistics.
 
 ## Boundaries
@@ -98,7 +100,8 @@ if changing a measurement. Only complete pairs enter the statistics.
   hidden in this fixture. Compare the first frame at or after records 3 and
   114 for continuous playback. Sample the two draws (3 to 5), first move
   (56 to 57) and second chain link (86 to 87). Check fixture snapshots 2 and
-  9 for cards, positions and LP, plus visible chain counts between them.
+  9 for cards, positions and LP, plus the visible chain link numbers at
+  records 47, 78 and 86. Ignore hidden and off-screen markers.
   Reject action spans whose initial record was missed or whose start and
   end are indistinguishable in the frame trace.
 - Use nearest-rank P95/P99. For repeated inputs pool the equally sized rounds,

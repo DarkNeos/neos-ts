@@ -80,12 +80,18 @@ export function serve(root, build, missing, responses) {
       "Content-Type",
       mime[extname(path)] ?? "application/octet-stream",
     );
-    const range = /^bytes=(\d+)-(\d+)$/.exec(req.headers.range ?? "");
-    if (range) {
-      const start = Number(range[1]),
-        end = Math.min(Number(range[2]), bytes.length - 1);
+    const range = /^bytes=(\d*)-(\d*)$/i.exec(req.headers.range ?? "");
+    if (req.method === "GET" && range && (range[1] || range[2])) {
+      const [, first, last] = range;
+      const start = first
+        ? Number(first)
+        : Math.max(0, bytes.length - Number(last));
+      const end =
+        first && last
+          ? Math.min(Number(last), bytes.length - 1)
+          : bytes.length - 1;
       if (start > end) {
-        res.writeHead(416);
+        res.writeHead(416, { "Content-Range": "bytes */" + bytes.length });
         return res.end();
       }
       res.statusCode = 206;
