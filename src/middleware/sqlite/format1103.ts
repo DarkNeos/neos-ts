@@ -4,20 +4,22 @@ import { pfetch } from "@/infra/pfetch";
 import { loadSql } from ".";
 import { emptySearchConditions, type FtsParams, invokeFts } from "./fts";
 
-const databases = import.meta.glob<string>("../../assets/1103/*.cdb", {
-  eager: true,
-  import: "default",
-  query: "?url",
-});
+// A literal URL lets Vite emit each file without requesting the databases
+// as modules when the editor opens.
+const databases: Record<string, URL> = {
+  "zh-CN": new URL("../../assets/1103/zh-CN.cdb", import.meta.url),
+  "en-US": new URL("../../assets/1103/en-US.cdb", import.meta.url),
+  "ja-JP": new URL("../../assets/1103/ja-JP.cdb", import.meta.url),
+};
 
 // Keep the historical database out of live, training and replay CardSources.
 async function open1103() {
   const locale = getCardResourceLocale();
-  const url = databases[`../../assets/1103/${locale}.cdb`];
+  const url = databases[locale];
   if (!url) throw new Error(`Missing 1103 card database for ${locale}`);
   const [SQL, bytes] = await Promise.all([
     loadSql(),
-    pfetch(url).then((response) => response.arrayBuffer()),
+    pfetch(url.href).then((response) => response.arrayBuffer()),
   ]);
   const db = new SQL.Database(new Uint8Array(bytes));
   try {
