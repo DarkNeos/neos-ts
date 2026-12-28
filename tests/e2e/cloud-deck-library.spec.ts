@@ -379,12 +379,15 @@ test("re-enabling sync after signing in elsewhere never uploads through the prev
   const toggle = (tab: Page) =>
     tab.getByRole("checkbox", { name: "自动同步本地卡组到云端" });
   const writes: number[] = [];
+  let generated = 0;
   const other = await context.newPage();
   await returningDeckEditor({ page: other });
   for (const tab of [page, other]) {
     await mockLibrary(tab);
     await tab.route("**/deck/deckId", (route) =>
-      route.fulfill({ json: { code: 0, data: tab === page ? "old" : "new" } }),
+      route.fulfill({
+        json: { code: 0, data: tab === page ? "old" : "new" + ++generated },
+      }),
     );
     await tab.route("**/sync/single", (route) => {
       writes.push(route.request().postDataJSON().userId);
@@ -415,13 +418,25 @@ test("re-enabling sync after signing in elsewhere never uploads through the prev
   expect(writes).toEqual([]);
   await toggle(other).check();
   await expect(toggle(page)).toBeChecked();
-  await expect(entry(other, "cloud:54321:new")).toContainText("新账号保存");
+  await expect(entry(other, "cloud:54321:new1")).toContainText("新账号保存");
   // Wait for the old tab's scheduled pass, even when it was queued behind the new tab.
   await page.evaluate(async () => {
     const { localDeckSync } = await import("/src/stores/localDeckSyncStore.ts");
     await localDeckSync.request();
   });
   expect(writes).toEqual([54321]);
+  // A commit in the stale tab must wake the currently signed-in tab, without a refresh.
+  await page.evaluate(async () => {
+    const { deckStore } = await import("/src/stores/index.ts");
+    await deckStore.add({
+      deckName: "旧页保存",
+      main: [1000001],
+      extra: [],
+      side: [],
+    });
+  });
+  await expect(entry(other, "cloud:54321:new2")).toContainText("旧页保存");
+  expect(writes).toEqual([54321, 54321]);
 });
 
 test("personal deck load and refresh use the HTTPS MDPro endpoint", async ({

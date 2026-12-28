@@ -25,10 +25,14 @@ a local copy do not request a cloud write or a cloud deletion.
   reserving and acknowledging.
   A concurrent rename or save must remain eligible for the next pass. No token,
   draft or authentication data is stored in the link.
-- Coalesce wakeups and run one pass at a time, using a browser lock across tabs
+- Broadcast a wakeup without card or account data so a commit in an older
+  tab reaches the currently signed-in tab. Coalesce wakeups and run one pass
+  at a time, using a browser lock across tabs
   where available. Without locks, an obsolete response marks the latest row
   dirty again and schedules a repair even if another tab already acknowledged
-  that row. Recheck the live login cookie, account, token and persisted switch
+  that row. This includes lost responses to older writes. Drop a fresh
+  reservation if a refresh or session change stops creation before the request.
+  Recheck the live login cookie, account, token and persisted switch
   before issuing writes and after asynchronous preparation. Turning the switch off stops pending
   work. Record success for an already sent request even when disabled, so
   re-enabling cannot replay it over a subsequent cloud edit. Verify a reserved

@@ -2,7 +2,7 @@ import { clear, createStore, del, promisifyRequest, values } from "idb-keyval";
 import { proxy } from "valtio";
 
 import i18next from "../infra/i18n.ts";
-import type { CloudLink } from "./localDeckSync";
+import type { CloudLink, SyncOutcome } from "./localDeckSync";
 import { type NeosStore } from "./shared";
 
 const IDB_NAME = "decks";
@@ -70,10 +70,11 @@ export function changeCloudLink(
 }
 
 /** Return false when a newer local version still needs to be sent. */
-export function acknowledgeLocalDeck(
+export function finishLocalDeckSync(
   deck: IDeck,
   userId: number,
   deckId: string,
+  outcome: SyncOutcome,
 ): Promise<boolean> {
   return deckIdb("readwrite", async (store) => {
     let row = await promisifyRequest<StoredDeck | undefined>(
@@ -85,11 +86,20 @@ export function acknowledgeLocalDeck(
       row = all.find((item) => item.cloudLinks?.[userId]?.deckId === deckId);
     }
     const link = row?.cloudLinks?.[userId];
-    if (!row || !link) return true; // Local copy deleted.
+    if (!row?.cloudLinks || !link) return true; // Local copy deleted.
     const latest = deckVersion(row) === deckVersion(deck);
-    // Without Web Locks, an older write can finish after another tab has
-    // acknowledged the newest cards. Durably requeue the current row in that case.
-    link.status = latest ? "synced" : "changed";
+    if (outcome === "unsent") {
+      // A list refresh or account change invalidated creation during reservation.
+      if (link.status !== "reserved") return true;
+      delete row.cloudLinks[userId];
+    } else if (outcome === "uncertain") {
+      // A lost reply can hide a stale write that landed after the latest one.
+      // Preserve a pending reservation so retries still verify the server list.
+      if (latest || link.status !== "synced") return true;
+      link.status = "changed";
+    } else {
+      link.status = latest ? "synced" : "changed";
+    }
     store.put(row, row.deckName);
     await promisifyRequest(store.transaction);
     return latest;

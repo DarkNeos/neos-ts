@@ -6,15 +6,16 @@ import i18next from "@/infra/i18n";
 
 import { accountStore, type User } from "./accountStore";
 import {
-  acknowledgeLocalDeck,
   changeCloudLink,
   deckStore,
+  finishLocalDeckSync,
   pendingLocalDecks,
 } from "./deckStore";
 import { LocalDeckSync } from "./localDeckSync";
 import { personalCloudDeckStore } from "./personalCloudDeckStore";
 
 const preferenceKey = "neos.auto-sync-local-decks";
+const commitKey = "neos.local-decks.saved";
 
 let tabPreference: boolean | undefined;
 
@@ -41,7 +42,7 @@ export const localDeckSync = new LocalDeckSync({
   },
   pending: pendingLocalDecks,
   changeLink: changeCloudLink,
-  acknowledge: acknowledgeLocalDeck,
+  finish: finishLocalDeckSync,
   async generate() {
     const result = await generateDeck();
     if (
@@ -75,10 +76,29 @@ export function setLocalDeckSync(value: boolean) {
 }
 
 window.addEventListener("storage", (event) => {
+  if (event.key === commitKey && event.newValue === null)
+    void localDeckSync.request();
   if (event.key === preferenceKey || event.key === null) {
     tabPreference = undefined;
     void localDeckSync.reset(enabled());
   }
 });
 
-subscribeKey(deckStore, "savedRevision", () => void localDeckSync.request());
+// A stale tab can commit locally while only another tab has the live session.
+// Send a wakeup only. Each recipient re-reads its own session and IndexedDB.
+const commits =
+  typeof BroadcastChannel === "undefined"
+    ? undefined
+    : new BroadcastChannel(commitKey);
+if (commits) commits.onmessage = () => void localDeckSync.request();
+
+subscribeKey(deckStore, "savedRevision", () => {
+  void localDeckSync.request();
+  if (commits) return commits.postMessage(null);
+  try {
+    localStorage.setItem(commitKey, "1");
+    localStorage.removeItem(commitKey);
+  } catch {
+    // This browser only supports the local wakeup.
+  }
+});

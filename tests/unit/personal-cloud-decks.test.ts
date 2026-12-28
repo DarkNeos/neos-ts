@@ -803,3 +803,27 @@ test("an existing ID discovered during initial loading never authorizes creation
   await loading;
   await assert.rejects(preparing);
 });
+
+test("a refresh during reservation rejects a colliding ID before creation starts", async () => {
+  const { cloud, dependencies } = setup();
+  await cloud.setAccount(account);
+  const send = await cloud.prepareLocalSync(
+    { deckName: "local", main: [1], extra: [], side: [] },
+    { deckId: "collision", status: "reserved" },
+    () => true,
+    true,
+  );
+  dependencies.list = async () => ({
+    code: 0,
+    message: "",
+    data: [record("collision")],
+  });
+  await cloud.refresh();
+  let started = false;
+  await assert.rejects(
+    send(() => {
+      started = true;
+    }),
+  );
+  assert.equal(started, false);
+});

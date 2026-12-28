@@ -8,6 +8,8 @@ export interface CloudLink {
   status: "reserved" | "synced" | "changed";
 }
 
+export type SyncOutcome = "unsent" | "uncertain" | "synced";
+
 export interface LocalSyncDependencies {
   pending(userId: number): Promise<{ deck: IDeck; link?: CloudLink }[]>;
   changeLink(
@@ -16,14 +18,19 @@ export interface LocalSyncDependencies {
     expected: CloudLink | undefined,
     next: CloudLink,
   ): Promise<boolean>;
-  acknowledge(deck: IDeck, userId: number, deckId: string): Promise<boolean>;
+  finish(
+    deck: IDeck,
+    userId: number,
+    deckId: string,
+    outcome: SyncOutcome,
+  ): Promise<boolean>;
   generate(): Promise<string>;
   prepare(
     deck: IDeck,
     link: CloudLink,
     current: () => boolean,
     fresh: boolean,
-  ): Promise<() => Promise<void>>;
+  ): Promise<(onCreate: () => void) => Promise<void>>;
   account(): DeckAccount | undefined;
   exclusive(run: () => Promise<void>): Promise<void>;
 }
@@ -99,17 +106,27 @@ export class LocalDeckSync {
                   !(await this.dependencies.changeLink(deck, id, link, target))
                 )
                   continue;
-                if (!current()) return;
-                await send();
-                // Turning sync off stops new requests but cannot undo this acknowledged write.
-                if (
-                  !(await this.dependencies.acknowledge(
-                    deck,
-                    id,
-                    target.deckId,
-                  ))
-                )
-                  this.requested = true;
+                // A new reservation only becomes retryable once creation starts.
+                // A previous attempt may already be on the server.
+                let outcome: SyncOutcome = link ? "uncertain" : "unsent";
+                try {
+                  if (!current()) return;
+                  await send(() => {
+                    outcome = "uncertain";
+                  });
+                  outcome = "synced";
+                } finally {
+                  // Even a lost response can supersede another tab's newer write.
+                  if (
+                    !(await this.dependencies.finish(
+                      deck,
+                      id,
+                      target.deckId,
+                      outcome,
+                    ))
+                  )
+                    this.requested = true;
+                }
               } catch {
                 failed = true;
               }

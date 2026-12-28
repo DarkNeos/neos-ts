@@ -29,13 +29,15 @@ function setup() {
       links.set(key, next);
       return true;
     },
-    acknowledge: async (deck, id, deckId) => {
+    finish: async (deck, id, deckId, outcome) => {
       const key = id + deck.deckName;
-      links.set(key, { deckId, status: "synced" });
+      if (outcome === "unsent") links.delete(key);
+      if (outcome === "synced") links.set(key, { deckId, status: "synced" });
       return true;
     },
     generate: async () => String(++generated),
-    prepare: async (_deck, link) => async () => {
+    prepare: async (_deck, link) => async (onCreate) => {
+      onCreate();
       writes.push(link.deckId);
     },
   };
@@ -60,10 +62,9 @@ test("a lost response leaves a durable ID, continues the batch and retries only 
   const prepare = deps.prepare;
   deps.prepare =
     async (...args) =>
-    async () => {
-      await (
-        await prepare(...args)
-      )();
+    async (onCreate) => {
+      const send = await prepare(...args);
+      await send(onCreate);
       if (args[0] === first) throw Error("offline");
     };
   await sync.request();
@@ -100,10 +101,9 @@ test("disabling during an upload remembers success and never replays it over lat
   const prepare = deps.prepare;
   deps.prepare =
     async (...args) =>
-    async () => {
-      await (
-        await prepare(...args)
-      )();
+    async (onCreate) => {
+      const send = await prepare(...args);
+      await send(onCreate);
       void sync.reset(false);
     };
   await sync.request();
@@ -115,8 +115,8 @@ test("disabling during an upload remembers success and never replays it over lat
 
 test("a new local commit during upload remains pending for a follow-up pass", async () => {
   const { deps, sync, writes, links } = setup();
-  const acknowledge = deps.acknowledge;
-  deps.acknowledge = async (...args) => {
+  const acknowledge = deps.finish;
+  deps.finish = async (...args) => {
     if (args[0] === first && writes.length === 1) {
       links.set("1one", { deckId: "1", status: "changed" });
       return false;
@@ -152,4 +152,38 @@ test("a row deleted during cloud preparation cannot authorize a stale update", a
   };
   await sync.request();
   assert.deepEqual(writes, ["1"]);
+});
+
+test("a reservation invalidated before creation is released and a retry uses a new ID", async () => {
+  const { deps, sync, writes, links } = setup();
+  const prepare = deps.prepare;
+  deps.prepare = async (...args) => {
+    if (args[0] === first)
+      return async () => {
+        throw Error("list refreshed");
+      };
+    return prepare(...args);
+  };
+  await sync.request();
+  assert.equal(links.has("1one"), false);
+  deps.prepare = prepare;
+  await sync.request();
+  assert.deepEqual(writes, ["2", "3"]);
+});
+
+test("an ambiguous stale write schedules a repair even on failure", async () => {
+  const { deps, sync, writes } = setup();
+  const finish = deps.finish;
+  const prepare = deps.prepare;
+  deps.prepare = async (...args) => {
+    const send = await prepare(...args);
+    return async (onCreate) => {
+      await send(onCreate);
+      if (writes.length === 1) throw Error("lost response");
+    };
+  };
+  deps.finish = async (...args) =>
+    args[3] === "uncertain" ? false : finish(...args);
+  await sync.request();
+  assert.deepEqual(writes, ["1", "2", "1"]);
 });

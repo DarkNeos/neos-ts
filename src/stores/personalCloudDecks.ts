@@ -521,7 +521,7 @@ export class PersonalCloudDecks {
     if (link.status !== "reserved")
       throw new Error(i18next.t("Errors:Unavailable"));
     const revision = this.revision;
-    return async () => {
+    return async (onCreate?: () => void) => {
       if (
         !current() ||
         owner !== this.account ||
@@ -546,7 +546,7 @@ export class PersonalCloudDecks {
           deckType: "",
           isPublic: false,
         },
-        true,
+        { onCreate },
       );
     };
   }
@@ -555,7 +555,7 @@ export class PersonalCloudDecks {
     deckId: string,
     deck: IDeck,
     original?: MdproDeck,
-    creating = false,
+    creation?: { onCreate?: () => void },
   ) {
     const owner = this.account;
     if (!owner) throw new Error(i18next.t("Match:SignInFirst"));
@@ -572,6 +572,7 @@ export class PersonalCloudDecks {
     const timestamp = Date.now();
     this.saving.add(key);
     try {
+      creation?.onCreate?.();
       const response = await this.dependencies.save(owner, {
         ...record,
         // 自动换号保留详情中缺席的可选字段，避免发送清空分组的指令。
@@ -599,7 +600,7 @@ export class PersonalCloudDecks {
           ),
           verifyAgainst: undefined,
         });
-      else if (creating)
+      else if (creation)
         this.state.decks.push({
           ...record,
           deckYdk,

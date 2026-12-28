@@ -69,7 +69,7 @@ test("private sync links survive a rename, stay account scoped and never follow 
       deckStore,
       pendingLocalDecks,
       changeCloudLink,
-      acknowledgeLocalDeck,
+      finishLocalDeckSync,
     } = await import("/src/stores/deckStore.ts");
     const initial = { deckName: "first", main: [1], extra: [2], side: [3] };
     const renamed = { ...initial, deckName: "renamed", side: [3, 4] };
@@ -87,8 +87,18 @@ test("private sync links survive a rename, stay account scoped and never follow 
     await deckStore.delete(other.deckName);
     await deckStore.update(initial.deckName, renamed, initial);
     // In browsers without Web Locks the new version can finish first.
-    await acknowledgeLocalDeck(renamed, 1, a.deckId);
-    const lateAck = await acknowledgeLocalDeck(initial, 1, a.deckId);
+    await finishLocalDeckSync(renamed, 1, a.deckId, "synced");
+    const lateAck = await finishLocalDeckSync(initial, 1, a.deckId, "synced");
+    await finishLocalDeckSync(renamed, 1, a.deckId, "synced");
+    const lostAck = await finishLocalDeckSync(
+      initial,
+      1,
+      a.deckId,
+      "uncertain",
+    );
+    await changeCloudLink(renamed, 3, undefined, a);
+    await finishLocalDeckSync(renamed, 3, a.deckId, "unsent");
+    const unclaimed = (await pendingLocalDecks(3))[0].link;
     await deckStore.initialize();
     const links = [await pendingLocalDecks(1), await pendingLocalDecks(2)];
     const keys = Object.keys(deckStore.get(renamed.deckName)!);
@@ -98,6 +108,8 @@ test("private sync links survive a rename, stay account scoped and never follow 
       secondReservation,
       duplicate,
       lateAck,
+      lostAck,
+      unclaimed,
       links,
       keys,
       reused: (await pendingLocalDecks(1))[0].link,
@@ -106,6 +118,8 @@ test("private sync links survive a rename, stay account scoped and never follow 
   expect(result.secondReservation).toBe(false);
   expect(result.duplicate).toBe("blocked");
   expect(result.lateAck).toBe(false);
+  expect(result.lostAck).toBe(false);
+  expect(result.unclaimed).toBeUndefined();
   expect(result.links.map(([row]) => row.link)).toEqual([
     { deckId: "account-a", status: "changed" },
     { deckId: "account-b", status: "changed" },
