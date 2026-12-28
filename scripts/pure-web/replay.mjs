@@ -35,6 +35,7 @@ export async function replay(page, shot) {
     let lastIndex = -2;
     function tick(time) {
       const toggle = all("replay-toggle")[0];
+      if (!toggle && lastIndex >= 3) state.missingControl = true;
       if (toggle) {
         const index = Number(toggle.dataset.replayIndex);
         frames.push([time, index]);
@@ -137,6 +138,7 @@ export async function replay(page, shot) {
 export function checkReplay(data, expected) {
   const { changes, opening } = data;
   assert.ok(opening > 0);
+  assert.ok(!data.missingControl, "Missing replay control during playback");
   const firstAt = (index) => changes.find((c) => c.index >= index);
   assert.equal(firstAt(3).index, 3);
   assert.equal(data.openingIndex, firstAt(5).index);
@@ -165,7 +167,10 @@ export function checkReplay(data, expected) {
     [47, ["1"]],
     [78, ["1"]],
     [86, ["1", "2"]],
-  ])
-    assert.deepEqual(firstAt(index).chain.toSorted(), links);
+  ]) {
+    const record = firstAt(index);
+    assert.equal(record.index, index);
+    assert.deepEqual(record.chain.toSorted(), links);
+  }
   assert.ok(changes.at(-1).index < 121);
 }

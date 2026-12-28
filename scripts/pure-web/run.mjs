@@ -75,7 +75,8 @@ try {
           const url = s.origins[build] + "/match";
           const errors = [];
           s.missing.clear();
-          s.responses.length = 0;
+          const responses = [];
+          s.responses.current = responses;
           page.on("pageerror", (e) => errors.push(e.message));
           const shot =
             !pair && !warmingUpAgain && cache === "cold"
@@ -107,7 +108,7 @@ try {
                 assert.ok(n > 0);
             } else {
               const { editor } = await import("./editor.mjs");
-              record.data = await editor(page, shot, url, s.responses);
+              record.data = await editor(page, shot, url, responses);
             }
             if (scenario !== "editor") {
               const { mode, device, images } = record.data.renderer;

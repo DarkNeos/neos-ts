@@ -72,13 +72,16 @@ export async function editor(page, shot, url, responses) {
     await page.evaluate((s) => window.arm("input", s, true), selector);
     await input.fill(query);
     await input.press("Enter");
-    const ms = await page.evaluate(() => window.latency);
+    const { ms, artPath } = await page.evaluate(async () => ({
+      ms: await window.latency,
+      artPath: window.artPath,
+    }));
     const cards = await read();
     assert.ok(ms > 0, query);
     assert.deepEqual(cards.slice(0, 3), top);
     const total = await page.locator('[class*="search-count"]').textContent();
     assert.equal(total, "(" + count + ")");
-    searches.push({ query, ms, cards, count });
+    searches.push({ query, ms, cards, count, artPath });
     if (shot && searches.length === 1) await shot("editor");
   }
   // Consecutive requests without waiting for either intermediate result.

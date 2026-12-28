@@ -84,9 +84,13 @@ if changing a measurement. Only complete pairs enter the statistics.
   body count includes worker traffic through the readiness sample. Timestamp
   the ready frame and capture its completed entries together. Use aligned
   epoch timestamps to cut off server response finishes and omit HEAD bodies.
+  Each request keeps its original trial's log even when it finishes late.
 - The editor measurement waits for the result grid and route transition.
   Search starts at the input event and includes Enter. Check the first result
-  image, result count, leading codes and the sole final result after three quick submissions.
+  image, result count, leading codes and the sole final result after three
+  quick submissions. The timed card must have a complete, visible image whose
+  current WebP path matches the expected ID. An unidentifiable thumbnail
+  fails the measurement.
 - Selection feedback starts at click and ends one animation frame after the
   selected flag or restored modal option has visible geometry. Check both
   viewport axes, opacity and CSS visibility, and bound the wait even if an
@@ -101,7 +105,8 @@ if changing a measurement. Only complete pairs enter the statistics.
   114 for continuous playback. Sample the two draws (3 to 5), first move
   (56 to 57) and second chain link (86 to 87). Check fixture snapshots 2 and
   9 for cards, positions and LP, plus the visible chain link numbers at
-  records 47, 78 and 86. Ignore hidden and off-screen markers.
+  exactly records 47, 78 and 86. Ignore hidden and off-screen markers.
+  Reject missing controls during the measured segment.
   Reject action spans whose initial record was missed or whose start and
   end are indistinguishable in the frame trace.
 - Use nearest-rank P95/P99. For repeated inputs pool the equally sized rounds,

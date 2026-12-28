@@ -31,10 +31,12 @@ const mime = {
 const spa = ["/", "/match", "/build", "/duel", "/waitroom"];
 // Chrome disables the HTTP cache when using Playwright request interception.
 // Serve the frozen upstream paths via DNS overrides in this browser only.
-export function serve(root, build, missing, responses) {
+export function serve(root, build, missing, log) {
   return (req, res) => {
     const url = new URL(req.url, "http://localhost");
     // Include worker requests that are absent from window.performance.
+    // Bind at request arrival. A finish event can outlive its page.
+    const responses = log?.current;
     if (responses)
       res.on("finish", () => {
         responses.push([
@@ -143,7 +145,7 @@ export async function servers(root) {
     .digest("base64");
   const missing = new Set();
   const services = [];
-  const responses = [];
+  const responses = { current: [] };
   const listen = async (server) => {
     services.push(server);
     server.listen(0, "127.0.0.1");

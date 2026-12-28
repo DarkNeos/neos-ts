@@ -13,7 +13,9 @@ test("count bytes actually served for full, partial and HEAD requests", async (t
   mkdirSync(join(root, "assets"));
   writeFileSync(join(root, "assets", "sample"), "abcdef");
   const responses = [];
-  const server = createServer(serve(root, null, new Set(), responses));
+  const server = createServer(
+    serve(root, null, new Set(), { current: responses }),
+  );
   server.listen(0, "127.0.0.1");
   await once(server, "listening");
   t.after(() => server.close());
@@ -39,4 +41,22 @@ test("count bytes actually served for full, partial and HEAD requests", async (t
   const head = await fetch(url, { method: "HEAD" });
   assert.equal(head.headers.get("Content-Length"), "6");
   assert.equal(responses.at(-1)[2], 0);
+});
+
+test("finishing a previous page's response leaves the current page's byte count alone", async (t) => {
+  const previous = [];
+  const log = { current: previous };
+  const handler = serve(".", null, new Set(), log);
+  const server = createServer((request, response) => {
+    handler(request, response);
+    log.current = [];
+  });
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  t.after(() => server.close());
+  const res = await fetch(
+    "http://127.0.0.1:" + server.address().port + "/api/mdpro3/deck/list",
+  );
+  assert.equal((await res.arrayBuffer()).byteLength, previous[0][2]);
+  assert.deepEqual(log.current, []);
 });

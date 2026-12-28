@@ -41,8 +41,16 @@ export function instrument() {
           if (
             !document.querySelector('[data-testid="route-veil"]') &&
             window.inView(node) &&
-            (!waitForArt || (img?.naturalWidth && window.inView(img)))
+            (!waitForArt ||
+              (img?.complete &&
+                img.naturalWidth &&
+                img.currentSrc &&
+                new URL(img.currentSrc).pathname.endsWith(
+                  "/" + node.dataset.cardCode + ".webp",
+                ) &&
+                window.inView(img)))
           ) {
+            if (waitForArt) window.artPath = new URL(img.currentSrc).pathname;
             frame = requestAnimationFrame(() =>
               finish(performance.now() - e.timeStamp),
             );
