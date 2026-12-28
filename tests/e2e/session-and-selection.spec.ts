@@ -524,6 +524,14 @@ for (const width of [1440, 390, 320]) {
       "data-active",
       "true",
     );
+    await expect(own.locator("i").first()).toHaveCSS(
+      "border-color",
+      "rgb(198, 165, 245)",
+    );
+    await expect(own.locator("i").nth(1)).toHaveCSS(
+      "background-color",
+      "rgb(198, 165, 245)",
+    );
     await expect(unknown).toHaveAttribute(
       "aria-label",
       "对方魔陷区，从左第 5 格",

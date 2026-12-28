@@ -12,7 +12,9 @@ thin glass rims, give both waiting room headings the same inset and let the
 seat label identify the local player. Drop decorative rules on panels and
 drawers. Use the existing cool focus color where an edge conveys interaction.
 Keep checks, active icons, text and filled buttons. A selected item must
-remain recognizable when another item has keyboard focus.
+remain recognizable when another item has keyboard focus. In the editor
+tour, keep the drop target blue as described in the instructions. Highlight
+the source in violet.
 
 ## Duel
 
@@ -20,6 +22,8 @@ Live play and replay render the same PlayMat. Highlight the turn player's
 name independently of the timer. Keep phase ownership, available actions,
 chain states and the end phase distinguishable. Use mint for playable cards
 and places, blue for selected field cards and violet for hinted zones.
+Give destination slots in action history their own violet color so that
+the slot borders do not inherit the gold text color.
 Retain checkmarks and order numbers on choices. Use cyan for the active clock as
 its progress bar touches the player panel on phones. Preserve card artwork,
 attribute icons, attack and summon effects.
