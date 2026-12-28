@@ -201,7 +201,7 @@ test("replay and unlimited clocks stay idle and live resynchronization restarts 
     replayStore.isReplay = true;
   });
   await syncClock(page, 0, 30);
-  await expect(timer(page)).toHaveAttribute("aria-valuetext", "回放不计时");
+  await expect(page.getByTestId("duel-player-timer")).toHaveCount(0);
   await page.clock.runFor(5000);
   expect((await probe(page)).callbacks).toBe(0);
   expect((await probe(page)).pending).toBe(0);
@@ -230,7 +230,7 @@ test("replay and unlimited clocks stay idle and live resynchronization restarts 
     roomStore.timeLimit = 0;
     matStore.timeLimits.set(0, 0);
   });
-  await expect(timer(page)).toHaveAttribute("aria-valuetext", "不限时");
+  await expect(page.getByTestId("duel-player-timer")).toHaveCount(0);
   await expect.poll(async () => (await probe(page)).pending).toBe(0);
   await page.clock.runFor(5000);
   expect((await probe(page)).callbacks).toBe(2);

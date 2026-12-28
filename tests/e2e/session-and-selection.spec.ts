@@ -1041,20 +1041,14 @@ test("duel result replaces pending choices and is cleared on returning to the lo
   ).toHaveCount(0);
 });
 
-test("time bars remain visible before synchronization and use the room limit and server countdown", async ({
+test("time bars appear per player as readings arrive and keep the inactive balance", async ({
   page,
 }, info) => {
   await setup(page);
   const timers = page.getByTestId("duel-player-timer");
-  await expect(timers).toHaveCount(2);
-  await expect(timers.nth(0).getByRole("progressbar")).toHaveAttribute(
-    "aria-valuetext",
-    "未同步",
-  );
-  await expect(timers.nth(1).getByRole("progressbar")).toHaveAttribute(
-    "aria-valuetext",
-    "未同步",
-  );
+  const players = page.getByTestId("duel-player-life");
+  await expect(players).toHaveCount(2);
+  await expect(timers).toHaveCount(0);
   await page.evaluate(async () => {
     const { default: handleSocketMessage } = await import(
       "/src/service/onSocketMessage.ts"
@@ -1075,14 +1069,19 @@ test("time bars remain visible before synchronization and use the room limit and
       new MessageEvent("message", { data: packet.buffer }),
     );
   });
-  for (const timer of await timers.all()) {
-    await expect(timer.getByRole("progressbar")).toHaveAttribute(
-      "aria-valuetext",
-      "03:00",
-    );
-    await expect(timer).toHaveAttribute("data-active", "false");
+  await expect(players).toHaveText(["对方8000", "我方8000"]);
+  await expect(timers).toHaveCount(0);
+  for (const player of await players.all()) {
+    expect(
+      await player.evaluate(
+        (el) =>
+          el.getBoundingClientRect().height ===
+          el.firstElementChild!.getBoundingClientRect().height,
+      ),
+    ).toBe(true);
   }
   await page.clock.install();
+  await page.clock.pauseAt(new Date(Date.now() + 60_000));
   await page.evaluate(async () => {
     const { default: handleSocketMessage } = await import(
       "/src/service/onSocketMessage.ts"
@@ -1095,29 +1094,33 @@ test("time bars remain visible before synchronization and use the room limit and
       }),
     );
   });
+  const me = players.filter({ hasText: "我方" }).getByRole("progressbar");
+  const op = players.filter({ hasText: "对方" }).getByRole("progressbar");
+  await expect(me).toHaveAttribute("aria-valuetext", "02:00");
+  await expect(timers).toHaveCount(1);
+  await expect(op).toHaveCount(0);
+  const myFill = me.locator("div");
+  await expect(myFill).toHaveCSS("background-color", "rgb(255, 218, 130)");
+  const initialWidth = (await myFill.boundingBox())!.width;
   await page.clock.fastForward(5000);
-  const me = page.locator(
-    '[data-testid="duel-player-timer"][data-player="me"]',
+  await expect(me).toHaveAttribute("aria-valuetext", "01:55");
+  expect((await myFill.boundingBox())!.width).toBeLessThan(initialWidth);
+  await expect(me).toHaveAttribute("aria-valuenow", "115");
+  await expect(me).toHaveAttribute("aria-valuemax", "180");
+
+  await page.evaluate(async () => {
+    const { matStore } = await import("/src/stores/index.ts");
+    matStore.timeLimits.set(1, 90);
+  });
+  await expect(timers).toHaveCount(2);
+  await expect(myFill).toHaveCSS("background-color", "rgb(140, 167, 182)");
+  await expect(op.locator("div")).toHaveCSS(
+    "background-color",
+    "rgb(255, 218, 130)",
   );
-  const op = page.locator(
-    '[data-testid="duel-player-timer"][data-player="op"]',
-  );
-  await expect(me.getByRole("progressbar")).toHaveAttribute(
-    "aria-valuetext",
-    "01:55",
-  );
-  await expect(op.getByRole("progressbar")).toHaveAttribute(
-    "aria-valuetext",
-    "03:00",
-  );
-  await expect(me.getByRole("progressbar")).toHaveAttribute(
-    "aria-valuenow",
-    "115",
-  );
-  await expect(me.getByRole("progressbar")).toHaveAttribute(
-    "aria-valuemax",
-    "180",
-  );
+  await page.clock.fastForward(3000);
+  await expect(op).toHaveAttribute("aria-valuetext", "01:27");
+  await expect(me).toHaveAttribute("aria-valuetext", "01:55");
   for (const viewport of [
     { width: 1440, height: 900 },
     { width: 844, height: 390 },
@@ -1137,30 +1140,11 @@ test("time bars remain visible before synchronization and use the room limit and
     });
   }
   await page.evaluate(async () => {
-    const { resetDuel, roomStore } = await import("/src/stores/index.ts");
-    resetDuel();
+    const { roomStore } = await import("/src/stores/index.ts");
     roomStore.timeLimit = 0;
   });
-  await expect(timers.nth(0).getByRole("progressbar")).toHaveAttribute(
-    "aria-valuetext",
-    "不限时",
-  );
-  await expect(timers.nth(1).getByRole("progressbar")).toHaveAttribute(
-    "aria-valuetext",
-    "不限时",
-  );
-  await page.evaluate(async () => {
-    const { replayStore } = await import("/src/stores/index.ts");
-    replayStore.isReplay = true;
-  });
-  await expect(timers.nth(0).getByRole("progressbar")).toHaveAttribute(
-    "aria-valuetext",
-    "回放不计时",
-  );
-  await expect(timers.nth(1).getByRole("progressbar")).toHaveAttribute(
-    "aria-valuetext",
-    "回放不计时",
-  );
+  await expect(timers).toHaveCount(0);
+  await expect(players).toHaveText(["对方8000", "我方8000"]);
 });
 
 async function connectFakeSession(page: Page) {
@@ -2884,11 +2868,13 @@ for (const kind of ["time limit", "reset time"]) {
     );
     // The message after the clock proves the buffered frame reached the UI.
     await expect(page.getByText("queued before close").first()).toBeVisible();
-    const timers = page.getByTestId("duel-player-timer");
-    await expect(timers).toHaveCount(2);
+    await expect(page.getByTestId("duel-player-timer")).toHaveCount(0);
     expect(
-      await timers.evaluateAll((nodes) => nodes.map((n) => n.dataset.active)),
-    ).toEqual(["false", "false"]);
+      await page.evaluate(async () => {
+        const { matStore } = await import("/src/stores/index.ts");
+        return matStore.timeLimits.activePlayer;
+      }),
+    ).toBeNull();
     expect(await page.evaluate(() => window.__sent)).toEqual([]);
   });
 }
