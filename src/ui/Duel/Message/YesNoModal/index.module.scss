@@ -40,18 +40,12 @@
   .question:global(.neos-modal) {
     // Leave one gap for the empty notice row above the toolbar.
     --duel-dock-limit: calc(var(--duel-dock-space) - 4px);
-    // A notice can use the lower gap without changing the artwork.
-    // On crowded screens leave room for five lines at 1.28, plus 22px
-    // for the header, image margins and frame. Keep at least two lines.
+    // Size the image from the full column so notices do not resize it.
+    // A quarter leaves five lines at 568 × 240 even with a full notice.
+    // In tighter layouts keep two lines plus 22px for margins and frame.
     --art-height: min(
       58px / var(--card-ratio),
-      max(
-        40px,
-        min(
-          (var(--duel-dock-limit) + var(--duel-notice-space)) * 0.31,
-          var(--duel-dock-limit) - var(--duel-ui-text) * 6.4 - 22px
-        )
-      ),
+      max(40px, (var(--duel-dock-limit) + var(--duel-notice-space)) / 4),
       var(--duel-dock-limit) - var(--duel-ui-text) * 2.7 - 22px
     );
     --duel-question-limit: calc(

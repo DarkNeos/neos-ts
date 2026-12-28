@@ -425,7 +425,7 @@ html[data-duel-landscape] {
       .duel-notices
         :is(.neos-notification-notice, .neos-message-notice, [role="status"])
     ) {
-    --duel-notice-space: 42px;
+    --duel-notice-space: calc(var(--duel-notice-height, 38px) + 4px);
   }
   --duel-dock-space: calc(
     var(--duel-surface-height) - 48px - var(--duel-notice-space)

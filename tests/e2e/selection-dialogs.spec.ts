@@ -1683,7 +1683,7 @@ test.describe("landscape touch dialogs", () => {
       const { displayYesNoModal } = await import(
         "/src/ui/Duel/Message/index.ts"
       );
-      void displayYesNoModal("Ativar o efeito?", false, 1000001);
+      void displayYesNoModal("Ativar?", false, 1000001);
     });
     const confirm = page.getByTestId("duel-yesno-yes");
     const cancel = page.getByTestId("duel-yesno-no");
@@ -1691,21 +1691,35 @@ test.describe("landscape touch dialogs", () => {
     await expect(cancel).toHaveText("Cancelar");
     const answerBounds = () =>
       Promise.all(
-        [cancel, confirm].map((button) =>
-          button.evaluate((el) => {
+        [cancel, confirm, page.getByTestId("duel-yesno-card")].map((item) =>
+          item.evaluate((el) => {
             const { x, y, width, height } = el.getBoundingClientRect();
             return [x, y, width, height].map(Math.round);
           }),
         ),
       );
-    await cancel.tap({ trial: true });
-    const before = await answerBounds();
-    await page.evaluate(async () => {
-      const { matStore } = await import("/src/stores/index.ts");
-      matStore.waitingForPlayer = true;
-    });
-    await expect(page.getByTestId("duel-waiting")).toBeVisible();
-    await expect.poll(answerBounds).toEqual(before);
+    const waiting = page.getByTestId("duel-waiting");
+    const setWaiting = (show: boolean) =>
+      page.evaluate(async (value) => {
+        const { matStore } = await import("/src/stores/index.ts");
+        matStore.waitingForPlayer = value;
+      }, show);
+    for (const [width, height] of [
+      [844, 330],
+      [568, 248],
+      [1200, 272],
+    ]) {
+      await page.setViewportSize({ width, height });
+      await cancel.tap({ trial: true });
+      const before = await answerBounds();
+      await setWaiting(true);
+      await expect(waiting).toBeVisible();
+      await cancel.tap({ trial: true });
+      await expect.poll(answerBounds).toEqual(before);
+      await setWaiting(false);
+      await expect(waiting).toBeHidden();
+    }
+    await setWaiting(true);
     for (const [width, height] of [
       [568, 240],
       [640, 360],
