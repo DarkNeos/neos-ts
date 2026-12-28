@@ -1,12 +1,29 @@
 import { shuffle } from "lodash-es";
-import { proxy } from "valtio";
+import { type INTERNAL_Snapshot as Snapshot, proxy } from "valtio";
 
 import { type CardMeta } from "@/api";
 import { isExtraDeckCard, isToken } from "@/common";
+import type { IDeck } from "@/stores/deckStore";
 import i18next from "@/ui/I18N/resources";
 import { Type } from "@/ui/Shared/DeckZone";
 
 import { compareCards, type EditingDeck } from "./utils";
+
+// The edit flag records an interaction. A cloud draft can also be restored by hand.
+export function hasDeckEdits(
+  editor: Snapshot<typeof editDeckStore>,
+  cloud?: Snapshot<IDeck>,
+) {
+  if (!cloud || !editor.edited) return editor.edited;
+  return (
+    editor.deckName !== cloud.deckName ||
+    (["main", "extra", "side"] as const).some(
+      (zone) =>
+        editor[zone].length !== cloud[zone].length ||
+        editor[zone].some((card, index) => card.id !== cloud[zone][index]),
+    )
+  );
+}
 
 export const editDeckStore = proxy({
   deckName: "",

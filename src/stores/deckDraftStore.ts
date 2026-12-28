@@ -3,7 +3,7 @@ import YGOProDeck from "ygopro-deck-encode";
 
 import { mgetDeck } from "@/api/mdproDeck";
 import i18next from "@/infra/i18n";
-import { editDeckStore } from "@/ui/BuildDeck/store";
+import { editDeckStore, hasDeckEdits } from "@/ui/BuildDeck/store";
 import {
   type EditingDeck,
   editingDeckToIDeck,
@@ -30,7 +30,11 @@ export const deckDraftStore: DeckDraft<EditingDeck> = new DeckDraft({
       editDeckStore.deckName = name;
     },
     get edited() {
-      return editDeckStore.edited;
+      const { entryId, deck } = deckDraftStore.state;
+      return hasDeckEdits(
+        editDeckStore,
+        entryId.startsWith("cloud:") ? deck : undefined,
+      );
     },
     set edited(value) {
       editDeckStore.edited = value;

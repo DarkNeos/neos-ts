@@ -59,3 +59,17 @@ same-name collision, reload, opt-out, catch-up and failed saves. Check the
 switch on a short phone and in simulator Safari, and repeat the public UI flow
 against a detached preview. Run the existing local and cloud regressions,
 type checking, lint, the unit suite and a production build.
+
+## Saving a personal cloud deck
+
+The editor labels the existing personal save action “Save changes”. It updates
+the selected cloud record without publishing it. Disable the button when the
+draft matches the last loaded or acknowledged name and ordered card IDs in
+all three zones. Use the same comparison for unsaved status and the discard
+prompt, so undoing a change by hand counts as clean. Keep newer edits made
+during a save and allow a retry if a changed draft fails to save. Local saves,
+local copies and publishing remain separate actions.
+
+Check the button's visible and accessible names, disabled state, manual
+reversion, reset, failed save, retry and successful acknowledgement in Chrome.
+Verify the control on a phone and retain the local and public deck flows.

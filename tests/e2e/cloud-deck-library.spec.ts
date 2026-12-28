@@ -662,7 +662,7 @@ test("localizes deck library and save controls in Brazilian Portuguese", async (
     .getByRole("button", { name: localDeck.deckName, exact: true })
     .click();
   await expect(
-    page.getByRole("button", { name: "Salvar na nuvem", exact: true }),
+    page.getByRole("button", { name: "Salvar alterações", exact: true }),
   ).toBeVisible();
   await page.getByTestId("deck-start-training").click();
   const training = page.getByRole("dialog", {
@@ -1355,6 +1355,63 @@ test("a cloud deck is directly selectable in match and room and sends its exact 
     .toEqual([1000002, 1000002, 1000001]);
 });
 
+test("Save changes is enabled only while the selected cloud deck differs from its saved version", async ({
+  page,
+}) => {
+  const state = await setup(page);
+  const save = page.getByTestId("deck-save");
+  await expect(save).toHaveAccessibleName("保存到本地");
+  await expect(save).toBeEnabled();
+  await entry(page, "cloud:12345:alpha")
+    .getByRole("button", { name: "同名卡组", exact: true })
+    .click();
+  await expect(save).toHaveText("保存修改");
+  await expect(save).toHaveAccessibleName("保存修改");
+  await expect(save).toBeDisabled();
+  await expect(
+    page.getByRole("button", { name: "另存为本地", exact: true }),
+  ).toBeEnabled();
+
+  await nameInput(page).fill("修改名称");
+  await expect(save).toBeEnabled();
+  await nameInput(page).fill("同名卡组");
+  await expect(save).toBeDisabled();
+  await expect(page.getByTestId("deck-save-status")).toHaveText(
+    "云端卡组 · 已保存",
+  );
+  await entry(page, "cloud:12345:beta")
+    .getByRole("button", { name: "云端备用卡组", exact: true })
+    .click();
+  await expect(nameInput(page)).toHaveValue("云端备用卡组");
+  for (const zone of ["main", "extra", "side"]) {
+    await page
+      .locator(`[data-card-source="${zone}"]`)
+      .first()
+      .click({ button: "right" });
+    await expect(save).toBeEnabled();
+    await page
+      .getByTestId("deck-editor-header")
+      .getByRole("button", { name: "重置", exact: true })
+      .click();
+    await expect(save).toBeDisabled();
+    await expect(page.getByTestId("deck-save-status")).toHaveText(
+      "云端卡组 · 已保存",
+    );
+  }
+  expect(state.writes).toEqual([]);
+  await page
+    .locator('[data-card-source="main"]')
+    .first()
+    .click({ button: "right" });
+  await save.click();
+  await expect(page.getByTestId("deck-save-status")).toHaveText(
+    "云端卡组 · 已保存",
+  );
+  await expect(save).toBeDisabled();
+  expect(state.writes).toHaveLength(1);
+  expect(state.writes[0].body.deck.deckId).toBe("beta");
+});
+
 test("background refresh and failed cloud saves preserve edits, retry updates the same private deck", async ({
   page,
 }) => {
@@ -1376,10 +1433,12 @@ test("background refresh and failed cloud saves preserve edits, retry updates th
     "修改已保留",
   );
   await expect(nameInput(page)).toHaveValue("云端修改稿");
+  await expect(page.getByTestId("deck-save")).toBeEnabled();
   state.saveFails = false;
   await page.getByTestId("deck-save").click();
   await expect(page.getByTestId("deck-save-status")).toContainText("已保存");
   await expect(entry(page, "cloud:12345:alpha")).toContainText("云端修改稿");
+  await expect(page.getByTestId("deck-save")).toBeDisabled();
   expect(state.writes).toHaveLength(2);
   expect(
     state.writes.every(
@@ -2562,7 +2621,7 @@ test.describe("deck editor tour", () => {
     const row = page.getByTestId("mdpro-online-deck");
     await pointsAt(page, row);
     await row.click();
-    await expect(page.getByTestId("deck-save")).toHaveText("保存到卡组广场");
+    await expect(page.getByTestId("deck-save")).toHaveText("保存修改");
     await expect(entry(page, "cloud:12345:shared")).toHaveAttribute(
       "data-selected",
       "true",
