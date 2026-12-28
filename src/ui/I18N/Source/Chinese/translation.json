@@ -470,6 +470,7 @@
     "ServerAddress": "服务器地址",
     "ServerAddressPlaceholder": "例如 wss://example.com:443",
     "CustomServerHint": "支持域名:端口或完整的 wss:// 地址，自动记住上次输入。",
+    "ClassicRoom": "{{environment}} · 房间设置",
     "PleaseEnterCustomRoomInformation": "请输入自定义房间信息",
     "Server": "服务器",
     "KoishiServer": "Koishi服",

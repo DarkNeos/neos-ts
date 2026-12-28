@@ -101,6 +101,46 @@ test("Classic servers is a separate lobby action next to Custom Room", async ({
   );
 });
 
+test("the classic cards stay usable on narrow and landscape screens and the room follows the preset", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto("/match", { waitUntil: "domcontentloaded" });
+  await page.getByTestId("match-mode-classic").click();
+  for (const size of [
+    { width: 320, height: 568 },
+    { width: 844, height: 390 },
+  ]) {
+    await page.setViewportSize(size);
+    for (const era of ["408", "1103"]) {
+      const card = page.getByTestId("classic-" + era);
+      await expect(card).toBeInViewport({ ratio: 1 });
+      await expect(card).toHaveAccessibleName(
+        new RegExp(era + " 环境.*不包含"),
+      );
+      await expect
+        .poll(() => card.evaluate((el) => el.scrollWidth <= el.clientWidth))
+        .toBe(true);
+    }
+  }
+  await page.getByTestId("classic-408").click();
+  const room = page
+    .getByRole("dialog")
+    .filter({ has: page.getByTestId("match-modal-password") });
+  await expect(room).toHaveAccessibleName("408 环境 · 房间设置");
+  await page.getByTestId("match-modal-server").click();
+  await page.getByRole("option", { name: "1103环境" }).click();
+  await expect(room).toHaveAccessibleName("1103 环境 · 房间设置");
+  await page.getByTestId("match-advanced-toggle").click();
+  await page.getByTestId("match-advanced-time-limit").fill("10");
+  await expect(page.getByTestId("match-modal-password")).toHaveValue(/^TM10#/);
+  await page.getByTestId("match-modal-join").click({ trial: true });
+  await page.getByTestId("match-modal-server").click();
+  await page.getByRole("option", { name: "Koishi服" }).click();
+  await expect(room).toHaveAccessibleName("请输入自定义房间信息");
+  await expect(page.getByTestId("match-modal-password")).toHaveValue("");
+});
+
 test("keyboard focus follows the classic room and returns to its lobby button", async ({
   page,
 }) => {

@@ -32,6 +32,7 @@ import i18next from "@/ui/I18N/resources";
 import { LobbyDialog } from "@/ui/Shared/LobbyDialog";
 
 import { AdvancedRoomOptions } from "../AdvancedRoomOptions";
+import classicStyles from "../classic/index.module.scss";
 import { connectSrvpro, disconnectSession } from "../util";
 import styles from "./index.module.scss";
 
@@ -278,7 +279,16 @@ export const MatchModal: React.FC<Props> = ({
   return (
     <LobbyDialog
       open={open}
-      title={i18n("PleaseEnterCustomRoomInformation")}
+      className={classic ? classicStyles.dialog : undefined}
+      data-era={classic ? serverName : undefined}
+      showEmblem={!classic}
+      title={
+        classic
+          ? i18n("ClassicRoom", {
+              environment: i18n(`Match:Classic${serverName}`),
+            })
+          : i18n("PleaseEnterCustomRoomInformation")
+      }
       onCancel={() => {
         // The closing animation may outlast the server's confirmation.
         if (!interactive.current || roomStore.joined) return;
@@ -308,6 +318,7 @@ export const MatchModal: React.FC<Props> = ({
           <label htmlFor="match-server">{i18n("Server")}</label>
           <Select
             id="match-server"
+            popupClassName={classic ? classicStyles.menu : undefined}
             data-testid="match-modal-server"
             aria-label={i18n("Server")}
             disabled={confirmLoading}

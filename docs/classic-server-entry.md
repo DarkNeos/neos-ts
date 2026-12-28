@@ -6,6 +6,16 @@ layouts keep the two lobby actions next to each other. The classic picker
 shows the summoning restrictions for 408 and 1103 before a player chooses a
 format. Each choice resolves its configured server index by name.
 
+Use an antique card frame for the Classic servers button, the two picker
+cards and the shared room form when its current preset is 408 or 1103.
+The picker uses original sun and moon illustrations. Carry their brass
+and silver palettes into the room form. Keep the illustrations decorative,
+the instructions in localized text and each entire card a single button.
+Do not derive the theme from the entry route or keep a separate theme
+preference. Switching to an ordinary server must restore the ordinary form.
+Check both cards, advanced settings, keyboard navigation, portrait and short
+landscape layouts, including switching and dismissal.
+
 The lobby keeps one MatchModal mounted. Custom Room edits a persistent lobby
 draft. Choosing a format from the picker creates a separate draft which
 lasts only while the room form is open. Both use the same fields and

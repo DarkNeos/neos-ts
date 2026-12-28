@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 270">
+  <defs>
+    <radialGradient id="sky" cx=".5" cy=".56" r=".72">
+      <stop stop-color="#fff5a5"/><stop offset=".35" stop-color="#ffb441"/>
+      <stop offset=".62" stop-color="#c55224"/><stop offset="1" stop-color="#31142b"/>
+    </radialGradient>
+    <linearGradient id="light" x2="0" y2="1">
+      <stop stop-color="#fff7a8"/><stop offset="1" stop-color="#c35220"/>
+    </linearGradient>
+    <path id="obelisk" d="M0 0l6-100 6-16 6 16 6 100z"/>
+    <path id="star" d="M0-9l2 7 6 2-6 2-2 8-2-8-6-2 6-2z"/>
+  </defs>
+  <path fill="url(#sky)" d="M0 0h360v270H0z"/>
+  <g fill="none" stroke="#fff1a0" transform="translate(180 138)">
+    <circle r="77"/><circle r="82" stroke-width="5" stroke-dasharray="1 4.15"/>
+    <circle r="88" stroke-width="2"/><circle r="115" opacity=".55"/>
+    <circle r="104" stroke-width="30" stroke-dasharray="1 15.34"/>
+    <circle r="147" stroke-width="66" stroke-dasharray="2 36.48" opacity=".4"/>
+    <path d="M0-123l8 32-8 19-8-19zM-123 0l32-8 19 8-19 8zM123 0L91-8 72 0l19 8z" fill="#ffed9e"/>
+    <circle r="56" fill="#fff8c4"/><circle r="63" stroke-width="2"/>
+    <path d="M-146-87h66l16-7 52 7M82-53h74l-16-6-25 2zM-180 4h128M78-4h101" opacity=".7"/>
+  </g>
+  <path fill="#ab481e" d="M0 185l61-41 48 33 26-16 57 21 35-21 32 8 27-32 74 53v80H0z"/>
+  <path fill="#63241b" d="M0 215l68-75 64 59 44-21 58 24 56-62 70 67v63H0z"/>
+  <path fill="#efa043" d="M1 215l67-75-14 75zm219 0 70-75-17 75z"/>
+  <path fill="#52201b" stroke="#ffda72" stroke-width="2" d="M66 235l114-130 115 130z"/>
+  <path fill="url(#light)" d="M66 235l114-130-16 130z"/>
+  <path stroke="#5b2818" stroke-width="3" opacity=".7" d="M146 146h33m-48 16h43m-57 16h54m-70 17h68m-82 16h80"/>
+  <path fill="#ffda72" d="M163 125l17-20 18 20z"/>
+  <path fill="#341527" d="M0 199l51 3 23 14h42l33 11h51l50-10 31-15h79v68H0z"/>
+  <path fill="#9c411f" d="M0 233l80 8 96-2 54-9 65 6 65-9v43H0z"/>
+  <path fill="#ffe68c" d="M171 229h22l62 41H99z"/>
+  <path fill="#a8481d" d="M164 234h38v2h-38zm-14 7h65v3h-65zm-15 9h93v4h-93zm-16 12h122v5H119z"/>
+  <g fill="#281321" stroke="#ffb648">
+    <use href="#obelisk" x="22" y="228"/><use href="#obelisk" x="314" y="228"/>
+    <path d="M0 201l59 32 72 14-42 23H0zM360 206l-43 25-88 15 46 24h85z"/>
+  </g>
+  <g fill="#fff9cb"><use href="#star" x="72" y="98"/><use href="#star" x="287" y="61"/><use href="#star" x="180" y="47"/></g>
+</svg>

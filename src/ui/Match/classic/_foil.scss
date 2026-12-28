@@ -1,0 +1,25 @@
+$serif: Georgia, "Songti SC", "STSong", "Noto Serif CJK SC", "Yu Mincho", serif;
+$brass: linear-gradient(
+  125deg,
+  #784326,
+  #ffea9f 23%,
+  #bf7e42 46%,
+  #6f4329 65%,
+  #ffe29a 85%,
+  #93562d
+);
+$stock: url("./stock.svg");
+
+// Layer a printed face over a narrow, bevelled foil edge.
+@mixin frame($face, $edge: $brass) {
+  border: 3px solid transparent;
+  border-radius: 5px;
+  background:
+    $stock padding-box,
+    $face padding-box,
+    $edge border-box;
+  box-shadow:
+    0 0 0 2px #211616,
+    inset 0 0 0 1px #251615,
+    0 5px 12px #03040980;
+}

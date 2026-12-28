@@ -15,6 +15,7 @@ import { initStore } from "@/stores";
 import { Checkbox, Input, Select } from "@/ui/controls";
 
 import styles from "./AdvancedRoomOptions.module.scss";
+import classicStyles from "./classic/index.module.scss";
 
 interface Props {
   classic: boolean;
@@ -155,6 +156,7 @@ export function AdvancedRoomOptions({
           {tRoom("DuelMode")}
           <Select<RoomCodeMode>
             id="match-advanced-mode"
+            popupClassName={classic ? classicStyles.menu : undefined}
             data-testid="match-advanced-mode"
             aria-label={tRoom("DuelMode")}
             value={value.mode}
@@ -209,6 +211,7 @@ export function AdvancedRoomOptions({
             />
             <Select<RoomCodeTimeUnit>
               id="match-advanced-time-unit"
+              popupClassName={classic ? classicStyles.menu : undefined}
               data-testid="match-advanced-time-unit"
               aria-label={t("TimeUnit")}
               value={value.timeUnit}

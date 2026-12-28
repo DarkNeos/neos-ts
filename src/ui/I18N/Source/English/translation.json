@@ -469,6 +469,7 @@
     "ServerAddress": "Server address",
     "ServerAddressPlaceholder": "e.g. wss://example.com:443",
     "CustomServerHint": "Enter host:port or a full wss:// address. Your last entry is saved automatically.",
+    "ClassicRoom": "{{environment}} · Room settings",
     "PleaseEnterCustomRoomInformation": "Please enter custom room information",
     "Server": "Server",
     "KoishiServer": "Koishi Server",

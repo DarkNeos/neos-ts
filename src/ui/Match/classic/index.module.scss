@@ -1,0 +1,308 @@
+@use "./foil";
+
+// 408 uses aged brass. The 1103 card and room share the same silver stock.
+.dialog {
+  --foil: #{foil.$brass};
+  --paper: #f7e5bc;
+  --shadow: #a95d28;
+  --seal: #74301e;
+  --ink: #341e15;
+  --bright: #ffe6a8;
+  --leather: linear-gradient(120deg, #5a3524, #291b1b 55%, #462716);
+}
+[data-era="1103"] .dialog,
+.choices [data-era="1103"] {
+  --foil: linear-gradient(
+    125deg,
+    #657587,
+    #fffbea 22%,
+    #a1b5cd 46%,
+    #54647a 66%,
+    #fffdeb 86%,
+    #7b8897
+  );
+  --shadow: #6983a5;
+  --paper: #eaf1f8;
+  --seal: #223e64;
+  --ink: #1a2636;
+  --bright: #eef5ff;
+  --leather: linear-gradient(120deg, #3a5062, #131d32 52%, #2d394b);
+}
+
+.dialog {
+  :global(.neos-modal-content) {
+    @include foil.frame(var(--leather), var(--foil));
+    padding: 5px;
+    outline: 1px solid var(--shadow);
+    outline-offset: -7px;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+  :global(.neos-modal-header) {
+    background: transparent;
+  }
+  :global(.neos-modal-title) > div {
+    padding-left: 14px;
+    min-height: 60px;
+    color: var(--bright);
+    font: 800 23px/1.25 foil.$serif;
+    letter-spacing: 0.05em;
+    text-shadow: 0 2px 2px #000b;
+    gap: 10px;
+    border: none;
+    background: transparent;
+    &::before {
+      position: static;
+      flex: 0 0 36px;
+      width: 36px;
+      background: url("./hourglass.svg") center/contain no-repeat;
+      mask-image: none;
+      transform: none;
+      opacity: 1;
+    }
+    > div {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      &::after {
+        content: "";
+        flex: 1;
+        height: 8px;
+        background: var(--foil);
+        clip-path: polygon(
+          0 50%,
+          4px 0,
+          8px 43%,
+          100% 43%,
+          100% 57%,
+          8px 57%,
+          4px 100%
+        );
+      }
+    }
+  }
+  :global(.neos-modal-close) {
+    top: 17px;
+    right: 18px;
+    border: 1px solid var(--shadow);
+    border-radius: 50%;
+    background: #160e104d;
+    color: var(--bright);
+    &:enabled:hover {
+      background: var(--seal);
+      border-color: var(--bright);
+    }
+  }
+  :global(.neos-modal-body) {
+    padding: 4px 16px 18px;
+  }
+}
+
+// The illustration is decorative. Text and keyboard focus belong to the button.
+.choices {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(10px, 3vw, 18px);
+  padding: 6px 1px 3px;
+  button {
+    @include foil.frame(
+      linear-gradient(
+        134deg,
+        var(--shadow),
+        var(--paper) 34%,
+        var(--shadow) 78%,
+        var(--paper)
+      ),
+      var(--foil)
+    );
+    display: grid;
+    grid-template-rows: auto auto 1fr;
+    gap: 9px;
+    min-width: 0;
+    padding: 8px;
+    font: inherit;
+    text-align: start;
+    color: var(--ink);
+    cursor: pointer;
+    &:enabled:hover,
+    &:focus-visible {
+      outline: 2px solid var(--bright);
+      outline-offset: 3px;
+      filter: brightness(1.08);
+    }
+    &:disabled {
+      opacity: 0.55;
+      cursor: default;
+    }
+  }
+  strong {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 5px 7px;
+    gap: 4px;
+    font: 800 clamp(16px, 4.7vw, 21px) / 1.25 foil.$serif;
+    overflow-wrap: anywhere;
+    text-shadow: 0 1px #fff6;
+    box-shadow:
+      inset 1px 1px 1px #fff9,
+      inset -1px -1px 1px #281416aa,
+      0 0 0 1px #321e1359;
+    :global(.anticon) {
+      flex: none;
+      padding: 5px;
+      border-radius: 50%;
+      color: var(--bright);
+      background: var(--seal);
+      box-shadow:
+        inset 0 1px 3px #0009,
+        0 0 0 1px var(--ink),
+        0 1px 1px 1px #fff7;
+      font-size: 13px;
+    }
+  }
+}
+.art {
+  margin-inline: 4px;
+  aspect-ratio: 4/3;
+  border: 2px solid #241c1a;
+  background: url("./sun.svg") center/cover;
+  box-shadow:
+    0 0 0 2px #8e755d,
+    0 0 0 3px #372727,
+    inset 0 0 10px #130b22b3;
+  [data-era="1103"] & {
+    background-image: url("./moon.svg");
+  }
+}
+.rules {
+  background: foil.$stock, var(--paper);
+  border: 3px double var(--seal);
+  padding: 6px 8px;
+  font-weight: 550;
+  font-size: 14px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
+// Select options render in a body portal outside the room dialog.
+.menu:global(.neos-select-dropdown) {
+  @include foil.frame(linear-gradient(120deg, #452c22, #241619));
+  --hover: #725139;
+  color: #fff2cf;
+  :global(.neos-select-item-option) {
+    border-radius: 2px;
+  }
+}
+
+// Only classic presets opt into the light, printed form.
+[data-era] .dialog {
+  --ink-light: var(--ink);
+  --muted: var(--ink);
+  --edge: #52381f70;
+  --signal: var(--seal);
+  --raised: #2414250d;
+  --surface: #ffffff6b;
+  --warning: #971e14;
+  :global(.neos-modal-body) {
+    margin-inline: 8px;
+    padding: 16px;
+    border: 3px double var(--seal);
+    background: foil.$stock, linear-gradient(120deg, #fff7, transparent),
+      var(--paper);
+    color: var(--ink);
+    color-scheme: light;
+    box-shadow:
+      0 0 0 1px var(--paper),
+      inset 0 0 22px #4b302332;
+  }
+  :global(.neos-input),
+  :global(.neos-select-selector) {
+    border-radius: 3px;
+    background: #fffdf5ab;
+    box-shadow:
+      inset 0 2px 3px #37150724,
+      0 1px #fff6;
+    color: var(--ink);
+    &:hover {
+      border-color: var(--seal);
+    }
+    &::placeholder {
+      color: #706253;
+    }
+  }
+  :global(.neos-btn-text) {
+    color: var(--seal);
+    &:enabled:hover {
+      background: var(--seal);
+      color: white;
+    }
+  }
+  :global(.neos-modal-footer) {
+    background: transparent;
+    border: none;
+    padding: 12px 9px 8px;
+  }
+  :global(.neos-btn-primary) {
+    @include foil.frame(
+      linear-gradient(
+        120deg,
+        var(--paper),
+        var(--bright) 42%,
+        var(--shadow) 140%
+      ),
+      var(--foil)
+    );
+    color: var(--ink);
+    font-weight: 800;
+    padding: 5px 24px;
+    &:enabled:hover {
+      color: var(--ink);
+      filter: brightness(1.1);
+    }
+  }
+}
+
+@media (max-width: 500px), (max-height: 480px) {
+  .dialog :global(.neos-modal-title) > div {
+    min-height: 50px;
+    padding-block: 6px;
+    font-size: 19px;
+  }
+  .dialog :global(.neos-modal-close) {
+    top: 12px;
+    right: 14px;
+  }
+  .dialog :global(.neos-modal-body) {
+    padding: 3px 9px 12px;
+  }
+  [data-era] .dialog :global(.neos-modal-body) {
+    padding: 12px;
+  }
+  .choices button {
+    padding: 6px;
+    gap: 7px;
+  }
+  .rules {
+    font-size: 13px;
+    padding: 5px;
+  }
+}
+@media (max-width: 359px) {
+  .choices strong {
+    font-size: 15px;
+    padding-inline: 4px;
+    :global(.anticon) {
+      font-size: 11px;
+      padding: 3px;
+    }
+  }
+}
+@media (max-height: 480px) and (orientation: landscape) {
+  .art {
+    aspect-ratio: auto;
+    height: clamp(46px, 25dvh, 108px);
+  }
+}

@@ -4,7 +4,6 @@ import {
   CoffeeOutlined,
   ControlOutlined,
   EyeOutlined,
-  HistoryOutlined,
   LoadingOutlined,
   PlaySquareOutlined,
   RobotOutlined,
@@ -44,6 +43,8 @@ import { SaveReplayButton } from "@/ui/Shared/SaveReplayButton";
 import { useRequireLogin } from "@/ui/Shared/useRequireLogin";
 
 import { Appearance } from "./Appearance";
+import hourglass from "./classic/hourglass.svg";
+import classicStyles from "./classic/index.module.scss";
 import { CustomRoomContent } from "./CustomRoomContent";
 import styles from "./index.module.scss";
 import {
@@ -357,7 +358,8 @@ export const Component: React.FC = () => {
             <Mode
               title={i18n("ClassicServers")}
               desc={i18n("ClassicServersDesc")}
-              icon={<HistoryOutlined />}
+              classic
+              icon={<img src={hourglass} alt="" />}
               testId="match-mode-classic"
               onClick={(event) => {
                 classicTrigger.current = event.currentTarget;
@@ -482,18 +484,21 @@ export const Component: React.FC = () => {
       <LobbyDialog
         open={inLobby && roomDialog === "classic"}
         title={i18n("ClassicServers")}
-        width={480}
+        width={546}
+        className={classicStyles.dialog}
+        showEmblem={false}
         footer={null}
         focusTriggerAfterClose={false}
         onCancel={closeRoom}
       >
-        <div className={styles.choices}>
+        <div className={classicStyles.choices}>
           {classicServers.map((name) => {
             const id = serverList.findIndex((server) => server.name === name);
             return (
               <button
                 key={name}
                 type="button"
+                data-era={name}
                 data-testid={`classic-${name}`}
                 disabled={id === -1}
                 onClick={() =>
@@ -506,9 +511,14 @@ export const Component: React.FC = () => {
                   )
                 }
               >
-                <strong>{i18n(`Classic${name}`)}</strong>
-                <span>{i18n(`Restrictions${name}`)}</span>
-                <ArrowRightOutlined aria-hidden="true" />
+                <strong>
+                  {i18n(`Classic${name}`)}
+                  <ArrowRightOutlined aria-hidden="true" />
+                </strong>
+                <span className={classicStyles.art} aria-hidden="true" />
+                <span className={classicStyles.rules}>
+                  {i18n(`Restrictions${name}`)}
+                </span>
               </button>
             );
           })}
@@ -541,6 +551,7 @@ interface ModeProps {
   onClick: React.MouseEventHandler<HTMLButtonElement>;
   testId?: string;
   art?: string;
+  classic?: boolean;
   disabled?: boolean;
 }
 
@@ -551,11 +562,13 @@ const Mode = ({
   onClick,
   testId,
   art,
+  classic,
   disabled,
 }: ModeProps) => (
   <button
     type="button"
     className={styles.mode}
+    data-classic={classic}
     aria-description={desc}
     title={disabled ? desc : undefined}
     disabled={disabled}
