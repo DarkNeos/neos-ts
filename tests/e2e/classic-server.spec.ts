@@ -89,14 +89,37 @@ test("Classic servers is a separate lobby action next to Custom Room", async ({
   ).toBeVisible();
   await classic.click();
   const picker = page.getByRole("dialog", { name: "怀旧服" });
-  await expect(picker).toBeVisible();
+  await expect(picker.locator(":focus")).toHaveCount(1);
   await page.keyboard.press("Escape");
   await expect(picker).toBeHidden();
+  await expect(classic).toBeFocused();
   await expect(page.getByTestId("match-modal-join")).toBeHidden();
   await custom.click();
   await expect(page.getByTestId("match-modal-server")).toContainText(
     "Koishi服",
   );
+});
+
+test("keyboard focus follows the classic room and returns to its lobby button", async ({
+  page,
+}) => {
+  await page.goto("/match", { waitUntil: "domcontentloaded" });
+  const entry = page.getByTestId("match-mode-classic");
+  await expect(entry).toBeVisible();
+  await expect(page.getByTestId("route-veil")).toBeHidden();
+  await entry.press("Enter");
+  const picker = page.getByRole("dialog", { name: "怀旧服" });
+  await expect(picker.locator(":focus")).toHaveCount(1);
+  await page.getByTestId("classic-408").press("Enter");
+  const room = page.getByRole("dialog").filter({
+    has: page.getByTestId("match-modal-player"),
+  });
+  await expect(room).toBeVisible();
+  await expect(picker).toBeHidden();
+  await expect(room.locator(":focus")).toHaveCount(1);
+  await page.keyboard.press("Escape");
+  await expect(room).toBeHidden();
+  await expect(entry).toBeFocused();
 });
 
 for (const name of ["408", "1103"] as const) {
@@ -236,6 +259,8 @@ test("returning home cancels a pending classic join without reopening it on ordi
 
 test("reload does not reopen a dismissed classic room", async ({ page }) => {
   await openClassic(page, "408");
+  await expect(page.getByRole("dialog", { name: "怀旧服" })).toBeHidden();
+  await expect(page.getByRole("dialog").locator(":focus")).toHaveCount(1);
   await page.keyboard.press("Escape");
   await expect(page.getByTestId("match-modal-join")).toBeHidden();
   await page.reload({ waitUntil: "domcontentloaded" });

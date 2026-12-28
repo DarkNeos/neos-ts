@@ -85,6 +85,7 @@ export const Component: React.FC = () => {
   const [appearanceOpen, setAppearanceOpen] = useState(false);
   const [athleticMatchLoading, setAthleticMatchLoading] = useState(false); // 竞技匹配的loading状态
   const [entertainMatchLoading, setEntertainMatchLoading] = useState(false); // 娱乐匹配的loading状态
+
   // 自定义房间
   const navigate = useNavigate();
   const { state, pathname, search, hash } = useLocation();
@@ -93,6 +94,14 @@ export const Component: React.FC = () => {
     state?.openCustomRoom ? 0 : null,
   );
   const customRoom = typeof roomDialog === "number" ? roomDialog : null;
+  // The picker and the room form share one return target. Restoring it
+  // between the dialogs would steal focus from the newly opened form.
+  const classicTrigger = useRef<HTMLButtonElement | null>(null);
+  const closeRoom = () => {
+    setRoomDialog(null);
+    classicTrigger.current?.focus({ preventScroll: true });
+    classicTrigger.current = null;
+  };
 
   useEffect(() => {
     if (!inLobby || !state?.openCustomRoom) return;
@@ -331,7 +340,10 @@ export const Component: React.FC = () => {
               desc={i18n("ClassicServersDesc")}
               icon={<HistoryOutlined />}
               testId="match-mode-classic"
-              onClick={() => setRoomDialog("classic")}
+              onClick={(event) => {
+                classicTrigger.current = event.currentTarget;
+                setRoomDialog("classic");
+              }}
             />
             <Mode
               title={i18n("SinglePlayerModeTitle")}
@@ -453,7 +465,8 @@ export const Component: React.FC = () => {
         title={i18n("ClassicServers")}
         width={480}
         footer={null}
-        onCancel={() => setRoomDialog(null)}
+        focusTriggerAfterClose={false}
+        onCancel={closeRoom}
       >
         <div className={styles.choices}>
           {classicServers.map((name) => {
@@ -478,7 +491,7 @@ export const Component: React.FC = () => {
         key={customRoom ?? 0}
         open={inLobby && !joined && customRoom !== null}
         initialServerId={customRoom ?? 0}
-        onClose={() => setRoomDialog(null)}
+        onClose={closeRoom}
       />
       <ReplayModal />
       <Appearance
@@ -494,7 +507,7 @@ interface ModeProps {
   title: string;
   desc: string;
   icon: React.ReactNode;
-  onClick: () => void;
+  onClick: React.MouseEventHandler<HTMLButtonElement>;
   testId?: string;
   art?: string;
   disabled?: boolean;

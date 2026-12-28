@@ -3,32 +3,35 @@
 The duel lobby at `/match` offers Classic servers next to Custom Room. The
 home page keeps its existing Start Game action. Both desktop and mobile
 layouts keep the two lobby actions next to each other. The classic picker
-shows the summoning restrictions for 408 and 1103 before a player chooses
-a format. Each choice resolves its configured server index by name.
+shows the summoning restrictions for 408 and 1103 before a player chooses a
+format. Each choice resolves its configured server index by name.
 
 The lobby owns one room dialog state. It can be closed, show the format
-picker, or open the existing MatchModal at a server index. Choosing a
-format stays on the current page and keeps the selected deck and browser
-history intact. The waiting room can still request Custom Room with a
-nickname. The lobby consumes that request once so a reload will not
-reopen the dialog. Closing a classic room discards its draft before
-ordinary lobby entry. Changing server resets the password, fallback name,
-rule fields and validation. The lobby loader resets the session,
-and its existing joined observer routes to the waiting room after server
-confirmation. The route veil can retain a
-departing lobby until the animation finishes. Abort a pending join when the
-path changes and only navigate on confirmation while the lobby route matches.
-A successful join closes the dialog immediately. Ignore submit and cancel
-during its exit so neither can replace or disconnect the confirmed session
-while the waiting-room module loads. Keep the 408 hint and the 1103 path,
-AI and spectator restrictions. No changes to packets, decks or replay.
+picker, or open the existing MatchModal at a server index. Choosing a format
+stays on the current page and keeps the selected deck and browser history
+intact. Keep keyboard focus inside the room form while the picker closes.
+Restore focus to the Classic servers button only when dismissing the picker
+or the form. The waiting room can still request Custom Room with a nickname.
+
+The lobby consumes that request once so a reload will not reopen the dialog.
+Closing a classic room discards its draft before ordinary lobby entry.
+Changing server resets the password, fallback name, rule fields and
+validation. The lobby loader resets the session, and its existing joined
+observer routes to the waiting room after server confirmation. The route
+veil can retain a departing lobby until the animation finishes. Abort a
+pending join when the path changes and only navigate on confirmation while
+the lobby route matches. A successful join closes the dialog immediately.
+Ignore submit and cancel during its exit so neither can replace or
+disconnect the confirmed session while the waiting-room module loads. Keep
+the 408 hint and the 1103 path, AI and spectator restrictions. No changes to
+packets, decks or replay.
 
 ## Rules and transport
 
-Both servers accept the existing 20 UTF-16 unit join password. A plain password
-goes through unchanged. AdvancedRoomOptions composes the same short codes and
-room name used by the lobby. Live STOC_JOIN_GAME replies from each preset
-confirmed the following settings in separate, fresh named rooms.
+Both servers accept the existing 20 UTF-16 unit join password. A plain
+password goes through unchanged. AdvancedRoomOptions composes the same short
+codes and room name used by the lobby. Live STOC_JOIN_GAME replies from each
+preset confirmed the following settings in separate, fresh named rooms.
 
 | Codes | 408 and 1103 results |
 | --- | --- |
@@ -38,19 +41,20 @@ confirmed the following settings in separate, fresh named rooms.
 | TM0,ST40,DR0 | Unlimited, 40 starting cards, zero draws |
 | LP99999,TM90 | 99999 LP, 90 seconds |
 
-The default 408 reply reports list 1903781364, rule 5 and 240 seconds.
-1103 reports list 1944862801, rule 2 and 180 seconds. Keep the server's format
-by omitting card pool, banlist and master rule overrides from both the classic
-controls and generated codes. The general banlist catalog belongs to the modern
-formats. Koishi and Ultra Preemptive keep all existing controls. A free-form
-endpoint keeps plain password entry only.
+The default 408 reply reports list 1903781364, rule 5 and 240 seconds. 1103
+reports list 1944862801, rule 2 and 180 seconds. Keep the server's format by
+omitting card pool, banlist and master rule overrides from both the classic
+controls and generated codes. The general banlist catalog belongs to the
+modern formats. Koishi and Ultra Preemptive keep all existing controls. A
+free-form endpoint keeps plain password entry only.
 
 ## Verification
 
 Check eligibility and code generation with unit tests. In Chrome, open
 `/match` directly and via Start Game. Verify the separate entry, picker
 cancellation, history, descriptions, addresses, passwords, visible rules,
-switching in both directions and ordinary lobby re-entry. Exercise fresh plain and advanced
-rooms on both live endpoints, checking outgoing join passwords and server
-replies. Check small screens and the retained preview using a local origin
-accepted by 1103 (127.0.0.1 on port 4173 or 5173).
+switching in both directions and ordinary lobby re-entry. Verify keyboard
+focus after both dialogs close. Exercise fresh plain and advanced rooms on
+both live endpoints, checking outgoing join passwords and server replies.
+Check small screens and the retained preview using a local origin accepted
+by 1103 (127.0.0.1 on port 4173 or 5173).

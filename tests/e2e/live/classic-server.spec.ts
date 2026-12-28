@@ -47,12 +47,13 @@ for (const [name, address, lflist, seconds] of [
       await password.fill(room);
       if (advanced) {
         await page.getByTestId("match-advanced-toggle").click();
+        await page.getByTestId("match-advanced-time-limit").fill("10");
+        await expect(password).toHaveValue("TM10#" + room);
         await page.getByTestId("match-advanced-mode").click();
         await page
           .locator(".neos-select-item-option")
           .filter({ hasText: "比赛模式" })
           .click();
-        await page.getByTestId("match-advanced-time-limit").fill("10");
       }
       await expect(password).toHaveValue(advanced ? "M,TM10#" + room : room);
       await page.getByTestId("match-modal-join").click();
