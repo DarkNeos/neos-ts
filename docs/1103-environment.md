@@ -92,14 +92,18 @@ limit badge. Check the release hashes, card counts and real room list hash.
   chat and replay code remain untouched. The default behavior of all existing
   server presets is unchanged (`allowRoomAI`/`allowSpectatorSwitch` default
   true when not explicitly disabled).
-- The only new player-facing copy is the localized `1103` server option in
-  Chinese, English, Japanese, and Brazilian Portuguese.
+- The server option, pool download error and message for cards outside the
+  pool are localized in Chinese, English, Japanese and Brazilian Portuguese.
 
 ## Verification
 
 - `npm run typecheck` and `npm run lint`.
-- `node --test tests/unit/server-address.test.ts tests/unit/language.test.ts`
-  and `npm run test:unit` (396 tests total).
+- `npm run test:unit` includes `tests/unit/deck-1103.test.ts` for file hashes,
+  pool membership, alternate artwork and list compatibility.
+- Run `npm run test:e2e -- --project=chrome tests/e2e/deck-1103.spec.ts`
+  to check historical search, effect text, limits, switching and recovery.
+  The cloud deck save test in `cloud-deck-library.spec.ts` also verifies that
+  changing formats leaves a saved cloud deck untouched.
 - `PLAYWRIGHT_BASE_URL=http://127.0.0.1:15172 npm run test:e2e --
 --project=chrome tests/e2e/environment-1103.spec.ts`: URL/path, localized
   limits, state reset, mock join, and suppression of unverified controls.
