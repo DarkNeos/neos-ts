@@ -40,6 +40,12 @@ The system settings dialog shares a dark title strip and four selectable section
 
 The six lobby tools share the settings dialog's responsive frame, focus management and scoped light palette. Private rooms separate hosting from joining: the host sees a copyable personal code, match parameters and deck rules; a guest needs only the friend's code. The generic server connection form keeps its saved address and validation. Spectating uses selectable player pairs with live search. Solo play pairs an opponent picker and optional deck preview with its two server actions. The replay drop area retains file selection, extraction and cancellation. Appearance separates four equipped sleeve slots from the searchable catalog. Check every entry at desktop and phone sizes, keyboard access, the resulting room requests, replay actions and saved sleeve choices.
 
+### Single-player opponent selection
+
+Two instructions below the AI picker repeat what the controls do and push the server buttons down. On `/match`, `Match` owns the selected opponent and both server actions. `SinglePlayerContent` renders the labeled picker and adds a deck preview with its version note only for a named opponent. With random AI selected, the picker ends the dialog body. The shared dialog padding separates it from the footer. This applies in all four languages and leaves the connection flow and AI identifiers unchanged.
+
+On desktop and phone, check the initial random selection, choose a named AI and return to random. Verify the note stays with the preview, no instruction rows or gaps remain, and both server buttons still start the expected session.
+
 ### Waiting room seats and readiness
 
 The waiting room uses the same paper surface, ink header and high-contrast action color as the lobby. Player IDs and server-confirmed readiness share a seat card, with deck selection and chat alongside the roster. Empty seats have an explicit text state. A direct visit without a session offers a return to the lobby.

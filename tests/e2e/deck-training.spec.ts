@@ -1318,6 +1318,12 @@ test("single-player preview switches decks, clears to random, and preserves long
   await page.getByTestId("match-mode-single-player").click();
   const dialog = page.getByRole("dialog", { name: "单人模式" });
   const select = dialog.getByRole("combobox", { name: "AI 对手" });
+  const picker = dialog.getByTestId("single-player-ai-select");
+  const hints = dialog.getByText(
+    /由服务器随机选择对手|选择服务器，开始与所选 AI 对战/,
+  );
+  await expect(picker).toContainText("随机 AI");
+  await expect(hints).toHaveCount(0);
   await select.fill("Rainbow");
   await page
     .getByTitle("梦前菜菜 · 通常怪兽 (Rainbow)", { exact: true })
@@ -1325,13 +1331,19 @@ test("single-player preview switches decks, clears to random, and preserves long
   await expect(
     dialog.getByTestId("single-player-deck-preview").locator("img").first(),
   ).toHaveAttribute("src", /\/18108166\.webp$/);
+  await expect(
+    dialog.getByText("预览仅供参考，实际卡组以服务器版本为准。"),
+  ).toBeVisible();
+  await expect(hints).toHaveCount(0);
   await select.fill("不存在的 AI");
   await expect(
     page.getByText("没有找到对应的 AI 或卡组", { exact: true }),
   ).toBeVisible();
   await select.fill("随机");
   await page.getByTitle("随机 AI", { exact: true }).click();
+  await expect(picker).toContainText("随机 AI");
   await expect(dialog.getByTestId("single-player-deck-preview")).toHaveCount(0);
+  await expect(hints).toHaveCount(0);
   await select.fill("光道影依恐龙");
   await page
     .getByTitle("晴海夏佳 · 光道影依恐龙 (LightswornShaddoldinosour)", {
