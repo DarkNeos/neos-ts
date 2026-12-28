@@ -266,6 +266,8 @@
     "CardDatabase": "Card Database",
     "MDProOnlineDeck": "MDPro Online Deck",
     "WrongType": "Invalid card type",
+    "Load1103Failed": "Could not load the 1103 card pool. Select 1103 to retry.",
+    "Outside1103": "This card is outside the 1103 card pool.",
     "NoTokens": "Cannot add tokens",
     "SizeLimit": "Limit of {{count}} cards exceeded",
     "CopyLimit": "Limit of {{count}} copies exceeded",

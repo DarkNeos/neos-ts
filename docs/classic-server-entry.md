@@ -35,8 +35,9 @@ pending join when the path changes and only navigate on confirmation while
 the lobby route matches. A successful join closes the dialog immediately.
 Ignore submit and cancel during its exit so neither can replace or
 disconnect the confirmed session while the waiting-room module loads. Keep
-the 408 hint and the 1103 path, AI and spectator restrictions. No changes to
-packets, decks or replay.
+the 408 hint and the 1103 path, AI and spectator restrictions. The [1103 editor pool](1103-environment.md#deck-editor)
+is independent of the room preset. Packet layout, saved deck IDs and
+replays remain unchanged.
 
 ## Rules and transport
 

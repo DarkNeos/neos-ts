@@ -20,11 +20,12 @@ import {
   useNavigate,
   useNavigationType,
 } from "react-router-dom";
-import { proxy, useSnapshot } from "valtio";
+import { proxy, ref, useSnapshot } from "valtio";
 import { subscribeKey } from "valtio/utils";
 
-import { type CardMeta, forbidden, forbidden_408 } from "@/api";
+import { type CardMeta, forbiddenFor } from "@/api";
 import { AudioActionType, changeScene } from "@/infra/audio";
+import { load1103 } from "@/middleware/sqlite/format1103";
 import {
   accountStore,
   deckStore,
@@ -33,7 +34,11 @@ import {
   resetUniverse,
   trainingStore,
 } from "@/stores";
-import { banlistStore } from "@/stores/banlistStore";
+import {
+  banlistStore,
+  type DeckEnvironment,
+  deckEnvironments,
+} from "@/stores/banlistStore";
 import { deckDraftStore } from "@/stores/deckDraftStore";
 import { deckLibraryStore, localDeckId } from "@/stores/deckLibraryStore";
 import {
@@ -369,8 +374,13 @@ export const DeckEditor: React.FC<{
   const requireLogin = useRequireLogin();
   // 同步回写受控输入框，避免旧值打断中文输入法的组合输入。
   const snapEditDeck = useSnapshot(editDeckStore, { sync: true });
-  const { environment: env, selected, revision } = useSnapshot(banlistStore);
-  const selectedBanlist = env === "408" ? forbidden_408 : forbidden;
+  const {
+    environment: env,
+    selected,
+    revision,
+    pool1103,
+  } = useSnapshot(banlistStore);
+  const selectedBanlist = forbiddenFor(env);
   const banlistOptions = useMemo(
     () =>
       selectedBanlist.itemsFor(banlistStore.environment).map((item) => ({
@@ -385,10 +395,27 @@ export const DeckEditor: React.FC<{
       ?.value ?? banlistOptions[0]?.value;
   const [trainingOpen, setTrainingOpen] = useState(false);
 
-  const handleEnvChange = (value: unknown) => {
-    if (value === "ocg" || value === "tcg" || value === "408")
-      banlistStore.environment = value;
-  };
+  const { t: i18n } = useTranslation("BuildDeck");
+  const previousEnvironment = useRef<DeckEnvironment>("ocg");
+  const loading1103 = env === "1103" && !pool1103;
+  useEffect(() => {
+    if (env !== "1103") previousEnvironment.current = env;
+    if (!loading1103) return;
+    let active = true;
+    load1103().then(
+      (pool) => {
+        if (active) banlistStore.pool1103 = ref(pool);
+      },
+      () => {
+        if (!active || banlistStore.environment !== "1103") return;
+        banlistStore.environment = previousEnvironment.current;
+        message.error(i18n("Load1103Failed"));
+      },
+    );
+    return () => {
+      active = false;
+    };
+  }, [env, loading1103, message, i18n]);
 
   // 中键换区域与右键删除都携带索引，保证操作用户选中的同名卡副本。
   const handleSwitchCard = (type: Type, card: CardMeta, index?: number) => {
@@ -425,7 +452,6 @@ export const DeckEditor: React.FC<{
     }
     event.preventDefault();
   };
-  const { t: i18n } = useTranslation("BuildDeck");
   return (
     <div className={styles.container}>
       <header className={styles.editorHeader} data-testid="deck-editor-header">
@@ -562,12 +588,15 @@ export const DeckEditor: React.FC<{
               data-testid="deck-environment-select"
               size="small"
               value={env}
-              options={[
-                { value: "ocg", label: "OCG" },
-                { value: "tcg", label: "TCG" },
-                { value: "408", label: "408" },
-              ]}
-              onChange={handleEnvChange}
+              loading={loading1103}
+              options={deckEnvironments.map((value) => ({
+                value,
+                label: value.toUpperCase(),
+              }))}
+              onChange={(value) => {
+                const next = deckEnvironments.find((item) => item === value);
+                if (next) banlistStore.environment = next;
+              }}
             />
             <Select
               title={i18n("Banlist")}
@@ -627,7 +656,6 @@ export const DeckEditor: React.FC<{
                 editDeckStore.add(type, card);
               }
             }}
-            is408={env === "408"}
           />
         ))}
       </ScrollableArea>
@@ -688,10 +716,12 @@ const CardQuantities = ({ card }: { card: CardMeta }) => {
 
 const HigherCardDetail: React.FC = () => {
   const { id, open } = useSnapshot(selectedCard);
+  const { environment, pool1103 } = useSnapshot(banlistStore);
   return (
     <CardDetail
       open={open}
       code={id}
+      override={environment === "1103" ? pool1103?.cards.get(id) : undefined}
       onClose={() => (selectedCard.open = false)}
       renderFooter={(card) => <CardQuantities card={card} />}
     />

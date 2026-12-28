@@ -1,9 +1,8 @@
 import React, { memo, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { subscribe, useSnapshot } from "valtio";
+import { subscribe } from "valtio";
 
 import { CardMeta } from "@/api";
-import { banlistStore } from "@/stores/banlistStore";
 import { Pagination } from "@/ui/controls";
 import { DeckCard, DeckCardMouseUpEvent, IconFont } from "@/ui/Shared";
 
@@ -21,7 +20,6 @@ export const CardResults: React.FC<{
 }> = memo(({ guideAdd, results, scrollToTop }) => {
   const { t } = useTranslation("CardDetails");
   const add = useAddCard();
-  const { environment } = useSnapshot(banlistStore);
   const itemsPerPage = 196; // 每页显示的数据数量
   const [currentPage, setCurrentPage] = useState(1);
 
@@ -83,7 +81,6 @@ export const CardResults: React.FC<{
                 value={card}
                 key={card.id}
                 source="search"
-                is408={environment === "408"}
                 onClick={showSelectedCard}
                 onMouseUp={handleMouseUp}
               />

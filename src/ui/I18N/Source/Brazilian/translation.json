@@ -266,6 +266,8 @@
     "CardDatabase": "Banco de Dados de Cartas",
     "MDProOnlineDeck": "Deck Online MDPro",
     "WrongType": "Tipo de carta inválido",
+    "Load1103Failed": "Não foi possível carregar as cartas de 1103. Selecione 1103 para tentar novamente.",
+    "Outside1103": "Esta carta não está disponível em 1103.",
     "NoTokens": "Não é possível adicionar fichas",
     "SizeLimit": "Limite de {{count}} cartas excedido",
     "CopyLimit": "Limite de {{count}} cópias excedido",

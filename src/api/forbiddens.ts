@@ -1,5 +1,6 @@
 import { YGOProLFList, type YGOProLFListItem } from "ygopro-lflist-encode";
 
+import list1103 from "@/assets/1103/lflist.conf?raw";
 import type { CardResourceFetcher } from "@/infra/pfetch";
 import { banlistStore, type DeckEnvironment } from "@/stores/banlistStore";
 
@@ -23,7 +24,7 @@ export class Forbidden {
   }
 
   itemsFor(environment: DeckEnvironment = this.environment) {
-    if (environment === "408") return this.items;
+    if (environment === "408" || environment === "1103") return this.items;
     // 正式资源用名称中的 TCG 标记区分两种环境，未标记的表属于 OCG。
     return this.items.filter(
       (item) => /\bTCG\b/i.test(item.name) === (environment === "tcg"),
@@ -87,3 +88,10 @@ export class Forbidden {
 
 export const forbidden = new Forbidden("ocg");
 export const forbidden_408 = new Forbidden("408");
+export const forbidden_1103 = new Forbidden("1103");
+forbidden_1103.load(list1103);
+
+export function forbiddenFor(environment: DeckEnvironment) {
+  if (environment === "1103") return forbidden_1103;
+  return environment === "408" ? forbidden_408 : forbidden;
+}

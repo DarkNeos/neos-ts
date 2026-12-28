@@ -1,12 +1,11 @@
-# 1103 custom-room support
+# 1103 rooms and deck editing
 
 ## Problem and scope
 
 Neos already exposes several custom-room WebSocket servers, but 1103 was only
 reachable through the free-form custom-server field. That field also dropped
 the path users had to remember. This change adds a first-class 1103 entry for
-the verified live-room flow, while keeping the format's unverified deck and
-feature boundaries explicit.
+the verified live-room flow, and a separate deck editor format.
 
 The 1103 server was checked on 2026-12-25 (Asia/Shanghai):
 
@@ -58,18 +57,29 @@ There is no dedicated 1103 matchmaking or spectator-list entry. Existing MC
 lobby entries continue to point at their own servers and are unrelated to the
 1103 preset.
 
-## Deck-editor boundary
+## Deck editor
 
-The 1103 card list is not the current OCG/TCG/408 database. Its old banlist,
-5392-card pool, and errata-era effect text require a separate resource and
-parser path. This task does not bundle or load that resource and does not add a
-false 1103 environment option to the editor.
+The editor lists 1103 after 408. Use the operator's matching
+[1103-201103-v8 release](https://ocg1103nexus.com/environment/1103-201103-v8/manifest.json)
+for both the card database and the single 2011.3.1 list. The upstream asset
+responses omit cross-origin permission for Neos. Ship the pinned files as
+Vite assets and fetch only the player's card locale on first use. Portuguese
+uses English card data, consistent with the release database. Check each file
+against the manifest when updating the release.
 
-The editor is intentionally unchanged: no 1103 option and no added notice
-copy. The server still validates the uploaded deck; the editor remains a way
-to prepare the 40-card deck used by the live flow. This deliberately avoids
-reusing another format's banlist or effect text under a 1103 label. The task
-report records this boundary for reviewers without adding UI prose.
+Keep this SQLite connection separate from CardSources. Use the normal search
+and filter implementation over this database alone. Look up card details,
+including historical effect text, in the same pool. Keep existing deck IDs,
+order and edits across format switches. Mark cards outside the pool with the
+forbidden badge and prevent adding more copies. As in other formats, list
+limits are badges, with final legality checked by the room server. Side decking
+uses the room hash. Training, live card data and replay resources stay unchanged.
+
+Persist the environment and each list choice independently. A failed download
+must allow a retry without affecting startup or another format. Late loads
+must not overwrite a more recent selection. Test this with delayed and failed
+responses, saved preferences, a modern card, a historical effect and each
+limit badge. Check the release hashes, card counts and real room list hash.
 
 ## State and compatibility
 
