@@ -192,23 +192,32 @@ test("1103 waits for its own database, ignores stale failures and retries", asyn
   await expect(card(page, 77565204)).toHaveCount(2);
 });
 
-test("finishing a download preserves a newer format preference from another tab", async ({
-  page,
-}) => {
-  const key = "neos-banlist-selection";
-  const changed = JSON.stringify({ environment: "408", selected: {} });
-  await page.route("**/1103/zh-CN.cdb", async (route) => {
-    // Simulate the shared storage changing while this tab fetches the pool.
-    await page.evaluate(
-      ([key, value]) => localStorage.setItem(key, value),
-      [key, changed],
+for (const outcome of ["success", "failure"] as const) {
+  test(`1103 download ${outcome} preserves a newer preference from another tab`, async ({
+    page,
+  }) => {
+    const key = "neos-banlist-selection";
+    const changed = JSON.stringify({ environment: "408", selected: {} });
+    await page.route("**/1103/zh-CN.cdb", async (route) => {
+      // Simulate shared storage changing while this tab fetches the pool.
+      await page.evaluate(
+        ([key, value]) => localStorage.setItem(key, value),
+        [key, changed],
+      );
+      if (outcome === "failure")
+        await route.fulfill({ body: "invalid database" });
+      else await route.continue();
+    });
+    await choose(page, "1103");
+    if (outcome === "failure") {
+      await expect(page.getByText(/1103 卡池加载失败/)).toBeVisible();
+      await expect(environment(page)).toContainText("OCG");
+    } else {
+      await expect(page.getByText("(5314)", { exact: true })).toBeVisible();
+      await expect(environment(page)).toContainText("1103");
+    }
+    expect(await page.evaluate((key) => localStorage.getItem(key), key)).toBe(
+      changed,
     );
-    await route.continue();
   });
-  await choose(page, "1103");
-  await expect(page.getByText("(5314)", { exact: true })).toBeVisible();
-  await expect(environment(page)).toContainText("1103");
-  expect(await page.evaluate((key) => localStorage.getItem(key), key)).toBe(
-    changed,
-  );
-});
+}

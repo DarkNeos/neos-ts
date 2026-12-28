@@ -43,6 +43,8 @@ import {
   banlistStore,
   type DeckEnvironment,
   deckEnvironments,
+  restoreDeckEnvironment,
+  selectDeckEnvironment,
 } from "@/stores/banlistStore";
 import { deckDraftStore } from "@/stores/deckDraftStore";
 import { deckLibraryStore, localDeckId } from "@/stores/deckLibraryStore";
@@ -418,7 +420,7 @@ export const DeckEditor: React.FC<{
       },
       () => {
         if (!active || banlistStore.environment !== "1103") return;
-        banlistStore.environment = previousEnvironment.current;
+        restoreDeckEnvironment(previousEnvironment.current);
         message.error(i18n("Load1103Failed"));
       },
     );
@@ -606,7 +608,7 @@ export const DeckEditor: React.FC<{
               }))}
               onChange={(value) => {
                 const next = deckEnvironments.find((item) => item === value);
-                if (next) banlistStore.environment = next;
+                if (next) selectDeckEnvironment(next);
               }}
             />
             <Select
