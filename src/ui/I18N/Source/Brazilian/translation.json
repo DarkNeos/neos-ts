@@ -70,6 +70,11 @@
     "Title": "Duelos de Yu-Gi-Oh! online",
     "Details": "Monte um Deck, crie uma sala ou enfrente outros duelistas no ranking MyCard.",
     "CompatibleClients": "Clientes compatíveis",
+    "ClassicServers": "Servidores clássicos",
+    "Classic408": "Formato 408",
+    "Restrictions408": "Sem Invocações Sincro, Xyz, Pêndulo ou Link.",
+    "Classic1103": "Formato 1103",
+    "Restrictions1103": "Sem Invocações Pêndulo ou Link.",
     "StartGame": "Iniciar jogo"
   },
   "Match": {

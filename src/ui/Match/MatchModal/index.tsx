@@ -1,8 +1,8 @@
 import { DownOutlined } from "@ant-design/icons";
-import React, { ChangeEvent, useEffect, useState } from "react";
+import React, { ChangeEvent, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useLocation, useNavigate } from "react-router-dom";
-import { proxy, useSnapshot } from "valtio";
+import { useLocation } from "react-router-dom";
+import { useSnapshot } from "valtio";
 
 import { forbidden, sendChat } from "@/api";
 import { useConfig } from "@/config";
@@ -10,8 +10,10 @@ import { formatServerAddress } from "@/config/server";
 import { normalizeWebSocketAddress, WebSocketStream } from "@/infra";
 import {
   buildRoomCode,
+  classicServers,
   createRoomCodeFallbackName,
   initialRoomCodeOptions,
+  isClassicServer,
   ROOM_CODE_MAX_LENGTH,
   type RoomCodeIssue,
   type RoomCodeOptions,
@@ -31,8 +33,6 @@ const serverConfig = NeosConfig.servers;
 
 const KOISHI_INDEX = 0;
 const PRERELEASE_INDEX = 3;
-const ENV_408 = 4;
-const ENV_1103 = serverConfig.findIndex((server) => server.name === "1103");
 const CUSTOM_SERVER = -1;
 const CUSTOM_SERVER_ADDRESS_KEY = "neos.customServerAddress";
 
@@ -42,20 +42,19 @@ const {
 } = useConfig();
 
 interface Props {
-  open?: boolean;
+  open: boolean;
+  initialServerId: number;
+  onClose: () => void;
 }
 
-const defaultProps: Props = {
-  open: false,
-};
-
-export const matchStore = proxy<Props>(defaultProps);
-
-export const MatchModal: React.FC = ({}) => {
+export const MatchModal: React.FC<Props> = ({
+  open,
+  initialServerId,
+  onClose,
+}) => {
   const { message } = useFeedback();
-  const { open } = useSnapshot(matchStore);
   const { user } = useSnapshot(accountStore);
-  const { joined, errorMsg } = useSnapshot(roomStore);
+  const { errorMsg } = useSnapshot(roomStore);
   const location = useLocation();
   const [nickname, setPlayer] = useState<string | undefined>(
     location.state?.roomNickname,
@@ -64,7 +63,7 @@ export const MatchModal: React.FC = ({}) => {
     nickname ??
     (user?.username || defaultPlayer || i18next.t("MatchModal:Guest"));
   const [passwd, setPasswd] = useState(defaultPassword);
-  const [serverId, setServerId] = useState(0);
+  const [serverId, setServerId] = useState(initialServerId);
   const [customAddress, setCustomAddress] = useState(() => {
     try {
       return localStorage.getItem(CUSTOM_SERVER_ADDRESS_KEY) ?? "";
@@ -73,6 +72,8 @@ export const MatchModal: React.FC = ({}) => {
     }
   });
   const [addressError, setAddressError] = useState("");
+  const pendingJoin = useRef<AbortController>();
+  useEffect(() => () => pendingJoin.current?.abort(), []);
   const [confirmLoading, setConfirmLoading] = useState(false);
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const [advanced, setAdvanced] = useState<RoomCodeOptions>(
@@ -81,20 +82,18 @@ export const MatchModal: React.FC = ({}) => {
   const [roomName, setRoomName] = useState("");
   const [fallbackName, setFallbackName] = useState(createRoomCodeFallbackName);
   const [advancedApplied, setAdvancedApplied] = useState(false);
-  const navigate = useNavigate();
   const { t: i18n } = useTranslation("MatchModal");
   const isCustomServer = serverId === CUSTOM_SERVER;
-  const is1103 = ENV_1103 !== -1 && serverId === ENV_1103;
-  const roomCodeSupported = supportsRoomCode(serverId);
+  const serverName = serverConfig[serverId]?.name;
+  const classic = isClassicServer(serverName);
+  const is1103 = serverName === "1103";
+  const roomCodeSupported = supportsRoomCode(serverName);
   const serverAddress = isCustomServer
     ? customAddress
     : normalizeWebSocketAddress(genServerAddress(serverId));
-  const roomCodeBuild = buildRoomCode(
-    advanced,
-    roomName,
-    fallbackName,
-    forbidden.items.length,
-  );
+  const composeRoom = (options: RoomCodeOptions, name: string) =>
+    buildRoomCode(options, name, fallbackName, forbidden.items.length, classic);
+  const roomCodeBuild = composeRoom(advanced, roomName);
   const roomCodeIssues: RoomCodeIssue[] = [];
   if (roomCodeSupported) {
     if (advancedApplied)
@@ -138,9 +137,7 @@ export const MatchModal: React.FC = ({}) => {
     setAdvanced(next);
     setRoomName(name);
     setAdvancedApplied(true);
-    setPasswd(
-      buildRoomCode(next, name, fallbackName, forbidden.items.length).password,
-    );
+    setPasswd(composeRoom(next, name).password);
   };
   const changeRoomName = (name: string) => applyRoomCode(advanced, name);
   const toggleAdvanced = () => {
@@ -178,10 +175,13 @@ export const MatchModal: React.FC = ({}) => {
       );
       return;
     }
+    const request = new AbortController();
+    pendingJoin.current = request;
     setConfirmLoading(true);
     try {
       await connectSrvpro({
         source: "custom",
+        signal: request.signal,
         player:
           player.trim() ||
           accountStore.user?.username ||
@@ -190,14 +190,17 @@ export const MatchModal: React.FC = ({}) => {
         passWd: passwd,
         allowRoomAI: !is1103,
         allowSpectatorSwitch: !is1103,
-        customOnConnected: serverId === ENV_408 ? send408Hint : undefined,
+        customOnConnected: serverName === "408" ? send408Hint : undefined,
       });
     } catch (error) {
       message.error(
         error instanceof Error ? error.message : i18n("Match:ConnectionFailed"),
       );
     } finally {
-      setConfirmLoading(false);
+      if (pendingJoin.current === request) {
+        pendingJoin.current = undefined;
+        setConfirmLoading(false);
+      }
     }
   };
 
@@ -207,14 +210,6 @@ export const MatchModal: React.FC = ({}) => {
       handleSubmit();
     }
   }, []);
-
-  useEffect(() => {
-    // 如果一切顺利的话，后端传来已加入房间的信号，这时候跳转到房间页面
-    if (joined) {
-      matchStore.open = false;
-      navigate(`/waitroom`);
-    }
-  }, [joined]);
 
   useEffect(() => {
     // 出现错误
@@ -232,7 +227,7 @@ export const MatchModal: React.FC = ({}) => {
       onCancel={() => {
         disconnectSession();
         setConfirmLoading(false);
-        matchStore.open = false;
+        onClose();
       }}
       footer={
         <Button
@@ -265,18 +260,12 @@ export const MatchModal: React.FC = ({}) => {
                 value: PRERELEASE_INDEX,
                 label: i18n("UltraPreemptiveServer"),
               },
-              {
-                value: ENV_408,
-                label: i18n("408"),
-              },
-              ...(ENV_1103 === -1
-                ? []
-                : [
-                    {
-                      value: ENV_1103,
-                      label: i18n("1103"),
-                    },
-                  ]),
+              ...classicServers.flatMap((name) => {
+                const value = serverConfig.findIndex(
+                  (server) => server.name === name,
+                );
+                return value === -1 ? [] : [{ value, label: i18n(name) }];
+              }),
               {
                 value: CUSTOM_SERVER,
                 label: i18n("CustomServer"),
@@ -392,6 +381,7 @@ export const MatchModal: React.FC = ({}) => {
             </Button>
             {advancedOpen && (
               <AdvancedRoomOptions
+                classic={classic}
                 value={advanced}
                 roomName={roomName}
                 password={passwd}

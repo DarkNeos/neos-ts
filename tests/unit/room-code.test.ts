@@ -4,6 +4,7 @@ import test from "node:test";
 import {
   buildRoomCode,
   initialRoomCodeOptions,
+  isClassicServer,
   roomCodeTimeSeconds,
   roomCodeTimeToken,
   roomCodeTokens,
@@ -247,9 +248,37 @@ test("a room name cannot inject another separator", () => {
   assert.ok(result.issues.some((issue) => issue.kind === "hash"));
 });
 
-test("only the two SRVPro2 entries get the room-name code controls", () => {
-  assert.equal(supportsRoomCode(0), true);
-  assert.equal(supportsRoomCode(3), true);
-  for (const serverId of [1, 2, 4, -1])
-    assert.equal(supportsRoomCode(serverId), false);
+test("room code support follows the preset name, including both classic servers", () => {
+  for (const name of ["koishi", "pre-release", "408", "1103"]) {
+    assert.equal(supportsRoomCode(name), true);
+    assert.equal(isClassicServer(name), name === "408" || name === "1103");
+  }
+  for (const name of [
+    "mycard-custom",
+    "mycard-athletic",
+    "custom",
+    undefined,
+  ]) {
+    assert.equal(supportsRoomCode(name), false);
+    assert.equal(isClassicServer(name), false);
+  }
+});
+
+test("classic rooms keep their format even if a modern draft has hidden values", () => {
+  const draft = options({
+    mode: "match",
+    timeLimit: "10",
+    startHand: "6",
+    cardPool: "tcgOnly",
+    banlist: "8",
+    duelRule: "3",
+  });
+  assert.deepEqual(buildRoomCode(draft, "room", "fallback", 0, true), {
+    password: "M,TM10,ST6#room",
+    issues: [],
+  });
+  assert.equal(
+    buildRoomCode(draft, "x", "fallback", 8).password,
+    "M,TO,TM10,ST6,LF8,MR3#x",
+  );
 });

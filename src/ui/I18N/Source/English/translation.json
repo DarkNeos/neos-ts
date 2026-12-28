@@ -70,6 +70,11 @@
     "Title": "Yu-Gi-Oh! Online Duels",
     "Details": "Build a deck, open a room or face other duelists on the MyCard ladder.",
     "CompatibleClients": "Compatible clients",
+    "ClassicServers": "Classic servers",
+    "Classic408": "408 format",
+    "Restrictions408": "No Synchro, Xyz, Pendulum or Link Summons.",
+    "Classic1103": "1103 format",
+    "Restrictions1103": "No Pendulum or Link Summons.",
     "StartGame": "Start game"
   },
   "Match": {

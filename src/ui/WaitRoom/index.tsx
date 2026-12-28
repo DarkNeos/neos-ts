@@ -42,7 +42,6 @@ import {
 import { deckLibraryStore } from "@/stores/deckLibraryStore";
 import { bindRoomControls } from "@/ui/Agent/room";
 import { Avatar, Button, Space, useFeedback } from "@/ui/controls";
-import { matchStore } from "@/ui/Match/MatchModal";
 import { disconnectSession } from "@/ui/Match/util";
 import { IconFont } from "@/ui/Shared";
 import { DeckLibraryPicker } from "@/ui/Shared/DeckLibraryPicker";
@@ -383,9 +382,11 @@ const ActiveRoom: React.FC = () => {
                 <span>{i18n("ServerMenuHint")}</span>
                 <Button
                   onClick={() => {
-                    matchStore.open = true;
                     navigate("/match", {
-                      state: { roomNickname: roomStore.localPlayerName },
+                      state: {
+                        openCustomRoom: true,
+                        roomNickname: roomStore.localPlayerName,
+                      },
                     });
                   }}
                 >

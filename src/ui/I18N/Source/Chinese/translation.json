@@ -70,6 +70,11 @@
     "Title": "游戏王在线对战",
     "Details": "组建卡组，创建房间，或在萌卡天梯与其他决斗者交手。",
     "CompatibleClients": "兼容客户端",
+    "ClassicServers": "怀旧服",
+    "Classic408": "408 环境",
+    "Restrictions408": "不包含同调、超量、灵摆、链接召唤。",
+    "Classic1103": "1103 环境",
+    "Restrictions1103": "不包含灵摆、链接召唤。",
     "StartGame": "开始游戏"
   },
   "Match": {

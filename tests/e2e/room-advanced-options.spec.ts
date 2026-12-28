@@ -215,7 +215,10 @@ test("switching servers clears the advanced draft and its generated password", a
   await expect(page.getByTestId("match-advanced-preview")).toHaveText("—");
 
   await pick(page, "match-modal-server", "408环境");
-  await expect(page.getByTestId("match-advanced-toggle")).toHaveCount(0);
+  await expect(page.getByTestId("match-advanced-toggle")).toHaveAttribute(
+    "aria-expanded",
+    "false",
+  );
   await expect(page.getByTestId("match-modal-password")).toHaveValue("");
   await pick(page, "match-modal-server", "自定义服务器");
   await expect(page.getByTestId("match-advanced-toggle")).toHaveCount(0);

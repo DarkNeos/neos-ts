@@ -14,9 +14,8 @@ each server actually accepts, without changing the ordinary create-room flow.
 | Lobby → Custom room → server Koishi | SRVPro2 room password | Room name code before `#`, parsed by the server |
 | Lobby → Custom room → server Ultra Preemptive | SRVPro2 room password | The same room name code syntax |
 
-The 408 environment and a user-entered server keep the existing form and have no advanced
-options. Their capabilities are unknown and the old free-text password remains the only
-input. Switching servers resets the advanced draft and the password field so a value
+The [408 and 1103 environments](classic-server-entry.md) support a verified subset
+of room codes. User-entered endpoints keep the plain password field alone. Switching servers resets the advanced draft and the password field so a value
 created for one server cannot be submitted to another.
 
 The MyCard request header carries mode (0 single, 1 match, 2 tag), card pool (0–5), duel

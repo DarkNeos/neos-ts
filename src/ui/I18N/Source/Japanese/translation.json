@@ -70,6 +70,11 @@
     "Title": "遊戯王オンライン対戦",
     "Details": "デッキを組んでルームを作成したり、MyCardのランク戦で他のデュエリストと対戦したりできます。",
     "CompatibleClients": "対応クライアント",
+    "ClassicServers": "クラシックサーバー",
+    "Classic408": "408 環境",
+    "Restrictions408": "シンクロ・エクシーズ・ペンデュラム・リンク召喚はありません。",
+    "Classic1103": "1103 環境",
+    "Restrictions1103": "ペンデュラム・リンク召喚はありません。",
     "StartGame": "ゲーム開始"
   },
   "Match": {

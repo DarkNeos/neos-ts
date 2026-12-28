@@ -12,7 +12,7 @@ import {
 } from "@ant-design/icons";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { LoaderFunction, useNavigate } from "react-router-dom";
+import { LoaderFunction, useLocation, useNavigate } from "react-router-dom";
 import { useSnapshot } from "valtio";
 
 import {
@@ -26,6 +26,7 @@ import {
 import { useConfig } from "@/config";
 import { type AIBot, getAIPassword } from "@/config/aiBots";
 import { AudioActionType, changeScene } from "@/infra/audio";
+import { isClassicServer } from "@/service/room/roomCode";
 import { accountStore, initStore, resetUniverse, roomStore } from "@/stores";
 import { connectionStore } from "@/stores/connectionStore";
 import { deckLibraryStore } from "@/stores/deckLibraryStore";
@@ -39,7 +40,7 @@ import { useRequireLogin } from "@/ui/Shared/useRequireLogin";
 import { Appearance } from "./Appearance";
 import { CustomRoomContent } from "./CustomRoomContent";
 import styles from "./index.module.scss";
-import { MatchModal, matchStore } from "./MatchModal";
+import { MatchModal } from "./MatchModal";
 import { ReplayModal, replayOpen } from "./ReplayModal";
 import { SinglePlayerContent } from "./SinglePlayerContent";
 import { connectSrvpro, disconnectSession } from "./util";
@@ -78,6 +79,18 @@ export const Component: React.FC = () => {
   const [appearanceOpen, setAppearanceOpen] = useState(false);
   const [athleticMatchLoading, setAthleticMatchLoading] = useState(false); // 竞技匹配的loading状态
   const [entertainMatchLoading, setEntertainMatchLoading] = useState(false); // 娱乐匹配的loading状态
+  // 自定义房间
+  const { state } = useLocation();
+  const [customRoom, setCustomRoom] = useState<number | null>(() => {
+    if (isClassicServer(state?.classicServer)) {
+      const id = serverList.findIndex(
+        (server) => server.name === state.classicServer,
+      );
+      return id === -1 ? null : id;
+    }
+    return state?.openCustomRoom ? 0 : null;
+  });
+
   const [mcDialog, setMcDialog] = useState<"private" | "watch" | null>(null);
   const [mcBusy, setMcBusy] = useState(false);
   const [watchID, setWatchID] = useState<string>();
@@ -215,9 +228,6 @@ export const Component: React.FC = () => {
     }
   };
 
-  // 自定义房间
-  const onCustomRoom = () => (matchStore.open = true);
-
   useEffect(() => {
     if (joined) {
       setSingleLoading(false);
@@ -312,7 +322,7 @@ export const Component: React.FC = () => {
               desc={i18n("CustomRoomDesc")}
               icon={<ControlOutlined />}
               testId="match-mode-custom-room"
-              onClick={onCustomRoom}
+              onClick={() => setCustomRoom(0)}
             />
             <Mode
               title={i18n("ReplayTitle")}
@@ -422,7 +432,12 @@ export const Component: React.FC = () => {
           onChange={setSelectedAI}
         />
       </LobbyDialog>
-      <MatchModal />
+      <MatchModal
+        key={customRoom ?? 0}
+        open={customRoom !== null}
+        initialServerId={customRoom ?? 0}
+        onClose={() => setCustomRoom(null)}
+      />
       <ReplayModal />
       <Appearance
         open={appearanceOpen}

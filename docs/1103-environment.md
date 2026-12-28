@@ -40,12 +40,12 @@ path, so the selected address is exactly
 `wss://ws.ocg1103nexus.com/neos`; the path is not discarded by
 `URL`/`normalizeWebSocketAddress`.
 
-The 1103 choice is only in the lobby's custom-room server selector. It uses the
+The 1103 choice is available from Home and the lobby's custom-room server selector. It uses the
 existing room-password field (the server treats the submitted password as its room name) and the normal live
 room flow: join, wait room, upload deck, ready, host start, rock-paper-scissors,
 turn choice and duel. The room name creates or joins a named room; leaving it
-blank lets the server assign a room. The 1103 entry does not render the
-SRVPro2-only room-code advanced controls.
+blank lets the server assign a room. See [Classic rooms](classic-server-entry.md) for verified
+advanced controls shared by the two entry points.
 
 The 1103 selection also disables two other-room features whose compatibility
 with this server was not established:

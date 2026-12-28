@@ -1,13 +1,16 @@
 import { ArrowRightOutlined } from "@ant-design/icons";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { LoaderFunction, useNavigate } from "react-router-dom";
 
 import { useConfig } from "@/config";
 import { AudioActionType, changeScene } from "@/infra/audio";
+import { classicServers } from "@/service/room/roomCode";
+import { LobbyDialog } from "@/ui/Shared/LobbyDialog";
 
 import styles from "./index.module.scss";
 
-const { assetsPath } = useConfig();
+const { assetsPath, servers } = useConfig();
 
 export const loader: LoaderFunction = () => {
   changeScene(AudioActionType.BGM_MENU);
@@ -17,6 +20,7 @@ export const loader: LoaderFunction = () => {
 export const Component: React.FC = () => {
   const { t } = useTranslation("Start");
   const navigate = useNavigate();
+  const [classicOpen, setClassicOpen] = useState(false);
 
   return (
     <div className={styles.page}>
@@ -44,8 +48,44 @@ export const Component: React.FC = () => {
             {t("StartGame")}
             <ArrowRightOutlined aria-hidden="true" />
           </button>
+          <button
+            type="button"
+            className={styles.classic}
+            data-testid="start-classic"
+            aria-haspopup="dialog"
+            onClick={() => setClassicOpen(true)}
+          >
+            {t("ClassicServers")}
+            <ArrowRightOutlined aria-hidden="true" />
+          </button>
         </div>
       </div>
+      <LobbyDialog
+        open={classicOpen}
+        title={t("ClassicServers")}
+        width={480}
+        footer={null}
+        onCancel={() => setClassicOpen(false)}
+      >
+        <div className={styles.choices}>
+          {classicServers.map((name) => (
+            <button
+              key={name}
+              type="button"
+              data-testid={`classic-${name}`}
+              disabled={!servers.some((server) => server.name === name)}
+              onClick={() => {
+                setClassicOpen(false);
+                navigate("/match", { state: { classicServer: name } });
+              }}
+            >
+              <strong>{t(`Classic${name}`)}</strong>
+              <span>{t(`Restrictions${name}`)}</span>
+              <ArrowRightOutlined aria-hidden="true" />
+            </button>
+          ))}
+        </div>
+      </LobbyDialog>
     </div>
   );
 };
