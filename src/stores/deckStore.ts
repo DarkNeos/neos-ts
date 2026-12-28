@@ -52,7 +52,8 @@ export function changeCloudLink(
       !row ||
       deckVersion(row) !== deckVersion(deck) ||
       link?.deckId !== expected?.deckId ||
-      link?.status !== expected?.status
+      link?.status !== expected?.status ||
+      link?.repair !== expected?.repair
     )
       return false;
     if (link) {
@@ -80,6 +81,7 @@ export function finishLocalDeckSync(
   userId: number,
   deckId: string,
   outcome: SyncOutcome,
+  repair?: number,
 ): Promise<boolean> {
   return deckIdb("readwrite", async (store) => {
     let row = await promisifyRequest<StoredDeck | undefined>(
@@ -97,14 +99,17 @@ export function finishLocalDeckSync(
       // A list refresh or account change invalidated creation during reservation.
       if (link.status !== "reserved" || link.adopted) return true;
       delete row.cloudLinks[userId];
-    } else if (outcome === "uncertain") {
-      // A lost reply can hide a stale write that landed after the latest one.
-      // Preserve a pending reservation so retries still verify the server list.
-      if (latest || link.status !== "synced") return true;
-      link.status = "changed";
+    } else if (!latest) {
+      // Even if the newer response is still in flight, the obsolete write
+      // could have reached the server last. Only a later pass can clear it.
+      link.repair = (link.repair ?? 0) + 1;
+      if (outcome === "synced" || link.status === "synced")
+        link.status = "changed";
     } else {
+      if (outcome === "uncertain") return true;
+      if (repair !== link.repair) return link.status === "synced";
       delete link.adopted;
-      link.status = latest ? "synced" : "changed";
+      link.status = "synced";
     }
     store.put(row, row.deckName);
     await promisifyRequest(store.transaction);

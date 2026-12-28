@@ -827,3 +827,18 @@ test("a refresh during reservation rejects a colliding ID before creation starts
   );
   assert.equal(started, false);
 });
+
+test("a new private deck created elsewhere after loading blocks a fresh ID", async () => {
+  const { cloud, dependencies } = setup();
+  await cloud.setAccount(account);
+  const deck = { deckName: "local", main: [1], extra: [], side: [] };
+  const link = { deckId: "elsewhere", status: "reserved" } as const;
+  dependencies.list = async () => ({
+    code: 0,
+    message: "",
+    data: [record("elsewhere")],
+  });
+  await assert.rejects(cloud.prepareLocalSync(deck, link, () => true, true));
+  dependencies.list = async () => ({ code: 1, message: "offline", data: [] });
+  await assert.rejects(cloud.prepareLocalSync(deck, link, () => true, true));
+});

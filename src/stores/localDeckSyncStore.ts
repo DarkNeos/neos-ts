@@ -17,14 +17,16 @@ import { personalCloudDeckStore } from "./personalCloudDeckStore";
 const preferenceKey = "neos.auto-sync-local-decks";
 const commitKey = "neos.local-decks.saved";
 
-let tabPreference: boolean | undefined;
+let tabPreference: boolean | "blocked" | undefined;
 
 function enabled() {
-  if (tabPreference !== undefined) return tabPreference;
+  if (tabPreference !== undefined) return tabPreference === true;
   try {
     return localStorage.getItem(preferenceKey) !== "false";
   } catch {
-    // An unreadable preference may be a saved opt-out.
+    // Do not silently resume after a transient read error, even on a peer wakeup.
+    tabPreference = "blocked";
+    localDeckSync.state.enabled = false;
     return false;
   }
 }
@@ -82,6 +84,7 @@ export function setLocalDeckSync(value: boolean) {
 window.addEventListener("storage", (event) => {
   if (event.key === commitKey && event.newValue === null)
     void localDeckSync.request();
+  if (tabPreference === "blocked") return;
   if (event.key === preferenceKey || event.key === null) {
     tabPreference = undefined;
     void localDeckSync.reset(enabled());

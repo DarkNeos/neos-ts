@@ -487,14 +487,23 @@ export class PersonalCloudDecks {
     if (this.reading) await this.reading;
     if (owner !== this.account || !current())
       throw new Error(i18next.t("Errors:Account"));
-    // A reserved ID may already exist after a lost acknowledgement. Verify
-    // retries against the server before applying any creation defaults.
-    if (
-      (fresh && this.state.error) ||
-      (!fresh &&
-        (link.status === "reserved" ||
-          !this.state.decks.some((item) => item.deckId === deckId)))
+    if (fresh) {
+      // A different tab or device may have created this ID since the last
+      // refresh. Check without invalidating the open editor's detail reads.
+      const revision = this.revision;
+      const result = await this.dependencies.list(owner);
+      if (
+        revision !== this.revision ||
+        result.code !== 0 ||
+        !result.data ||
+        result.data.some((item) => item.deckId === deckId)
+      )
+        throw new Error(i18next.t("Errors:Unavailable"));
+    } else if (
+      link.status === "reserved" ||
+      !this.state.decks.some((item) => item.deckId === deckId)
     ) {
+      // A lost acknowledgement can leave a reserved ID on the server.
       const list = this.refresh(owner);
       const revision = this.revision;
       await list;

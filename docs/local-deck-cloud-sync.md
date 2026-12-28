@@ -32,7 +32,9 @@ a local copy do not request a cloud write or a cloud deletion.
   at a time, using a browser lock across tabs where available. Without locks,
   an obsolete response marks the latest row
   dirty again and schedules a repair even if another tab already acknowledged
-  that row. This includes lost responses to older writes. Drop a fresh
+  that row. Each obsolete completion advances the link’s repair generation,
+  including a lost response. An overlapping acknowledgement for a previous
+  generation cannot clear the pending repair. Drop a fresh
   reservation if a refresh or session change stops creation before the request,
   unless a retry has already adopted that ID in a transaction. A repair also
   wakes other tabs in case the original session no longer matches the cookie.
@@ -40,7 +42,9 @@ a local copy do not request a cloud write or a cloud deletion.
   before issuing writes and after asynchronous preparation. Turning the switch off stops pending
   work. Record success for an already sent request even when disabled, so
   re-enabling cannot replay it over a subsequent cloud edit. Verify a reserved
-  ID against a fresh server list before retrying. Each deck can fail independently,
+  ID against a fresh server list before retrying. Check newly generated IDs
+  against a new list read as well, without invalidating the open editor.
+  Each deck can fail independently,
   and local saves never wait for the network.
 - Use the existing personal cloud store for session checks, write exclusion,
   exact acknowledgement, list and cache updates. Create private records through

@@ -374,6 +374,39 @@ test("auto-sync pauses on unreadable preferences until a player explicitly enabl
   expect(state.writes).toHaveLength(1);
 });
 
+test("a transient preference read failure pauses an active tab through later refreshes", async ({
+  page,
+}) => {
+  const state = await mockLibrary(page);
+  await page.route("**/deck/deckId", (route) =>
+    route.fulfill({ json: { code: 0, data: "resumed" } }),
+  );
+  await openLibrary(page, []);
+  await expect(entry(page, "cloud:12345:alpha")).toBeVisible();
+  const toggle = page.getByRole("checkbox", { name: "自动同步本地卡组到云端" });
+  await expect(toggle).toBeChecked();
+  await page.evaluate(async (deck) => {
+    const { localDeckSync } = await import("/src/stores/localDeckSyncStore.ts");
+    const { deckStore } = await import("/src/stores/deckStore.ts");
+    const read = Storage.prototype.getItem;
+    Storage.prototype.getItem = function (key) {
+      if (key === "neos.auto-sync-local-decks") {
+        Storage.prototype.getItem = read;
+        throw new DOMException("blocked", "SecurityError");
+      }
+      return read.call(this, key);
+    };
+    await localDeckSync.request();
+    await deckStore.add(deck);
+    await localDeckSync.request();
+  }, localDeck);
+  await expect(toggle).not.toBeChecked();
+  expect(state.writes).toEqual([]);
+  await toggle.check();
+  await expect(entry(page, "cloud:12345:resumed")).toBeVisible();
+  expect(state.writes).toHaveLength(1);
+});
+
 test("auto-sync respects a persisted opt-out even before the storage event arrives", async ({
   page,
 }) => {

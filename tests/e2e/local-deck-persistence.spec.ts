@@ -89,7 +89,8 @@ test("private sync links survive a rename, stay account scoped and never follow 
     // In browsers without Web Locks the new version can finish first.
     await finishLocalDeckSync(renamed, 1, a.deckId, "synced");
     const lateAck = await finishLocalDeckSync(initial, 1, a.deckId, "synced");
-    await finishLocalDeckSync(renamed, 1, a.deckId, "synced");
+    const repair = (await pendingLocalDecks(1))[0].link!.repair;
+    await finishLocalDeckSync(renamed, 1, a.deckId, "synced", repair);
     const lostAck = await finishLocalDeckSync(
       initial,
       1,
@@ -134,9 +135,74 @@ test("private sync links survive a rename, stay account scoped and never follow 
   expect(result.inFlight).toBe("account-a");
   expect(result.afterRetry).toEqual([]);
   expect(result.links.map(([row]) => row.link)).toEqual([
-    { deckId: "account-a", status: "changed" },
+    { deckId: "account-a", status: "changed", repair: 2 },
     { deckId: "account-b", status: "changed" },
   ]);
   expect(result.keys.sort()).toEqual(["deckName", "extra", "main", "side"]);
   expect(result.reused).toBeUndefined();
+});
+
+test("a lost stale write before the latest acknowledgement still requires repair", async ({
+  page,
+}) => {
+  await page.route("**/local-deck-test", (route) =>
+    route.fulfill({ contentType: "text/html", body: "<!doctype html>" }),
+  );
+  await page.goto("/local-deck-test");
+  const results = await page.evaluate(async () => {
+    const {
+      deckStore,
+      pendingLocalDecks,
+      changeCloudLink,
+      finishLocalDeckSync,
+    } = await import("/src/stores/deckStore.ts");
+    const before = { deckName: "first", main: [1], extra: [], side: [] };
+    const after = { ...before, main: [2] };
+    await deckStore.add(before);
+    const states = ["reserved", "changed"] as const;
+    for (const [user, status] of states.entries())
+      await changeCloudLink(before, user, undefined, {
+        deckId: "existing",
+        status,
+      });
+    await deckStore.update(before.deckName, after, before);
+    const results = [];
+    for (const user of states.keys()) {
+      const link = (await pendingLocalDecks(user))[0].link!;
+      await changeCloudLink(after, user, link, link);
+      const clean = await finishLocalDeckSync(
+        before,
+        user,
+        link.deckId,
+        "uncertain",
+      );
+      await finishLocalDeckSync(
+        after,
+        user,
+        link.deckId,
+        "synced",
+        link.repair,
+      );
+      const retry = (await pendingLocalDecks(user))[0]?.link;
+      if (retry) {
+        await changeCloudLink(after, user, retry, retry);
+        await finishLocalDeckSync(
+          after,
+          user,
+          retry.deckId,
+          "synced",
+          retry.repair,
+        );
+      }
+      results.push({
+        clean,
+        pending: retry?.deckId,
+        repaired: await pendingLocalDecks(user),
+      });
+    }
+    return results;
+  });
+  expect(results).toEqual(
+    Array(2).fill({ clean: false, pending: "existing", repaired: [] }),
+  );
 });
