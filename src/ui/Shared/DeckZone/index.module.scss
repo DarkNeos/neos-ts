@@ -47,13 +47,6 @@
   font:
     700 13px/1.2 system-ui,
     sans-serif;
-  &::before {
-    content: "";
-    width: 5px;
-    height: 13px;
-    background: var(--gold);
-    transform: skew(-13deg);
-  }
   &::after {
     content: "";
     flex: 1;
@@ -62,16 +55,16 @@
   }
   b {
     padding: 3px 6px;
-    color: #c6d5d7;
+    color: var(--gold);
     background: #33434c;
     font:
       700 11px/1 ui-monospace,
       monospace;
   }
 }
-.extra .sectionHeading::before {
-  background: #93e4ec;
+.extra .sectionHeading b {
+  color: #93e4ec;
 }
-.side .sectionHeading::before {
-  background: #e1c2f2;
+.side .sectionHeading b {
+  color: #e1c2f2;
 }

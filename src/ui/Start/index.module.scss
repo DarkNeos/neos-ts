@@ -102,22 +102,6 @@
   align-items: flex-start;
   @include glass.pane(28px 10px, 22px, rgba(6, 21, 48, 0.58));
   padding: clamp(22px, 3vw, 50px);
-  &::before {
-    content: "";
-    position: absolute;
-    top: -1px;
-    left: 13%;
-    width: 47%;
-    height: 2px;
-    background: linear-gradient(
-      90deg,
-      transparent,
-      white,
-      var(--signal),
-      transparent
-    );
-    box-shadow: 0 0 20px #73e1ff88;
-  }
   h1 {
     margin: 10px 0 0;
     padding: 4px 0;

@@ -12,13 +12,17 @@ interface U16SecretResponse {
   u16Secret: number;
 }
 
-export async function getUserU16Secret(token: string): Promise<number> {
+export async function getUserU16Secret(
+  token: string,
+  signal?: AbortSignal,
+): Promise<number> {
   if (!token) {
     throw new Error(i18next.t("Errors:Token"));
   }
 
   try {
     const response = await fetch(API_URL, {
+      signal,
       method: "GET",
       headers: {
         Authorization: `Bearer ${token}`,
@@ -37,6 +41,7 @@ export async function getUserU16Secret(token: string): Promise<number> {
 
     return data.u16Secret;
   } catch (error) {
+    if (signal?.aborted) throw error;
     const errorMsg =
       error instanceof Error ? error.message : i18next.t("Match:UnknownError");
     console.error("获取 u16Secret 失败:", errorMsg);

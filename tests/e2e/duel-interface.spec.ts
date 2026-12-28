@@ -1,6 +1,7 @@
 import path from "node:path";
 import { expect, test } from "@playwright/test";
 
+import { returningDeckEditor } from "./helpers/deckTour";
 import { pauseReplay, uploadReplay } from "./helpers/replay";
 
 for (const viewport of [
@@ -12,6 +13,7 @@ for (const viewport of [
     test("opens and dismisses every lobby tool and enters deck training settings", async ({
       page,
     }, info) => {
+      await returningDeckEditor({ page });
       // Return from SSO with a fixture identity, then exercise the public route and its portals.
       const identity = Buffer.from(
         "id=12345&external_id=12345&username=duel-ui-test&name=Preview",
@@ -36,6 +38,16 @@ for (const viewport of [
       }
       await page.getByRole("button", { name: /卡组编辑/ }).click();
       await expect(page).toHaveURL(/\/build/);
+      const headings = page.getByTestId("deck-zone").getByRole("heading");
+      await expect(headings).toHaveCount(3);
+      for (const heading of await headings.all()) {
+        const inset = await heading.evaluate(
+          (el) =>
+            el.firstElementChild!.getBoundingClientRect().left -
+            el.getBoundingClientRect().left,
+        );
+        expect(Math.abs(inset)).toBeLessThan(1);
+      }
       await page.getByTestId("deck-start-training").click();
       const training = page.getByRole("dialog");
       await expect(training.getByTestId("training-hand-size")).toBeVisible();

@@ -268,6 +268,14 @@ test("opens an online deck by keyboard and uses the default case when its art is
     "src",
     /DeckCase0001_L\.png$/,
   );
+  const row = entry.locator("..");
+  await entry.hover();
+  await expect(row).toHaveCSS("box-shadow", "none");
+  await expect(row).toHaveCSS("background-color", "rgb(35, 73, 98)");
+  await page.mouse.move(0, 0);
+  await entry.focus();
+  await expect(row).toHaveCSS("box-shadow", "none");
+  await expect(row).toHaveCSS("background-color", "rgb(35, 73, 98)");
   await entry.press("Enter");
   await expect(
     page.getByTestId("deck-editor-header").getByRole("textbox"),

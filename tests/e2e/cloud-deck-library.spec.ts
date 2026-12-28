@@ -1,6 +1,7 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import initSqlJs from "sql.js";
 
+import { CTOS_HS_NOT_READY } from "../../src/api/ocgcore/ocgAdapter/protoDecl";
 import { returningDeckEditor } from "./helpers/deckTour";
 
 test.beforeEach(returningDeckEditor);
@@ -142,26 +143,397 @@ async function mockLibrary(page: Page, alphaYdk = ydk) {
   return state;
 }
 
-async function openLibrary(page: Page, decks: (typeof localDeck)[]) {
+async function openLibrary(
+  page: Page,
+  decks: (typeof localDeck)[],
+  signedIn = true,
+) {
   await page.goto("/match");
   await expect(page.getByTestId("match-deck-select")).toBeVisible();
   await page.evaluate(
-    async ({ user, decks }) => {
+    async ({ user, decks, signedIn }) => {
       const { initializeApp } = await import("/src/ui/Layout/utils.ts");
       await initializeApp();
       const { accountStore, deckStore } = await import("/src/stores/index.ts");
       const { setCookie, CookieKeys } = await import("/src/api/index.ts");
       await deckStore.reset();
       for (const deck of decks) await deckStore.add(deck);
-      setCookie(CookieKeys.USER, JSON.stringify(user));
-      accountStore.login(user);
+      if (signedIn) {
+        setCookie(CookieKeys.USER, JSON.stringify(user));
+        accountStore.login(user);
+      }
       history.pushState({}, "", "/build");
       dispatchEvent(new PopStateEvent("popstate"));
     },
-    { user, decks },
+    { user, decks, signedIn },
   );
   await expect(page.getByTestId("deck-save-status")).toBeVisible();
 }
+
+test("auto-sync uploads saved decks privately, follows renames and catches up after opt-out", async ({
+  page,
+}) => {
+  const state = await mockLibrary(page);
+  const original = { ...state.decks[0] };
+  let generated = 0;
+  await page.route("**/deck/deckId", (route) =>
+    route.fulfill({ json: { code: 0, data: "private-" + ++generated } }),
+  );
+  await page.route("**/sync/single", (route) => {
+    const body = route.request().postDataJSON();
+    const update = body.deck;
+    state.writes.push({ path: "/sync/single", body });
+    if (state.saveFails)
+      return route.fulfill({ json: { code: 1, message: "offline" } });
+    const existing = state.decks.find((item) => item.deckId === update.deckId);
+    const row = {
+      ...cloud(update.deckId, update.deckName),
+      ...update,
+      deckUpdateDate: update.timestamp,
+      userId: body.userId,
+    };
+    if (existing) Object.assign(existing, row);
+    else state.decks.push(row);
+    return route.fulfill({ json: { code: 0, data: "true" } });
+  });
+  const toggle = page.getByRole("checkbox", { name: "自动同步本地卡组到云端" });
+  const refresh = page.getByRole("button", { name: "刷新云卡组", exact: true });
+  const cloudRows = page
+    .getByTestId("deck-library-cloud")
+    .getByTestId("deck-library-entry");
+  const synced = () =>
+    state.decks.filter((item) => item.deckId.startsWith("private-"));
+  const upload = async (...names: string[]) => {
+    await page.getByTestId("deck-library-add").click();
+    await page.getByRole("menuitem", { name: /从本地文件导入/ }).click();
+    const dialog = page.locator(".neos-modal");
+    await dialog.locator("input[type=file]").setInputFiles(
+      names.map((name) => ({
+        name: name + ".ydk",
+        mimeType: "text/plain",
+        buffer: Buffer.from(ydk),
+      })),
+    );
+    await dialog.getByRole("button", { name: "上传", exact: true }).click();
+    for (const name of names)
+      await expect(entry(page, "local:" + name)).toBeVisible();
+  };
+  const select = async (name: string) => {
+    await entry(page, "local:" + name)
+      .getByRole("button", { name, exact: true })
+      .click();
+    await expect(nameInput(page)).toHaveValue(name);
+  };
+  const rename = async (name: string) => {
+    await nameInput(page).fill(name);
+    await page.getByTestId("deck-save").click();
+    await expect(entry(page, "local:" + name)).toHaveAttribute(
+      "data-selected",
+      "true",
+    );
+  };
+
+  await openLibrary(page, [], false);
+  await expect(toggle).toBeChecked();
+  await upload("同名卡组", "游客保存");
+  expect(generated).toBe(0);
+  await page.evaluate(async (user) => {
+    const { handleSSOLogin } = await import("/src/ui/Layout/utils.ts");
+    const sso = btoa(
+      new URLSearchParams({
+        id: String(user.id),
+        username: user.username,
+        token: user.token,
+      }).toString(),
+    );
+    await handleSSOLogin("?" + new URLSearchParams({ sso }));
+  }, user);
+  await expect(cloudRows).toHaveCount(4);
+  await refresh.click();
+  await expect
+    .poll(() =>
+      synced()
+        .map((item) => item.deckName)
+        .sort(),
+    )
+    .toEqual(["同名卡组", "游客保存"]);
+  for (const row of synced()) {
+    expect(row.deckYdk).toContain(ydk.trim());
+    expect(row.isPublic).toBe(false);
+    expect(row.userId).toBe(user.id);
+  }
+  await page.getByTestId("deck-library-add").click();
+  await page.getByRole("menuitem", { name: /新建卡组/ }).click();
+  const created = page
+    .getByTestId("deck-library-local")
+    .getByTestId("deck-library-entry")
+    .last();
+  await expect(created).toHaveAttribute("data-selected", "true");
+  await expect(nameInput(page)).toHaveValue(
+    (await created
+      .locator("button[title]")
+      .first()
+      .getAttribute("title")) as string,
+  );
+  await rename("新建保存");
+  await expect
+    .poll(() => synced().some((item) => item.deckName === "新建保存"))
+    .toBe(true);
+  await upload("导入保存");
+  await expect(cloudRows).toHaveCount(6);
+  await select("导入保存");
+  const imported = synced().find((item) => item.deckName === "导入保存")!;
+  const id = imported.deckId;
+  await page
+    .locator('[data-card-source="main"]')
+    .first()
+    .click({ button: "right" });
+  await expect(page.locator('[data-card-source="main"]')).toHaveCount(1);
+  await nameInput(page).fill("草稿");
+  await refresh.click();
+  await expect(refresh).toBeEnabled();
+  expect(imported.deckYdk).toContain(ydk.trim());
+  expect(imported.deckName).toBe("导入保存");
+  await page.getByTestId("deck-save").click();
+  await expect.poll(() => imported.deckName).toBe("草稿");
+  expect(imported.deckYdk).toContain(
+    "#main\n1000002\n#extra\n1000003\n!side\n1000002",
+  );
+  await page.reload();
+  await expect(entry(page, "cloud:12345:" + id)).toContainText("草稿");
+  await expect(cloudRows).toHaveCount(6);
+  expect(state.decks[0]).toEqual(original);
+  expect(generated).toBe(4);
+
+  await toggle.uncheck();
+  await page.reload();
+  await expect(toggle).not.toBeChecked();
+  const before = state.writes.length;
+  await upload("暂停新增");
+  await select("草稿");
+  await rename("暂停修改");
+  await page.reload();
+  await expect(entry(page, "local:暂停新增")).toBeVisible();
+  await expect(entry(page, "local:暂停修改")).toBeVisible();
+  await expect(cloudRows).toHaveCount(6);
+  expect(state.writes).toHaveLength(before);
+  expect(imported.deckName).toBe("草稿");
+  await toggle.check();
+  await expect(cloudRows).toHaveCount(7);
+  await expect(entry(page, "cloud:12345:" + id)).toContainText("暂停修改");
+  expect(state.writes).toHaveLength(before + 2);
+  expect(synced().some((item) => item.deckName === "暂停新增")).toBe(true);
+
+  state.saveFails = true;
+  await select("暂停修改");
+  await rename("仅本地保存");
+  await expect(page.getByText(/部分本地卡组未同步/)).toBeVisible();
+  await page.reload();
+  await select("仅本地保存");
+  await expect(page.locator('[data-card-source="main"]')).toHaveCount(1);
+  await expect(page.getByText(/部分本地卡组未同步/)).toBeVisible();
+  expect(imported.deckName).toBe("暂停修改");
+  state.saveFails = false;
+  await refresh.click();
+  await expect(entry(page, "cloud:12345:" + id)).toContainText("仅本地保存");
+  expect(generated).toBe(5);
+  expect(state.decks[0]).toEqual(original);
+  for (const write of state.writes) {
+    expect(write.path).toBe("/sync/single");
+    expect(write.body).toMatchObject({
+      userId: user.id,
+      deck: { isDelete: false },
+    });
+    expect(write.body.deck.isPublic).not.toBe(true);
+  }
+});
+
+test("auto-sync pauses on unreadable preferences until a player explicitly enables it", async ({
+  page,
+}) => {
+  const state = await mockLibrary(page);
+  await page.addInitScript(() => {
+    const key = "neos.auto-sync-local-decks";
+    localStorage.setItem(key, "false");
+    const read = Storage.prototype.getItem;
+    Storage.prototype.getItem = function (name) {
+      if (name === key) throw new DOMException("blocked", "SecurityError");
+      return read.call(this, name);
+    };
+  });
+  await page.route("**/deck/deckId", (route) =>
+    route.fulfill({ json: { code: 0, data: "manual" } }),
+  );
+  await openLibrary(page, [localDeck]);
+  const toggle = page.getByRole("checkbox", { name: "自动同步本地卡组到云端" });
+  await expect(toggle).not.toBeChecked();
+  await expect(entry(page, "cloud:12345:alpha")).toBeVisible();
+  expect(state.writes).toEqual([]);
+  await toggle.check();
+  await expect(entry(page, "cloud:12345:manual")).toBeVisible();
+  expect(state.writes).toHaveLength(1);
+});
+
+test("a transient preference read failure pauses an active tab through later refreshes", async ({
+  page,
+}) => {
+  const state = await mockLibrary(page);
+  await page.route("**/deck/deckId", (route) =>
+    route.fulfill({ json: { code: 0, data: "resumed" } }),
+  );
+  await openLibrary(page, []);
+  await expect(entry(page, "cloud:12345:alpha")).toBeVisible();
+  const toggle = page.getByRole("checkbox", { name: "自动同步本地卡组到云端" });
+  await expect(toggle).toBeChecked();
+  await page.evaluate(async (deck) => {
+    const { localDeckSync } = await import("/src/stores/localDeckSyncStore.ts");
+    const { deckStore } = await import("/src/stores/deckStore.ts");
+    const read = Storage.prototype.getItem;
+    Storage.prototype.getItem = function (key) {
+      if (key === "neos.auto-sync-local-decks") {
+        Storage.prototype.getItem = read;
+        throw new DOMException("blocked", "SecurityError");
+      }
+      return read.call(this, key);
+    };
+    await localDeckSync.request();
+    await deckStore.add(deck);
+    await localDeckSync.request();
+  }, localDeck);
+  await expect(toggle).not.toBeChecked();
+  expect(state.writes).toEqual([]);
+  await toggle.check();
+  await expect(entry(page, "cloud:12345:resumed")).toBeVisible();
+  expect(state.writes).toHaveLength(1);
+});
+
+test("a temporary opt-in honors a saved opt-out as soon as reads recover", async ({
+  page,
+}) => {
+  const state = await mockLibrary(page);
+  await page.addInitScript(() =>
+    localStorage.setItem("neos.auto-sync-local-decks", "false"),
+  );
+  await openLibrary(page, [localDeck]);
+  await expect(entry(page, "cloud:12345:alpha")).toBeVisible();
+  await page.route("**/deck/deckId", async (route) => {
+    await page.evaluate(() => {
+      localStorage.setItem("neos.auto-sync-local-decks", "false");
+    });
+    await route.fulfill({ json: { code: 0, data: "paused" } });
+  });
+  await page.evaluate(async () => {
+    const { localDeckSync, setLocalDeckSync } = await import(
+      "/src/stores/localDeckSyncStore.ts"
+    );
+    const read = Storage.prototype.getItem;
+    Storage.prototype.getItem = function (key) {
+      if (key === "neos.auto-sync-local-decks") {
+        if (read.call(this, key) === "true")
+          throw new DOMException("blocked", "SecurityError");
+        Storage.prototype.getItem = read;
+      }
+      return read.call(this, key);
+    };
+    setLocalDeckSync(true);
+    await localDeckSync.request();
+  });
+  expect(state.writes).toEqual([]);
+  await expect(
+    page.getByRole("checkbox", { name: "自动同步本地卡组到云端" }),
+  ).not.toBeChecked();
+});
+
+test("auto-sync respects a persisted opt-out even before the storage event arrives", async ({
+  page,
+}) => {
+  const state = await mockLibrary(page);
+  await page.route("**/deck/deckId", async (route) => {
+    // Same-tab setItem reproduces the interval before another tab receives the event.
+    await page.evaluate(() =>
+      localStorage.setItem("neos.auto-sync-local-decks", "false"),
+    );
+    await route.fulfill({ json: { code: 0, data: "blocked-id" } });
+  });
+  await openLibrary(page, [localDeck]);
+  await expect
+    .poll(() =>
+      page.evaluate(() => localStorage.getItem("neos.auto-sync-local-decks")),
+    )
+    .toBe("false");
+  await page.evaluate(async () => {
+    const { localDeckSync } = await import("/src/stores/localDeckSyncStore.ts");
+    await localDeckSync.request();
+  });
+  expect(state.writes).toEqual([]);
+});
+
+test("re-enabling sync after signing in elsewhere never uploads through the previous tab's account", async ({
+  page,
+  context,
+}) => {
+  const toggle = (tab: Page) =>
+    tab.getByRole("checkbox", { name: "自动同步本地卡组到云端" });
+  const writes: number[] = [];
+  let generated = 0;
+  const other = await context.newPage();
+  await returningDeckEditor({ page: other });
+  for (const tab of [page, other]) {
+    await mockLibrary(tab);
+    await tab.route("**/deck/deckId", (route) =>
+      route.fulfill({
+        json: { code: 0, data: tab === page ? "old" : "new" + ++generated },
+      }),
+    );
+    await tab.route("**/sync/single", (route) => {
+      writes.push(route.request().postDataJSON().userId);
+      return route.fulfill({ json: { code: 0, data: "true" } });
+    });
+  }
+  await page.addInitScript(() =>
+    localStorage.setItem("neos.auto-sync-local-decks", "false"),
+  );
+  await openLibrary(page, [localDeck]);
+  await expect(entry(page, "cloud:12345:alpha")).toBeVisible();
+  await other.goto("/build");
+  await expect(toggle(other)).not.toBeChecked();
+  await other.evaluate(
+    async (next) => {
+      const { accountStore } = await import("/src/stores/index.ts");
+      const { setCookie, CookieKeys } = await import("/src/api/index.ts");
+      setCookie(CookieKeys.USER, JSON.stringify(next));
+      accountStore.login(next);
+    },
+    { ...user, id: 54321, token: "second-fixture" },
+  );
+  await expect(entry(other, "cloud:54321:other")).toBeVisible();
+  await expect(nameInput(other)).toHaveValue(localDeck.deckName);
+  await nameInput(other).fill("新账号保存");
+  await other.getByTestId("deck-save").click();
+  await expect(entry(other, "local:新账号保存")).toBeVisible();
+  expect(writes).toEqual([]);
+  await toggle(other).check();
+  await expect(toggle(page)).toBeChecked();
+  await expect(entry(other, "cloud:54321:new1")).toContainText("新账号保存");
+  // Wait for the old tab's scheduled pass, even when it was queued behind the new tab.
+  await page.evaluate(async () => {
+    const { localDeckSync } = await import("/src/stores/localDeckSyncStore.ts");
+    await localDeckSync.request();
+  });
+  expect(writes).toEqual([54321]);
+  // A commit in the stale tab must wake the currently signed-in tab, without a refresh.
+  await page.evaluate(async () => {
+    const { deckStore } = await import("/src/stores/index.ts");
+    await deckStore.add({
+      deckName: "旧页保存",
+      main: [1000001],
+      extra: [],
+      side: [],
+    });
+  });
+  await expect(entry(other, "cloud:54321:new2")).toContainText("旧页保存");
+  expect(writes).toEqual([54321, 54321]);
+});
 
 test("personal deck load and refresh use the HTTPS MDPro endpoint", async ({
   page,
@@ -360,7 +732,7 @@ test("localizes deck library and save controls in Brazilian Portuguese", async (
     .getByRole("button", { name: localDeck.deckName, exact: true })
     .click();
   await expect(
-    page.getByRole("button", { name: "Salvar na nuvem", exact: true }),
+    page.getByRole("button", { name: "Salvar alterações", exact: true }),
   ).toBeVisible();
   await page.getByTestId("deck-start-training").click();
   const training = page.getByRole("dialog", {
@@ -1032,7 +1404,10 @@ test("a cloud deck is directly selectable in match and room and sends its exact 
       ),
     )
     .toBe(3);
-  expect(await page.evaluate(() => window.__cloudDeckPackets)).toEqual([]);
+  // A library change withdraws readiness. Wait for the server before sending a replacement deck.
+  await expect
+    .poll(() => page.evaluate(() => window.__cloudDeckPackets))
+    .toEqual([[1, 0, CTOS_HS_NOT_READY]]);
   expect(
     await page.evaluate(
       () => JSON.parse(localStorage.getItem("side_deck")!).main,
@@ -1048,6 +1423,63 @@ test("a cloud deck is directly selectable in match and room and sends its exact 
       page.evaluate(() => JSON.parse(localStorage.getItem("side_deck")!).main),
     )
     .toEqual([1000002, 1000002, 1000001]);
+});
+
+test("Save changes is enabled only while the selected cloud deck differs from its saved version", async ({
+  page,
+}) => {
+  const state = await setup(page);
+  const save = page.getByTestId("deck-save");
+  await expect(save).toHaveAccessibleName("保存到本地");
+  await expect(save).toBeEnabled();
+  await entry(page, "cloud:12345:alpha")
+    .getByRole("button", { name: "同名卡组", exact: true })
+    .click();
+  await expect(save).toHaveText("保存修改");
+  await expect(save).toHaveAccessibleName("保存修改");
+  await expect(save).toBeDisabled();
+  await expect(
+    page.getByRole("button", { name: "另存为本地", exact: true }),
+  ).toBeEnabled();
+
+  await nameInput(page).fill("修改名称");
+  await expect(save).toBeEnabled();
+  await nameInput(page).fill("同名卡组");
+  await expect(save).toBeDisabled();
+  await expect(page.getByTestId("deck-save-status")).toHaveText(
+    "云端卡组 · 已保存",
+  );
+  await entry(page, "cloud:12345:beta")
+    .getByRole("button", { name: "云端备用卡组", exact: true })
+    .click();
+  await expect(nameInput(page)).toHaveValue("云端备用卡组");
+  for (const zone of ["main", "extra", "side"]) {
+    await page
+      .locator(`[data-card-source="${zone}"]`)
+      .first()
+      .click({ button: "right" });
+    await expect(save).toBeEnabled();
+    await page
+      .getByTestId("deck-editor-header")
+      .getByRole("button", { name: "重置", exact: true })
+      .click();
+    await expect(save).toBeDisabled();
+    await expect(page.getByTestId("deck-save-status")).toHaveText(
+      "云端卡组 · 已保存",
+    );
+  }
+  expect(state.writes).toEqual([]);
+  await page
+    .locator('[data-card-source="main"]')
+    .first()
+    .click({ button: "right" });
+  await save.click();
+  await expect(page.getByTestId("deck-save-status")).toHaveText(
+    "云端卡组 · 已保存",
+  );
+  await expect(save).toBeDisabled();
+  expect(state.writes).toHaveLength(1);
+  expect(state.writes[0].body.deck.deckId).toBe("beta");
 });
 
 test("background refresh and failed cloud saves preserve edits, retry updates the same private deck", async ({
@@ -1071,10 +1503,12 @@ test("background refresh and failed cloud saves preserve edits, retry updates th
     "修改已保留",
   );
   await expect(nameInput(page)).toHaveValue("云端修改稿");
+  await expect(page.getByTestId("deck-save")).toBeEnabled();
   state.saveFails = false;
   await page.getByTestId("deck-save").click();
   await expect(page.getByTestId("deck-save-status")).toContainText("已保存");
   await expect(entry(page, "cloud:12345:alpha")).toContainText("云端修改稿");
+  await expect(page.getByTestId("deck-save")).toBeDisabled();
   expect(state.writes).toHaveLength(2);
   expect(
     state.writes.every(
@@ -1798,6 +2232,14 @@ test.describe("deck editor tour", () => {
       const drop = page.locator('[data-deck-zone="side"] h2');
       await pointsAt(page, source);
       await pointsAt(page, drop, 1);
+      await expect(highlights(page).first()).toHaveCSS(
+        "outline-color",
+        "rgb(198, 165, 245)",
+      );
+      await expect(highlights(page).last()).toHaveCSS(
+        "outline-color",
+        "rgb(115, 225, 255)",
+      );
       await expect(source).toBeInViewport({ ratio: 1 });
       await expect(drop).toBeInViewport({ ratio: 0.99 });
       const center = async (locator: Locator) => {
@@ -2257,7 +2699,7 @@ test.describe("deck editor tour", () => {
     const row = page.getByTestId("mdpro-online-deck");
     await pointsAt(page, row);
     await row.click();
-    await expect(page.getByTestId("deck-save")).toHaveText("保存到卡组广场");
+    await expect(page.getByTestId("deck-save")).toHaveText("保存修改");
     await expect(entry(page, "cloud:12345:shared")).toHaveAttribute(
       "data-selected",
       "true",

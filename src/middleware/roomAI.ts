@@ -6,7 +6,7 @@ import { aiBots } from "@/config/aiBots";
 import { menuCacheKey, readMenu, saveMenu } from "@/infra/roomAICache";
 import { WebSocketStream } from "@/infra/stream";
 import handleSocketOpen from "@/service/onSocketOpen";
-import { AIMenu, resolveRoomAIs } from "@/service/room/aiMenu";
+import { resolveRoomAIs, RoomMenu } from "@/service/room/aiMenu";
 
 export async function queryRoomAIs(
   url: string,
@@ -27,7 +27,7 @@ export async function queryRoomAIs(
     }
   }
 
-  const titles = await fetchMenu(url, signal);
+  const titles = await fetchMenu(url, signal, "B");
   signal.throwIfAborted();
   const bots = resolveRoomAIs(titles, aiBots);
   if (key) saveMenu(key, titles);
@@ -36,9 +36,13 @@ export async function queryRoomAIs(
 
 // Do not use initSocket or sendSocketData here. Failure of this auxiliary
 // connection must never terminate the live session or touch its recording.
-async function fetchMenu(url: string, signal: AbortSignal) {
+export async function fetchMenu(
+  url: string,
+  signal: AbortSignal,
+  kind: "L" | "B",
+) {
   const conn = new WebSocketStream(url, (stream) =>
-    handleSocketOpen(stream, url, "NeosMenu", "B"),
+    handleSocketOpen(stream, url, "NeosMenu", kind),
   );
   const close = () => conn.close();
   const timeout = setTimeout(close, 20_000);
@@ -46,29 +50,29 @@ async function fetchMenu(url: string, signal: AbortSignal) {
   const reader = conn.stream.getReader();
   try {
     let size: 2 | 4 | undefined;
-    let menu: AIMenu | undefined;
+    let menu: RoomMenu | undefined;
     while (!signal.aborted && !conn.cancelled) {
       const { value, done } = await reader.read();
       if (done || signal.aborted || conn.cancelled) break;
-      let result: ReturnType<AIMenu["enter"]>;
+      let result: ReturnType<RoomMenu["enter"]>;
       for (const packet of YgoProPacket.deserialize(value.data)) {
         const message = adaptStoc(packet);
         if (message.msg === "stoc_chat") continue;
         if (!size && message.msg === "stoc_join_game") {
           const { mode, time_limit } = message.stoc_join_game;
           if (time_limit < 0 || (mode !== 0 && mode !== 2))
-            throw new Error("Unexpected AI menu mode");
+            throw new Error("Unexpected room menu mode");
           size = mode === 2 ? 4 : 2;
         } else if (size && !menu && message.msg === "stoc_type_change") {
           const { is_host, self_type } = message.stoc_type_change;
           if (!is_host || self_type !== ygopro.StocTypeChange.SelfType.OBSERVER)
-            throw new Error("Expected an AI menu observer");
-          menu = new AIMenu(size);
+            throw new Error("Expected a room menu observer");
+          menu = new RoomMenu(size, kind);
         } else if (menu && !result && message.msg === "stoc_hs_player_enter") {
           const { pos, name } = message.stoc_hs_player_enter;
           result = menu.enter(pos, name);
         } else {
-          throw new Error("Unexpected AI menu packet");
+          throw new Error("Unexpected room menu packet");
         }
       }
       if (result === "next") {
@@ -77,7 +81,7 @@ async function fetchMenu(url: string, signal: AbortSignal) {
         return result;
       }
     }
-    throw new Error("AI menu unavailable");
+    throw new Error("room menu unavailable");
   } finally {
     clearTimeout(timeout);
     signal.removeEventListener("abort", close);

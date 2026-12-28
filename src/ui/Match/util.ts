@@ -1,11 +1,14 @@
 import { subscribe } from "valtio";
 
+import { getUserU16Secret } from "@/api/mycard/u16Secret";
+import { STOC_DUEL_END } from "@/api/ocgcore/ocgAdapter/protoDecl";
 import type { ReplayPlaybackInput } from "@/api/ocgcore/replay";
 import { getUIContainer, initUIContainer } from "@/container/compat";
 import type { SessionSource } from "@/container/sessionSource";
 import { WebSocketStream } from "@/infra";
 import { isStandalone } from "@/infra/browser";
 import { beginLive, bindLive, failLive, leaveLive } from "@/infra/diagnostics";
+import { fetchMenu } from "@/middleware/roomAI";
 import {
   initReplaySocket,
   initSocket,
@@ -15,6 +18,12 @@ import { DuelResume } from "@/service/duelResume";
 import { pollSocketLooper } from "@/service/executor";
 import { isCustomAIRoom } from "@/service/room/aiMenu";
 import {
+  type PreviousRoom,
+  RematchHandshake,
+  waitingTitle,
+} from "@/service/room/rematch";
+import {
+  accountStore,
   matStore,
   placeStore,
   replayStore,
@@ -34,7 +43,13 @@ import { initializeApp } from "../Layout/utils";
 let attempt = 0;
 let activeConnection: WebSocketStream | undefined;
 
+type Rematch =
+  | { kind: "listed" | "named" }
+  | { kind: "private"; accountId: number; encode: (secret: number) => string };
+
 interface LiveSession extends LiveDuel {
+  rematch?: Rematch;
+  customOnConnected?: (conn: WebSocketStream) => void;
   readonly source: Exclude<SessionSource, "replay">;
   ip: string;
   player: string;
@@ -44,7 +59,20 @@ interface LiveSession extends LiveDuel {
 let live: LiveSession | undefined;
 let resumeTimer: ReturnType<typeof setTimeout> | undefined;
 
+let returning: { room: RoomResult; controller: AbortController } | undefined;
+
+export function cancelRoomReturn(room: RoomResult) {
+  if (returning?.room === room) disconnectSession();
+}
+
 export function disconnectSession() {
+  returning?.controller.abort();
+  returning = undefined;
+  connectionStore.returningToRoom = false;
+  closeConnection();
+}
+
+function closeConnection() {
   clearTimeout(resumeTimer);
   live = undefined;
   leaveLive();
@@ -312,6 +340,8 @@ export const connectSrvpro = async (
     player: string;
     passWd: string;
     spectate?: boolean;
+    rematch?: Rematch;
+    handshake?: RematchHandshake;
     customOnConnected?: (conn: WebSocketStream) => void;
     singlePlayer?: boolean;
     deferDeckUpload?: boolean;
@@ -327,7 +357,8 @@ export const connectSrvpro = async (
   const { source } = params;
   const replay = source === "replay";
   if (params.signal?.aborted) return false;
-  disconnectSession();
+  if (params.handshake) closeConnection();
+  else disconnectSession();
   // 必须先结束旧会话再保存训练快照，避免旧连接的清理覆盖新状态。
   if (params.training) {
     resetUniverse();
@@ -365,6 +396,8 @@ export const connectSrvpro = async (
     } else {
       live = {
         source,
+        rematch: params.rematch,
+        customOnConnected: params.customOnConnected,
         ip: params.ip,
         player: params.player,
         passWd: params.passWd,
@@ -398,7 +431,8 @@ export const connectSrvpro = async (
     if (token !== attempt) return false;
     if (!initialized) {
       // 尚未建立连接，初始化提示已经记录这次失败，避免关闭后再次显示同一错误。
-      disconnectSession();
+      if (params.handshake) closeConnection();
+      else disconnectSession();
       throw error;
     }
     if (!replay) failLive("ws_error");
@@ -415,3 +449,134 @@ export const connectSrvpro = async (
     params.signal?.removeEventListener("abort", abort);
   }
 };
+
+export function queuedRoomEnd() {
+  return live?.terminalPacket?.proto === STOC_DUEL_END;
+}
+
+export function customRoomResult() {
+  if (
+    !live?.rematch ||
+    !roomStore.rules ||
+    roomStore.localSeat === undefined ||
+    !["private", "custom"].includes(live.source) ||
+    roomStore.isSinglePlayer ||
+    trainingStore.session ||
+    replayStore.isReplay
+  )
+    return;
+  const { ip, player, passWd, rematch, source, customOnConnected } = live;
+  const previous: PreviousRoom = {
+    host: roomStore.isHost,
+    rules: { ...roomStore.rules },
+    peers: roomStore.players.flatMap((peer, i) =>
+      peer?.name && i !== roomStore.localSeat ? [peer.name] : [],
+    ),
+  };
+  const params = {
+    ip,
+    player,
+    passWd,
+    rematch,
+    source,
+    customOnConnected,
+    allowRoomAI: roomStore.allowsRoomAI,
+    allowSpectatorSwitch: roomStore.allowSpectatorSwitch,
+    deferDeckUpload: roomStore.deferDeckUpload,
+  };
+  // A single can be dismissed before DUEL_END. SRVPro may still be
+  // finishing its replay for up to five seconds after WIN.
+  const joinAfter = queuedRoomEnd() ? 0 : Date.now() + 5000;
+  return { previous, params, joinAfter };
+}
+
+export type RoomResult = NonNullable<ReturnType<typeof customRoomResult>>;
+
+async function nextPassword(room: RoomResult, signal: AbortSignal) {
+  const {
+    previous,
+    params: { passWd, ip, rematch },
+  } = room;
+  if (rematch.kind === "private") {
+    const user = accountStore.user;
+    if (user?.id !== rematch.accountId) throw new Error("Account changed");
+    const secret = await getUserU16Secret(user.token, signal);
+    if (user !== accountStore.user) throw new Error("Account changed");
+    return rematch.encode(secret);
+  }
+  if (!previous.host && rematch.kind === "listed") {
+    const list = await fetchMenu(ip, signal, "L");
+    if (!list.includes(waitingTitle(passWd))) return;
+  }
+  return passWd;
+}
+
+function pause(ms: number, signal: AbortSignal) {
+  return new Promise<void>((resolve) => {
+    const finish = () => {
+      clearTimeout(timer);
+      signal.removeEventListener("abort", finish);
+      resolve();
+    };
+    const timer = setTimeout(finish, ms);
+    signal.addEventListener("abort", finish, { once: true });
+  });
+}
+
+// One owner across menu queries, secret refresh, socket attempts and backoff.
+// An unrelated connectSrvpro or a lobby exit cancels the entire sequence.
+export async function returnToRoom(room: RoomResult) {
+  if (returning) return false;
+  const { previous, params } = room;
+  const request = { room, controller: new AbortController() };
+  returning = request;
+  connectionStore.returningToRoom = true;
+  const { signal } = request.controller;
+  const timer = setTimeout(() => {
+    if (returning !== request) return;
+    request.controller.abort();
+    closeConnection();
+  }, 60_000);
+  try {
+    resetUniverse();
+    const delay = room.joinAfter - Date.now();
+    if (delay > 0) await pause(delay, signal);
+    const limit = previous.host ? 5 : 16;
+    for (let index = 0; !signal.aborted && index < limit; index++) {
+      if (index || (!previous.host && params.rematch.kind === "named"))
+        await pause(previous.host ? 1800 : 3000, signal);
+      if (signal.aborted) break;
+      try {
+        const passWd = await nextPassword(room, signal);
+        if (signal.aborted) break;
+        if (!passWd) continue;
+        const joined = await connectSrvpro({
+          ...params,
+          passWd,
+          handshake: new RematchHandshake(previous),
+        });
+        if (
+          joined &&
+          !signal.aborted &&
+          (params.rematch.kind !== "private" ||
+            accountStore.user?.id === params.rematch.accountId)
+        )
+          return true;
+        break;
+      } catch {
+        if (signal.aborted) break;
+        // The old room can still exist, or the host may be saving a replay.
+        closeConnection();
+      }
+    }
+    if (returning !== request) return false;
+    closeConnection();
+    throw new Error(i18next.t("WaitRoom:RematchFailed"));
+  } finally {
+    clearTimeout(timer);
+    if (returning === request) {
+      returning = undefined;
+      connectionStore.returningToRoom = false;
+    }
+  }
+}

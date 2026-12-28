@@ -117,16 +117,15 @@
 }
 
 .card[data-resolving="true"] {
-  border-color: #9b7129;
+  border-color: var(--signal);
   background: #403622;
-  box-shadow: inset 3px 0 #9b7129;
   .status {
     color: var(--gold);
   }
 }
 
 .marker[data-resolving="true"] {
-  filter: drop-shadow(0 0 7px #ffe19a);
+  filter: drop-shadow(0 0 7px var(--signal));
 }
 
 @keyframes chain-built {
@@ -223,7 +222,6 @@
     display: flex;
     align-items: center;
     border: none;
-    border-left: 3px solid #dfea53;
   }
   .cards {
     flex: 1;

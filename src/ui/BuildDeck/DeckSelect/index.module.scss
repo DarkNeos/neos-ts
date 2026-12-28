@@ -6,7 +6,6 @@
   display: flex;
   flex-direction: column;
   @include glass.pane(16px, 16px);
-  border-top-color: #98eeff9e;
   color: var(--ink-light);
 }
 .libraryHeader {
@@ -34,6 +33,16 @@
     border-color: var(--edge);
     background: var(--panel);
     color: var(--ink-light);
+  }
+}
+.sync {
+  border-top: 1px solid var(--edge);
+  padding: 5px 10px;
+  label {
+    min-height: 32px;
+    gap: 5px;
+    font-size: 12px;
+    line-height: 1.3;
   }
 }
 .search {
@@ -96,7 +105,6 @@
     }
     background: var(--raised);
     color: var(--ink-light);
-    box-shadow: inset 3px 0 var(--gold);
     border-color: transparent;
   }
   .btns {

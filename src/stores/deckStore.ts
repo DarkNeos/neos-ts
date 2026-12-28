@@ -2,6 +2,7 @@ import { clear, createStore, del, promisifyRequest, values } from "idb-keyval";
 import { proxy } from "valtio";
 
 import i18next from "../infra/i18n.ts";
+import type { CloudLink, SyncOutcome } from "./localDeckSync";
 import { type NeosStore } from "./shared";
 
 const IDB_NAME = "decks";
@@ -18,6 +19,103 @@ export const emptyDeck: IDeck = { deckName: "", main: [], extra: [], side: [] };
 
 const deckVersion = ({ deckName, main, extra, side }: IDeck) =>
   JSON.stringify([deckName, main, extra, side]);
+
+interface StoredDeck extends IDeck {
+  cloudLinks?: Record<number, CloudLink>;
+}
+
+function cards({ deckName, main, extra, side }: StoredDeck): IDeck {
+  return { deckName, main, extra, side };
+}
+
+// The editor and exports never receive the private account links.
+export async function pendingLocalDecks(userId: number) {
+  const rows = await values<StoredDeck>(deckIdb);
+  return rows.flatMap((row) => {
+    const link = row.cloudLinks?.[userId];
+    return link?.status === "synced" ? [] : [{ deck: cards(row), link }];
+  });
+}
+
+export function changeCloudLink(
+  deck: IDeck,
+  userId: number,
+  expected: CloudLink | undefined,
+  next: CloudLink,
+): Promise<boolean> {
+  return deckIdb("readwrite", async (store) => {
+    const row = await promisifyRequest<StoredDeck | undefined>(
+      store.get(deck.deckName),
+    );
+    const link = row?.cloudLinks?.[userId];
+    if (
+      !row ||
+      deckVersion(row) !== deckVersion(deck) ||
+      link?.deckId !== expected?.deckId ||
+      link?.status !== expected?.status ||
+      link?.revision !== expected?.revision
+    )
+      return false;
+    if (link) {
+      // A second tab may be taking over while the creator is about to cancel.
+      // Mark the reservation before a retry can send, in the same transaction.
+      if (link.status !== "reserved" || link.adopted) return true;
+      link.adopted = true;
+    } else {
+      // A failed upload can still own an ID absent from the server list.
+      const all = await promisifyRequest<StoredDeck[]>(store.getAll());
+      if (all.some((item) => item.cloudLinks?.[userId]?.deckId === next.deckId))
+        throw new Error(i18next.t("Errors:MissingId"));
+      row.cloudLinks ??= {};
+      row.cloudLinks[userId] = next;
+    }
+    store.put(row, deck.deckName);
+    await promisifyRequest(store.transaction);
+    return true;
+  });
+}
+
+/** Return false when a newer local version still needs to be sent. */
+export function finishLocalDeckSync(
+  deck: IDeck,
+  userId: number,
+  deckId: string,
+  outcome: SyncOutcome,
+  revision?: number,
+): Promise<boolean> {
+  return deckIdb("readwrite", async (store) => {
+    let row = await promisifyRequest<StoredDeck | undefined>(
+      store.get(deck.deckName),
+    );
+    // A rename can move the link while the request is in flight.
+    if (row?.cloudLinks?.[userId]?.deckId !== deckId) {
+      const all = await promisifyRequest<StoredDeck[]>(store.getAll());
+      row = all.find((item) => item.cloudLinks?.[userId]?.deckId === deckId);
+    }
+    const link = row?.cloudLinks?.[userId];
+    if (!row?.cloudLinks || !link) return true; // Local copy deleted.
+    const latest = deckVersion(row) === deckVersion(deck);
+    if (outcome === "unsent") {
+      // A list refresh or account change invalidated creation during reservation.
+      if (link.status !== "reserved" || link.adopted) return true;
+      delete row.cloudLinks[userId];
+    } else if (!latest) {
+      // Even if the newer response is still in flight, the obsolete write
+      // could have reached the server last. Only a later pass can clear it.
+      link.revision = (link.revision ?? 0) + 1;
+      if (outcome === "synced" || link.status === "synced")
+        link.status = "changed";
+    } else {
+      if (outcome === "uncertain") return true;
+      if (revision !== link.revision) return link.status === "synced";
+      delete link.adopted;
+      link.status = "synced";
+    }
+    store.put(row, row.deckName);
+    await promisifyRequest(store.transaction);
+    return latest;
+  });
+}
 
 async function writeDeck(
   deck: IDeck,
@@ -36,16 +134,29 @@ async function writeDeck(
   try {
     const committed = await deckIdb("readwrite", async (store) => {
       // 比对磁盘上的原件并在同一事务写入，避免覆盖其他页面刚保存的卡组。
-      if (expectedVersion && previousName !== undefined) {
-        const current = await promisifyRequest<IDeck | undefined>(
+      let row: StoredDeck = saved;
+      if (previousName !== undefined) {
+        const current = await promisifyRequest<StoredDeck | undefined>(
           store.get(previousName),
         );
-        if (!current || deckVersion(current) !== expectedVersion)
+        if (
+          expectedVersion &&
+          (!current || deckVersion(current) !== expectedVersion)
+        )
           throw new Error(i18next.t("Errors:LocalChanged"));
+        if (current?.cloudLinks) {
+          if (deckVersion(current) !== deckVersion(saved))
+            for (const link of Object.values(current.cloudLinks)) {
+              // Restoring an earlier set of cards is still a new local save.
+              link.revision = (link.revision ?? 0) + 1;
+              if (link.status === "synced") link.status = "changed";
+            }
+          row = { ...saved, cloudLinks: current.cloudLinks };
+        }
       }
       if (name !== previousName && deckStore.get(name)) return false;
       const write =
-        name === previousName ? store.put(saved, name) : store.add(saved, name);
+        name === previousName ? store.put(row, name) : store.add(row, name);
       if (previousName !== undefined && name !== previousName)
         store.delete(previousName);
       await Promise.all([
@@ -65,11 +176,13 @@ async function writeDeck(
   else deckStore.decks[index] = saved;
   if (deckStore.selectedDeckName === previousName)
     deckStore.selectedDeckName = name;
+  ++deckStore.savedRevision;
   return true;
 }
 
 export const deckStore = proxy({
   decks: [] as IDeck[],
+  savedRevision: 0,
   selectedDeckName: "",
 
   get selectedDeck(): IDeck | undefined {
@@ -99,7 +212,8 @@ export const deckStore = proxy({
   },
 
   async initialize() {
-    deckStore.decks = await values<IDeck>(deckIdb);
+    deckStore.decks = (await values<StoredDeck>(deckIdb)).map(cards);
+    ++deckStore.savedRevision;
     if (!deckStore.decks.length) {
       // 给玩家预设了几套卡组，一旦idb为空，就会给玩家添加这几套卡组
       const PRESET_DECKS: Record<string, { default: Omit<IDeck, "deckName"> }> =

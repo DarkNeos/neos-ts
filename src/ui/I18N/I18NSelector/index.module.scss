@@ -27,7 +27,6 @@ $ease: cubic-bezier(0.16, 0.84, 0.24, 1);
     position: relative;
     transition:
       border-color 0.3s ease,
-      box-shadow 0.35s $ease,
       color 0.3s ease,
       transform 0.2s ease;
     animation: languageIn 0.5s $ease backwards;
@@ -82,8 +81,12 @@ $ease: cubic-bezier(0.16, 0.84, 0.24, 1);
     &:active {
       transform: scale(0.985);
     }
-    &:has(input:checked) {
-      box-shadow: inset 4px 0 var(--gold);
+    &:has(input:checked)::before {
+      content: "✓" / "";
+      position: absolute;
+      inset-inline-start: 12px;
+      color: var(--signal);
+      font-weight: 800;
     }
     &:has(input:focus-visible) {
       outline: 2px solid var(--signal);

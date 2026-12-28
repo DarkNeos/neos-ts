@@ -83,7 +83,16 @@ test("Koishi advanced options fill the password with the selected room-name code
   await page.getByTestId("match-modal-join").click();
   await expect.poll(() => passwords).toEqual(["M,TM10#房间名"]);
   await expect(page).toHaveURL(/\/waitroom/);
-  await expect(page.getByRole("heading", { name: /比赛模式/ })).toBeVisible();
+  const room = page.getByRole("heading", { name: /比赛模式/ });
+  const chat = page.getByTestId("waitroom-chat").getByRole("heading");
+  for (const heading of [room, chat]) {
+    await expect(heading).toBeVisible();
+    await expect(heading).toHaveCSS("border-left-width", "0px");
+  }
+  await expect(chat).toHaveCSS(
+    "padding-left",
+    await room.evaluate((el) => getComputedStyle(el).paddingLeft),
+  );
 });
 
 test("an empty room name shrinks its generated name to fit the limit", async ({
@@ -326,6 +335,9 @@ test("MyCard advanced controls are packed into the existing private-room request
     });
   });
   await loginForMc(page);
+  await expect(
+    page.getByRole("dialog").locator("form > div:has(output)"),
+  ).toHaveCSS("border-left-width", "0px");
 
   const toggle = page.getByTestId("mc-room-advanced-toggle");
   await expect(toggle).toHaveAttribute("aria-expanded", "false");

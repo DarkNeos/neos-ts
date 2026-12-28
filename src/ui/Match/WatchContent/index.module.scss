@@ -28,7 +28,6 @@
   &[aria-pressed="true"] {
     background: var(--hover);
     color: var(--ink-light);
-    box-shadow: inset 4px 0 var(--gold);
   }
   &:focus-visible {
     outline: 2px solid var(--signal);

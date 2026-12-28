@@ -15,7 +15,7 @@
     -webkit-user-drag: none;
   }
   &[data-selected] {
-    outline: 3px solid var(--gold);
+    outline: 3px solid var(--signal);
     outline-offset: 1px;
     filter: brightness(1.12);
   }

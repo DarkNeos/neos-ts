@@ -772,6 +772,54 @@ test("the deck filter keeps keyboard selection until cleared and restores focus"
   await expect(trigger).toBeFocused();
 });
 
+test("the deck picker keeps keyboard focus and a checked choice without a left stripe", async ({
+  page,
+}) => {
+  await mockLobbyResources(page);
+  await page.goto("/match", { waitUntil: "domcontentloaded" });
+  const picker = page.getByTestId("match-deck-select");
+  const shelf = page
+    .getByRole("region", { name: "当前出战卡组" })
+    .getByRole("link");
+  await expect(shelf).toContainText("Drytron");
+  await expect(shelf).toHaveCSS("border-left-width", "1px");
+  await expect(page.locator("label", { hasText: /^卡组$/ })).toHaveCSS(
+    "border-left-width",
+    "1px",
+  );
+
+  await picker.click();
+  const selected = page.locator(".neos-select-item-option-selected");
+  await expect(selected).toHaveText("Drytron");
+  await expect(selected).toHaveCSS("box-shadow", "none");
+  await expect(selected.locator(".anticon-check")).toBeVisible();
+  await expect(picker.locator(".neos-select-selector")).toHaveCSS(
+    "outline-style",
+    "solid",
+  );
+  const search = picker.getByRole("combobox");
+  const active = page.locator(".neos-select-item-option-active");
+  await search.press("ArrowDown");
+  await expect(active).toHaveText("Hero");
+  await expect(selected).toHaveText("Drytron");
+  await expect(selected.locator(".anticon-check")).toBeVisible();
+  await expect(active).toHaveCSS("box-shadow", "none");
+  await search.fill("Hero");
+  await expect(active).toHaveText("Hero");
+  await expect(active).toHaveCSS("box-shadow", "none");
+  await expect(active).toHaveCSS("background-color", "rgb(35, 73, 98)");
+  await expect(shelf).toContainText("Drytron");
+  await search.press("Enter");
+  await expect(shelf).toContainText("Hero");
+  await picker.click();
+  await expect(selected).toHaveText("Hero");
+  await expect(selected.locator(".anticon-check")).toBeVisible();
+
+  await page.emulateMedia({ forcedColors: "active" });
+  await expect(active).toHaveCSS("text-decoration-line", "underline");
+  await expect(selected.locator(".anticon-check")).toBeVisible();
+});
+
 test("the entire lobby deck preview opens the selected deck for editing", async ({
   page,
 }) => {

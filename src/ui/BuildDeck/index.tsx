@@ -20,7 +20,12 @@ import {
   useNavigate,
   useNavigationType,
 } from "react-router-dom";
-import { proxy, ref, useSnapshot } from "valtio";
+import {
+  type INTERNAL_Snapshot as Snapshot,
+  proxy,
+  ref,
+  useSnapshot,
+} from "valtio";
 import { subscribeKey } from "valtio/utils";
 
 import { type CardMeta, forbiddenFor } from "@/api";
@@ -66,7 +71,7 @@ import { CardDetail } from "./CardDetail";
 import { DeckDatabase } from "./DeckDatabase";
 import { DeckSelect } from "./DeckSelect";
 import styles from "./index.module.scss";
-import { editDeckStore } from "./store";
+import { editDeckStore, hasDeckEdits } from "./store";
 import { DeckTour, type Step, steps } from "./Tour";
 import { hasSeenDeckTour } from "./Tour/firstVisit";
 import { useAddCard } from "./useAddCard";
@@ -307,7 +312,9 @@ const Workbench = () => {
             <>
               <div className={styles.deck}>
                 <DeckEditor
-                  cloud={entryId.startsWith("cloud:")}
+                  cloud={
+                    entryId.startsWith("cloud:") ? snapSelectedDeck : undefined
+                  }
                   saving={saving}
                   loading={loading}
                   saveError={saveError}
@@ -343,7 +350,7 @@ const Workbench = () => {
 
 /** 正在编辑的卡组 */
 export const DeckEditor: React.FC<{
-  cloud?: boolean;
+  cloud?: Snapshot<IDeck>;
   saving?: boolean;
   loading?: boolean;
   saveError?: string;
@@ -374,6 +381,9 @@ export const DeckEditor: React.FC<{
   const requireLogin = useRequireLogin();
   // 同步回写受控输入框，避免旧值打断中文输入法的组合输入。
   const snapEditDeck = useSnapshot(editDeckStore, { sync: true });
+  const edited = hasDeckEdits(snapEditDeck, cloud);
+  const saveDisabled = loading || (!!cloud && !edited);
+  const showSaveError = !!saveError && (!cloud || edited);
   const {
     environment: env,
     selected,
@@ -452,6 +462,7 @@ export const DeckEditor: React.FC<{
     }
     event.preventDefault();
   };
+  const saveLabel = cloud ? i18n("SaveChanges") : i18n("SaveLocally");
   return (
     <div className={styles.container}>
       <header className={styles.editorHeader} data-testid="deck-editor-header">
@@ -475,13 +486,13 @@ export const DeckEditor: React.FC<{
               className={styles.saveStatus}
               role="status"
               data-testid="deck-save-status"
-              data-error={!!saveError}
+              data-error={showSaveError}
             >
               {saving
                 ? i18n("Saving")
-                : saveError
+                : showSaveError
                 ? i18n("SaveErrorWithRetry", { error: saveError })
-                : snapEditDeck.edited
+                : edited
                 ? i18n("UnsavedChanges")
                 : cloud
                 ? i18n("CloudDeckSaved")
@@ -504,14 +515,14 @@ export const DeckEditor: React.FC<{
               size="small"
               icon={<CheckOutlined />}
               loading={saving}
-              disabled={loading}
+              disabled={saveDisabled}
               data-testid="deck-save"
-              aria-label={cloud ? i18n("SaveToCloud") : i18n("SaveLocally")}
+              aria-label={saveLabel}
               onClick={() => {
                 if (!cloud || requireLogin("EditorCloud")) onSave();
               }}
             >
-              {cloud ? i18n("SaveToCloud") : i18n("SaveLocally")}
+              {saveLabel}
             </Button>
             {!cloud && !user && (
               <Button

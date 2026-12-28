@@ -14,6 +14,7 @@ import { forbidden, sendChat } from "@/api";
 import { useConfig } from "@/config";
 import { formatServerAddress } from "@/config/server";
 import { normalizeWebSocketAddress, WebSocketStream } from "@/infra";
+import { isCustomAIRoom } from "@/service/room/aiMenu";
 import {
   buildRoomCode,
   classicServers,
@@ -225,6 +226,12 @@ export const MatchModal: React.FC<Props> = ({
           i18next.t("MatchModal:Guest"),
         ip: address,
         passWd: passwd,
+        rematch: isCustomAIRoom(passwd)
+          ? {
+              kind:
+                roomCodeSupported && !passwd.includes("$") ? "listed" : "named",
+            }
+          : undefined,
         allowRoomAI: !is1103,
         allowSpectatorSwitch: !is1103,
         customOnConnected: serverName === "408" ? send408Hint : undefined,
