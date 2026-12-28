@@ -1,6 +1,7 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import initSqlJs from "sql.js";
 
+import { CTOS_HS_NOT_READY } from "../../src/api/ocgcore/ocgAdapter/protoDecl";
 import { returningDeckEditor } from "./helpers/deckTour";
 
 test.beforeEach(returningDeckEditor);
@@ -142,26 +143,210 @@ async function mockLibrary(page: Page, alphaYdk = ydk) {
   return state;
 }
 
-async function openLibrary(page: Page, decks: (typeof localDeck)[]) {
+async function openLibrary(
+  page: Page,
+  decks: (typeof localDeck)[],
+  signedIn = true,
+) {
   await page.goto("/match");
   await expect(page.getByTestId("match-deck-select")).toBeVisible();
   await page.evaluate(
-    async ({ user, decks }) => {
+    async ({ user, decks, signedIn }) => {
       const { initializeApp } = await import("/src/ui/Layout/utils.ts");
       await initializeApp();
       const { accountStore, deckStore } = await import("/src/stores/index.ts");
       const { setCookie, CookieKeys } = await import("/src/api/index.ts");
       await deckStore.reset();
       for (const deck of decks) await deckStore.add(deck);
-      setCookie(CookieKeys.USER, JSON.stringify(user));
-      accountStore.login(user);
+      if (signedIn) {
+        setCookie(CookieKeys.USER, JSON.stringify(user));
+        accountStore.login(user);
+      }
       history.pushState({}, "", "/build");
       dispatchEvent(new PopStateEvent("popstate"));
     },
-    { user, decks },
+    { user, decks, signedIn },
   );
   await expect(page.getByTestId("deck-save-status")).toBeVisible();
 }
+
+test("auto-sync uploads saved decks privately, follows renames and catches up after opt-out", async ({
+  page,
+}) => {
+  const state = await mockLibrary(page);
+  const original = { ...state.decks[0] };
+  let generated = 0;
+  await page.route("**/deck/deckId", (route) =>
+    route.fulfill({ json: { code: 0, data: "private-" + ++generated } }),
+  );
+  await page.route("**/sync/single", (route) => {
+    const body = route.request().postDataJSON();
+    const update = body.deck;
+    state.writes.push({ path: "/sync/single", body });
+    if (state.saveFails)
+      return route.fulfill({ json: { code: 1, message: "offline" } });
+    const existing = state.decks.find((item) => item.deckId === update.deckId);
+    const row = {
+      ...cloud(update.deckId, update.deckName),
+      ...update,
+      deckUpdateDate: update.timestamp,
+      userId: body.userId,
+    };
+    if (existing) Object.assign(existing, row);
+    else state.decks.push(row);
+    return route.fulfill({ json: { code: 0, data: "true" } });
+  });
+  const toggle = page.getByRole("checkbox", { name: "自动同步本地卡组到云端" });
+  const refresh = page.getByRole("button", { name: "刷新云卡组", exact: true });
+  const cloudRows = page
+    .getByTestId("deck-library-cloud")
+    .getByTestId("deck-library-entry");
+  const synced = () =>
+    state.decks.filter((item) => item.deckId.startsWith("private-"));
+  const upload = async (...names: string[]) => {
+    await page.getByTestId("deck-library-add").click();
+    await page.getByRole("menuitem", { name: /从本地文件导入/ }).click();
+    const dialog = page.locator(".neos-modal");
+    await dialog.locator("input[type=file]").setInputFiles(
+      names.map((name) => ({
+        name: name + ".ydk",
+        mimeType: "text/plain",
+        buffer: Buffer.from(ydk),
+      })),
+    );
+    await dialog.getByRole("button", { name: "上传", exact: true }).click();
+    for (const name of names)
+      await expect(entry(page, "local:" + name)).toBeVisible();
+  };
+  const select = async (name: string) => {
+    await entry(page, "local:" + name)
+      .getByRole("button", { name, exact: true })
+      .click();
+    await expect(nameInput(page)).toHaveValue(name);
+  };
+  const rename = async (name: string) => {
+    await nameInput(page).fill(name);
+    await page.getByTestId("deck-save").click();
+    await expect(entry(page, "local:" + name)).toHaveAttribute(
+      "data-selected",
+      "true",
+    );
+  };
+
+  await openLibrary(page, [], false);
+  await expect(toggle).toBeChecked();
+  await upload("同名卡组", "游客保存");
+  expect(generated).toBe(0);
+  await page.evaluate(async (user) => {
+    const { handleSSOLogin } = await import("/src/ui/Layout/utils.ts");
+    const sso = btoa(
+      new URLSearchParams({
+        id: String(user.id),
+        username: user.username,
+        token: user.token,
+      }).toString(),
+    );
+    await handleSSOLogin("?" + new URLSearchParams({ sso }));
+  }, user);
+  await expect(cloudRows).toHaveCount(4);
+  await refresh.click();
+  await expect
+    .poll(() =>
+      synced()
+        .map((item) => item.deckName)
+        .sort(),
+    )
+    .toEqual(["同名卡组", "游客保存"]);
+  for (const row of synced()) {
+    expect(row.deckYdk).toContain(ydk.trim());
+    expect(row.isPublic).toBe(false);
+    expect(row.userId).toBe(user.id);
+  }
+  await page.getByTestId("deck-library-add").click();
+  await page.getByRole("menuitem", { name: /新建卡组/ }).click();
+  const created = page
+    .getByTestId("deck-library-local")
+    .getByTestId("deck-library-entry")
+    .last();
+  await expect(created).toHaveAttribute("data-selected", "true");
+  await expect(nameInput(page)).toHaveValue(
+    (await created
+      .locator("button[title]")
+      .first()
+      .getAttribute("title")) as string,
+  );
+  await rename("新建保存");
+  await expect
+    .poll(() => synced().some((item) => item.deckName === "新建保存"))
+    .toBe(true);
+  await upload("导入保存");
+  await expect(cloudRows).toHaveCount(6);
+  await select("导入保存");
+  const imported = synced().find((item) => item.deckName === "导入保存")!;
+  const id = imported.deckId;
+  await page
+    .locator('[data-card-source="main"]')
+    .first()
+    .click({ button: "right" });
+  await expect(page.locator('[data-card-source="main"]')).toHaveCount(1);
+  await nameInput(page).fill("草稿");
+  await refresh.click();
+  await expect(refresh).toBeEnabled();
+  expect(imported.deckYdk).toContain(ydk.trim());
+  expect(imported.deckName).toBe("导入保存");
+  await page.getByTestId("deck-save").click();
+  await expect.poll(() => imported.deckName).toBe("草稿");
+  expect(imported.deckYdk).toContain(
+    "#main\n1000002\n#extra\n1000003\n!side\n1000002",
+  );
+  await page.reload();
+  await expect(entry(page, "cloud:12345:" + id)).toContainText("草稿");
+  await expect(cloudRows).toHaveCount(6);
+  expect(state.decks[0]).toEqual(original);
+  expect(generated).toBe(4);
+
+  await toggle.uncheck();
+  await page.reload();
+  await expect(toggle).not.toBeChecked();
+  const before = state.writes.length;
+  await upload("暂停新增");
+  await select("草稿");
+  await rename("暂停修改");
+  await page.reload();
+  await expect(entry(page, "local:暂停新增")).toBeVisible();
+  await expect(entry(page, "local:暂停修改")).toBeVisible();
+  await expect(cloudRows).toHaveCount(6);
+  expect(state.writes).toHaveLength(before);
+  expect(imported.deckName).toBe("草稿");
+  await toggle.check();
+  await expect(cloudRows).toHaveCount(7);
+  await expect(entry(page, "cloud:12345:" + id)).toContainText("暂停修改");
+  expect(state.writes).toHaveLength(before + 2);
+  expect(synced().some((item) => item.deckName === "暂停新增")).toBe(true);
+
+  state.saveFails = true;
+  await select("暂停修改");
+  await rename("仅本地保存");
+  await expect(page.getByText(/部分本地卡组未同步/)).toBeVisible();
+  await page.reload();
+  await select("仅本地保存");
+  await expect(page.locator('[data-card-source="main"]')).toHaveCount(1);
+  await expect(page.getByText(/部分本地卡组未同步/)).toBeVisible();
+  expect(imported.deckName).toBe("暂停修改");
+  state.saveFails = false;
+  await refresh.click();
+  await expect(entry(page, "cloud:12345:" + id)).toContainText("仅本地保存");
+  expect(generated).toBe(5);
+  expect(state.decks[0]).toEqual(original);
+  for (const write of state.writes) {
+    expect(write.path).toBe("/sync/single");
+    expect(write.body).toMatchObject({
+      userId: user.id,
+      deck: { isDelete: false },
+    });
+    expect(write.body.deck.isPublic).not.toBe(true);
+  }
+});
 
 test("personal deck load and refresh use the HTTPS MDPro endpoint", async ({
   page,
@@ -1032,7 +1217,10 @@ test("a cloud deck is directly selectable in match and room and sends its exact 
       ),
     )
     .toBe(3);
-  expect(await page.evaluate(() => window.__cloudDeckPackets)).toEqual([]);
+  // A library change withdraws readiness. Wait for the server before sending a replacement deck.
+  await expect
+    .poll(() => page.evaluate(() => window.__cloudDeckPackets))
+    .toEqual([[1, 0, CTOS_HS_NOT_READY]]);
   expect(
     await page.evaluate(
       () => JSON.parse(localStorage.getItem("side_deck")!).main,

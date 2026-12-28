@@ -393,6 +393,8 @@
   },
   "DeckSelect": {
     "MyDecks": "My decks",
+    "AutoSyncLocal": "Auto-sync local decks to the cloud",
+    "AutoSyncFailed": "Some local decks didn’t sync. Refresh above to retry.",
     "SearchMyDecks": "Search my decks",
     "AddOrImport": "Create or import a deck",
     "SignInForCloud": "Sign in to MyCard to load your cloud decks.",

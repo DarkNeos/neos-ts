@@ -393,6 +393,8 @@
   },
   "DeckSelect": {
     "MyDecks": "マイデッキ",
+    "AutoSyncLocal": "ローカルデッキをクラウドに自動同期",
+    "AutoSyncFailed": "一部のデッキを同期できませんでした。上の更新ボタンで再試行してください。",
     "SearchMyDecks": "マイデッキを検索",
     "AddOrImport": "デッキの新規作成・インポート",
     "SignInForCloud": "MyCardにログインするとクラウドデッキを自動で読み込みます",

@@ -690,3 +690,62 @@ test("guest access skips the account cache and personal deck transport even afte
   await assert.rejects(cloud.save("one", deck), /登录/);
   assert.deepEqual(calls, ["cache", "list"]);
 });
+
+test("local sync reserves a new private identity and only installs acknowledged cards", async () => {
+  const { cloud, dependencies, cache } = setup();
+  await cloud.setAccount(account);
+  const deck = { deckName: "one", main: [101, 101], extra: [201], side: [301] };
+  const link = { deckId: "new", status: "reserved" } as const;
+  const saved: MdproDeck[] = [];
+  dependencies.save = async (_owner, record) => {
+    saved.push(record);
+    return {
+      code: 0,
+      message: "",
+      data: saved.length === 1 ? "false" : "true",
+    };
+  };
+  await assert.rejects(cloud.syncLocal(deck, link, () => true));
+  assert.equal(cloud.state.decks.length, 1);
+  await cloud.syncLocal(deck, link, () => true);
+  assert.equal(saved[1].isPublic, false);
+  assert.equal(saved[1].userId, account.id);
+  assert.equal(saved[1].deckId, "new");
+  assert.deepEqual(cache.get(1)?.[1].content, deck);
+  assert.deepEqual((await cloud.resolve("one")).main, [100]);
+  assert.deepEqual(await cloud.resolve("new"), deck);
+});
+
+test("local sync checks private ownership and rechecks the switch after loading detail", async () => {
+  const { cloud, dependencies } = setup();
+  const link = { deckId: "one", status: "changed" } as const;
+  const deck = { deckName: "renamed", main: [101], extra: [201], side: [301] };
+  const saved: MdproDeck[] = [];
+  dependencies.save = async (_owner, record) => {
+    saved.push(record);
+    return { code: 0, message: "", data: "true" };
+  };
+  await cloud.setAccount(account);
+  let enabled = true;
+  const detail = dependencies.detail;
+  dependencies.detail = (...args) => {
+    enabled = false;
+    return detail(...args);
+  };
+  await assert.rejects(cloud.syncLocal(deck, link, () => enabled));
+  dependencies.detail = detail;
+  await cloud.syncLocal(deck, link, () => true);
+  assert.equal(saved[0].deckType, "saved group");
+  assert.match(saved[0].deckYdk!, /#custom metadata/);
+  assert.equal(saved[0].deckName, "renamed");
+  dependencies.detail = async () => ({
+    code: 0,
+    message: "",
+    data: { ...saved[0], isPublic: true },
+  });
+  await assert.rejects(cloud.syncLocal(deck, link, () => true));
+  await assert.rejects(
+    cloud.syncLocal(deck, { ...link, deckId: "missing" }, () => true),
+  );
+  assert.equal(saved.length, 1);
+});

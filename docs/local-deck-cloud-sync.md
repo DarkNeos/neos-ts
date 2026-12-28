@@ -1,0 +1,46 @@
+# Private sync for saved local decks
+
+## Player contract
+
+The My decks switch in the editor defaults to on. Its browser-wide preference
+follows the local library across guest access, reloads and sign-in. On login,
+after local initialization, on a successful local commit and when re-enabled,
+scan the saved library for pending work for the current account. This includes
+the starter decks saved by initialization. Refreshing My cloud decks also retries
+failed uploads. Editing a draft, entering training, selecting a deck and deleting
+a local copy do not request a cloud write or a cloud deletion.
+
+## Storage and ordering
+
+- Keep the local name key and the public four-field deck shape. Each IndexedDB
+  record may additionally carry a private map from MyCard account ID to MDPro
+  deck ID and sync state. Legacy rows start with no links. Preserve links in
+  the same transaction as a rename. An edit marks synced links dirty for all
+  accounts. A new copy or a reused name starts with no links.
+- Read pending work from disk. Reserve a newly generated MDPro ID in the row
+  **before** sending cards, so even a lost acknowledgement can retry that ID.
+  Check the saved name, ordered zones and link when reserving and acknowledging.
+  A concurrent rename or save must remain eligible for the next pass. No token,
+  draft or authentication data is stored in the link.
+- Coalesce wakeups and run one pass at a time, using a browser lock across tabs
+  where available. Recheck the account, token and enabled state before issuing
+  writes and after asynchronous preparation. Turning the switch off stops pending
+  work. An already sent request may finish. Each deck can fail independently,
+  and local saves never wait for the network.
+- Use the existing personal cloud store for session checks, write exclusion,
+  exact acknowledgement, list and cache updates. Create private records through
+  ID generation and single sync only. For an existing link, verify the owned
+  record before replacing the cards and name, preserving YDK metadata, grouping
+  and cosmetics. Skip public or deleted records. Never match a name or invoke
+  publication. This is one-way upload of local changes. An unchanged local copy
+  does not continually overwrite separate cloud edits.
+
+## Verification
+
+Exercise account changes, interrupted writes, retries, renames and the private
+save contract in unit tests. In Chrome, use isolated MDPro responses and the
+editor to verify guest backfill, saved versus draft cards, import, rename,
+same-name collision, reload, opt-out, catch-up and failed saves. Check the
+switch on a short phone and in simulator Safari, and repeat the public UI flow
+against a detached preview. Run the existing local and cloud regressions,
+type checking, lint, the unit suite and a production build.

@@ -393,6 +393,8 @@
   },
   "DeckSelect": {
     "MyDecks": "我的卡组",
+    "AutoSyncLocal": "自动同步本地卡组到云端",
+    "AutoSyncFailed": "部分本地卡组未同步，请点击上方刷新按钮重试。",
     "SearchMyDecks": "搜索我的卡组",
     "AddOrImport": "新建或导入卡组",
     "SignInForCloud": "登录萌卡后自动加载个人云卡组",

@@ -22,8 +22,10 @@ import { useSnapshot } from "valtio";
 import YGOProDeck from "ygopro-deck-encode";
 
 import { uploadDeck } from "@/api";
+import { DEFAULT_DECK_CASE } from "@/api/mdproDeck/schema";
 import { deckStore, IDeck } from "@/stores";
 import { deckLibraryStore } from "@/stores/deckLibraryStore";
+import { localDeckSync, setLocalDeckSync } from "@/stores/localDeckSyncStore";
 import {
   Button,
   Dropdown,
@@ -32,6 +34,7 @@ import {
   UploadProps,
   useFeedback,
 } from "@/ui/controls";
+import { Toggle } from "@/ui/Setting/Controls";
 import { useRequireLogin } from "@/ui/Shared/useRequireLogin";
 
 import { ScrollableArea, Uploader } from "../../Shared";
@@ -43,8 +46,6 @@ import {
   portraitDeckQuery,
 } from "../utils";
 import styles from "./index.module.scss";
-
-const DEFAULT_DECK_CASE = 1082012;
 
 export const DeckSelect: React.FC<{
   decks: IDeck[];
@@ -73,6 +74,7 @@ export const DeckSelect: React.FC<{
   // A controlled input must reflect each IME edit before React restores its value.
   const library = useSnapshot(deckLibraryStore, { sync: true });
 
+  const sync = useSnapshot(localDeckSync.state);
   const list = useRef<OverlayScrollbarsComponentRef<"div">>(null);
   const firstLocal = useRef<HTMLDivElement>(null);
   const revealLocal = useRef(false);
@@ -254,7 +256,10 @@ export const DeckSelect: React.FC<{
             icon={<ReloadOutlined />}
             loading={library.loading || library.restoring}
             onClick={() => {
-              if (requireLogin("EditorCloud")) void deckLibraryStore.refresh();
+              if (!requireLogin("EditorCloud")) return;
+              void deckLibraryStore
+                .refresh()
+                .then(() => localDeckSync.request());
             }}
           />
           <Dropdown
@@ -331,6 +336,11 @@ export const DeckSelect: React.FC<{
                 </button>
                 {open && (
                   <>
+                    {source === "cloud" && !library.error && sync.failed && (
+                      <p role="status" className={styles.status}>
+                        {i18n("AutoSyncFailed")}
+                      </p>
+                    )}
                     {source === "cloud" && library.error && (
                       <p role="status" className={styles.status}>
                         {i18n(
@@ -549,6 +559,13 @@ export const DeckSelect: React.FC<{
             );
           })}
         </ScrollableArea>
+      </div>
+      <div className={styles.sync}>
+        <Toggle
+          label={i18n("AutoSyncLocal")}
+          checked={sync.enabled}
+          onChange={setLocalDeckSync}
+        />
       </div>
     </div>
   );

@@ -1,0 +1,116 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+
+import {
+  type CloudLink,
+  LocalDeckSync,
+  type LocalSyncDependencies,
+} from "../../src/stores/localDeckSync.ts";
+
+const account = { id: 1, token: "fixture", username: "player" };
+const first = { deckName: "one", main: [1, 1], extra: [2], side: [3] };
+const second = { ...first, deckName: "two" };
+
+function setup() {
+  const links = new Map<string, CloudLink>();
+  const writes: string[] = [];
+  let generated = 0;
+  const deps: LocalSyncDependencies = {
+    account: () => account,
+    exclusive: (run) => run(),
+    pending: async (id) =>
+      [first, second].flatMap((deck) => {
+        const link = links.get(id + deck.deckName);
+        return link?.status === "synced" ? [] : [{ deck, link }];
+      }),
+    changeLink: async (deck, id, expected, next) => {
+      const key = id + deck.deckName;
+      if (links.get(key) !== expected) return false;
+      links.set(key, next);
+      return true;
+    },
+    generate: async () => String(++generated),
+    save: async (_deck, link) => {
+      writes.push(link.deckId);
+    },
+  };
+  return { sync: new LocalDeckSync(deps), links, deps, writes };
+}
+
+test("a guest opt-out prevents backfill on login and enabling drains each row once", async () => {
+  const { deps, sync, writes } = setup();
+  deps.account = () => undefined;
+  await sync.request();
+  await sync.reset(false);
+  deps.account = () => account;
+  await sync.reset();
+  assert.deepEqual(writes, []);
+  await Promise.all([sync.reset(true), sync.request(), sync.request()]);
+  await sync.request();
+  assert.deepEqual(writes, ["1", "2"]);
+});
+
+test("a lost response leaves a durable ID, continues the batch and retries only the failed deck", async () => {
+  const { deps, sync, writes, links } = setup();
+  const save = deps.save;
+  deps.save = async (...args) => {
+    await save(...args);
+    if (args[0] === first) throw Error("offline");
+  };
+  await sync.request();
+  assert.equal(sync.state.failed, true);
+  assert.deepEqual(links.get("1one"), { deckId: "1", status: "reserved" });
+  deps.save = save;
+  await new LocalDeckSync(deps).request();
+  assert.deepEqual(writes, ["1", "2", "1"]);
+  assert.equal(links.get("1one")?.status, "synced");
+});
+
+test("a switch while generating a deck ID never writes a stale account's work", async () => {
+  const { deps, sync, links, writes } = setup();
+  const started = Promise.withResolvers<void>();
+  const wait = Promise.withResolvers<string>();
+  const generate = deps.generate;
+  deps.generate = () => {
+    started.resolve();
+    return wait.promise;
+  };
+  const running = sync.request();
+  await started.promise;
+  deps.account = () => ({ ...account, id: 2 });
+  deps.generate = generate;
+  void sync.reset();
+  wait.resolve("stale");
+  await running;
+  assert.deepEqual([...links.keys()], ["2one", "2two"]);
+  assert.deepEqual(writes, ["1", "2"]);
+});
+
+test("disabling while saving stops the next upload and reuses the reserved ID later", async () => {
+  const { deps, sync, writes } = setup();
+  const save = deps.save;
+  deps.save = async (...args) => {
+    await save(...args);
+    void sync.reset(false);
+  };
+  await sync.request();
+  assert.deepEqual(writes, ["1"]);
+  deps.save = save;
+  await sync.reset(true);
+  assert.deepEqual(writes, ["1", "1", "2"]);
+});
+
+test("a new local commit during upload remains pending for a follow-up pass", async () => {
+  const { deps, sync, writes, links } = setup();
+  const save = deps.save;
+  deps.save = async (...args) => {
+    await save(...args);
+    if (args[0] === first && writes.length === 1) {
+      links.set("1one", { deckId: "1", status: "changed" });
+      void sync.request();
+    }
+  };
+  await sync.request();
+  assert.deepEqual(writes, ["1", "2", "1"]);
+  assert.equal(links.get("1one")?.status, "synced");
+});

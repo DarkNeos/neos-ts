@@ -393,6 +393,8 @@
   },
   "DeckSelect": {
     "MyDecks": "Meus decks",
+    "AutoSyncLocal": "Sincronizar decks locais com a nuvem automaticamente",
+    "AutoSyncFailed": "Alguns decks locais não foram sincronizados. Atualize acima para tentar de novo.",
     "SearchMyDecks": "Buscar meus decks",
     "AddOrImport": "Criar ou importar deck",
     "SignInForCloud": "Entre no MyCard para carregar seus decks na nuvem.",

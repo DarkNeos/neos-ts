@@ -56,3 +56,50 @@ test("a local deck update cannot overwrite another tab's edit or restore its del
     }, original.deckName),
   ).toBeUndefined();
 });
+
+test("private sync links survive a rename, stay account scoped and never follow a reused name", async ({
+  page,
+}) => {
+  await page.route("**/local-deck-test", (route) =>
+    route.fulfill({ contentType: "text/html", body: "<!doctype html>" }),
+  );
+  await page.goto("/local-deck-test");
+  const result = await page.evaluate(async () => {
+    const { deckStore, pendingLocalDecks, changeCloudLink } = await import(
+      "/src/stores/deckStore.ts"
+    );
+    const initial = { deckName: "first", main: [1], extra: [2], side: [3] };
+    const renamed = { ...initial, deckName: "renamed", side: [3, 4] };
+    await deckStore.add(initial);
+    const a = { deckId: "account-a", status: "reserved" } as const;
+    const b = { deckId: "account-b", status: "synced" } as const;
+    await changeCloudLink(initial, 1, undefined, a);
+    const secondReservation = await changeCloudLink(initial, 1, undefined, b);
+    await changeCloudLink(initial, 2, undefined, b);
+    await deckStore.update(initial.deckName, renamed, initial);
+    const lateAck = await changeCloudLink(initial, 1, a, {
+      ...a,
+      status: "synced",
+    });
+    await deckStore.initialize();
+    const links = [await pendingLocalDecks(1), await pendingLocalDecks(2)];
+    const keys = Object.keys(deckStore.get(renamed.deckName)!);
+    await deckStore.delete(renamed.deckName);
+    await deckStore.add(renamed);
+    return {
+      secondReservation,
+      lateAck,
+      links,
+      keys,
+      reused: (await pendingLocalDecks(1))[0].link,
+    };
+  });
+  expect(result.secondReservation).toBe(false);
+  expect(result.lateAck).toBe(false);
+  expect(result.links.map(([row]) => row.link)).toEqual([
+    { deckId: "account-a", status: "reserved" },
+    { deckId: "account-b", status: "changed" },
+  ]);
+  expect(result.keys.sort()).toEqual(["deckName", "extra", "main", "side"]);
+  expect(result.reused).toBeUndefined();
+});
