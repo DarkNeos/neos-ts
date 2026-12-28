@@ -814,6 +814,10 @@ test("the deck picker keeps keyboard focus and a checked choice without a left s
   await picker.click();
   await expect(selected).toHaveText("Hero");
   await expect(selected.locator(".anticon-check")).toBeVisible();
+
+  await page.emulateMedia({ forcedColors: "active" });
+  await expect(active).toHaveCSS("text-decoration-line", "underline");
+  await expect(selected.locator(".anticon-check")).toBeVisible();
 });
 
 test("the entire lobby deck preview opens the selected deck for editing", async ({

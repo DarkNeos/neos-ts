@@ -628,6 +628,9 @@
 .neos-dropdown-menu-item-active,
 .neos-dropdown-menu-submenu-title:hover {
   background: var(--hover);
+  @media (forced-colors: active) {
+    text-decoration: underline;
+  }
 }
 .neos-select-item-option-selected {
   color: var(--gold);

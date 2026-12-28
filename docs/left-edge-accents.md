@@ -9,7 +9,8 @@ A stripe is distracting in any color. In particular, the duel card menu
 adds a two-pixel cyan inset shadow when the pointer reaches Activate.
 Card builds action items for both idle and battle commands. The shared
 dropdown gives the active row the same treatment as a highlighted select
-option. Let the row fill show hover or arrow navigation. Keep the check on
+option. Let the row fill show hover or arrow navigation. In forced colors,
+underline active text as the system can override the fill. Keep the check on
 the selected option and the focus ring on the keyboard control.
 
 ## Shared UI
