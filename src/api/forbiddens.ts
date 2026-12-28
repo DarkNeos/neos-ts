@@ -1,6 +1,5 @@
 import { YGOProLFList, type YGOProLFListItem } from "ygopro-lflist-encode";
 
-import list1103 from "@/assets/1103/lflist.conf?raw";
 import type { CardResourceFetcher } from "@/infra/pfetch";
 import { banlistStore, type DeckEnvironment } from "@/stores/banlistStore";
 
@@ -89,7 +88,6 @@ export class Forbidden {
 export const forbidden = new Forbidden("ocg");
 export const forbidden_408 = new Forbidden("408");
 export const forbidden_1103 = new Forbidden("1103");
-forbidden_1103.load(list1103);
 
 export function forbiddenFor(environment: DeckEnvironment) {
   if (environment === "1103") return forbidden_1103;
