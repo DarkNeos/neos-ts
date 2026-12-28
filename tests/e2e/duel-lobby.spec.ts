@@ -320,6 +320,7 @@ test("Japanese lobby, deck filter and replay controls use localized labels", asy
     page.getByRole("button", { name: "カードデータベース", exact: true }),
   ).toBeVisible();
   const search = page.getByTestId("deck-search-input");
+  await expect(page.getByTestId("route-veil")).toBeHidden();
   await search.fill("青眼");
   await page
     .locator(".neos-input-affix-wrapper")
