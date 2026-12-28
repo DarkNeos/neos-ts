@@ -73,7 +73,6 @@ export const SinglePlayerContent: React.FC<{
               );
             })}
           </div>
-          <p className={styles.note}>{t("AIDeckPreviewNote")}</p>
         </div>
       )}
     </div>

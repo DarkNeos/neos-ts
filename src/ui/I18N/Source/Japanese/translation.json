@@ -104,7 +104,6 @@
     "AIDeckZone_extra": "EXデッキ",
     "AIDeckZone_side": "サイドデッキ",
     "AIPreviewCard": "カード {{code}}",
-    "AIDeckPreviewNote": "実際に使用するデッキはサーバーのバージョンによって異なる場合があります。",
     "Deck": "デッキ",
     "DeckEdit": "デッキ編集",
     "MCCompetitiveMatchmakingTitle": "MC ランク戦",

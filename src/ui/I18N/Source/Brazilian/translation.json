@@ -105,7 +105,6 @@
     "AIDeckZone_extra": "Extra Deck",
     "AIDeckZone_side": "Side Deck",
     "AIPreviewCard": "Carta {{code}}",
-    "AIDeckPreviewNote": "Prévia de referência; o deck pode variar conforme a versão do servidor.",
     "Deck": "Deck",
     "DeckEdit": "Edição de deck",
     "MCCompetitiveMatchmakingTitle": "Duelo Competitivo",

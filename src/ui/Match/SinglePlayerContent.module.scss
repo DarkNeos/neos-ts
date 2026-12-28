@@ -61,13 +61,6 @@
   }
 }
 
-.note {
-  margin: 0.75rem 0 0;
-  color: var(--muted);
-  font-size: 0.75rem;
-  line-height: 1.5;
-}
-
 @media (max-width: 540px) {
   .cards {
     grid-template-columns: repeat(8, minmax(0, 1fr));

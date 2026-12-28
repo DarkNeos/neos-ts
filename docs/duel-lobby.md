@@ -42,9 +42,9 @@ The six lobby tools share the settings dialog's responsive frame, focus manageme
 
 ### Single-player opponent selection
 
-Two instructions below the AI picker repeat what the controls do and push the server buttons down. On `/match`, `Match` owns the selected opponent and both server actions. `SinglePlayerContent` renders the labeled picker and adds a deck preview with its version note only for a named opponent. With random AI selected, the picker ends the dialog body. The shared dialog padding separates it from the footer. This applies in all four languages and leaves the connection flow and AI identifiers unchanged.
+The instructions below the AI picker and the version note below the deck push the server buttons down. On `/match`, `Match` owns the selected opponent and both server actions. `SinglePlayerContent` renders the labeled picker and adds a deck preview only for a named opponent. The preview ends with the card zones. With random AI selected, the picker ends the dialog body. The shared dialog padding separates it from the footer. This applies in all four languages and leaves the connection flow and AI identifiers unchanged.
 
-On desktop and phone, check the initial random selection, choose a named AI and return to random. Verify the note stays with the preview, no instruction rows or gaps remain, and both server buttons still start the expected session.
+On desktop and phone, check the initial random selection, choose a named AI and return to random. Check that the deck title, counts and cards remain visible for the named AI, no instructions or version note take up space, and both server buttons still start the expected session.
 
 ### Waiting room seats and readiness
 
