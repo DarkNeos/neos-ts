@@ -42,3 +42,34 @@ scrollable prompt with chain links on both sides of the 300px breakpoint, and
 rotation with a pending answer. Run viewport and dialog unit tests, Chrome
 interaction tests, Lexmount and iOS Safari. Record screenshots and limitations
 in the task report.
+
+## Revision • Responsive duel text
+
+The 568 × 240 example exposed a second issue. The prompt and its answers
+stayed at 14px while the inspector, chain, LP and training controls each used
+different sizing rules. The request extends to all duel copy, including
+portrait, tablets, desktop and replay.
+
+Scope shared type sizes to the duel route using the viewport hook that already
+owns board and portal sizing. Include touch tablets that use the default board
+layout. Define a bounded reading size and derive headings, captions and
+numbers from it. Use the visible safe surface and available rail on landscape
+phones. In portrait, fit the narrower of width and height budgets. On desktop
+account for the existing portal zoom. Avoid changing the document rem or
+scaling the board twice. Card labels attached to the mat already follow its
+transform. Where board annotations compensate for that transform, derive their
+readability floor from the same text size.
+
+Use these values in shared controls, modal headings, questions, action rows,
+card details, chain, life bars, phase controls, notices, history and chat.
+Reserve tap targets independently of type. Keep editable touch inputs at
+least 16px to avoid focus zoom. Let oversized translations scroll or wrap.
+On the smallest rail, share space between the text, artwork and answers so
+the normal activation can be read without scrolling. No protocol, storage,
+session, turn sequencing or replay state changes are needed.
+
+Test the same pending decision across short, medium and large landscape
+surfaces and portrait, plus tablet and desktop. Compare computed sizes and
+rendered bounds, check the full question, toolbar, chain and answers, and
+ensure returning to the lobby restores shared styles. Exercise long prompts,
+real training, replay controls and iOS rotation.

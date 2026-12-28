@@ -113,6 +113,7 @@ export const useAdaptiveViewportScale = (
   const duel = options?.duel;
 
   useLayoutEffect(() => {
+    document.documentElement.toggleAttribute("data-duel", !!duel);
     const touch = window.matchMedia("(any-pointer: coarse)");
     const landscape = window.matchMedia(
       "(orientation: landscape) and (any-pointer: coarse)",
@@ -157,6 +158,7 @@ export const useAdaptiveViewportScale = (
       portrait.removeEventListener("change", scheduleUpdate);
       landscape.removeEventListener("change", scheduleUpdate);
       document.documentElement.style.removeProperty("--duel-scaled-height");
+      document.documentElement.removeAttribute("data-duel");
       document.documentElement.removeAttribute("data-duel-reader");
       document.documentElement.removeAttribute("data-duel-desktop");
       document.documentElement.removeAttribute("data-duel-landscape");

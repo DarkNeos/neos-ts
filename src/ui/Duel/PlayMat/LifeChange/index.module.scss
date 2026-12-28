@@ -53,7 +53,7 @@
 .number {
   display: block;
   font-family: var(--theme-font);
-  font-size: clamp(36px, 5.5vw, 68px);
+  font-size: clamp(36px, var(--duel-ui-text) * 3.8 * var(--duel-ui-scale), 68px);
   font-weight: 900;
   font-variant-numeric: tabular-nums;
   line-height: 1;

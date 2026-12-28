@@ -40,11 +40,12 @@
   .question:global(.neos-modal) {
     // Leave one gap for the empty notice row above the toolbar.
     --duel-dock-limit: calc(var(--duel-dock-space) - 4px);
-    // Reserve two lines (38px) even when a notice and chain share a short screen.
-    // Allow 10px each for the banner and artwork spacing, plus the 2px frame.
+    // Share a short dock with the question. Reserve two lines and the
+    // banner, artwork spacing and frame (22px) before sizing the image.
     --art-height: min(
       58px / var(--card-ratio),
-      var(--duel-dock-limit) - 38px - 22px
+      max(40px, var(--duel-dock-limit) * 0.31),
+      var(--duel-dock-limit) - var(--duel-ui-text) * 2.7 - 22px
     );
     --duel-question-limit: calc(
       var(--duel-dock-limit) - var(--art-height) - 22px

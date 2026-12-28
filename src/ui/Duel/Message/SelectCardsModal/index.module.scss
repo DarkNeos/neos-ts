@@ -13,7 +13,7 @@
   align-items: center;
   gap: 6px;
   font-variant-numeric: tabular-nums;
-  font-size: 0.875rem;
+  font-size: var(--duel-ui-text);
   line-height: 1.5;
 }
 
@@ -46,7 +46,7 @@
   box-shadow: 0 2px 7px #73e1ff55;
   color: var(--void);
   font:
-    700 11px/16px system-ui,
+    700 var(--duel-ui-caption) / 16px system-ui,
     sans-serif;
   white-space: nowrap;
   text-align: center;
@@ -72,7 +72,7 @@
 
 .group-title {
   margin: 0 0 0.5rem;
-  font-size: 0.875rem;
+  font-size: var(--duel-ui-text);
   line-height: 1.5;
 }
 
@@ -114,7 +114,7 @@
   left: 0;
   text-align: center;
   color: var(--gold);
-  font-size: 14px;
+  font-size: var(--duel-ui-text);
   line-height: 1;
 }
 .check-card {
@@ -157,7 +157,7 @@
   }
   .progress,
   .group-title {
-    font-size: 12px;
+    font-size: var(--duel-ui-caption);
     line-height: 16px;
     color: var(--muted);
   }
@@ -186,7 +186,7 @@
     }
   }
   .selection-badge {
-    font-size: 10px;
+    font-size: min(12px, var(--duel-ui-caption));
     line-height: 12px;
   }
   .groups {
@@ -243,7 +243,7 @@
     grid-template-columns: minmax(38px, 20%) minmax(0, 1fr);
     align-items: center;
     .progress {
-      font-size: 11px;
+      font-size: min(14px, var(--duel-ui-caption));
       line-height: 14px;
     }
   }

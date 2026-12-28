@@ -1556,11 +1556,121 @@ test("replacing an idle request closes a pending zone-card choice without respon
   ]);
 });
 
+test("sizes desktop duel controls before the large-screen portal zoom takes over", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 960, height: 600 });
+  await setup(page);
+  const label = page.getByTestId("duel-player-life-value").first();
+  const size = () =>
+    label.evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+  const small = await size();
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect.poll(size).toBeGreaterThan(small);
+});
+
 test.describe("landscape touch dialogs", () => {
   test.use({
     hasTouch: true,
     isMobile: true,
     viewport: { width: 844, height: 295 },
+  });
+
+  test("scales duel copy together while keeping the short landscape question readable", async ({
+    page,
+  }) => {
+    await setup(page);
+    await page.evaluate(async () => {
+      const { fetchCard } = await import("/src/api/index.ts");
+      const { matStore, trainingStore } = await import("/src/stores/index.ts");
+      const { defaultTrainingOptions } = await import(
+        "/src/ui/Training/util.ts"
+      );
+      const { showCardModal, displayYesNoModal } = await import(
+        "/src/ui/Duel/Message/index.ts"
+      );
+      const { beginLive } = await import("/src/infra/diagnostics/index.ts");
+      beginLive();
+      matStore.waitingForPlayer = true;
+      trainingStore.start({
+        ...defaultTrainingOptions,
+        deck: { deckName: "训练", main: [1000001], extra: [], side: [] },
+      });
+      matStore.chainCards = [{ code: 1000002, controller: 0, solved: false }];
+      showCardModal({ meta: fetchCard(1000001) });
+      void displayYesNoModal(
+        "怪兽召唤成功 是否在怪兽区发动『鹰身女郎-魅惑之舞-』的诱发类效果？",
+        false,
+        1000001,
+      );
+    });
+    const question = page.getByTestId("duel-selection-prompt");
+    const labels = [
+      question,
+      page.getByTestId("duel-yesno-yes"),
+      page.getByTestId("duel-card-name"),
+      page.getByText("候选 1000001 的效果文本", { exact: true }),
+      page.getByTestId("duel-chain-card").first(),
+      page.getByTestId("duel-player-life-value").first(),
+      page.getByTestId("training-restart"),
+    ];
+    const sizes = () =>
+      Promise.all(
+        labels.map((label) =>
+          label.evaluate((el) => parseFloat(getComputedStyle(el).fontSize)),
+        ),
+      );
+    await expect(question).toBeVisible();
+    await expect(page.getByTestId("duel-toolbar")).toContainText("诊断编号");
+    await expect(page.getByTestId("duel-waiting")).toBeVisible();
+    for (const [small, large] of [
+      [
+        [568, 240],
+        [924, 505],
+      ],
+      [
+        [320, 568],
+        [430, 932],
+      ],
+    ]) {
+      await page.setViewportSize({ width: small[0], height: small[1] });
+      await expect(page.locator("html")).toHaveAttribute(
+        small[0] > small[1] ? "data-duel-landscape" : "data-duel-portrait",
+        "",
+      );
+      await expect
+        .poll(() =>
+          question.evaluate((el) => el.scrollHeight - el.clientHeight),
+        )
+        .toBe(0);
+      // Check before a tap can scroll the toolbar to reveal the clipped label.
+      await expect(page.getByTestId("training-return-editor")).toBeInViewport({
+        ratio: 1,
+      });
+      const compact = await sizes();
+      expect(Math.min(...compact)).toBeGreaterThanOrEqual(10);
+      for (const answer of ["no", "yes"]) {
+        const button = page.getByTestId("duel-yesno-" + answer);
+        await button.tap({ trial: true });
+        expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(36);
+      }
+      await page.setViewportSize({ width: large[0], height: large[1] });
+      await expect
+        .poll(async () => (await sizes()).every((size, i) => size > compact[i]))
+        .toBe(true);
+    }
+    // A touch tablet has neither phone dock. Its portals still need duel type.
+    await page.setViewportSize({ width: 1024, height: 768 });
+    await expect(page.locator("html")).not.toHaveAttribute(
+      "data-duel-portrait",
+      "",
+    );
+    expect((await sizes())[1]).toBeGreaterThan(14);
+    await page.getByTestId("duel-yesno-no").tap();
+    await expect(question).toBeHidden();
+    await page.goBack();
+    await expect(page.getByTestId("match-deck-select")).toBeVisible();
+    await expect(page.locator("html")).not.toHaveAttribute("data-duel", "");
   });
 
   test("centers a summon question above the training toolbar and preserves both answers", async ({

@@ -25,7 +25,7 @@
   :global(.neos-alert-message) {
     color: #f6f8f2;
     font:
-      600 14px/1.5 system-ui,
+      600 var(--duel-ui-text, 14px) / 1.5 system-ui,
       sans-serif;
     overflow-wrap: anywhere;
   }

@@ -37,7 +37,7 @@
 }
 .drag-handle {
   font:
-    700 clamp(14px, 1.5vw, 18px) / 1.4 system-ui,
+    700 var(--duel-ui-title) / 1.4 system-ui,
     sans-serif;
   display: flex;
   align-items: center;
@@ -84,10 +84,10 @@
     pointer-events: none;
   }
   .drag-handle {
-    font-size: 14px;
-    gap: 3px;
+    font-size: var(--duel-ui-text);
+    gap: 2px;
     padding: 0;
-    line-height: 1.35;
+    line-height: 1.28;
   }
   .grip {
     min-width: 30px;
@@ -133,7 +133,6 @@
 }
 
 :global(html[data-duel-portrait]) .drag-handle {
-  font-size: 13px;
   .grip {
     min-width: 24px;
   }
