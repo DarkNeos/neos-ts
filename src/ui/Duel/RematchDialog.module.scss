@@ -1,0 +1,7 @@
+@use "/src/styles/glass";
+
+.backdrop {
+  position: absolute;
+  inset: 0;
+  @include glass.scenery;
+}

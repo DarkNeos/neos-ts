@@ -172,6 +172,10 @@ export const Component: React.FC = () => {
         ip: server.ip + ":" + server.port,
         player: user.username,
         passWd: encode(secret),
+        rematch:
+          mode === "private"
+            ? { kind: "private", accountId: user.id, encode }
+            : undefined,
         spectate: mode === "watch",
       });
     } catch (error) {

@@ -5,11 +5,21 @@ import { proxy, ref, useSnapshot } from "valtio";
 
 import { fetchStrings, Region } from "@/api";
 import { getUIContainer } from "@/container/compat";
-import { replayStore, resetUniverse, roomStore, trainingStore } from "@/stores";
+import {
+  matStore,
+  replayStore,
+  resetUniverse,
+  roomStore,
+  trainingStore,
+} from "@/stores";
 import { createDuelDialog } from "@/stores/duelDialogs";
 import { useFeedback } from "@/ui/controls";
 import i18next from "@/ui/I18N/resources";
-import { disconnectSession } from "@/ui/Match/util";
+import {
+  customRoomResult,
+  disconnectSession,
+  queuedRoomEnd,
+} from "@/ui/Match/util";
 
 import { NeosModal } from "../NeosModal";
 import styles from "./index.module.scss";
@@ -53,6 +63,17 @@ export const EndModal: React.FC = () => {
       disconnectSession();
       resetUniverse();
       navigate("/build", { replace: true });
+      return;
+    }
+    // Tag mode can also represent a match. Let the dispatcher reach
+    // CHANGE_SIDE or DUEL_END, even if the socket closed behind the dialog.
+    if (customRoomResult()) {
+      closeEndModal();
+      if (roomStore.mode === 0) matStore.duelEnd = true;
+      else if (container.conn.isClosed() && !queuedRoomEnd()) {
+        message.info(t("ServerClosed"));
+        navigate("/match");
+      }
       return;
     }
     // 单局无需等待下一局，主动退出以免被延迟的服务器结束通知留在场上。
