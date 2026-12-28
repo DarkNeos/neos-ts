@@ -6,33 +6,51 @@ export function instrument() {
     JSON.stringify({ animation: { enabled: true, speed: 0.7 } }),
   );
   performance.setResourceTimingBufferSize(2000);
+  window.inView = (node) => {
+    if (
+      !node?.checkVisibility({
+        opacityProperty: true,
+        visibilityProperty: true,
+      })
+    )
+      return false;
+    const rect = node.getBoundingClientRect();
+    return (
+      rect.width > 0 &&
+      rect.height > 0 &&
+      rect.top < innerHeight &&
+      rect.bottom > 0 &&
+      rect.left < innerWidth &&
+      rect.right > 0
+    );
+  };
   window.arm = (event, selector, waitForArt) => {
     window.latency = new Promise((resolve) => {
-      window.addEventListener(
-        event,
-        (e) => {
-          function check() {
-            const node = document.querySelector(selector);
-            const img = waitForArt && node?.querySelector("img");
-            const rect = node?.getBoundingClientRect();
-            if (
-              !document.querySelector('[data-testid="route-veil"]') &&
-              rect?.width &&
-              rect.height &&
-              rect.top < innerHeight &&
-              rect.bottom > 0 &&
-              (!waitForArt || img?.naturalWidth)
-            ) {
-              requestAnimationFrame(() =>
-                resolve(performance.now() - e.timeStamp),
-              );
-            } else if (performance.now() - e.timeStamp > 5000) resolve(null);
-            else requestAnimationFrame(check);
-          }
-          requestAnimationFrame(check);
-        },
-        { capture: true, once: true },
-      );
+      let frame;
+      const timer = setTimeout(() => finish(null), 5000);
+      function finish(value) {
+        clearTimeout(timer);
+        cancelAnimationFrame(frame);
+        window.removeEventListener(event, onEvent, true);
+        resolve(value);
+      }
+      function onEvent(e) {
+        function check() {
+          const node = document.querySelector(selector);
+          const img = waitForArt && node?.querySelector("img");
+          if (
+            !document.querySelector('[data-testid="route-veil"]') &&
+            window.inView(node) &&
+            (!waitForArt || (img?.naturalWidth && window.inView(img)))
+          ) {
+            frame = requestAnimationFrame(() =>
+              finish(performance.now() - e.timeStamp),
+            );
+          } else frame = requestAnimationFrame(check);
+        }
+        frame = requestAnimationFrame(check);
+      }
+      window.addEventListener(event, onEvent, { capture: true, once: true });
     });
   };
 }

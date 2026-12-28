@@ -19,6 +19,15 @@ export function replayMetrics({ frames, tasks, opening }) {
   const end = frames.findIndex(([, index]) => index >= 114);
   assert.ok(start >= 0 && end > start);
   const t = (i) => frames.find(([, index]) => index >= i)[0];
+  function action(from, to) {
+    const i = frames.findIndex(([, index]) => index >= from);
+    const j = frames.findIndex(([, index]) => index >= to);
+    assert.ok(
+      frames[i]?.[1] === from && j > i && t(to) > t(from),
+      "Missing or collapsed replay action " + from + " to " + to,
+    );
+    return t(to) - t(from);
+  }
   const gaps = frames
     .slice(start + 1, end + 1)
     .map(([time], i) => time - frames[start + i][0]);
@@ -26,9 +35,9 @@ export function replayMetrics({ frames, tasks, opening }) {
   return {
     opening,
     duration: t(114) - t(3),
-    draw: t(5) - t(3),
-    move: t(57) - t(56),
-    chain: t(87) - t(86),
+    draw: action(3, 5),
+    move: action(56, 57),
+    chain: action(86, 87),
     gap95: percentile(gaps, 0.95),
     gap99: percentile(gaps, 0.99),
     slow: (100 * gaps.filter((x) => x > 50).length) / gaps.length,

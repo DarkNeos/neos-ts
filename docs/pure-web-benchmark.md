@@ -79,20 +79,28 @@ if changing a measurement. Only complete pairs enter the statistics.
 - Lobby time ends after the entrance overlay leaves, matching is enabled and
   replay and editor links pass center hit tests. Resource Timing counts completed
   page resources, including Chrome's header estimate. The server's independent
-  body count includes worker traffic through the readiness sample.
+  body count includes worker traffic through the readiness sample. Timestamp
+  the ready frame and capture its completed entries together. Use aligned
+  epoch timestamps to cut off server response finishes and omit HEAD bodies.
 - The editor measurement waits for the result grid and route transition.
   Search starts at the input event and includes Enter. Check the first result
   image, result count, leading codes and the sole final result after three quick submissions.
 - Selection feedback starts at click and ends one animation frame after the
-  selected flag or restored modal option has visible geometry. This covers
+  selected flag or restored modal option has visible geometry. Check both
+  viewport axes, opacity and CSS visibility, and bound the wait even if an
+  expected input event never fires. This covers
   client-side reopening of a minimized pile picker. The separate initial
   server prompt and response are checked for correctness only.
-- Replay starts at the import confirmation click. At record 11 both five-card
-  draws are complete and the toggle must be usable. Hands are intentionally
+- Replay starts at the import confirmation click. Record 4 waits for all
+  five moves of the second draw. On the first frame at or beyond record 5
+  require two five-card hands and a visible, enabled toggle passing a center
+  hit test. Reject a missed opening before the new turn at record 11. Hands are intentionally
   hidden in this fixture. Compare the first frame at or after records 3 and
   114 for continuous playback. Sample the two draws (3 to 5), first move
   (56 to 57) and second chain link (86 to 87). Check fixture snapshots 2 and
   9 for cards, positions and LP, plus visible chain counts between them.
+  Reject action spans whose initial record was missed or whose start and
+  end are indistinguishable in the frame trace.
 - Use nearest-rank P95/P99. For repeated inputs pool the equally sized rounds,
   retaining per-round statistics. For frames take each run's percentile and
   report the median across runs. Count long tasks starting in the segment and

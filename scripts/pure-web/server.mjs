@@ -40,7 +40,10 @@ export function serve(root, build, missing, responses) {
         responses.push([
           url.pathname,
           res.statusCode,
-          Number(res.getHeader("Content-Length") ?? 0),
+          req.method === "HEAD"
+            ? 0
+            : Number(res.getHeader("Content-Length") ?? 0),
+          performance.timeOrigin + performance.now(),
         ]);
       });
     let path = url.pathname.replace(/^\/cdn\//, "/");

@@ -11,27 +11,28 @@ const queries = [
 ];
 export async function editor(page, shot, url, responses) {
   await page.goto(url, { waitUntil: "commit" });
-  await page.waitForFunction(() => {
+  const sample = await page.waitForFunction(() => {
     const replay = document.querySelector('[data-testid="match-mode-replay"]');
     const link = document.querySelector('nav a[href="/build"]');
     const ready = [...document.querySelectorAll("button")].some(
       (n) => !n.disabled && n.textContent.includes("MC竞技匹配"),
     );
     function hittable(n) {
-      if (!n) return false;
+      if (!window.inView(n)) return false;
       const b = n.getBoundingClientRect();
       return n.contains(
         document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2),
       );
     }
-    return (
-      ready &&
-      !document.querySelector('[data-testid="site-entrance"]') &&
-      hittable(replay) &&
-      hittable(link)
-    );
-  });
-  const lobby = await page.evaluate(() => {
+    if (
+      !(
+        ready &&
+        !document.querySelector('[data-testid="site-entrance"]') &&
+        hittable(replay) &&
+        hittable(link)
+      )
+    )
+      return false;
     const ms = performance.now();
     const files = ["navigation", "resource"]
       .flatMap((type) => performance.getEntriesByType(type))
@@ -41,9 +42,16 @@ export async function editor(page, shot, url, responses) {
         e.transferSize,
         e.encodedBodySize,
       ]);
-    return { ms, bytes: files.reduce((n, x) => n + x[1], 0), files };
+    return {
+      ms,
+      deadline: performance.timeOrigin + ms,
+      bytes: files.reduce((n, x) => n + x[1], 0),
+      files,
+    };
   });
-  lobby.responses = responses.slice();
+  const lobby = await sample.jsonValue();
+  await sample.dispose();
+  lobby.responses = responses.filter((entry) => entry[3] <= lobby.deadline);
   lobby.bodyBytes = lobby.responses.reduce((n, x) => n + x[2], 0);
   if (shot) await shot("lobby");
   const result = '[data-testid="deck-card"][data-card-source="search"]';

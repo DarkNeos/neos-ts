@@ -77,7 +77,12 @@ test("discard warmup, failed and unpaired trials before enforcing the minimum", 
               popup: [1],
               frames: [
                 [0, 3],
-                [1, 114],
+                [1, 5],
+                [2, 56],
+                [3, 57],
+                [4, 86],
+                [5, 87],
+                [6, 114],
               ],
               tasks: [],
               opening: 1,
@@ -87,4 +92,24 @@ test("discard warmup, failed and unpaired trials before enforcing the minimum", 
   rows.at(-1).failure = "bad render";
   assert.deepEqual(analyze(rows).replay.valid, [1, 2, 3, 4, 5]);
   assert.throws(() => analyze(rows.slice(0, -13)), /five complete pairs/);
+});
+
+test("never turn a skipped move into a zero latency", () => {
+  assert.throws(
+    () =>
+      replayMetrics({
+        frames: [
+          [0, 3],
+          [10, 5],
+          [20, 55],
+          [30, 57],
+          [40, 86],
+          [50, 87],
+          [60, 114],
+        ],
+        tasks: [],
+        opening: 1,
+      }),
+    /collapsed replay action/,
+  );
 });

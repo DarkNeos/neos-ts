@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { replayMetrics } from "./stats.mjs";
 
 export async function renderer(page) {
   return page.evaluate(() => {
@@ -65,21 +66,34 @@ export async function replay(page, shot) {
             chain: all("duel-chain-marker").map((n) => n.dataset.chainIndex),
           });
         }
-        if (
-          !state.opening &&
-          index >= 11 &&
-          !toggle.disabled &&
-          !all("route-veil").length
-        ) {
+        // The second draw (record 4) awaits all card moves. Check the
+        // first frame after that handler, before the next turn (11).
+        if (index >= 5 && state.openingIndex === undefined) {
+          state.openingIndex = index;
           const hand = all("duel-card").filter(
             (n) => n.dataset.cardZone === "HAND",
           );
+          const rect = toggle.getBoundingClientRect();
+          const canvas = all("duel-pixi-canvas")[0];
           if (
+            index < 11 &&
+            !toggle.disabled &&
+            window.inView(toggle) &&
+            toggle.contains(
+              document.elementFromPoint(
+                rect.x + rect.width / 2,
+                rect.y + rect.height / 2,
+              ),
+            ) &&
+            (!canvas || window.inView(canvas)) &&
+            !all("route-veil").length &&
             hand.length === 10 &&
-            hand.every((n) => n.getBoundingClientRect().width > 10) &&
-            toggle.getBoundingClientRect().width > 0
-          )
+            hand.every(
+              (n) => window.inView(n) && n.getBoundingClientRect().width > 10,
+            )
+          ) {
             state.opening = performance.now() - state.start;
+          }
         }
         if (index >= 114) {
           setTimeout(() => {
@@ -102,7 +116,7 @@ export async function replay(page, shot) {
   });
   await page.getByRole("button", { name: "开始回放", exact: true }).click();
   if (shot) {
-    await page.waitForFunction(() => window.sample.opening);
+    await page.waitForFunction(() => window.sample.openingIndex !== undefined);
     await shot("opening");
     await page.waitForFunction(() =>
       window.sample.changes.some((x) => x.chain.length),
@@ -123,8 +137,11 @@ export function checkReplay(data, expected) {
   assert.ok(opening > 0);
   const firstAt = (index) => changes.find((c) => c.index >= index);
   assert.equal(firstAt(3).index, 3);
+  assert.equal(data.openingIndex, firstAt(5).index);
+  assert.ok(data.openingIndex < 11);
+  replayMetrics(data);
   for (const [actual, i] of [
-    [firstAt(11), 2],
+    [firstAt(5), 2],
     [changes.at(-1), 9],
   ]) {
     const ref = expected.checkpoints[i];
