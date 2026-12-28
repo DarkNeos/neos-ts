@@ -64,6 +64,11 @@ Use these values in shared controls, modal headings, questions, action rows,
 card details, chain, life bars, phase controls, notices, history and chat.
 Reserve tap targets independently of type. Keep editable touch inputs at
 least 16px to avoid focus zoom. Let oversized translations scroll or wrap.
+Use the artwork row height to stack long translated answers when possible.
+For shorter rows wrap each answer inside its own button. Size the artwork
+without subtracting notices that can fit below the centered dialog. When a
+notice competes for space, shrink the artwork to leave up to five lines for
+the question before requiring a scroll.
 On the smallest rail, share space between the text, artwork and answers so
 the normal activation can be read without scrolling. Put the two training
 actions first, ahead of the scrollable diagnostic and reader controls. On

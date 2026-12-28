@@ -1673,6 +1673,60 @@ test.describe("landscape touch dialogs", () => {
     await expect(page.locator("html")).not.toHaveAttribute("data-duel", "");
   });
 
+  test("fits translated answers and keeps them still when a notice fits below", async ({
+    page,
+  }) => {
+    await setup(page);
+    await page.evaluate(async () => {
+      const { default: i18n } = await import("/src/ui/I18N/resources.ts");
+      await i18n.changeLanguage("br");
+      const { displayYesNoModal } = await import(
+        "/src/ui/Duel/Message/index.ts"
+      );
+      void displayYesNoModal("Ativar o efeito?", false, 1000001);
+    });
+    const confirm = page.getByTestId("duel-yesno-yes");
+    const cancel = page.getByTestId("duel-yesno-no");
+    await expect(confirm).toHaveText("Confirmar");
+    await expect(cancel).toHaveText("Cancelar");
+    const answerBounds = () =>
+      Promise.all(
+        [cancel, confirm].map((button) =>
+          button.evaluate((el) => {
+            const { x, y, width, height } = el.getBoundingClientRect();
+            return [x, y, width, height].map(Math.round);
+          }),
+        ),
+      );
+    await cancel.tap({ trial: true });
+    const before = await answerBounds();
+    await page.evaluate(async () => {
+      const { matStore } = await import("/src/stores/index.ts");
+      matStore.waitingForPlayer = true;
+    });
+    await expect(page.getByTestId("duel-waiting")).toBeVisible();
+    await expect.poll(answerBounds).toEqual(before);
+    for (const [width, height] of [
+      [568, 240],
+      [640, 360],
+      [924, 505],
+    ]) {
+      await page.setViewportSize({ width, height });
+      for (const button of [cancel, confirm]) {
+        await button.tap({ trial: true });
+        expect(
+          await button.evaluate(
+            (el) =>
+              el.scrollWidth <= el.clientWidth &&
+              el.scrollHeight <= el.clientHeight,
+          ),
+        ).toBe(true);
+      }
+    }
+    await confirm.tap();
+    await expect(confirm).toBeHidden();
+  });
+
   test("centers a summon question above the training toolbar and preserves both answers", async ({
     page,
   }) => {

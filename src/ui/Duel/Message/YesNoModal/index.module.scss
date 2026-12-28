@@ -40,11 +40,18 @@
   .question:global(.neos-modal) {
     // Leave one gap for the empty notice row above the toolbar.
     --duel-dock-limit: calc(var(--duel-dock-space) - 4px);
-    // Share a short dock with the question. Reserve two lines and the
-    // banner, artwork spacing and frame (22px) before sizing the image.
+    // A notice can use the lower gap without changing the artwork.
+    // On crowded screens leave room for five lines at 1.28, plus 22px
+    // for the header, image margins and frame. Keep at least two lines.
     --art-height: min(
       58px / var(--card-ratio),
-      max(40px, var(--duel-dock-limit) * 0.31),
+      max(
+        40px,
+        min(
+          (var(--duel-dock-limit) + var(--duel-notice-space)) * 0.31,
+          var(--duel-dock-limit) - var(--duel-ui-text) * 6.4 - 22px
+        )
+      ),
       var(--duel-dock-limit) - var(--duel-ui-text) * 2.7 - 22px
     );
     --duel-question-limit: calc(
@@ -53,6 +60,25 @@
 
     .card {
       width: calc(var(--art-height) * var(--card-ratio));
+    }
+
+    // Stack long translations beside tall artwork. Keep both answers
+    // on one row and wrap the words when there is less vertical space.
+    :global(.neos-modal-footer) {
+      container-type: size;
+      padding-block: 2px;
+      row-gap: 2px;
+
+      button {
+        padding-block: 0;
+        line-height: 1.1;
+        overflow-wrap: anywhere;
+        text-wrap: balance;
+
+        @container (min-height: 78px) {
+          flex-basis: max-content;
+        }
+      }
     }
   }
 }
