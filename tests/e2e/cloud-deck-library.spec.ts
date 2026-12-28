@@ -1442,6 +1442,18 @@ test("Save changes is enabled only while the selected cloud deck differs from it
     page.getByRole("button", { name: "另存为本地", exact: true }),
   ).toBeEnabled();
 
+  // Loading historical metadata changes the view without editing the saved deck.
+  await page.route("**/1103/zh-CN.cdb", (route) => route.continue());
+  const environment = page.getByTestId("deck-environment-select");
+  await environment.click();
+  await page.getByTitle("1103", { exact: true }).click();
+  await expect(page.getByText("(5314)", { exact: true })).toBeVisible();
+  await expect(save).toBeDisabled();
+  await environment.click();
+  await page.getByTitle("OCG", { exact: true }).click();
+  await expect(save).toBeDisabled();
+  expect(state.writes).toEqual([]);
+
   await nameInput(page).fill("修改名称");
   await expect(save).toBeEnabled();
   await nameInput(page).fill("同名卡组");
