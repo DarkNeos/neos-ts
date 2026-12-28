@@ -138,19 +138,22 @@ export function resolveRoomAIs(
 
 // A next-page action is a KICK on the wire. Only the exact virtual roster
 // layout is navigable. SRVPro2 pads short single-page menus with empty slots.
-export class AIMenu {
+export class RoomMenu {
   private slots: string[] = [];
   private titles: string[] = [];
   private readonly seenPages = new Set<string>();
 
   private readonly size: 2 | 4;
 
-  constructor(size: 2 | 4) {
+  private readonly kind: "L" | "B";
+
+  constructor(size: 2 | 4, kind: "L" | "B") {
+    this.kind = kind;
     this.size = size;
   }
 
   enter(pos: number, name: string): "next" | string[] | undefined {
-    if (pos !== this.slots.length) throw new Error("Unordered AI menu");
+    if (pos !== this.slots.length) throw new Error("Unordered room menu");
     this.slots.push(name);
     if (this.slots.length < this.size) return;
 
@@ -159,19 +162,36 @@ export class AIMenu {
     const first = this.titles.length === 0;
     const prev = page[0] === "上一页" || page[0] === "Previous Page";
     const next = page[3] === "下一页" || page[3] === "Next Page";
-    if (prev === first) throw new Error("Unexpected AI menu navigation");
+    if (prev === first) throw new Error("Unexpected room menu navigation");
     // Identical title prefixes can cross a page boundary. Only a repeated
     // page, including its navigation slots, looks like a paging loop.
     const signature = JSON.stringify(page);
-    if (this.seenPages.has(signature)) throw new Error("Repeated AI menu page");
+    if (this.seenPages.has(signature))
+      throw new Error("Repeated room menu page");
     this.seenPages.add(signature);
     if (prev) page.shift();
     if (next) page.pop();
     if (first && !next && page.at(-1) === "") page.pop();
     // Long player names alone are insufficient evidence to start paging.
-    if (!page.every(splitTitle) || (first && !hasFirstPageSeparator(page)))
+    if (this.kind === "L") {
+      if (
+        !page.every(
+          (title) => !title || /^(W|S|G[0-9]+([SRF]|T[0-9]+))\|/.test(title),
+        )
+      )
+        throw new Error("Invalid room list");
+    } else if (
+      !page.every(splitTitle) ||
+      (first && !hasFirstPageSeparator(page))
+    )
       throw new Error("Not an AI menu");
     this.titles.push(...page);
     return next ? "next" : this.titles;
+  }
+}
+
+export class AIMenu extends RoomMenu {
+  constructor(size: 2 | 4) {
+    super(size, "B");
   }
 }

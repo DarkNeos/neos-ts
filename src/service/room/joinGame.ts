@@ -31,6 +31,7 @@ export default function handleJoinGame(
     context.roomStore.errorMsg = error;
     return;
   }
+  context.roomStore.rules = info;
   const seconds = message.stoc_join_game.time_limit;
   context.roomStore.timeLimit = seconds >= 0 ? seconds : null;
   context.roomStore.mode = info.mode;

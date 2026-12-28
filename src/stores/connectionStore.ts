@@ -17,6 +17,7 @@ type Recovery = "automatic" | "manual";
 export const connectionStore = proxy({
   phase: "idle" as ConnectionPhase,
   generation: 0,
+  returningToRoom: false,
   recovery: undefined as Recovery | undefined,
   catchingUp: false,
   layoutRevision: 0,

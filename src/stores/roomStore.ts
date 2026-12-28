@@ -35,6 +35,7 @@ export enum RoomStage {
 }
 
 export class RoomStore implements NeosStore {
+  rules?: ygopro.StocJoinGame;
   lflist: number | null = null;
   timeLimit: number | null = null; // null 表示尚未收到房间时限，0 表示不限时
   mode: number | null = null; // 服务器确认的模式：单局、比赛或组队
@@ -140,6 +141,7 @@ export class RoomStore implements NeosStore {
   }
 
   reset(): void {
+    this.rules = undefined;
     this.lflist = null;
     this.timeLimit = null;
     this.mode = null;
