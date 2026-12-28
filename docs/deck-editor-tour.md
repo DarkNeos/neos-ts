@@ -20,8 +20,8 @@ Render the callout outside the scaled lobby. Measure visible controls in viewpor
 
 After Import and before Filter, highlight the real Environment selector in
 the deck header. Keep the options and the adjacent banlist readable while
-the player explores the formats. Explain what selecting 1103 does to search
-and the banlist. The existing selector and banlist store own that choice.
+the player explores the formats. Use one sentence listing the four options.
+The existing selector and banlist store own that choice.
 Advancing or closing the tour must not change it, request a historical
 database or reset a draft. Preserve the first-visit preference. Returning
 players can replay the updated tour from the header.

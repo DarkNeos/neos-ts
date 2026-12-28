@@ -163,7 +163,7 @@
     "Import": "Import a deck",
     "ImportHint": "Select + beside My Decks. Choose a local YDK file or import a deck from the clipboard.",
     "Environment": "Change environment",
-    "EnvironmentHint": "Open Environment and choose OCG, TCG, 408 or 1103. Choosing 1103 switches search to the historical card pool and sets the banlist to 2011.3.1.",
+    "EnvironmentHint": "Open Environment and choose OCG, TCG, 408 or 1103.",
     "Filter": "Filter cards",
     "FilterHint": "Open Filter in Card Database. Select an attribute, type or other criteria and confirm to narrow the results.",
     "Publish": "Publish a deck",

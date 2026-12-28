@@ -2612,7 +2612,9 @@ test.describe("deck editor tour", () => {
     await next(page).click();
     const environment = page.getByTestId("deck-environment-select");
     await pointsAt(page, environment);
-    await expect(page.locator("#tour-body")).toContainText("1103");
+    await expect(page.locator("#tour-body")).toHaveText(
+      "点「环境」选择 OCG、TCG、408 或 1103。",
+    );
     await next(page).click();
     await expect(environment).toHaveText("OCG");
     await expect(page.locator("#tour-title")).toHaveText("筛选卡片");
