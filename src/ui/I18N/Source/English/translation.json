@@ -265,6 +265,8 @@
     "CardDatabase": "Card Database",
     "MDProOnlineDeck": "MDPro Online Deck",
     "WrongType": "Invalid card type",
+    "Load408Failed": "Could not load the 408 card pool.",
+    "RetryPool": "Retry",
     "Load1103Failed": "Could not load the 1103 card pool. Select 1103 to retry.",
     "OutsidePool": "This card is outside the {{environment}} card pool.",
     "NoTokens": "Cannot add tokens",

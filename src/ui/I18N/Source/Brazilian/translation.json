@@ -265,6 +265,8 @@
     "CardDatabase": "Banco de Dados de Cartas",
     "MDProOnlineDeck": "Deck Online MDPro",
     "WrongType": "Tipo de carta inválido",
+    "Load408Failed": "Não foi possível carregar as cartas de 408.",
+    "RetryPool": "Tentar novamente",
     "Load1103Failed": "Não foi possível carregar as cartas de 1103. Selecione 1103 para tentar novamente.",
     "OutsidePool": "Esta carta não está disponível em {{environment}}.",
     "NoTokens": "Não é possível adicionar fichas",

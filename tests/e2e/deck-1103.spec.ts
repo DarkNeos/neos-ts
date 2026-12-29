@@ -1,6 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
 import initSqlJs from "sql.js";
 
+import { pool408Table, pool408Url } from "../helpers/pool408";
 import { returningDeckEditor } from "./helpers/deckTour";
 
 const card = (page: Page, id: number, zone = "main") =>
@@ -47,6 +48,12 @@ test.beforeEach(async ({ page }) => {
   await page.route(/^https:.*\.cdb(?:\?.*)?$/, (route) =>
     route.fulfill({
       body: route.request().url().includes("test-release") ? empty : release,
+    }),
+  );
+  await page.route(pool408Url, (route) =>
+    route.fulfill({
+      contentType: "text/html",
+      body: pool408Table(55144522, 83764718),
     }),
   );
   await page.route("**/*.conf", (route) =>
@@ -326,4 +333,118 @@ test("Deck Plaza keeps its own query and results while the local environment cha
     "src",
     /Limit02/,
   );
+});
+
+test("408 uses each new response for search, badges and additions, including after reload", async ({
+  page,
+}) => {
+  const results = page.locator('[data-card-source="search"]');
+  let requests = 0;
+  await page.route(pool408Url, (route) => {
+    const id = ++requests === 2 ? 14558127 : 55144522;
+    return route.fulfill({ contentType: "text/html", body: pool408Table(id) });
+  });
+  await choose(page, "408");
+  await expect(results).toHaveText(["强欲之壶"]);
+  await expect(badge(page, 14558127)).toHaveAttribute("src", /Limit00/);
+  await search(page, "灰流丽");
+  await page.getByTestId("banlist-select").click();
+  await page.getByTitle("408 B", { exact: true }).click();
+  await expect(badge(page, 55144522)).toHaveAttribute("src", /Limit02/);
+  expect(requests).toBe(1);
+  await choose(page, "OCG");
+  await choose(page, "408");
+  await expect(results).toHaveText(["灰流丽"]);
+  await expect(badge(page, 14558127)).toHaveCount(0);
+  await expect(badge(page, 55144522)).toHaveAttribute("src", /Limit00/);
+  await results.click({ button: "right" });
+  await expect(card(page, 14558127)).toHaveCount(2);
+  await search(page, "");
+  await expect(results).toHaveText(["灰流丽"]);
+  await page.reload();
+  await expect(environment(page)).toContainText("408");
+  await expect(results).toHaveText(["强欲之壶"]);
+  expect(requests).toBe(3);
+});
+
+test("408 clears old results, blocks additions and retries without a fallback", async ({
+  page,
+}) => {
+  await choose(page, "408");
+  const results = page.locator('[data-card-source="search"]');
+  await expect(results).toHaveCount(2);
+  await choose(page, "OCG");
+  await card(page, 55144522).click();
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let requests = 0;
+  await page.route(pool408Url, async (route) => {
+    if (++requests === 1) {
+      await held;
+      return route.abort();
+    }
+    return route.fulfill({
+      body:
+        requests === 2 ? "<html>unavailable</html>" : pool408Table(83764718),
+    });
+  });
+  await choose(page, "408");
+  const detail = page.getByTestId("deck-card-detail");
+  await expect(detail).toContainText("正在加载");
+  await expect(results).toHaveCount(0);
+  await expect(badge(page, 55144522)).toHaveCount(0);
+  await card(page, 55144522).dblclick();
+  await expect(card(page, 55144522)).toHaveCount(1);
+  await search(page, "死者苏生");
+  await expect(results).toHaveCount(0);
+  release();
+  const retry = page.getByRole("button", { name: "重试", exact: true });
+  await expect(retry).toBeVisible();
+  await expect(environment(page)).toContainText("408");
+  await expect(results).toHaveCount(0);
+  await card(page, 55144522).dblclick();
+  await expect(card(page, 55144522)).toHaveCount(1);
+  await retry.click();
+  await expect.poll(() => requests).toBe(2);
+  await expect(retry).toBeVisible();
+  await expect(results).toHaveCount(0);
+  await retry.click();
+  await expect(results).toHaveText(["死者苏生"]);
+  await expect(retry).toHaveCount(0);
+  await expect(badge(page, 83764718)).toHaveAttribute("src", /Limit01/);
+  expect(requests).toBe(3);
+});
+
+test("leaving 408 cancels its download before the next selection", async ({
+  page,
+}) => {
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route(
+    pool408Url,
+    async (route) => {
+      await held;
+      await route.fulfill({ body: pool408Table(14558127) });
+    },
+    { times: 1 },
+  );
+  const pending = page.waitForRequest(pool408Url);
+  const cancelled = page.waitForEvent(
+    "requestfailed",
+    (request) => request.url() === pool408Url,
+  );
+  await choose(page, "408");
+  await pending;
+  await choose(page, "OCG");
+  await cancelled;
+  await expect(card(page, 14558127, "search")).toBeVisible();
+  await choose(page, "408");
+  await expect(card(page, 55144522, "search")).toBeVisible();
+  release();
+  await search(page, "灰流丽");
+  await expect(card(page, 14558127, "search")).toHaveCount(0);
 });

@@ -2,7 +2,7 @@ import { shuffle } from "lodash-es";
 import { type INTERNAL_Snapshot as Snapshot, proxy } from "valtio";
 
 import { type CardMeta, fetchCard } from "@/api";
-import { inDeckPool } from "@/api/deckPool";
+import { deckPoolIssue, inDeckPool } from "@/api/deckPool";
 import { isExtraDeckCard, isToken } from "@/common";
 import { banlistStore } from "@/stores/banlistStore";
 import type { IDeck } from "@/stores/deckStore";
@@ -112,9 +112,9 @@ export const editDeckStore = proxy({
     const historical = banlistStore.environment === "1103";
     const pool = historical ? banlistStore.pool1103?.cards : undefined;
     if (source === "search") {
-      if (historical && !pool)
-        return { result: false, reason: i18next.t("DeckSelect:Loading") };
-      if (!inDeckPool(card, banlistStore.environment, pool))
+      const issue = deckPoolIssue(banlistStore);
+      if (issue) return { result: false, reason: i18next.t(issue) };
+      if (!inDeckPool(card, banlistStore))
         return {
           result: false,
           reason: i18next.t("BuildDeck:OutsidePool", {

@@ -343,6 +343,13 @@
   color: var(--muted);
   margin-left: auto;
 }
+.poolError {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  padding: 24px 12px;
+  text-align: center;
+}
 .search-cards-container {
   height: 100%;
   color: var(--ink-light);

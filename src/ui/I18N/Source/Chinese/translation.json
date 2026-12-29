@@ -265,6 +265,8 @@
     "CardDatabase": "卡片数据库",
     "MDProOnlineDeck": "卡组广场",
     "WrongType": "卡片种类不符合",
+    "Load408Failed": "408 卡池加载失败",
+    "RetryPool": "重试",
     "Load1103Failed": "1103 卡池加载失败，请重新选择 1103 重试。",
     "OutsidePool": "这张卡不在 {{environment}} 卡池中",
     "NoTokens": "不能添加衍生物",

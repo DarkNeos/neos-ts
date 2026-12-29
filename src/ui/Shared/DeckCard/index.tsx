@@ -9,7 +9,7 @@ import {
   forbidden_1103,
   forbiddenFor,
 } from "@/api";
-import { inDeckPool } from "@/api/deckPool";
+import { deckPoolIssue, inDeckPool } from "@/api/deckPool";
 import { useConfig } from "@/config";
 import { banlistStore } from "@/stores/banlistStore";
 
@@ -58,7 +58,7 @@ export const DeckCard: React.FC<{
     onDoubleClick,
     banlistHash,
   }) => {
-    const { environment, pool1103, selected, revision } =
+    const { environment, pool408, pool1103, selected, revision } =
       useSnapshot(banlistStore);
     const pool =
       banlistHash === undefined && environment === "1103"
@@ -75,10 +75,10 @@ export const DeckCard: React.FC<{
           forbidden_1103.get(value, banlistHash)
         );
       const env = banlistStore.environment;
-      if (env === "1103" && !pool) return undefined;
-      if (!inDeckPool(value, env, pool?.cards)) return 0;
+      if (deckPoolIssue(banlistStore)) return undefined;
+      if (!inDeckPool(value, banlistStore)) return 0;
       return forbiddenFor(env).get(value, undefined, env);
-    }, [value, pool, environment, banlistHash, selectedKey, revision]);
+    }, [value, pool, pool408, environment, banlistHash, selectedKey, revision]);
     const text = value.text;
     const ref = useRef<HTMLDivElement>(null);
     // 浏览器在拖放结束后仍可能派发 mouseup，记录是否拖动以免误触详情。

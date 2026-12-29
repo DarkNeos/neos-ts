@@ -18,12 +18,13 @@ alias. Room side decking continues to use the server hash.
 - OCG and TCG use the corresponding bits (1 and 2) of the database's `ot`
   field in both release and prerelease results. Legacy rows without the field
   stay visible in both modern formats.
-- 408 uses the exact passwords from the [standard 408 pool](https://github.com/MasterYuten/ygo408/blob/8a9020f3a2699ded429de55968be6b0f21ce2bdf/Articles/Cardpool%20Banlist/Cardpool.html).
-  The 2006.3.1 list gives zero copies to both excluded cards and forbidden
-  cards in the pool. It also cannot anticipate newly released cards.
-  Ship only the 2,386 numeric IDs. Keep using the localized database for
-  text and the existing 408 resource for limits. No extra network request
-  or change to historical effect text is needed.
+- Each time the page enters or restores 408, request the
+  [standard 408 pool](https://masteryuten.github.io/ygo408/Articles/Cardpool%20Banlist/Cardpool.html)
+  through the card resource downloader, bypassing the HTTP cache. Only the
+  passwords in the current response determine membership. The localized
+  database supplies searchable text and the separate 408 list supplies copy
+  limits. That list assigns zero copies both to excluded cards and to some
+  cards in the pool, so a limit cannot establish membership.
 - 1103 retains its own localized database, including effects and alternate art.
 
 Switching environments never removes, reorders or saves draft cards. Keep
@@ -32,6 +33,22 @@ them and explain the restriction in details. Apply the same membership
 check to additions from the grid, inspector and double-click. In-pool forbidden
 cards remain searchable. The room server still decides legality. Match,
 training and replay card sources are unchanged.
+
+## 408 request lifetime
+
+The Card Database stays mounted while Deck Plaza is open. It owns one request
+per 408 selection or retry and cancels it on exit. Read the numbered password
+column as text, without rendering the remote HTML or requesting its assets.
+Reject incomplete tables, invalid or duplicate passwords and broken numbering.
+Publish the complete set to the banlist store only while that request is current.
+Search, sorting and banlist changes reuse this set. Discard it on exit.
+Only the environment and banlist preferences persist. There is no bundled
+membership list, pinned count or fallback to an earlier response.
+
+Until the request succeeds, clear local results, hide unverified badges and
+block additions. A failed download or a change in table format leaves 408
+selected and offers a retry in the Card Database. Existing cards remain
+movable and removable. The player can switch formats or use Deck Plaza.
 
 ## Verification
 
@@ -43,23 +60,8 @@ while viewing Deck Plaza and verify its results and request count stay fixed.
 Check selector placement, the guided step and dropdown access at phone and
 desktop widths. Exercise delayed 1103 loads and restored preferences.
 
-## Updating the 408 list
-
-Download the pinned page above as `Cardpool.html` from its raw GitHub link.
-Extract numeric passwords from the table's card links, preserving IDs with
-leading zeroes as decimal numbers. To update the pin, review additions and
-removals, check that every ID resolves in the release database and adjust
-the count assertion. From the repository root run
-
-```python
-import re
-from pathlib import Path
-
-html = Path("Cardpool.html").read_text(encoding="utf-8")
-ids = sorted(int(x) for x in re.findall(r"ygocdb.com/\?search=(\d+)", html))
-assert len(ids) == len(set(ids)) == 2386
-file = Path("src/assets/408/pool.ts")
-header = file.read_text().split("new Set([")[0]
-rows = ["  " + ", ".join(map(str, ids[i:i+8])) + "," for i in range(0, len(ids), 8)]
-file.write_text(header + "new Set([\n" + "\n".join(rows) + "\n]);\n")
-```
+Serve two different tables across selections and reloads. Verify that added
+and removed passwords affect results, badges and additions. Delay or fail a
+request, retry it and switch away during a download. Confirm the previous
+response cannot repopulate the grid. Compare the real page's passwords with
+the loaded set and check that no remote images or scripts are requested.

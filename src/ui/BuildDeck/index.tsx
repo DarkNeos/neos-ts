@@ -29,7 +29,7 @@ import {
 import { subscribeKey } from "valtio/utils";
 
 import { type CardMeta, fetchCard, forbiddenFor } from "@/api";
-import { inDeckPool } from "@/api/deckPool";
+import { deckPoolIssue, inDeckPool } from "@/api/deckPool";
 import { AudioActionType, changeScene } from "@/infra/audio";
 import { load1103 } from "@/middleware/sqlite/format1103";
 import {
@@ -359,6 +359,7 @@ const DeckPageSettings = () => {
     environment: env,
     selected,
     revision,
+    pool408,
     pool1103,
   } = useSnapshot(banlistStore);
   const selectedBanlist = forbiddenFor(env);
@@ -403,7 +404,7 @@ const DeckPageSettings = () => {
         data-testid="deck-environment-select"
         size="small"
         value={env}
-        loading={loading1103}
+        loading={loading1103 || (env === "408" && pool408 === undefined)}
         options={deckEnvironments.map((value) => ({
           value,
           label: value.toUpperCase(),
@@ -742,7 +743,9 @@ const CardQuantities = ({
 
 const HigherCardDetail: React.FC = () => {
   const { id, open } = useSnapshot(selectedCard);
-  const { environment, pool1103 } = useSnapshot(banlistStore);
+  const selection = useSnapshot(banlistStore);
+  const { environment, pool1103 } = selection;
+  const issue = deckPoolIssue(selection);
   const { t } = useTranslation("BuildDeck");
   const historical = environment === "1103";
   const current = useMemo(
@@ -750,12 +753,11 @@ const HigherCardDetail: React.FC = () => {
     [open, id],
   );
   const card = historical ? pool1103?.cards.get(id) ?? current : current;
-  const notice =
-    historical && !pool1103
-      ? t("DeckSelect:Loading")
-      : card && !inDeckPool(card, environment, pool1103?.cards)
-      ? t("OutsidePool", { environment: environment.toUpperCase() })
-      : undefined;
+  const notice = issue
+    ? t(issue)
+    : card && !inDeckPool(card, selection)
+    ? t("OutsidePool", { environment: environment.toUpperCase() })
+    : undefined;
   return (
     <CardDetail
       open={open}
@@ -763,9 +765,7 @@ const HigherCardDetail: React.FC = () => {
       override={card}
       notice={notice}
       onClose={() => (selectedCard.open = false)}
-      renderFooter={(card) => (
-        <CardQuantities card={card} loading={historical && !pool1103} />
-      )}
+      renderFooter={(card) => <CardQuantities card={card} loading={!!issue} />}
     />
   );
 };
