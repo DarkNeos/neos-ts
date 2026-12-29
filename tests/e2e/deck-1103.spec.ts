@@ -460,6 +460,10 @@ test("408 ignores archived markup and rejects ambiguous or truncated tables", as
   const archived = `<!--${old}${old}-->`;
   const pages = [
     shifted,
+    current.replace("55144522", "5514<script>4522</script>"),
+    current.replace("55144522", "5514<style>4522</style>"),
+    current.replace("<span>1</span>", "<script>1</script>"),
+    current.replace("55144522", "5514<span hidden>4522</span>"),
     current.replace("参考译名", "8位密码").replace(">Card<", ">14558127<"),
     old + current,
     archived,

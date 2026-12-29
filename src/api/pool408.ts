@@ -15,20 +15,38 @@ export function parse408Pool(html: string): ReadonlySet<number> {
     !table.nextElementSibling?.matches("wbr[data-pool-end]") ||
     table.querySelectorAll("thead").length !== 1 ||
     table.tHead?.rows.length !== 1 ||
-    table.tBodies.length !== 1
+    table.tBodies.length !== 1 ||
+    table.tFoot !== null
   )
     throw new Error("Missing or incomplete 408 password table");
 
-  const values = (row: HTMLTableRowElement) =>
-    Array.from(row.cells, (cell) => {
-      if (cell.colSpan !== 1 || cell.rowSpan !== 1)
-        throw new Error("Unexpected merged 408 cell");
-      return cell.textContent?.trim() ?? "";
-    });
   return parse408Rows(
-    values(table.tHead.rows[0]),
-    Array.from(table.tBodies[0].rows, values),
+    readRow(table.tHead.rows[0], "TH"),
+    Array.from(table.tBodies[0].rows, (row) => readRow(row, "TD")),
   );
+}
+
+function readRow(row: HTMLTableRowElement, tag: "TH" | "TD") {
+  return Array.from(row.cells, (cell, index) => {
+    if (cell.tagName !== tag || cell.colSpan !== 1 || cell.rowSpan !== 1)
+      throw new Error("Unexpected 408 cell layout");
+    // Count the other columns for alignment, but ignore links, art and names.
+    if (tag === "TD" && index >= 2) return "";
+
+    // The source wraps labels and numbers in a single span. Reading arbitrary
+    // descendants would concatenate script, style or hidden text into an ID.
+    const text = cell.textContent?.trim() ?? "";
+    const child = cell.firstElementChild;
+    if (
+      child &&
+      (child.tagName !== "SPAN" ||
+        cell.childElementCount !== 1 ||
+        child.childElementCount !== 0 ||
+        child.textContent?.trim() !== text)
+    )
+      throw new Error("Unexpected markup in 408 table");
+    return text;
+  });
 }
 
 export function parse408Rows(

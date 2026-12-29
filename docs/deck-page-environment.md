@@ -41,7 +41,9 @@ per 408 selection or retry and cancels it on exit. Read the numbered password
 column from an inert HTML template. Comments and script text do not become
 tables, and the template never enters the document or loads its images.
 Require one complete table with unique sequence and password headers.
-Reject shifted columns, merged cells, invalid or duplicate passwords and
+Read labels and numbers as plain text or a single text span so embedded
+scripts and styles cannot contribute digits. Reject shifted columns,
+merged cells, invalid or duplicate passwords and
 broken numbering. A void element after each explicit table ending marks
 complete tables without closing HTML comments or script strings. This
 prevents browser error recovery from accepting a truncated download.
