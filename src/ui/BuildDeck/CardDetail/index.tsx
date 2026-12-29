@@ -1,3 +1,4 @@
+import { ApartmentOutlined } from "@ant-design/icons";
 import classNames from "classnames";
 import { useMemo, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
@@ -34,6 +35,7 @@ export const CardDetail: React.FC<{
   notice?: string;
   open: boolean;
   onClose?: () => void;
+  onRelated?: (card: CardMeta) => void;
   portraitAction?: React.ReactNode;
   renderFooter?: (card: CardMeta) => React.ReactNode;
 }> = ({
@@ -42,6 +44,7 @@ export const CardDetail: React.FC<{
   notice,
   open,
   onClose,
+  onRelated,
   portraitAction,
   renderFooter,
 }) => {
@@ -174,6 +177,18 @@ export const CardDetail: React.FC<{
     </a>
   );
   const title = <span data-testid="deck-card-detail-name">{text.name}</span>;
+  const relatedButton = onRelated && !notice && text.name && (
+    <Button
+      className={editorStyles.related}
+      icon={<ApartmentOutlined />}
+      onClick={() => {
+        if (compact) onClose?.();
+        onRelated(card);
+      }}
+    >
+      {i18n("BuildDeck:RelatedCards")}
+    </Button>
+  );
   const closeButton = onClose && (
     <Button
       className={styles["btn-close"]}
@@ -205,6 +220,7 @@ export const CardDetail: React.FC<{
             title={title}
             actions={
               <>
+                {relatedButton}
                 {portraitAction}
                 {closeButton}
               </>
@@ -219,6 +235,7 @@ export const CardDetail: React.FC<{
           {closeButton}
           {artwork}
           <div className={styles.title}>{title}</div>
+          {relatedButton}
           <ScrollableArea>
             <Descriptions items={items} />
             <Descriptions items={effects} />

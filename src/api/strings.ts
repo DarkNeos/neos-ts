@@ -14,15 +14,24 @@ const { stringsUrl } = useConfig();
 const locale = getCardResourceLocale();
 const prefix = locale === "zh-CN" ? "" : `${locale}:`;
 
+// Keep the active resource's labels together, including synonyms and translations.
+const setNames = new Map<number, string>();
+
+export function getSetNames(): ReadonlyMap<number, string> {
+  return setNames;
+}
+
 export async function initStrings() {
   const url = stringsUrl.replace("zh-CN", locale);
   const strings = await (await fetchCardResource(url)).text();
 
+  setNames.clear();
   const lineIter = strings.split("\n");
   for (const line of lineIter) {
     const entry = /^(!\S+)\s+(\S+)\s+(.+)$/.exec(line.trim());
     if (entry) {
       const [, region, code, value] = entry;
+      if (region === "!setname") setNames.set(Number(code), value);
       try {
         localStorage.setItem(`${prefix}${region}_${code}`, value);
       } catch (error) {

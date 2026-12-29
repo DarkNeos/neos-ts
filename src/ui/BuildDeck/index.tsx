@@ -149,9 +149,11 @@ const Workbench = () => {
   const [tour, setTour] = useState<{ step: Step; automatic: boolean }>();
   const step = tour?.step;
   const [showDecks, setShowDecks] = useState(false);
+  const [related, setRelated] = useState<CardMeta>();
   const startButton = useRef<HTMLButtonElement>(null);
   const visit = useCallback((next?: Step, automatic = false) => {
     if (next) {
+      setRelated(undefined);
       selectedCard.open = false;
       if (next === "Search" || next === "Add" || next === "Filter")
         setShowDecks(false);
@@ -309,7 +311,16 @@ const Workbench = () => {
               else return false;
             }}
           />
-          <HigherCardDetail />
+          <HigherCardDetail
+            onRelated={
+              step
+                ? undefined
+                : (card) => {
+                    setShowDecks(false);
+                    setRelated(card);
+                  }
+            }
+          />
         </div>
         <div className={styles.content}>
           {progress === 1 ? (
@@ -337,6 +348,8 @@ const Workbench = () => {
                   showMdproDecks={showDecks}
                   setShowMdproDecks={setShowDecks}
                   guideAdd={step === "Add"}
+                  related={related}
+                  onReturn={() => setRelated(undefined)}
                 />
               </div>
             </>
@@ -741,7 +754,9 @@ const CardQuantities = ({
   });
 };
 
-const HigherCardDetail: React.FC = () => {
+const HigherCardDetail: React.FC<{
+  onRelated?: (card: CardMeta) => void;
+}> = ({ onRelated }) => {
   const { id, open } = useSnapshot(selectedCard);
   const selection = useSnapshot(banlistStore);
   const { environment, pool1103 } = selection;
@@ -762,6 +777,7 @@ const HigherCardDetail: React.FC = () => {
     <CardDetail
       open={open}
       code={id}
+      onRelated={onRelated}
       override={card}
       notice={notice}
       onClose={() => (selectedCard.open = false)}

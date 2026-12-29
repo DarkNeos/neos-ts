@@ -1,8 +1,9 @@
-import React, { memo, useEffect, useState } from "react";
+import React, { memo, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { subscribe } from "valtio";
 
 import { CardMeta } from "@/api";
+import type { Relation } from "@/api/relatedCards";
 import { Pagination } from "@/ui/controls";
 import { DeckCard, DeckCardMouseUpEvent, IconFont } from "@/ui/Shared";
 
@@ -16,10 +17,17 @@ import styles from "./index.module.scss";
 export const CardResults: React.FC<{
   guideAdd: boolean;
   results: CardMeta[];
+  reasons?: ReadonlyMap<number, Relation>;
   scrollToTop: () => void;
-}> = memo(({ guideAdd, results, scrollToTop }) => {
+}> = memo(({ guideAdd, results, reasons, scrollToTop }) => {
   const { t } = useTranslation("CardDetails");
   const add = useAddCard();
+  const totals = useMemo(() => {
+    const counts = new Map<Relation, number>();
+    for (const reason of reasons?.values() ?? [])
+      counts.set(reason, (counts.get(reason) ?? 0) + 1);
+    return counts;
+  }, [reasons]);
   const itemsPerPage = 196; // 每页显示的数据数量
   const [currentPage, setCurrentPage] = useState(1);
 
@@ -76,15 +84,26 @@ export const CardResults: React.FC<{
             // Events from a deck drag keep their original target outside this grid.
             onTouchMoveCapture={(event) => event.stopPropagation()}
           >
-            {currentData.map((card) => (
-              <DeckCard
-                value={card}
-                key={card.id}
-                source="search"
-                onClick={showSelectedCard}
-                onMouseUp={handleMouseUp}
-              />
-            ))}
+            {currentData.map((card, index) => {
+              const reason = reasons?.get(card.id);
+              const first =
+                !index || reason !== reasons?.get(currentData[index - 1].id);
+              return (
+                <React.Fragment key={card.id}>
+                  {reason && first && (
+                    <h3 className={styles.group} data-relation={reason}>
+                      {t(`BuildDeck:${reason}`)} · {totals.get(reason)}
+                    </h3>
+                  )}
+                  <DeckCard
+                    value={card}
+                    source="search"
+                    onClick={showSelectedCard}
+                    onMouseUp={handleMouseUp}
+                  />
+                </React.Fragment>
+              );
+            })}
           </div>
           {results.length > itemsPerPage && (
             <div style={{ textAlign: "center", padding: "0.625rem 0 1.25rem" }}>

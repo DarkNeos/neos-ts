@@ -313,7 +313,7 @@ const OPCODE_ISATTRIBUTE = 0x40000104;
 // Fluorohydride card_data.h second_code and DataManager::extra_setcode.
 const doubleNames = new Set([78734254, 13857930, 1784686, 11082056, 46232525]);
 const extraSetcodes = new Set([8512558, 55088578]);
-function ruleName(code: number, alias: number) {
+export function ruleName(code: number, alias: number) {
   return alias && (code === 5405695 || Math.abs(code - alias) >= 20);
 }
 

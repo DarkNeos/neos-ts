@@ -36,3 +36,22 @@
     }
   }
 }
+
+.group {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font: 650 13px/1.4 system-ui;
+  color: var(--signal);
+  &:not(:first-child) {
+    margin-top: 6px;
+  }
+  &::after {
+    content: "";
+    height: 1px;
+    flex: 1;
+    background: var(--edge);
+  }
+}
