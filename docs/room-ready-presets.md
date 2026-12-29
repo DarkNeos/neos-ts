@@ -33,6 +33,12 @@ that the browser crashed. Keep the existing transport and diagnostics behavior.
   one check. The configured Koishi server also checks passive uploads
   followed by HS_NOT_READY. A READY or DECKERROR settles one check.
   NO_READY can precede a rejection or acknowledge cancellation.
+- Other endpoints do not advertise this behavior in JOIN_GAME. Count
+  both uploads and explicit attempts. More results than explicit attempts
+  establish implicit checking for this seat. While either mode is possible,
+  show an ambiguous error as the server's last response, without attributing
+  it to the selected deck. Subsequent results replace it. Unexpected errors
+  outside the tracked submissions retain the original transient feedback.
 - Changing decks invalidates earlier checks but preserves their positions,
   even if the player switches back before a reply arrives. This also applies
   after manual takeover of an agent session with passive uploads disabled.

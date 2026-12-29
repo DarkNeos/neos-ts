@@ -474,6 +474,33 @@ test("Koishi checks passive uploads before the explicit ready attempt", async ({
   await expect(page.getByText(/副卡组数量应/)).toBeVisible();
 });
 
+test("a custom server's first passive rejection identifies implicit checks", async ({ page }) => {
+  await enterWaitingRoom(page);
+  await roomPacket(page, 2, [2, 0, 0, 0, 1, 0, 0, 0x60]);
+  await expect(page.getByText(/主卡组数量应/)).toBeVisible();
+  await selectDeck(page, "Deck B");
+  await page.getByTestId("waitroom-ready-toggle").click();
+  await roomPacket(page, 0x21, [9]);
+  await roomPacket(page, 0x21, [10]);
+  await roomPacket(page, 2, [2, 0, 0, 0, 16, 0, 0, 0x70]);
+  await expect(page.getByText(/额外卡组数量应/)).toBeVisible();
+  await expect(page.getByText(/上一次校验结果/)).toHaveCount(0);
+});
+
+test("overlapping checks on an unknown server do not pin A's error to B", async ({ page }) => {
+  await enterWaitingRoom(page);
+  await selectDeck(page, "Deck B");
+  await page.getByTestId("waitroom-ready-toggle").click();
+  await roomPacket(page, 2, [2, 0, 0, 0, 1, 0, 0, 0x60]);
+  await expect(page.getByText(/上一次校验结果.*主卡组数量应/)).toBeVisible();
+  await roomPacket(page, 2, [2, 0, 0, 0, 16, 0, 0, 0x70]);
+  await expect(page.getByText(/主卡组数量应/)).toHaveCount(0);
+  await expect(page.getByText(/额外卡组数量应/)).toBeVisible();
+  await roomPacket(page, 2, [2, 0, 0, 0, 16, 0, 0, 0x80]);
+  await expect(page.getByText(/额外卡组数量应/)).toHaveCount(0);
+  await expect(page.getByText(/副卡组数量应/)).toBeVisible();
+});
+
 test("a manual takeover hides the old error without a passive upload", async ({ page }) => {
   await setup(page);
   await page.evaluate(async () => {

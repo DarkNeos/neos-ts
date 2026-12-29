@@ -174,7 +174,8 @@ const ActiveRoom: React.FC = () => {
         recordDeckUpload(
           player,
           waitingDeckKey(seat, deck),
-          preparing || !!onKoishi,
+          preparing,
+          !!onKoishi,
         );
     }
     // 设置side里面的卡组
@@ -378,11 +379,14 @@ const ActiveRoom: React.FC = () => {
             })}
           </div>
           {room.stage === RoomStage.WAITING &&
-            me?.deckError &&
+            (me?.deckError || me?.unassignedDeckError) &&
             me.uploadedDeckKey === selectedKey && (
               <Alert
-                type="error"
-                message={me.deckError}
+                type={me.deckError ? "error" : "warning"}
+                message={
+                  me.deckError ??
+                  i18n("LastDeckCheck", { reason: me.unassignedDeckError })
+                }
                 description={i18n("RetryDeck")}
               />
             )}

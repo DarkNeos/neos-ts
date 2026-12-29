@@ -90,10 +90,11 @@ export default async function handleErrorMsg(
       if (
         player &&
         roomStore.stage === RoomStage.WAITING &&
-        !container.context.trainingStore.session
+        !container.context.trainingStore.session &&
+        settleDeckCheck(player, reason)
       )
-        settleDeckCheck(player, reason);
-      else roomStore.errorMsg = reason;
+        break;
+      roomStore.errorMsg = reason;
       break;
     }
     case ErrorType.SIDEERROR: {

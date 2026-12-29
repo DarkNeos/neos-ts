@@ -15,35 +15,71 @@ export interface Player {
   isMe?: boolean;
   deckInfo?: DeckInfo;
   uploadedDeckKey?: string;
-  pendingDeckChecks?: boolean[];
+  deckChecks?: {
+    uploads: number;
+    attempts: number;
+    replies: number;
+    oldUploads: number;
+    oldAttempts: number;
+    implicit: boolean;
+  };
+  unassignedDeckError?: string;
   deckError?: string;
 }
 
-// Keep the reply slots of superseded uploads. Even a switch back to the
-// same list must not make an earlier reply current again.
+// An edit or switch permanently excludes earlier submissions, even on A → B → A.
 export function invalidateDeckChecks(player: Player) {
-  player.pendingDeckChecks?.fill(false);
+  const checks = player.deckChecks;
+  if (checks) {
+    checks.oldUploads = checks.uploads;
+    checks.oldAttempts = checks.attempts;
+  }
   player.deckError = undefined;
+  player.unassignedDeckError = undefined;
 }
 
 export function recordDeckUpload(
   player: Player,
   key: string,
-  expectsCheck: boolean,
+  preparing: boolean,
+  implicit: boolean,
 ) {
   if (player.uploadedDeckKey !== key) invalidateDeckChecks(player);
   player.uploadedDeckKey = key;
-  if (expectsCheck) {
-    player.pendingDeckChecks ??= [];
-    player.pendingDeckChecks.push(true);
-  }
+  player.deckChecks ??= {
+    uploads: 0,
+    attempts: 0,
+    replies: 0,
+    oldUploads: 0,
+    oldAttempts: 0,
+    implicit,
+  };
+  player.deckChecks.uploads++;
+  if (preparing) player.deckChecks.attempts++;
 }
 
 // Each check ends with READY or DECKERROR. NO_READY can precede the reason.
+// JOIN_GAME does not advertise whether UPDATE_DECK alone causes a check.
+// Count both possible reply streams until an extra reply proves it does.
 export function settleDeckCheck(player: Player, rejection?: string) {
-  const current = player.pendingDeckChecks?.shift();
-  if (current || (current === undefined && !rejection))
-    player.deckError = rejection;
+  const checks = player.deckChecks;
+  if (!checks || checks.replies >= checks.uploads) {
+    if (rejection === undefined) {
+      player.deckError = undefined;
+      player.unassignedDeckError = undefined;
+    }
+    return false;
+  }
+  const reply = ++checks.replies;
+  if (reply > checks.attempts) checks.implicit = true;
+  if (reply <= checks.oldAttempts) return true;
+  player.unassignedDeckError = undefined;
+  if (reply <= checks.oldUploads) {
+    if (!checks.implicit) player.unassignedDeckError = rejection;
+    return true;
+  }
+  player.deckError = rejection;
+  return true;
 }
 
 // 卡组的数量信息，在猜拳阶段由后端传入
