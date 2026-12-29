@@ -19,7 +19,7 @@ Render the callout outside the scaled lobby. Measure visible controls in viewpor
 ## Changing the environment
 
 After Import and before Filter, highlight the real Environment selector in
-the deck header. Keep the options and the adjacent banlist readable while
+the page header. Keep the options and the adjacent banlist readable while
 the player explores the formats. Use one sentence listing the four options.
 The existing selector and banlist store own that choice.
 Advancing or closing the tour must not change it, request a historical

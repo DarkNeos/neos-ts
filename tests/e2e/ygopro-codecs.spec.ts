@@ -6,6 +6,7 @@ import {
   finishedReplayFixture,
   localReplayResources,
 } from "../helpers/localReplayResources";
+import { pool408Table, pool408Url } from "../helpers/pool408";
 import { pauseReplay, writeReplayFixture } from "./helpers/replay";
 
 let resources: Awaited<ReturnType<typeof localReplayResources>>;
@@ -46,6 +47,12 @@ async function mockResources(page: Page) {
             : "release"
         ],
       ),
+    }),
+  );
+  await page.route(pool408Url, (route) =>
+    route.fulfill({
+      contentType: "text/html",
+      body: pool408Table(89631139, 46986414),
     }),
   );
   await page.route("**/*.conf", (route) =>

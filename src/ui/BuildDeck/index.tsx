@@ -28,7 +28,8 @@ import {
 } from "valtio";
 import { subscribeKey } from "valtio/utils";
 
-import { type CardMeta, forbiddenFor } from "@/api";
+import { type CardMeta, fetchCard, forbiddenFor } from "@/api";
+import { deckPoolIssue, inDeckPool } from "@/api/deckPool";
 import { AudioActionType, changeScene } from "@/infra/audio";
 import { load1103 } from "@/middleware/sqlite/format1103";
 import {
@@ -268,6 +269,7 @@ const Workbench = () => {
     >
       <header className={styles.masthead}>
         <h1>{i18n("StudioTitle")}</h1>
+        {progress === 1 && <DeckPageSettings />}
         <Button
           ref={startButton}
           disabled={progress !== 1}
@@ -350,6 +352,87 @@ const Workbench = () => {
   );
 };
 
+const DeckPageSettings = () => {
+  const { t: i18n } = useTranslation("BuildDeck");
+  const { message } = useFeedback();
+  const {
+    environment: env,
+    selected,
+    revision,
+    pool408,
+    pool1103,
+  } = useSnapshot(banlistStore);
+  const selectedBanlist = forbiddenFor(env);
+  const banlistOptions = useMemo(
+    () =>
+      selectedBanlist.itemsFor(banlistStore.environment).map((item) => ({
+        value: selectedBanlist.key(item),
+        label: item.name,
+      })),
+    [selectedBanlist, env, revision],
+  );
+  const preferredBanlistKey = selected[env];
+  const selectedBanlistKey =
+    banlistOptions.find((option) => option.value === preferredBanlistKey)
+      ?.value ?? banlistOptions[0]?.value;
+  const previousEnvironment = useRef<DeckEnvironment>("ocg");
+  const loading1103 = env === "1103" && !pool1103;
+  useEffect(() => {
+    if (env !== "1103") previousEnvironment.current = env;
+    if (!loading1103) return;
+    let active = true;
+    load1103().then(
+      (pool) => {
+        if (active) banlistStore.pool1103 = ref(pool);
+      },
+      () => {
+        if (!active || banlistStore.environment !== "1103") return;
+        restoreDeckEnvironment(previousEnvironment.current);
+        message.error(i18n("Load1103Failed"));
+      },
+    );
+    return () => {
+      active = false;
+    };
+  }, [env, loading1103, message, i18n]);
+
+  return (
+    <div className={styles.pageFilters}>
+      <Select
+        title={i18n("Environment")}
+        aria-label={i18n("Environment")}
+        data-testid="deck-environment-select"
+        size="small"
+        value={env}
+        loading={loading1103 || (env === "408" && pool408 === undefined)}
+        options={deckEnvironments.map((value) => ({
+          value,
+          label: value.toUpperCase(),
+        }))}
+        onChange={(value) => {
+          const next = deckEnvironments.find((item) => item === value);
+          if (next) selectDeckEnvironment(next);
+        }}
+      />
+      <Select
+        title={i18n("Banlist")}
+        aria-label={i18n("Banlist")}
+        data-testid="banlist-select"
+        size="small"
+        showSearch
+        optionFilterProp="label"
+        placeholder={i18n("NoBanlist")}
+        disabled={!banlistOptions.length}
+        value={selectedBanlistKey}
+        options={banlistOptions}
+        onChange={(value) => {
+          if (typeof value === "string") selectedBanlist.select(value, env);
+        }}
+      />
+    </div>
+  );
+};
+
 /** 正在编辑的卡组 */
 export const DeckEditor: React.FC<{
   cloud?: Snapshot<IDeck>;
@@ -386,49 +469,9 @@ export const DeckEditor: React.FC<{
   const edited = hasDeckEdits(snapEditDeck, cloud);
   const saveDisabled = loading || (!!cloud && !edited);
   const showSaveError = !!saveError && (!cloud || edited);
-  const {
-    environment: env,
-    selected,
-    revision,
-    pool1103,
-  } = useSnapshot(banlistStore);
-  const selectedBanlist = forbiddenFor(env);
-  const banlistOptions = useMemo(
-    () =>
-      selectedBanlist.itemsFor(banlistStore.environment).map((item) => ({
-        value: selectedBanlist.key(item),
-        label: item.name,
-      })),
-    [selectedBanlist, env, revision],
-  );
-  const preferredBanlistKey = selected[env];
-  const selectedBanlistKey =
-    banlistOptions.find((option) => option.value === preferredBanlistKey)
-      ?.value ?? banlistOptions[0]?.value;
   const [trainingOpen, setTrainingOpen] = useState(false);
 
   const { t: i18n } = useTranslation("BuildDeck");
-  const previousEnvironment = useRef<DeckEnvironment>("ocg");
-  const loading1103 = env === "1103" && !pool1103;
-  useEffect(() => {
-    if (env !== "1103") previousEnvironment.current = env;
-    if (!loading1103) return;
-    let active = true;
-    load1103().then(
-      (pool) => {
-        if (active) banlistStore.pool1103 = ref(pool);
-      },
-      () => {
-        if (!active || banlistStore.environment !== "1103") return;
-        restoreDeckEnvironment(previousEnvironment.current);
-        message.error(i18n("Load1103Failed"));
-      },
-    );
-    return () => {
-      active = false;
-    };
-  }, [env, loading1103, message, i18n]);
-
   // 中键换区域与右键删除都携带索引，保证操作用户选中的同名卡副本。
   const handleSwitchCard = (type: Type, card: CardMeta, index?: number) => {
     const targetType = type === "side" ? primaryZone(card) : "side";
@@ -592,42 +635,6 @@ export const DeckEditor: React.FC<{
               icon={<QuestionCircleOutlined />}
             />
           </Tooltip>
-        </div>
-        <div className={styles.editorSettings}>
-          <div className={styles.editorFilters}>
-            <Select
-              title={i18n("Environment")}
-              aria-label={i18n("Environment")}
-              data-testid="deck-environment-select"
-              size="small"
-              value={env}
-              loading={loading1103}
-              options={deckEnvironments.map((value) => ({
-                value,
-                label: value.toUpperCase(),
-              }))}
-              onChange={(value) => {
-                const next = deckEnvironments.find((item) => item === value);
-                if (next) selectDeckEnvironment(next);
-              }}
-            />
-            <Select
-              title={i18n("Banlist")}
-              aria-label={i18n("Banlist")}
-              data-testid="banlist-select"
-              size="small"
-              showSearch
-              optionFilterProp="label"
-              placeholder={i18n("NoBanlist")}
-              disabled={!banlistOptions.length}
-              value={selectedBanlistKey}
-              options={banlistOptions}
-              onChange={(value) => {
-                if (typeof value === "string")
-                  selectedBanlist.select(value, env);
-              }}
-            />
-          </div>
           {/* 训练使用当前编辑内容，完整说明仍在训练设置中展示。 */}
           <div className={styles.editorTraining}>
             <Tooltip title={i18n("TrainingCurrentDeck")}>
@@ -736,16 +743,21 @@ const CardQuantities = ({
 
 const HigherCardDetail: React.FC = () => {
   const { id, open } = useSnapshot(selectedCard);
-  const { environment, pool1103 } = useSnapshot(banlistStore);
+  const selection = useSnapshot(banlistStore);
+  const { environment, pool1103 } = selection;
+  const issue = deckPoolIssue(selection);
   const { t } = useTranslation("BuildDeck");
   const historical = environment === "1103";
-  const card = historical ? pool1103?.cards.get(id) : undefined;
-  const notice =
-    historical && !card
-      ? pool1103
-        ? t("Outside1103")
-        : t("DeckSelect:Loading")
-      : undefined;
+  const current = useMemo(
+    () => (selectedCard.open ? fetchCard(selectedCard.id) : undefined),
+    [open, id],
+  );
+  const card = historical ? pool1103?.cards.get(id) ?? current : current;
+  const notice = issue
+    ? t(issue)
+    : card && !inDeckPool(card, selection)
+    ? t("OutsidePool", { environment: environment.toUpperCase() })
+    : undefined;
   return (
     <CardDetail
       open={open}
@@ -753,9 +765,7 @@ const HigherCardDetail: React.FC = () => {
       override={card}
       notice={notice}
       onClose={() => (selectedCard.open = false)}
-      renderFooter={(card) => (
-        <CardQuantities card={card} loading={historical && !pool1103} />
-      )}
+      renderFooter={(card) => <CardQuantities card={card} loading={!!issue} />}
     />
   );
 };

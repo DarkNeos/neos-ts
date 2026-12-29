@@ -39,6 +39,8 @@ function loadPreference(): BanlistPreference {
 export const banlistStore = proxy({
   ...loadPreference(),
   revision: 0,
+  // undefined while inactive or loading, null after a failed request.
+  pool408: undefined as ReadonlySet<number> | null | undefined,
   pool1103: undefined as Pool1103 | undefined,
 });
 
