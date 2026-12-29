@@ -448,3 +448,42 @@ test("leaving 408 cancels its download before the next selection", async ({
   await search(page, "灰流丽");
   await expect(card(page, 14558127, "search")).toHaveCount(0);
 });
+
+test("408 ignores archived markup and rejects ambiguous or truncated tables", async ({
+  page,
+}) => {
+  const old = pool408Table(14558127);
+  const current = pool408Table(55144522);
+  const shifted = current
+    .replace("</th>", "</th><th></th>")
+    .replace("</td>", "</td><td>14558127</td>");
+  const pages = [
+    shifted,
+    old + current,
+    current.replace("</tbody>", "</tbody><tbody></tbody>"),
+    "<!--" + old + "-->" + current.slice(0, -10),
+    current.replace("<td>", '<td colspan="2">'),
+    "<!--" +
+      old +
+      "--><script>" +
+      old +
+      "</script><template>" +
+      old +
+      "</template>" +
+      current,
+  ];
+  let attempts = 0;
+  await page.route(pool408Url, (route) =>
+    route.fulfill({ contentType: "text/html", body: pages[attempts++] }),
+  );
+  await choose(page, "408");
+  const results = page.locator('[data-card-source="search"]');
+  const retry = page.getByRole("button", { name: "重试", exact: true });
+  for (let i = 1; i < pages.length; i++) {
+    await expect.poll(() => attempts).toBe(i);
+    await expect(retry).toBeVisible();
+    await expect(results).toHaveCount(0);
+    await retry.click();
+  }
+  await expect(results).toHaveText(["强欲之壶"]);
+});

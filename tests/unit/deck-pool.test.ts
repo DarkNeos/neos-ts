@@ -2,16 +2,17 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { deckPoolIssue, inDeckPool } from "../../src/api/deckPool.ts";
-import { parse408Pool } from "../../src/api/pool408.ts";
-import { pool408Table } from "../helpers/pool408.ts";
+import { parse408Rows } from "../../src/api/pool408.ts";
 
 const card = (id: number, ot?: number) => ({ id, data: { ot }, text: {} });
 
-test("408 trusts only the current password column, regardless of OT, aliases or other links", () => {
-  const pool408 = parse408Pool(
-    pool408Table(55144522, "00032864") +
-      '<a href="https://ygocdb.com/?search=14558127">link</a>',
-  );
+const header = ["序号", "8位密码"];
+
+test("408 uses the current passwords regardless of OT and aliases", () => {
+  const pool408 = parse408Rows(header, [
+    ["1", "55144522"],
+    ["2", "00032864"],
+  ]);
   const selection = { environment: "408", pool408 } as const;
   assert.deepEqual([...pool408], [55144522, 32864]);
   assert.equal(inDeckPool(card(55144522, 0), selection), true);
@@ -19,26 +20,31 @@ test("408 trusts only the current password column, regardless of OT, aliases or 
   assert.equal(inDeckPool(card(14558127, 3), selection), false);
   const other = { id: 12345678, data: { alias: 55144522 }, text: {} };
   assert.equal(inDeckPool(other, selection), false);
-  const next = { ...selection, pool408: parse408Pool(pool408Table(14558127)) };
+  const next = {
+    ...selection,
+    pool408: parse408Rows(header, [["1", "14558127"]]),
+  };
   assert.equal(inDeckPool(card(55144522), next), false);
   assert.equal(inDeckPool(card(14558127), next), true);
 });
 
-test("408 refuses empty, incomplete and malformed responses as a whole", () => {
-  const valid = pool408Table(10, 20);
-  for (const bad of [
-    "<html>Unavailable</html>",
-    pool408Table(),
-    valid.slice(0, -10),
-    valid.replace("8位密码", "编号"),
-    valid.replace("</tr>\n", ""),
-    valid.replace("<span>2</span>", "<span>3</span>"),
-    pool408Table(10, "00000010"),
-    pool408Table(10, "12x"),
-    pool408Table(10, 0),
-    pool408Table(10, 123456789),
+test("408 rejects shifted columns, empty tables and bad rows as a whole", () => {
+  assert.throws(
+    () => parse408Rows(["序号", "", "8位密码"], [["1", "10", "20"]]),
+    /408/,
+  );
+  const first = ["1", "10"];
+  for (const rows of [
+    [],
+    [first, ["3", "20"]],
+    [first, ["2", "00000010"]],
+    [first, ["2", "12x"]],
+    [first, ["2", "0"]],
+    [first, ["2", "123456789"]],
+    [first, ["2", "20", "30"]],
+    [first, ["2"]],
   ])
-    assert.throws(() => parse408Pool(bad), /408/);
+    assert.throws(() => parse408Rows(header, rows), /408/);
 });
 
 test("408 cannot use modern or 1103 cards while pending or after failure", () => {

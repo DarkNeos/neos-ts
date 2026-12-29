@@ -38,8 +38,12 @@ training and replay card sources are unchanged.
 
 The Card Database stays mounted while Deck Plaza is open. It owns one request
 per 408 selection or retry and cancels it on exit. Read the numbered password
-column as text, without rendering the remote HTML or requesting its assets.
-Reject incomplete tables, invalid or duplicate passwords and broken numbering.
+column from an inert HTML template. Comments and script text do not become
+tables, and the template never enters the document or loads its images.
+Require one complete table with separate sequence and password headers.
+Reject shifted columns, merged cells, invalid or duplicate passwords and
+broken numbering. Mark the closing tags before parsing so browser recovery
+cannot turn a truncated download into a shorter pool.
 Publish the complete set to the banlist store only while that request is current.
 Search, sorting and banlist changes reuse this set. Discard it on exit.
 Only the environment and banlist preferences persist. There is no bundled
