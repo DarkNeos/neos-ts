@@ -41,7 +41,7 @@ import {
 } from "@/stores";
 import { deckLibraryStore } from "@/stores/deckLibraryStore";
 import { bindRoomControls } from "@/ui/Agent/room";
-import { Avatar, Button, Space, useFeedback } from "@/ui/controls";
+import { Alert, Avatar, Button, Space, useFeedback } from "@/ui/controls";
 import { disconnectSession } from "@/ui/Match/util";
 import { IconFont } from "@/ui/Shared";
 import { DeckLibraryPicker } from "@/ui/Shared/DeckLibraryPicker";
@@ -168,8 +168,13 @@ const ActiveRoom: React.FC = () => {
 
   const updateDeck = (deck: IDeck) => {
     if (!sendUpdateDeck(container.conn, deck)) return false;
-    if (seat !== undefined)
-      uploadedDecks.set(container, waitingDeckKey(seat, deck));
+    if (seat !== undefined) {
+      const key = waitingDeckKey(seat, deck);
+      const player = roomStore.players[seat];
+      if (player && uploadedDecks.get(container) !== key)
+        player.deckError = undefined;
+      uploadedDecks.set(container, key);
+    }
     // 设置side里面的卡组
     sideStore.setSideDeck(deck);
     return true;
@@ -364,6 +369,13 @@ const ActiveRoom: React.FC = () => {
               );
             })}
           </div>
+          {room.stage === RoomStage.WAITING && me?.deckError && (
+            <Alert
+              type="error"
+              message={me.deckError}
+              description={i18n("RetryDeck")}
+            />
+          )}
           {!menu &&
             !training &&
             seat !== undefined &&

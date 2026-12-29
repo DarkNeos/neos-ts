@@ -3,6 +3,7 @@ import i18next from "@/infra/i18n";
 import ErrorType = ygopro.StocErrorMsg.ErrorType;
 import { Container } from "@/container";
 import { AudioActionType, playEffect } from "@/infra/audio";
+import { RoomStage } from "@/stores/roomStore";
 
 const DECKERROR_LFLIST = 0x1;
 const DECKERROR_OCGONLY = 0x2;
@@ -35,54 +36,64 @@ export default async function handleErrorMsg(
       const baseMsg = i18next.t("WaitRoom:Invalid", {
         name: card.text.name || code,
       });
+      let reason: string;
       switch (flag) {
         case DECKERROR_LFLIST: {
-          roomStore.errorMsg = baseMsg + i18next.t("WaitRoom:Banlist");
+          reason = baseMsg + i18next.t("WaitRoom:Banlist");
           break;
         }
         case DECKERROR_OCGONLY: {
-          roomStore.errorMsg = baseMsg + i18next.t("WaitRoom:OnlyOCG");
+          reason = baseMsg + i18next.t("WaitRoom:OnlyOCG");
           break;
         }
         case DECKERROR_TCGONLY: {
-          roomStore.errorMsg = baseMsg + i18next.t("WaitRoom:OnlyTCG");
+          reason = baseMsg + i18next.t("WaitRoom:OnlyTCG");
           break;
         }
         case DECKERROR_UNKNOWNCARD: {
           if (code < 100000000) {
-            roomStore.errorMsg = baseMsg + i18next.t("WaitRoom:Unknown");
+            reason = baseMsg + i18next.t("WaitRoom:Unknown");
           } else {
-            roomStore.errorMsg = baseMsg + i18next.t("WaitRoom:UnknownPre");
+            reason = baseMsg + i18next.t("WaitRoom:UnknownPre");
           }
           break;
         }
         case DECKERROR_CARDCOUNT: {
-          roomStore.errorMsg = baseMsg + i18next.t("WaitRoom:Copies");
+          reason = baseMsg + i18next.t("WaitRoom:Copies");
           break;
         }
         case DECKERROR_MAINCOUNT: {
-          roomStore.errorMsg = i18next.t("WaitRoom:MainSize");
+          reason = i18next.t("WaitRoom:MainSize");
           break;
         }
         case DECKERROR_EXTRACOUNT: {
-          roomStore.errorMsg = i18next.t("WaitRoom:ExtraSize");
+          reason = i18next.t("WaitRoom:ExtraSize");
           break;
         }
         case DECKERROR_SIDECOUNT: {
-          roomStore.errorMsg = i18next.t("WaitRoom:SideSize");
+          reason = i18next.t("WaitRoom:SideSize");
           break;
         }
         case DECKERROR_NOTAVAIL: {
-          roomStore.errorMsg = i18next.t("WaitRoom:Unavailable", {
+          reason = i18next.t("WaitRoom:Unavailable", {
             name: card.text.name || code,
           });
           break;
         }
         default: {
-          roomStore.errorMsg = fetchStrings(Region.System, 1406);
+          reason = fetchStrings(Region.System, 1406);
           break;
         }
       }
+      const seat = roomStore.localSeat;
+      const player = seat === undefined ? undefined : roomStore.players[seat];
+      if (
+        player &&
+        roomStore.stage === RoomStage.WAITING &&
+        !container.context.trainingStore.session
+      )
+        player.deckError = reason;
+      else roomStore.errorMsg = reason;
       break;
     }
     case ErrorType.SIDEERROR: {

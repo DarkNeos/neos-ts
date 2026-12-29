@@ -335,6 +335,7 @@
     "ReturnLobby": "返回大厅",
     "ServerMenuHint": "已进入服务器入口，选择对战房间后即可看到对手。",
     "ChooseRoom": "选择房间",
+    "RetryDeck": "请更换或编辑卡组，然后重新准备。",
     "SelectDeck": "请先选择卡组",
     "Deck": "卡组",
     "JoinDuelist": "加入决斗者",

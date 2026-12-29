@@ -21,8 +21,10 @@ export default function handleHsPlayerChange(
       break;
     case State.READY:
     case State.NO_READY:
-      if (player) player.state = state;
-      else
+      if (player) {
+        player.state = state;
+        if (state === State.READY) player.deckError = undefined;
+      } else
         room.players[pos] = { name: "", state, isMe: room.localSeat === pos };
       break;
     case State.TO_OBSERVER:

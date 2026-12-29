@@ -1,5 +1,7 @@
 import { expect, test } from "@playwright/test";
 
+import { readYdkDeck } from "./helpers/live";
+
 test("a local deck update cannot overwrite another tab's edit or restore its deletion", async ({
   page,
   context,
@@ -235,4 +237,49 @@ test("a delayed first save cannot acknowledge a restored version after another e
     return (await pendingLocalDecks(1)).map((row) => row.deck.main);
   });
   expect(pending).toEqual([[1]]);
+});
+
+test("only untouched, unlinked starter decks are upgraded in storage", async ({
+  page,
+}) => {
+  await page.route("**/local-deck-test", (route) =>
+    route.fulfill({ contentType: "text/html", body: "<!doctype html>" }),
+  );
+  await page.goto("/local-deck-test");
+  const legacy = await Promise.all(
+    ["Drytron", "Hero", "Sky Striker Ace"].map((name) =>
+      readYdkDeck(`src/assets/legacy-starters/${name}.ydk`, name),
+    ),
+  );
+  const updated = await readYdkDeck(
+    "neos-assets/structure-decks/Drytron.ydk",
+    "Drytron",
+  );
+  const [original, edited, linked] = legacy;
+  edited.side.reverse();
+  const renamed = { ...original, deckName: "Custom" };
+  await page.evaluate(
+    async ({ legacy, renamed }) => {
+      const { deckStore, changeCloudLink } = await import(
+        "/src/stores/deckStore.ts"
+      );
+      for (const deck of [...legacy, renamed]) await deckStore.add(deck);
+      await changeCloudLink(legacy[2], 1, undefined, {
+        status: "synced",
+        deckId: "saved",
+      });
+      await deckStore.initialize();
+    },
+    { legacy, renamed },
+  );
+  await page.reload();
+  const saved = await page.evaluate(async () => {
+    const { pendingLocalDecks } = await import("/src/stores/deckStore.ts");
+    return {
+      all: (await pendingLocalDecks(2)).map(({ deck }) => deck),
+      pending: (await pendingLocalDecks(1)).map(({ deck }) => deck.deckName),
+    };
+  });
+  expect(saved.all).toEqual([renamed, updated, edited, linked]);
+  expect(saved.pending).toEqual(["Custom", "Drytron", "Hero"]);
 });

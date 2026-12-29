@@ -335,6 +335,7 @@
     "ReturnLobby": "ロビーに戻る",
     "ServerMenuHint": "サーバーに接続しました。対戦ルームを選ぶと相手が表示されます。",
     "ChooseRoom": "ルームを選択",
+    "RetryDeck": "デッキを変更または編集して、もう一度準備してください。",
     "SelectDeck": "先にデッキを選んでください",
     "Deck": "デッキ",
     "JoinDuelist": "対戦に参加",

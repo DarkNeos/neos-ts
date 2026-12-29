@@ -14,6 +14,7 @@ export interface Player {
   moraResult?: HandType; // 玩家的猜拳结果
   isMe?: boolean;
   deckInfo?: DeckInfo;
+  deckError?: string;
 }
 
 // 卡组的数量信息，在猜拳阶段由后端传入

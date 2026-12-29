@@ -368,14 +368,45 @@ test("a rejected deck keeps the existing server message and does not ready the s
   error.writeUInt32LE(2, 0); // DECKERROR
   error.writeUInt32LE(0x10000001, 4); // LFLIST | card 1
   await roomPacket(page, 2, [...error]);
-  await expect(page.getByText(/卡组非法/)).toBeVisible();
+  const errorNotice = page.getByRole("alert").filter({ hasText: "卡组非法" });
+  await expect(errorNotice).toContainText("请更换或编辑卡组，然后重新准备。");
+  await expect(errorNotice).toContainText("数量不符合禁限卡表");
+  await page.screenshot({
+    path: test.info().outputPath("rejected.png"),
+    animations: "disabled",
+  });
   await expect(page.getByTestId("waitroom-player-me")).toHaveAttribute(
     "data-player-ready",
     "false",
   );
+  // An unchanged trip through the editor must retain the reason.
+  await page.getByRole("button", { name: "卡组编辑" }).click();
+  await page.getByTestId("deck-return-room").click();
+  await expect(errorNotice).toBeVisible();
+  await selectDeck(page, "Deck B");
+  await expect(errorNotice).toHaveCount(0);
+  await page.getByTestId("waitroom-ready-toggle").click();
+  expect(decodeUpdate((await updates(page)).at(-1)!).cards).toEqual([
+    46986414, 23995346,
+  ]);
+  await roomPacket(page, 0x21, [9]);
+  await expect(page.getByTestId("waitroom-player-me")).toHaveAttribute(
+    "data-player-ready",
+    "true",
+  );
+  await expect(page).toHaveURL(/\/waitroom$/);
 });
 
-void selectDeck;
+test("only deck errors ask the player to switch decks", async ({ page }) => {
+  await enterWaitingRoom(page);
+  await roomPacket(page, 2, [4, 0, 0, 0, 0, 0, 0, 0]); // VERSIONERROR
+  await expect(page.getByText(/版本不匹配/)).toBeVisible();
+  await expect(page.getByText(/请更换或编辑卡组/)).toHaveCount(0);
+  await roomPacket(page, 2, [2, 0, 0, 0, 1, 0, 0, 0x60]); // Main Deck count
+  await expect(page.getByText(/请更换或编辑卡组/)).toBeVisible();
+  await roomPacket(page, 0x21, [9]); // READY clears the rejection.
+  await expect(page.getByText(/请更换或编辑卡组/)).toHaveCount(0);
+});
 
 test.describe("narrow waiting room", () => {
   test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
