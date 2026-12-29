@@ -41,7 +41,6 @@ export function invalidateDeckChecks(player: Player) {
 export function recordDeckUpload(
   player: Player,
   key: string,
-  preparing: boolean,
   implicit: boolean,
 ) {
   if (player.uploadedDeckKey !== key) invalidateDeckChecks(player);
@@ -55,7 +54,6 @@ export function recordDeckUpload(
     implicit,
   };
   player.deckChecks.uploads++;
-  if (preparing) player.deckChecks.attempts++;
 }
 
 // Each check ends with READY or DECKERROR. NO_READY can precede the reason.

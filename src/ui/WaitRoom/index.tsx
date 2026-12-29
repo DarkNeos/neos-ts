@@ -165,18 +165,13 @@ const ActiveRoom: React.FC = () => {
     seat,
   );
 
-  const updateDeck = (deck: IDeck, preparing = false) => {
+  const updateDeck = (deck: IDeck) => {
     if (!sendUpdateDeck(container.conn, deck)) return false;
     if (seat !== undefined) {
       const player = roomStore.players[seat];
       // Koishi also checks passive UPDATE_DECK followed by HS_NOT_READY.
       if (player)
-        recordDeckUpload(
-          player,
-          waitingDeckKey(seat, deck),
-          preparing,
-          !!onKoishi,
-        );
+        recordDeckUpload(player, waitingDeckKey(seat, deck), !!onKoishi);
     }
     // 设置side里面的卡组
     sideStore.setSideDeck(deck);
@@ -199,9 +194,13 @@ const ActiveRoom: React.FC = () => {
       message.error(i18n("SelectDeck"));
       return false;
     }
-    if (!updateDeck(deck, true)) return false;
+    if (!updateDeck(deck)) return false;
     // The room may already have accepted the deck as an implicit Ready.
-    return sendHsReady(container.conn) || "partial";
+    if (!sendHsReady(container.conn)) return "partial";
+    const checks =
+      seat === undefined ? undefined : roomStore.players[seat]?.deckChecks;
+    if (checks) checks.attempts++;
+    return true;
   };
   const onReady = () => {
     if (

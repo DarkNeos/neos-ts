@@ -335,7 +335,7 @@
     "ReturnLobby": "ロビーに戻る",
     "ServerMenuHint": "サーバーに接続しました。対戦ルームを選ぶと相手が表示されます。",
     "ChooseRoom": "ルームを選択",
-    "LastDeckCheck": "直前の確認結果（変更前のデッキの可能性があります）：{{reason}}",
+    "LastDeckCheck": "直前の確認結果（変更前のデッキの可能性があります）：{{- reason}}",
     "RetryDeck": "デッキを変更または編集して、もう一度準備してください。",
     "SelectDeck": "先にデッキを選んでください",
     "Deck": "デッキ",

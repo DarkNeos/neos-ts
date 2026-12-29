@@ -30,7 +30,8 @@ that the browser crashed. Keep the existing transport and diagnostics behavior.
   the player switches decks, succeeds or leaves. The room stays usable.
   The local seat records the last upload and tracks each expected check
   in wire order. The protocol has no request ID. Each Ready attempt expects
-  one check. The configured Koishi server also checks passive uploads
+  one check after the send succeeds. A failed Ready send leaves only the
+  successful upload recorded. The configured Koishi server also checks passive uploads
   followed by HS_NOT_READY. A READY or DECKERROR settles one check.
   NO_READY can precede a rejection or acknowledge cancellation.
 - Other endpoints do not advertise this behavior in JOIN_GAME. Count

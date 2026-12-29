@@ -518,6 +518,34 @@ test("a manual takeover hides the old error without a passive upload", async ({ 
   expect(await updates(page)).toHaveLength(1);
 });
 
+test("a failed ready send leaves no missing reply ahead of a retry", async ({ page }) => {
+  await enterWaitingRoom(page);
+  await expect.poll(async () => (await updates(page)).length).toBe(1);
+  await page.evaluate(async () => {
+    const { getUIContainer } = await import("/src/container/compat.ts");
+    const ws = getUIContainer().conn.ws!;
+    const send = ws.send.bind(ws);
+    ws.send = (data) => {
+      send(data);
+      ws.send = send;
+      // Simulate loss of connectivity between UPDATE_DECK and HS_READY.
+      Object.defineProperty(navigator, "onLine", { configurable: true, value: false });
+    };
+  });
+  const toggle = page.getByTestId("waitroom-ready-toggle");
+  await toggle.click();
+  expect((await packets(page)).at(-1)![2]).toBe(2);
+  await page.evaluate(() => {
+    Reflect.deleteProperty(navigator, "onLine");
+    window.dispatchEvent(new Event("online"));
+  });
+  await selectDeck(page, "Deck B");
+  await toggle.click();
+  expect((await packets(page)).at(-1)![2]).toBe(34);
+  await roomPacket(page, 2, [2, 0, 0, 0, 1, 0, 0, 0x60]);
+  await expect(page.getByText(/主卡组数量应/)).toBeVisible();
+});
+
 test("only deck errors ask the player to switch decks", async ({ page }) => {
   await enterWaitingRoom(page);
   await roomPacket(page, 2, [4, 0, 0, 0, 0, 0, 0, 0]); // VERSIONERROR

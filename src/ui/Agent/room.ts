@@ -110,6 +110,7 @@ export function openRoomSession(
       roomStore.mode !== 0 ||
       roomStore.errorMsg ||
       me?.deckError ||
+      me?.unassignedDeckError ||
       replayStore.isReplay ||
       trainingStore.session !== training ||
       trainingStore.manualSetup ||
