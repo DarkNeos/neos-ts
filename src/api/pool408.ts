@@ -39,12 +39,29 @@ function readRow(row: HTMLTableRowElement, tag: "TH" | "TD") {
     const child = cell.firstElementChild;
     if (
       child &&
-      (child.tagName !== "SPAN" ||
+      (!(child instanceof HTMLSpanElement) ||
         cell.childElementCount !== 1 ||
         child.childElementCount !== 0 ||
         child.textContent?.trim() !== text)
     )
       throw new Error("Unexpected markup in 408 table");
+    // The template has no computed layout. Check explicit hiding on the
+    // label and its ancestors without applying any remote stylesheets.
+    for (
+      let node: HTMLElement | null = child ?? cell;
+      node;
+      node = node.parentElement
+    ) {
+      if (
+        node.hasAttribute("hidden") ||
+        node.getAttribute("aria-hidden")?.toLowerCase() === "true" ||
+        node.style.display === "none" ||
+        node.style.visibility === "hidden" ||
+        node.style.visibility === "collapse" ||
+        node.style.contentVisibility === "hidden"
+      )
+        throw new Error("Hidden 408 label or password");
+    }
     return text;
   });
 }
