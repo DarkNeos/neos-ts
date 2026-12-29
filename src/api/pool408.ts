@@ -45,23 +45,10 @@ function readRow(row: HTMLTableRowElement, tag: "TH" | "TD") {
         child.textContent?.trim() !== text)
     )
       throw new Error("Unexpected markup in 408 table");
-    // The template has no computed layout. Check explicit hiding on the
-    // label and its ancestors without applying any remote stylesheets.
-    for (
-      let node: HTMLElement | null = child ?? cell;
-      node;
-      node = node.parentElement
-    ) {
-      if (
-        node.hasAttribute("hidden") ||
-        node.getAttribute("aria-hidden")?.toLowerCase() === "true" ||
-        node.style.display === "none" ||
-        node.style.visibility === "hidden" ||
-        node.style.visibility === "collapse" ||
-        node.style.contentVisibility === "hidden"
-      )
-        throw new Error("Hidden 408 label or password");
-    }
+    // The published table uses unstyled labels. Keep that input contract:
+    // an inert template cannot evaluate CSS or resolve inherited visibility.
+    if ((child ?? cell).closest('[hidden], [aria-hidden="true" i], [style]'))
+      throw new Error("Hidden or styled 408 label or password");
     return text;
   });
 }

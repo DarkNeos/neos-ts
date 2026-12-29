@@ -468,6 +468,8 @@ test("408 ignores archived markup and rejects ambiguous or truncated tables", as
     current.replace("<td><span>55144522", "<td hidden><span>55144522"),
     current.replace("<tbody>", '<tbody aria-hidden="true">'),
     current.replace("<span>55144522", '<span style="display: none">55144522'),
+    current.replace("<span>55144522", '<span style="opacity: 0">55144522'),
+    current.replace("<tbody>", '<tbody style="opacity:0%">'),
     current.replace("参考译名", "8位密码").replace(">Card<", ">14558127<"),
     old + current,
     archived,
