@@ -457,20 +457,20 @@ test("408 ignores archived markup and rejects ambiguous or truncated tables", as
   const shifted = current
     .replace("</th>", "</th><th></th>")
     .replace("</td>", "</td><td>14558127</td>");
+  const archived = `<!--${old}${old}-->`;
   const pages = [
     shifted,
+    current.replace("参考译名", "8位密码").replace(">Card<", ">14558127<"),
     old + current,
+    archived,
     current.replace("</tbody>", "</tbody><tbody></tbody>"),
-    "<!--" + old + "-->" + current.slice(0, -10),
+    current.replace(
+      "</thead>",
+      "</thead><thead><tr><th>序号</th></tr></thead>",
+    ),
+    archived + current.slice(0, -10),
     current.replace("<td>", '<td colspan="2">'),
-    "<!--" +
-      old +
-      "--><script>" +
-      old +
-      "</script><template>" +
-      old +
-      "</template>" +
-      current,
+    `${archived}<script>${old}</script><template>${old}</template>${current}`,
   ];
   let attempts = 0;
   await page.route(pool408Url, (route) =>

@@ -33,6 +33,11 @@ test("408 rejects shifted columns, empty tables and bad rows as a whole", () => 
     () => parse408Rows(["序号", "", "8位密码"], [["1", "10", "20"]]),
     /408/,
   );
+  for (const duplicate of header)
+    assert.throws(
+      () => parse408Rows([...header, duplicate], [["1", "10", "20"]]),
+      /408/,
+    );
   const first = ["1", "10"];
   for (const rows of [
     [],

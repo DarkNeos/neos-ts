@@ -2,18 +2,18 @@
 export function parse408Pool(html: string): ReadonlySet<number> {
   const template = document.createElement("template");
   // HTML parsers automatically close a truncated table. Mark explicit endings
-  // before parsing and require the marker next to the actual table.
+  // with a void element. It cannot terminate comments or raw text, so only
+  // a real table end produces a sibling in the inert document.
   template.innerHTML = html.replace(
     /<\/tr>\s*<\/tbody>\s*<\/table>/gi,
-    "$&<!--408-table-end-->",
+    "$&<wbr data-pool-end>",
   );
   const tables = template.content.querySelectorAll("table");
   const table = tables[0];
-  const end = table?.nextSibling;
   if (
     tables.length !== 1 ||
-    end?.nodeType !== Node.COMMENT_NODE ||
-    end.nodeValue !== "408-table-end" ||
+    !table.nextElementSibling?.matches("wbr[data-pool-end]") ||
+    table.querySelectorAll("thead").length !== 1 ||
     table.tHead?.rows.length !== 1 ||
     table.tBodies.length !== 1
   )
@@ -35,7 +35,13 @@ export function parse408Rows(
   header: readonly string[],
   rows: readonly string[][],
 ): ReadonlySet<number> {
-  if (header[0] !== "序号" || header[1] !== "8位密码" || !rows.length)
+  if (
+    header[0] !== "序号" ||
+    header.lastIndexOf("序号") !== 0 ||
+    header[1] !== "8位密码" ||
+    header.lastIndexOf("8位密码") !== 1 ||
+    !rows.length
+  )
     throw new Error("Missing 408 password column or rows");
 
   const ids = new Set<number>();

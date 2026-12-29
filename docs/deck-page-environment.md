@@ -40,10 +40,11 @@ The Card Database stays mounted while Deck Plaza is open. It owns one request
 per 408 selection or retry and cancels it on exit. Read the numbered password
 column from an inert HTML template. Comments and script text do not become
 tables, and the template never enters the document or loads its images.
-Require one complete table with separate sequence and password headers.
+Require one complete table with unique sequence and password headers.
 Reject shifted columns, merged cells, invalid or duplicate passwords and
-broken numbering. Mark the closing tags before parsing so browser recovery
-cannot turn a truncated download into a shorter pool.
+broken numbering. A void element after each explicit table ending marks
+complete tables without closing HTML comments or script strings. This
+prevents browser error recovery from accepting a truncated download.
 Publish the complete set to the banlist store only while that request is current.
 Search, sorting and banlist changes reuse this set. Discard it on exit.
 Only the environment and banlist preferences persist. There is no bundled
