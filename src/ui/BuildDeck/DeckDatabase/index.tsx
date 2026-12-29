@@ -53,12 +53,17 @@ import { CardResults } from "./CardResults";
 import { DeckResults } from "./DeckResults";
 import { RelatedResults } from "./RelatedResults";
 
+export interface RelatedRequest {
+  id: number;
+  name?: string;
+}
+
 /** 卡片库，选择卡片加入正在编辑的卡组 */
 export const DeckDatabase: React.FC<{
   showMdproDecks: boolean;
   setShowMdproDecks: (show: boolean) => void;
   guideAdd: boolean;
-  related?: CardMeta;
+  related?: RelatedRequest;
   onReturn: () => void;
 }> = ({ showMdproDecks, setShowMdproDecks, guideAdd, related, onReturn }) => {
   const requireLogin = useRequireLogin();
@@ -227,14 +232,18 @@ export const DeckDatabase: React.FC<{
     if (viewport) viewport.scrollTop = 0;
   }, []);
   const { t: i18n } = useTranslation("BuildDeck");
-  const source = useMemo(() => {
-    if (showMdproDecks || !related) return;
-    return catalog.find((card) => card.id === related.id) ?? related;
-  }, [showMdproDecks, related, catalog]);
+  // Each explicit request should reveal the results, even for the same ID.
+  const source = showMdproDecks ? undefined : related;
+  const sourceName = useMemo(() => {
+    if (source)
+      return (
+        catalog.find((card) => card.id === source.id)?.text.name ?? source.name
+      );
+  }, [source, catalog]);
   const relatedHeader = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     scrollToTop();
-    if (source) relatedHeader.current?.scrollIntoView({ block: "nearest" });
+    if (source) relatedHeader.current?.scrollIntoView({ block: "start" });
   }, [source, scrollToTop]);
   return (
     <div className={styles.container} ref={dropRef}>
@@ -281,7 +290,7 @@ export const DeckDatabase: React.FC<{
         >
           <div>
             <span>{t("RelatedCards")}</span>
-            <strong>{source.text.name}</strong>
+            <strong>{sourceName}</strong>
           </div>
           <Button icon={<ArrowLeftOutlined />} onClick={onReturn}>
             {t("ReturnToSearch")}

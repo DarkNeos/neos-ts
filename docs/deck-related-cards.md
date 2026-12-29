@@ -5,7 +5,8 @@ cards** in its details. The database identifies the source and replaces the
 search controls with a return action. Inspecting or adding a candidate keeps
 the source. Choose Related cards again on a candidate to follow it. Return
 to search to see the previous keyword, name-only setting, filters and sort.
-A phone dismisses the inspector and brings the list into view. Only explicit
+On a phone each request dismisses the inspector and brings the list into
+view, even when reopening the same card from the draft. Only explicit
 editing actions change the draft. Side decking has no such action.
 
 ## Data and trade-offs

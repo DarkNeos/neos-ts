@@ -117,6 +117,22 @@ for (const phone of [false, true]) {
         hasTouch: true,
       });
     const press = (target: Locator) => (phone ? target.tap() : target.click());
+    if (phone)
+      test("reopening the same card from the draft reveals the related list again", async ({
+        page,
+      }) => {
+        const source = card(page, blue, "main");
+        for (let i = 0; i < 2; i++) {
+          await source.evaluate((node) =>
+            node.scrollIntoView({ block: "center" }),
+          );
+          await expect(header(page)).not.toBeInViewport();
+          await press(source);
+          await press(related(page));
+          await expect(header(page)).toBeInViewport({ timeout: 3000 });
+          await expect(card(page, ultimate)).toBeInViewport({ timeout: 3000 });
+        }
+      });
     test("both entry points, artwork, material, source and explicit additions", async ({
       page,
     }) => {

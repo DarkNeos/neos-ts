@@ -71,7 +71,7 @@ import { useRequireLogin } from "@/ui/Shared/useRequireLogin";
 import { TrainingModal } from "@/ui/Training/TrainingModal";
 
 import { CardDetail } from "./CardDetail";
-import { DeckDatabase } from "./DeckDatabase";
+import { DeckDatabase, type RelatedRequest } from "./DeckDatabase";
 import { DeckSelect } from "./DeckSelect";
 import styles from "./index.module.scss";
 import { editDeckStore, hasDeckEdits } from "./store";
@@ -149,7 +149,7 @@ const Workbench = () => {
   const [tour, setTour] = useState<{ step: Step; automatic: boolean }>();
   const step = tour?.step;
   const [showDecks, setShowDecks] = useState(false);
-  const [related, setRelated] = useState<CardMeta>();
+  const [related, setRelated] = useState<RelatedRequest>();
   const startButton = useRef<HTMLButtonElement>(null);
   const visit = useCallback((next?: Step, automatic = false) => {
     if (next) {
@@ -317,7 +317,7 @@ const Workbench = () => {
                 ? undefined
                 : (card) => {
                     setShowDecks(false);
-                    setRelated(card);
+                    setRelated({ id: card.id, name: card.text.name });
                   }
             }
           />
