@@ -242,13 +242,13 @@ const ActiveRoom: React.FC = () => {
       room.stage !== RoomStage.WAITING
     )
       return;
-    if (room.deferDeckUpload) {
-      // Manual takeover permits switching decks, but upload alone may start a duel.
-      const player = roomStore.players[seat];
-      if (player && player.uploadedDeckKey !== selectedKey)
-        invalidateDeckChecks(player);
-      return;
-    }
+    // A switch supersedes old feedback even if the next upload cannot be sent.
+    // Keep the successful upload key for synchronization with the server.
+    const player = roomStore.players[seat];
+    if (player && player.uploadedDeckKey !== selectedKey)
+      invalidateDeckChecks(player);
+    // Manual takeover permits switching decks, but upload alone may start a duel.
+    if (room.deferDeckUpload) return;
     const action = waitingDeckAction({
       uploaded: me.uploadedDeckKey,
       current: selectedKey,
@@ -262,7 +262,16 @@ const ActiveRoom: React.FC = () => {
     // Some servers implicitly ready the seat on UPDATE_DECK. A passive library
     // sync must leave it unready, including after an explicit cancellation.
     if (action === "upload" && updateDeck(deck)) sendHsNotReady(container.conn);
-  }, [deck, selectedKey, seat, room.stage, room.deferDeckUpload, me, training]);
+  }, [
+    deck,
+    selectedKey,
+    seat,
+    room.stage,
+    room.deferDeckUpload,
+    me?.state,
+    me?.uploadedDeckKey,
+    training,
+  ]);
   useEffect(() =>
     bindRoomControls({
       container,

@@ -41,7 +41,9 @@ that the browser crashed. Keep the existing transport and diagnostics behavior.
   it to the selected deck. Subsequent results replace it. Unexpected errors
   outside the tracked submissions retain the original transient feedback.
 - Changing decks invalidates earlier checks but preserves their positions,
-  even if the player switches back before a reply arrives. This also applies
+  even if the player switches back before a reply arrives. A failed upload
+  still clears old feedback and retains the last successful upload key for
+  synchronization. This also applies
   after manual takeover of an agent session with passive uploads disabled.
   A trip to the editor without changes preserves the message. The agent
   stops on rejection as before. Training, side decking, replays and other

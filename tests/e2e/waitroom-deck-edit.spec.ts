@@ -518,6 +518,31 @@ test("a manual takeover hides the old error without a passive upload", async ({ 
   expect(await updates(page)).toHaveLength(1);
 });
 
+test("a failed passive upload cannot revive the previous error after switching back", async ({ page }) => {
+  await enterWaitingRoom(page);
+  await page.getByTestId("waitroom-ready-toggle").click();
+  await roomPacket(page, 2, [2, 0, 0, 0, 1, 0, 0, 0x60]);
+  const message = page.getByText(/主卡组数量应/);
+  await expect(message).toBeVisible();
+  const sent = (await updates(page)).length;
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, "onLine", { configurable: true, value: false });
+  });
+  await selectDeck(page, "Deck B");
+  await expect(message).toHaveCount(0);
+  await page.evaluate(() => {
+    Reflect.deleteProperty(navigator, "onLine");
+    window.dispatchEvent(new Event("online"));
+  });
+  await selectDeck(page, "Deck A");
+  await expect(message).toHaveCount(0);
+  expect(await updates(page)).toHaveLength(sent);
+  await page.getByTestId("waitroom-ready-toggle").click();
+  await roomPacket(page, 2, [2, 0, 0, 0, 16, 0, 0, 0x70]);
+  await expect(page.getByText(/额外卡组数量应/)).toBeVisible();
+  await expect(message).toHaveCount(0);
+});
+
 test("a failed ready send leaves no missing reply ahead of a retry", async ({ page }) => {
   await enterWaitingRoom(page);
   await expect.poll(async () => (await updates(page)).length).toBe(1);
