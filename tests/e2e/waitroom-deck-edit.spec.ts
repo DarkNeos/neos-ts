@@ -397,11 +397,36 @@ test("a rejected deck keeps the existing server message and does not ready the s
   await expect(page).toHaveURL(/\/waitroom$/);
 });
 
+test("a late rejection of the previous ready attempt cannot mark the next deck invalid", async ({
+  page,
+}) => {
+  await enterWaitingRoom(page);
+  const toggle = page.getByTestId("waitroom-ready-toggle");
+  await toggle.click();
+  await selectDeck(page, "Deck B");
+  await expect.poll(async () => decodeUpdate((await updates(page)).at(-1)!).cards).toEqual([
+    46986414, 23995346,
+  ]);
+  const rejected = [2, 0, 0, 0, 1, 0, 0, 0x60];
+  await roomPacket(page, 0x21, [10]); // NO_READY can precede the reason.
+  await roomPacket(page, 2, rejected);
+  await expect(page.getByText(/请更换或编辑卡组/)).toHaveCount(0);
+  // Both attempts can be in flight before the first rejection comes back.
+  await toggle.click();
+  await selectDeck(page, "Deck A");
+  await toggle.click();
+  await roomPacket(page, 2, rejected);
+  await expect(page.getByText(/请更换或编辑卡组/)).toHaveCount(0);
+  await roomPacket(page, 2, rejected);
+  await expect(page.getByText(/请更换或编辑卡组/)).toBeVisible();
+});
+
 test("only deck errors ask the player to switch decks", async ({ page }) => {
   await enterWaitingRoom(page);
   await roomPacket(page, 2, [4, 0, 0, 0, 0, 0, 0, 0]); // VERSIONERROR
   await expect(page.getByText(/版本不匹配/)).toBeVisible();
   await expect(page.getByText(/请更换或编辑卡组/)).toHaveCount(0);
+  await page.getByTestId("waitroom-ready-toggle").click();
   await roomPacket(page, 2, [2, 0, 0, 0, 1, 0, 0, 0x60]); // Main Deck count
   await expect(page.getByText(/请更换或编辑卡组/)).toBeVisible();
   await roomPacket(page, 0x21, [9]); // READY clears the rejection.

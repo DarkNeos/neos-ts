@@ -23,12 +23,17 @@ that the browser crashed. Keep the existing transport and diagnostics behavior.
   IndexedDB, so changing the files alone would leave returning players stuck.
   In one transaction, upgrade only unlinked local copies that exactly match the
   previous name and every card in order in all three zones. Preserve edits,
-  renamed decks, deleted entries and any rows with account links. A background
+  renamed decks and any rows with account links. A nonempty library never
+  regains deleted presets. As before, an empty library gets all three. A background
   migration must never overwrite an independent cloud edit.
 - Display waiting-room deck rejection feedback near the deck controls until
   the player switches decks, succeeds or leaves. The room stays usable.
-  The local player's waiting-room record owns the rejection so it survives
-  an unchanged trip to the editor. The agent stops on a rejection, just as
+  The local seat records the last upload and the decks submitted for Ready
+  in order. The protocol has no request ID. A NO_READY packet may precede
+  the reason, so only a deck error consumes a rejected attempt. Ignore errors
+  without an explicit attempt or for a superseded upload. READY clears the
+  outstanding attempts. This state survives an unchanged trip to the editor.
+  The agent stops on a rejection, just as
   it did on the transient error. Training, side decking, replays and other
   errors keep their existing paths.
 

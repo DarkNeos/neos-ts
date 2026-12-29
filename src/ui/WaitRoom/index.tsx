@@ -56,10 +56,6 @@ import { useDeckImagePreload } from "./useDeckImagePreload";
 
 const NeosConfig = useConfig();
 
-// What this connection last uploaded for a seat, outside the component so a
-// round trip through the editor still knows what the server holds.
-const uploadedDecks = new WeakMap<object, string>();
-
 export const loader: LoaderFunction = async () => {
   // 更新场景
   changeScene(AudioActionType.BGM_MENU);
@@ -166,14 +162,19 @@ const ActiveRoom: React.FC = () => {
     seat,
   );
 
-  const updateDeck = (deck: IDeck) => {
+  const updateDeck = (deck: IDeck, preparing = false) => {
     if (!sendUpdateDeck(container.conn, deck)) return false;
     if (seat !== undefined) {
       const key = waitingDeckKey(seat, deck);
       const player = roomStore.players[seat];
-      if (player && uploadedDecks.get(container) !== key)
-        player.deckError = undefined;
-      uploadedDecks.set(container, key);
+      if (player) {
+        if (player.uploadedDeckKey !== key) player.deckError = undefined;
+        player.uploadedDeckKey = key;
+        if (preparing) {
+          player.pendingReadyDecks ??= [];
+          player.pendingReadyDecks.push(key);
+        }
+      }
     }
     // 设置side里面的卡组
     sideStore.setSideDeck(deck);
@@ -196,7 +197,7 @@ const ActiveRoom: React.FC = () => {
       message.error(i18n("SelectDeck"));
       return false;
     }
-    if (!updateDeck(deck)) return false;
+    if (!updateDeck(deck, true)) return false;
     // The room may already have accepted the deck as an implicit Ready.
     return sendHsReady(container.conn) || "partial";
   };
@@ -242,7 +243,7 @@ const ActiveRoom: React.FC = () => {
     )
       return;
     const action = waitingDeckAction({
-      uploaded: uploadedDecks.get(container),
+      uploaded: me.uploadedDeckKey,
       current: waitingDeckKey(seat, deck),
       ready: me.state === PlayerState.READY,
       notReady: me.state === PlayerState.NO_READY,

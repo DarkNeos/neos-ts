@@ -14,6 +14,8 @@ export interface Player {
   moraResult?: HandType; // 玩家的猜拳结果
   isMe?: boolean;
   deckInfo?: DeckInfo;
+  uploadedDeckKey?: string;
+  pendingReadyDecks?: string[];
   deckError?: string;
 }
 

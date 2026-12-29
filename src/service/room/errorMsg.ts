@@ -91,9 +91,13 @@ export default async function handleErrorMsg(
         player &&
         roomStore.stage === RoomStage.WAITING &&
         !container.context.trainingStore.session
-      )
-        player.deckError = reason;
-      else roomStore.errorMsg = reason;
+      ) {
+        // NO_READY may precede the reason. Match ordered replies to explicit
+        // attempts only, even if the picker has since uploaded another deck.
+        const submitted = player.pendingReadyDecks?.shift();
+        if (submitted !== undefined && submitted === player.uploadedDeckKey)
+          player.deckError = reason;
+      } else roomStore.errorMsg = reason;
       break;
     }
     case ErrorType.SIDEERROR: {
