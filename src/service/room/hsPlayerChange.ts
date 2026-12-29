@@ -1,5 +1,6 @@
 import { ygopro } from "@/api";
 import { Container } from "@/container";
+import { settleDeckCheck } from "@/stores/roomStore";
 
 export default function handleHsPlayerChange(
   container: Container,
@@ -23,10 +24,7 @@ export default function handleHsPlayerChange(
     case State.NO_READY:
       if (player) {
         player.state = state;
-        if (state === State.READY) {
-          player.deckError = undefined;
-          player.pendingReadyDecks = undefined;
-        }
+        if (state === State.READY) settleDeckCheck(player);
       } else
         room.players[pos] = { name: "", state, isMe: room.localSeat === pos };
       break;

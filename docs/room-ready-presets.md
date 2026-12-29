@@ -24,17 +24,20 @@ that the browser crashed. Keep the existing transport and diagnostics behavior.
   In one transaction, upgrade only unlinked local copies that exactly match the
   previous name and every card in order in all three zones. Preserve edits,
   renamed decks and any rows with account links. A nonempty library never
-  regains deleted presets. As before, an empty library gets all three. A background
-  migration must never overwrite an independent cloud edit.
+  regains deleted presets. As before, an empty library gets all three.
+  A background migration must never overwrite an independent cloud edit.
 - Display waiting-room deck rejection feedback near the deck controls until
   the player switches decks, succeeds or leaves. The room stays usable.
-  The local seat records the last upload and the decks submitted for Ready
-  in order. The protocol has no request ID. A NO_READY packet may precede
-  the reason, so only a deck error consumes a rejected attempt. Ignore errors
-  without an explicit attempt or for a superseded upload. READY clears the
-  outstanding attempts. This state survives an unchanged trip to the editor.
-  The agent stops on a rejection, just as
-  it did on the transient error. Training, side decking, replays and other
+  The local seat records the last upload and tracks each expected check
+  in wire order. The protocol has no request ID. Each Ready attempt expects
+  one check. The configured Koishi server also checks passive uploads
+  followed by HS_NOT_READY. A READY or DECKERROR settles one check.
+  NO_READY can precede a rejection or acknowledge cancellation.
+- Changing decks invalidates earlier checks but preserves their positions,
+  even if the player switches back before a reply arrives. This also applies
+  after manual takeover of an agent session with passive uploads disabled.
+  A trip to the editor without changes preserves the message. The agent
+  stops on rejection as before. Training, side decking, replays and other
   errors keep their existing paths.
 
 ## Checks

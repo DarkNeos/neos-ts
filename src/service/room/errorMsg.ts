@@ -3,7 +3,7 @@ import i18next from "@/infra/i18n";
 import ErrorType = ygopro.StocErrorMsg.ErrorType;
 import { Container } from "@/container";
 import { AudioActionType, playEffect } from "@/infra/audio";
-import { RoomStage } from "@/stores/roomStore";
+import { RoomStage, settleDeckCheck } from "@/stores/roomStore";
 
 const DECKERROR_LFLIST = 0x1;
 const DECKERROR_OCGONLY = 0x2;
@@ -91,13 +91,9 @@ export default async function handleErrorMsg(
         player &&
         roomStore.stage === RoomStage.WAITING &&
         !container.context.trainingStore.session
-      ) {
-        // NO_READY may precede the reason. Match ordered replies to explicit
-        // attempts only, even if the picker has since uploaded another deck.
-        const submitted = player.pendingReadyDecks?.shift();
-        if (submitted !== undefined && submitted === player.uploadedDeckKey)
-          player.deckError = reason;
-      } else roomStore.errorMsg = reason;
+      )
+        settleDeckCheck(player, reason);
+      else roomStore.errorMsg = reason;
       break;
     }
     case ErrorType.SIDEERROR: {

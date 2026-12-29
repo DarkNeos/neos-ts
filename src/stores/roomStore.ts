@@ -15,8 +15,35 @@ export interface Player {
   isMe?: boolean;
   deckInfo?: DeckInfo;
   uploadedDeckKey?: string;
-  pendingReadyDecks?: string[];
+  pendingDeckChecks?: boolean[];
   deckError?: string;
+}
+
+// Keep the reply slots of superseded uploads. Even a switch back to the
+// same list must not make an earlier reply current again.
+export function invalidateDeckChecks(player: Player) {
+  player.pendingDeckChecks?.fill(false);
+  player.deckError = undefined;
+}
+
+export function recordDeckUpload(
+  player: Player,
+  key: string,
+  expectsCheck: boolean,
+) {
+  if (player.uploadedDeckKey !== key) invalidateDeckChecks(player);
+  player.uploadedDeckKey = key;
+  if (expectsCheck) {
+    player.pendingDeckChecks ??= [];
+    player.pendingDeckChecks.push(true);
+  }
+}
+
+// Each check ends with READY or DECKERROR. NO_READY can precede the reason.
+export function settleDeckCheck(player: Player, rejection?: string) {
+  const current = player.pendingDeckChecks?.shift();
+  if (current || (current === undefined && !rejection))
+    player.deckError = rejection;
 }
 
 // 卡组的数量信息，在猜拳阶段由后端传入

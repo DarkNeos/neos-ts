@@ -48,9 +48,9 @@ discovered when the server rejects it.
 `deckStore`/`personalCloudDeckStore` for its contents. `deckDraftStore` is
 unchanged: the editor still protects a draft when another entry is requested.
 
-The waiting room keeps a per-connection record of the last deck that was
-successfully sent with `UPDATE_DECK`. It is a `WeakMap` keyed by the UI
-container (the connection identity), so a reconnected session starts fresh.
+The local seat records the last deck successfully sent with `UPDATE_DECK`
+alongside its [pending checks](room-ready-presets.md). Releasing the seat
+or resetting the room removes the record.
 The record is `seat + deck name + all three zones`, which is enough to notice a
 rename (the server only receives cards, but the local preview includes the
 name) and to avoid a redundant upload when a route round-trip did not change

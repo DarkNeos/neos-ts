@@ -421,6 +421,76 @@ test("a late rejection of the previous ready attempt cannot mark the next deck i
   await expect(page.getByText(/请更换或编辑卡组/)).toBeVisible();
 });
 
+test("switching back to A cannot revive an old rejection of A", async ({ page }) => {
+  await enterWaitingRoom(page);
+  const toggle = page.getByTestId("waitroom-ready-toggle");
+  await toggle.click();
+  await selectDeck(page, "Deck B");
+  await selectDeck(page, "Deck A");
+  await toggle.click();
+  await roomPacket(page, 2, [2, 0, 0, 0, 1, 0, 0, 0x60]);
+  await expect(page.getByText(/主卡组数量应/)).toHaveCount(0);
+  await roomPacket(page, 2, [2, 0, 0, 0, 16, 0, 0, 0x70]);
+  await expect(page.getByText(/额外卡组数量应/)).toBeVisible();
+});
+
+test("a previous READY does not discard the next rejection", async ({ page }) => {
+  await enterWaitingRoom(page);
+  const toggle = page.getByTestId("waitroom-ready-toggle");
+  await toggle.click();
+  await selectDeck(page, "Deck B");
+  await toggle.click();
+  await roomPacket(page, 0x21, [9]);
+  await roomPacket(page, 0x21, [10]);
+  await roomPacket(page, 2, [2, 0, 0, 0, 1, 0, 0, 0x60]);
+  await expect(page.getByText(/主卡组数量应/)).toBeVisible();
+});
+
+test("Koishi checks passive uploads before the explicit ready attempt", async ({ page }) => {
+  await setup(page);
+  await page.evaluate(async () => {
+    const { useConfig } = await import("/src/config/index.ts");
+    const { getUIContainer } = await import("/src/container/compat.ts");
+    const server = useConfig().servers.find((item) => item.name === "koishi")!;
+    Object.assign(getUIContainer().conn.ws!, { url: `wss://${server.ip}:${server.port}/` });
+  });
+  await navigate(page, "/waitroom");
+  await expect.poll(async () => (await updates(page)).length).toBe(1);
+  await selectDeck(page, "Deck B");
+  await page.getByTestId("waitroom-ready-toggle").click();
+  await expect.poll(async () => (await updates(page)).length).toBe(3);
+  // A's automatic upload was rejected. B's automatic upload and manual
+  // attempt each have their own result, even if queued before A's reply.
+  await roomPacket(page, 0x21, [10]);
+  await roomPacket(page, 2, [2, 0, 0, 0, 1, 0, 0, 0x60]);
+  await roomPacket(page, 0x21, [10]);
+  await expect(page.getByText(/主卡组数量应/)).toHaveCount(0);
+  await roomPacket(page, 0x21, [10]);
+  await roomPacket(page, 2, [2, 0, 0, 0, 16, 0, 0, 0x70]);
+  await roomPacket(page, 0x21, [10]);
+  await expect(page.getByText(/额外卡组数量应/)).toBeVisible();
+  await roomPacket(page, 0x21, [10]);
+  await roomPacket(page, 2, [2, 0, 0, 0, 16, 0, 0, 0x80]);
+  await expect(page.getByText(/副卡组数量应/)).toBeVisible();
+});
+
+test("a manual takeover hides the old error without a passive upload", async ({ page }) => {
+  await setup(page);
+  await page.evaluate(async () => {
+    const { roomStore } = await import("/src/stores/index.ts");
+    roomStore.deferDeckUpload = true;
+  });
+  await navigate(page, "/waitroom");
+  await page.getByTestId("waitroom-ready-toggle").click();
+  await roomPacket(page, 2, [2, 0, 0, 0, 1, 0, 0, 0x60]);
+  await expect(page.getByText(/主卡组数量应/)).toBeVisible();
+  await selectDeck(page, "Deck B");
+  await expect(page.getByText(/请更换或编辑卡组/)).toHaveCount(0);
+  await selectDeck(page, "Deck A");
+  await expect(page.getByText(/请更换或编辑卡组/)).toHaveCount(0);
+  expect(await updates(page)).toHaveLength(1);
+});
+
 test("only deck errors ask the player to switch decks", async ({ page }) => {
   await enterWaitingRoom(page);
   await roomPacket(page, 2, [4, 0, 0, 0, 0, 0, 0, 0]); // VERSIONERROR

@@ -33,6 +33,8 @@ import { AudioActionType, changeScene } from "@/infra/audio";
 import {
   accountStore,
   IDeck,
+  invalidateDeckChecks,
+  recordDeckUpload,
   resetUniverse,
   RoomStage,
   roomStore,
@@ -117,10 +119,11 @@ const ActiveRoom: React.FC = () => {
   const me = seat === undefined ? undefined : players[seat];
   // Koishi's virtual lobby announces its navigation entries using TAG seat packets.
   const koishi = NeosConfig.servers.find((server) => server.name === "koishi");
-  const knownEntrance =
-    room.enteredWithoutCode &&
-    koishi &&
-    container.conn.ws?.url === `wss://${koishi.ip}:${koishi.port}/`;
+  const onKoishi =
+    koishi && container.conn.ws?.url === `wss://${koishi.ip}:${koishi.port}/`;
+  const knownEntrance = room.enteredWithoutCode && onKoishi;
+  const selectedKey =
+    deck && seat !== undefined ? waitingDeckKey(seat, deck) : undefined;
   const menu =
     room.selfType === SelfType.OBSERVER &&
     room.isHost &&
@@ -165,16 +168,14 @@ const ActiveRoom: React.FC = () => {
   const updateDeck = (deck: IDeck, preparing = false) => {
     if (!sendUpdateDeck(container.conn, deck)) return false;
     if (seat !== undefined) {
-      const key = waitingDeckKey(seat, deck);
       const player = roomStore.players[seat];
-      if (player) {
-        if (player.uploadedDeckKey !== key) player.deckError = undefined;
-        player.uploadedDeckKey = key;
-        if (preparing) {
-          player.pendingReadyDecks ??= [];
-          player.pendingReadyDecks.push(key);
-        }
-      }
+      // Koishi also checks passive UPDATE_DECK followed by HS_NOT_READY.
+      if (player)
+        recordDeckUpload(
+          player,
+          waitingDeckKey(seat, deck),
+          preparing || !!onKoishi,
+        );
     }
     // 设置side里面的卡组
     sideStore.setSideDeck(deck);
@@ -234,17 +235,23 @@ const ActiveRoom: React.FC = () => {
   useEffect(() => {
     if (
       training ||
-      // Deck upload alone can start a game, even after a takeover.
-      room.deferDeckUpload ||
       !deck ||
+      !selectedKey ||
       seat === undefined ||
       !me ||
       room.stage !== RoomStage.WAITING
     )
       return;
+    if (room.deferDeckUpload) {
+      // Manual takeover permits switching decks, but upload alone may start a duel.
+      const player = roomStore.players[seat];
+      if (player && player.uploadedDeckKey !== selectedKey)
+        invalidateDeckChecks(player);
+      return;
+    }
     const action = waitingDeckAction({
       uploaded: me.uploadedDeckKey,
-      current: waitingDeckKey(seat, deck),
+      current: selectedKey,
       ready: me.state === PlayerState.READY,
       notReady: me.state === PlayerState.NO_READY,
     });
@@ -255,7 +262,7 @@ const ActiveRoom: React.FC = () => {
     // Some servers implicitly ready the seat on UPDATE_DECK. A passive library
     // sync must leave it unready, including after an explicit cancellation.
     if (action === "upload" && updateDeck(deck)) sendHsNotReady(container.conn);
-  }, [deck, seat, room.stage, room.deferDeckUpload, me, training]);
+  }, [deck, selectedKey, seat, room.stage, room.deferDeckUpload, me, training]);
   useEffect(() =>
     bindRoomControls({
       container,
@@ -370,13 +377,15 @@ const ActiveRoom: React.FC = () => {
               );
             })}
           </div>
-          {room.stage === RoomStage.WAITING && me?.deckError && (
-            <Alert
-              type="error"
-              message={me.deckError}
-              description={i18n("RetryDeck")}
-            />
-          )}
+          {room.stage === RoomStage.WAITING &&
+            me?.deckError &&
+            me.uploadedDeckKey === selectedKey && (
+              <Alert
+                type="error"
+                message={me.deckError}
+                description={i18n("RetryDeck")}
+              />
+            )}
           {!menu &&
             !training &&
             seat !== undefined &&
