@@ -335,8 +335,6 @@
     "ReturnLobby": "Voltar ao lobby",
     "ServerMenuHint": "Escolha uma sala de duelo para ver seu oponente.",
     "ChooseRoom": "Escolher sala",
-    "LastDeckCheck": "Última verificação (pode ser de um Deck anterior): {{- reason}}",
-    "RetryDeck": "Troque ou edite o Deck e confirme que está pronto novamente.",
     "SelectDeck": "Selecione um deck primeiro",
     "Deck": "Deck",
     "JoinDuelist": "Juntar-se ao Duelista",

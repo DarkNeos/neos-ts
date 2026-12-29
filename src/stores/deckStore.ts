@@ -28,58 +28,6 @@ function cards({ deckName, main, extra, side }: StoredDeck): IDeck {
   return { deckName, main, extra, side };
 }
 
-function starters(files: Record<string, Omit<IDeck, "deckName">>) {
-  const result = new Map<string, IDeck>();
-  for (const [path, deck] of Object.entries(files)) {
-    const deckName = path.slice(path.lastIndexOf("/") + 1, -4);
-    result.set(deckName, { ...deck, deckName });
-  }
-  return result;
-}
-
-const presets = starters(
-  import.meta.glob("/neos-assets/structure-decks/*.ydk", {
-    eager: true,
-    import: "default",
-  }),
-);
-const legacyPresets = starters(
-  import.meta.glob("/src/assets/legacy-starters/*.ydk", {
-    eager: true,
-    import: "default",
-  }),
-);
-
-async function loadLocalDecks(): Promise<IDeck[]> {
-  // Compare and write in one transaction so a concurrent edit or cloud
-  // reservation cannot slip between reading a starter and replacing it.
-  return deckIdb("readwrite", async (store) => {
-    const rows = await promisifyRequest<StoredDeck[]>(store.getAll());
-    if (!rows.length) {
-      for (const deck of presets.values()) {
-        store.add(deck, deck.deckName);
-        rows.push(deck);
-      }
-    } else {
-      for (const [index, row] of rows.entries()) {
-        const previous = legacyPresets.get(row.deckName);
-        const current = presets.get(row.deckName);
-        if (
-          !previous ||
-          !current ||
-          (row.cloudLinks && Object.keys(row.cloudLinks).length) ||
-          deckVersion(row) !== deckVersion(previous)
-        )
-          continue;
-        store.put(current, row.deckName);
-        rows[index] = current;
-      }
-    }
-    await promisifyRequest(store.transaction);
-    return rows.map(cards);
-  });
-}
-
 // The editor and exports never receive the private account links.
 export async function pendingLocalDecks(userId: number) {
   const rows = await values<StoredDeck>(deckIdb);
@@ -264,8 +212,22 @@ export const deckStore = proxy({
   },
 
   async initialize() {
-    deckStore.decks = await loadLocalDecks();
+    deckStore.decks = (await values<StoredDeck>(deckIdb)).map(cards);
     ++deckStore.savedRevision;
+    if (!deckStore.decks.length) {
+      // 给玩家预设了几套卡组，一旦idb为空，就会给玩家添加这几套卡组
+      const PRESET_DECKS: Record<string, { default: Omit<IDeck, "deckName"> }> =
+        import.meta.glob("/neos-assets/structure-decks/*.ydk", {
+          eager: true,
+        });
+      for (const key in PRESET_DECKS) {
+        const deck = PRESET_DECKS[key].default;
+        const deckName =
+          key.split("/").pop()?.split(".").slice(0, -1).join(".") ??
+          "undefined"; // 从路径解析文件名
+        await deckStore.add({ ...deck, deckName });
+      }
+    }
   },
   async reset() {
     deckStore.decks = [];
