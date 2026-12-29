@@ -266,7 +266,7 @@
     "MDProOnlineDeck": "MDProオンラインデッキ",
     "WrongType": "この種類のカードは追加できません",
     "Load1103Failed": "1103 のカードプールを読み込めませんでした。1103 を選び直してください。",
-    "Outside1103": "このカードは 1103 のカードプールに含まれていません。",
+    "OutsidePool": "このカードは {{environment}} のカードプールに含まれていません。",
     "NoTokens": "トークンは追加できません",
     "SizeLimit": "上限は{{count}}枚です",
     "CopyLimit": "同名カードは{{count}}枚までです",

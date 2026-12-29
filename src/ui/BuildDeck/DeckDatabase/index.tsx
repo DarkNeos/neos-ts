@@ -20,6 +20,7 @@ import { useTranslation } from "react-i18next";
 import { useSnapshot } from "valtio";
 
 import { CardMeta, searchCards } from "@/api";
+import { inDeckPool } from "@/api/deckPool";
 import { isToken } from "@/common";
 import { emptySearchConditions, FtsConditions } from "@/middleware/sqlite/fts";
 import { banlistStore } from "@/stores/banlistStore";
@@ -138,12 +139,16 @@ export const DeckDatabase: React.FC<{
 
   const searchPool = (conditions: FtsConditions) => {
     const params = { query: cardQuery, conditions, namesOnly };
-    const cards = historical
-      ? banlistStore.pool1103?.search(params) ?? []
-      : searchCards(params);
+    const env = banlistStore.environment;
+    const pool = banlistStore.pool1103;
+    const cards =
+      env === "1103" ? pool?.search(params) ?? [] : searchCards(params);
     setSearchCardResult(
       cards
-        .filter((card) => !isToken(card.data.type ?? 0))
+        .filter(
+          (card) =>
+            !isToken(card.data.type ?? 0) && inDeckPool(card, env, pool?.cards),
+        )
         .sort(sortRef.current),
     );
   };
@@ -156,7 +161,7 @@ export const DeckDatabase: React.FC<{
   // Refresh the local tab even if the player is browsing online decks.
   useLayoutEffect(() => {
     searchPool(searchConditions);
-  }, [namesOnly, historical, pool1103]);
+  }, [namesOnly, environment, pool1103]);
 
   const [_, dropRef] = useDrop({
     accept: ["Card"], // 指明该区域允许接收的拖放物。可以是单个，也可以是数组

@@ -19,8 +19,9 @@
 .masthead {
   display: flex;
   flex: none;
-  align-items: flex-end;
+  align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: 12px;
   padding: 0 0 12px;
   margin-bottom: 12px;
@@ -179,8 +180,8 @@
   align-items: center;
   flex-wrap: wrap;
   gap: 5px;
-  padding: 7px 12px 0;
-  :global(.neos-btn) {
+  padding: 7px 12px 9px;
+  > :global(.neos-btn) {
     height: 28px;
     padding: 0 9px;
     border-radius: 8px;
@@ -191,48 +192,48 @@
       background: #0e23445c;
     }
   }
-  > :last-child {
-    margin-inline-start: auto;
+  > :global(.neos-btn):last-of-type {
     border-color: transparent;
     background: transparent;
   }
 }
-.editorSettings {
+.editorTraining,
+.pageFilters {
   display: flex;
-  align-items: center;
   flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 6px;
-  padding: 7px 12px 9px;
-}
-.editorFilters,
-.editorTraining {
-  display: flex;
   align-items: center;
-  flex-wrap: wrap;
   gap: 6px;
+  margin-inline-start: auto;
   min-width: 0;
 }
-.editorFilters > div {
-  min-width: 0;
-  border: 1px solid var(--edge);
-  background: #22457b54;
-  > span {
-    color: var(--muted);
-    font-size: 11px;
-    font-weight: 650;
-  }
-  :global(.neos-select-selector) {
-    border: 0 !important;
-    border-left: 1px solid var(--edge) !important;
-    box-shadow: none !important;
-    border-radius: 0;
-  }
-  &:last-child {
-    max-width: 100%;
+.masthead .pageFilters {
+  gap: 10px;
+  > div {
+    overflow: hidden;
+    border: 1px solid var(--edge);
+    border-radius: 8px;
+    background: #22457b54;
+    &:focus-within {
+      border-color: var(--signal);
+    }
+    > span {
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 650;
+    }
     :global(.neos-select) {
-      min-width: 80px;
-      max-width: min(145px, 45vw);
+      min-width: 78px;
+    }
+    &:last-child :global(.neos-select) {
+      min-width: 108px;
+      max-width: min(180px, 45vw);
+    }
+    :global(.neos-select-selector) {
+      min-height: 32px;
+      border: none !important;
+      border-left: 1px solid var(--edge) !important;
+      border-radius: 0;
+      box-shadow: none !important;
     }
   }
 }
@@ -357,9 +358,6 @@
     flex-direction: column;
     align-items: flex-end;
   }
-  .editorSettings {
-    align-items: flex-start;
-  }
 }
 @media (min-width: 768px) and (max-width: 1050px) {
   .studio {
@@ -385,6 +383,35 @@
   }
   .masthead {
     padding: 2px 2px 12px;
+  }
+  .masthead .pageFilters {
+    width: 100%;
+    order: 1;
+    gap: 6px;
+    > div {
+      flex: 1 0 118px;
+      &:last-child {
+        flex-basis: 150px;
+      }
+      > span {
+        padding-inline: 6px;
+        font-size: 11px;
+        white-space: normal;
+        overflow-wrap: anywhere;
+        max-width: 44%;
+      }
+      :global(.neos-select) {
+        flex: 1;
+        min-width: 0;
+      }
+      :global(.neos-select-selector) {
+        padding-inline: 7px 25px;
+      }
+      &:last-child :global(.neos-select) {
+        min-width: 0;
+        max-width: none;
+      }
+    }
   }
   .layout,
   .content {
@@ -416,9 +443,26 @@
     gap: 4px;
     padding-inline: 8px;
   }
-  .editorSettings,
   .draftBar {
     padding-inline: 8px;
+  }
+}
+
+// Leave the entire scrollable deck list reachable on short portrait screens.
+@media (max-width: 767px) and (max-height: 480px) and (orientation: portrait) {
+  .studio {
+    padding-top: 8px;
+  }
+  .sider {
+    --deck-list-max-height: 38vh;
+    @supports (height: 1svh) {
+      --deck-list-max-height: 38svh;
+    }
+  }
+  .masthead {
+    gap: 8px;
+    padding-bottom: 5px;
+    margin-bottom: 5px;
   }
 }
 

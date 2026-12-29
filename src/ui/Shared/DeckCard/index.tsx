@@ -9,6 +9,7 @@ import {
   forbidden_1103,
   forbiddenFor,
 } from "@/api";
+import { inDeckPool } from "@/api/deckPool";
 import { useConfig } from "@/config";
 import { banlistStore } from "@/stores/banlistStore";
 
@@ -73,8 +74,9 @@ export const DeckCard: React.FC<{
           forbidden_408.get(value, banlistHash) ??
           forbidden_1103.get(value, banlistHash)
         );
-      if (pool && !pool.cards.has(value.id)) return 0;
       const env = banlistStore.environment;
+      if (env === "1103" && !pool) return undefined;
+      if (!inDeckPool(value, env, pool?.cards)) return 0;
       return forbiddenFor(env).get(value, undefined, env);
     }, [value, pool, environment, banlistHash, selectedKey, revision]);
     const text = value.text;
