@@ -83,8 +83,14 @@ export function indexRelatedCards(
     races.set(label.normalize("NFKC").replace(/族$/, "").toLowerCase(), race);
   const sets = new Map<string, number[]>();
   for (const [code, labels] of setNames) {
-    for (const label of labels.split("\t")[0].split(/[/／]/))
-      if (label.trim()) append(sets, label.trim(), code);
+    const name = labels.split("\t")[0].trim();
+    if (!name) continue;
+    append(sets, name, code);
+    // Keep literal slashes in /Assault Mode and D/D. Also accept the
+    // individual names of compounds such as Polymerization/Fusion.
+    const parts = name.split(/[/／]/).map((part) => part.trim());
+    if (parts.length > 1 && parts.every((part) => part.length > 1))
+      for (const part of parts) append(sets, part, code);
   }
 
   const byId = new Map<number, CardMeta>();
@@ -120,7 +126,7 @@ export function indexRelatedCards(
     }
     if (name) append(names, name, card);
     const codes = seriesCodes(card);
-    const family = new Set<number>();
+    const family = new Set(codes);
     for (const code of codes) {
       // A subseries also satisfies each parent mask (see ifSetCard).
       for (let mask = 0; mask <= 0xf000; mask += 0x1000)
@@ -167,7 +173,7 @@ export function indexRelatedCards(
           collect(members.get(code), "SeriesCards");
       for (const code of families.get(source) ?? [])
         collect(support.get(code), "SeriesCards");
-      for (const code of seriesCodes(source))
+      for (const code of families.get(source) ?? [])
         collect(members.get(code), "SeriesCards");
 
       for (const rule of filters.get(source) ?? [])

@@ -148,3 +148,48 @@ test("a restricted pool can contain two artworks without their base", () => {
   assert.deepEqual(find(102).cards, [support]);
   assert.deepEqual(find(200).cards, [a]);
 });
+
+test("related series are mutual across parent and sibling masks", () => {
+  const parent = card(1, "HERO", "", { setcode: 0x8 });
+  const elemental = card(2, "Elemental", "", { setcode: 0x3008 });
+  const destiny = card(3, "Destiny", "", { setcode: 0xc008 });
+  const spell = card(4, "Support", '"Elemental HERO"');
+  const find = indexRelatedCards(
+    [parent, elemental, destiny, spell],
+    new Map([[0x3008, "Elemental HERO"]]),
+    empty,
+  );
+  assert.deepEqual(find(1).cards, [elemental, destiny]);
+  assert.deepEqual(find(2).cards, [spell, parent, destiny]);
+  assert.deepEqual(find(3).cards, [parent, elemental]);
+  assert.deepEqual(find(4).cards, [elemental]);
+});
+
+test("slashes in localized series names survive alongside alternate labels", () => {
+  for (const label of [
+    "/爆裂体",
+    "／バスター",
+    "/Assault Mode",
+    "D/D",
+    "D/D/D",
+  ]) {
+    const member = card(1764972, "Member", "", { setcode: 0x104f });
+    const support = card(93469007, "Support", `「${label}」`);
+    const find = indexRelatedCards(
+      [member, support, card(3, "Other", '"D"')],
+      new Map([[0x104f, label]]),
+      empty,
+    );
+    assert.deepEqual(find(member.id).cards, [support]);
+    assert.deepEqual(find(support.id).cards, [member]);
+    assert.deepEqual(find(3).cards, []);
+  }
+  const fusion = card(1, "Member", "", { setcode: 0x46 });
+  const find = indexRelatedCards(
+    [fusion, card(2, "A", '"Fusion"'), card(3, "B", '"Polymerization"')],
+    new Map([[0x46, "Polymerization/Fusion"]]),
+    empty,
+  );
+  assert.deepEqual(find(2).cards, [fusion]);
+  assert.deepEqual(find(3).cards, [fusion]);
+});

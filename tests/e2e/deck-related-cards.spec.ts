@@ -53,7 +53,7 @@ test.beforeEach(async ({ page }) => {
       (23995346,65,0,221,12,8192,4500),(79814787,4129,0,0,1,8192,300),
       (71039903,4129,0,0,1,8192,600),(32807846,2,0,0,0,0,0),
       (21844576,17,0,12296,3,1,1000),(8593259,97,0,12296,4,1,1000),
-      (10,1,0,0,1,1,0),(11,2,0,0,0,0,0);
+      (10000010,33,0,0,10,1,0),(10,1,0,0,1,1,0),(11,2,0,0,0,0,0);
     ALTER TABLE datas ADD COLUMN ot INTEGER DEFAULT 3;
     UPDATE datas SET ot=1 WHERE id=71039903;
     INSERT INTO texts VALUES
@@ -63,7 +63,7 @@ test.beforeEach(async ({ page }) => {
       (71039903,'太古的白石','把1只「青眼」怪兽特殊召唤。'),
       (32807846,'增援','从卡组把1只4星以下的战士族怪兽加入手卡。'),
       (21844576,'元素英雄 羽翼侠',''),(8593259,'元素英雄 黏土守卫侠',''),
-      (10,'青眼测试',''),(11,'无关联','');
+      (10000010,'拉之翼神龙',''),(10,'青眼测试',''),(11,'无关联','');
   `);
   const release = Buffer.from(db.export());
   db.close();
@@ -301,4 +301,15 @@ test("408 refresh, failure, retry and departure replace related results with the
   await back(page).click();
   await expect(results(page)).toHaveText(["青眼究极龙"]);
   expect(attempts).toBe(4);
+});
+
+test("source name follows the active card database", async ({ page }) => {
+  await search(page, "拉之翼神龙");
+  await card(page, 10000010).click();
+  await related(page).click();
+  await expect(header(page)).toContainText("拉之翼神龙");
+  await choose(page, "deck-environment-select", "1103");
+  await expect(header(page)).toContainText("太阳神之翼神龙");
+  await choose(page, "deck-environment-select", "OCG");
+  await expect(header(page)).toContainText("拉之翼神龙");
 });

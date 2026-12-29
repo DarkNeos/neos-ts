@@ -34,18 +34,21 @@ active databases.
   the source family.
 - Rank quoted full names (including named materials) and reverse mentions
   first, then quoted series support in both directions and shared series.
-  Decode four 16-bit entries and respect parent set masks. Some names such
-  as 融合 also identify a series. Text alone cannot always disambiguate them.
+  Decode four 16-bit entries. A shared parent mask connects sibling series
+  in both directions. A quoted subseries only expands to its members. Keep
+  exact labels like /Assault Mode and D/D, and split multi-character
+  synonyms like Polymerization/Fusion. Some names such as 融合 also
+  identify a series. Text alone cannot always disambiguate them.
 - Put condition matches last with a visible qualification. Look for explicit
   localized Level and race phrases, excluding Extra Deck monsters. This is
   a discovery aid. It cannot determine effect legality, interpret arbitrary
   Lua, or resolve every restriction, alternative, unquoted or translated name.
 
 With the same Chinese release input, the implementation found at least one
-match for 12,626 IDs. Reinforcement had 622 candidates including Avian and
+match for 12,627 IDs. Reinforcement had 622 candidates including Avian and
 zero Extra Deck monsters. Under the OCG filter with prereleases those numbers
-were 12,702 of 15,107 sources and 623 candidates. The Chinese 1103 pool yielded
-3,597 of 5,314 sources and 285 candidates. These counts depend on the resource
+were 12,703 of 15,107 sources and 623 candidates. The Chinese 1103 pool yielded
+3,605 of 5,314 sources and 285 candidates. These counts depend on the resource
 versions and include broad conditions. They describe coverage only.
 
 ## State and compatibility
@@ -63,9 +66,11 @@ supplies the catalog. The related module loads only on first use, caches
 the index by catalog identity and drops results from stale sources. The lazy
 JavaScript chunk measured about 1.4 kB gzip in the local build. Changing
 format or receiving a new dynamic 408 response replaces the catalog. OCG/TCG
-use the same availability bits as keyword search. A missing source yields no
-matches. While the pool loads or fails, keep the shared status and retry
-controls. No second download or banlist-based inference is needed.
+use the same availability bits as keyword search. Resolve the source label
+in the current catalog, as historical names can differ. A missing source
+keeps its label and yields no matches. While the pool loads or fails, keep the
+shared status and retry controls. No second download or banlist-based
+inference is needed.
 
 ## Verification
 

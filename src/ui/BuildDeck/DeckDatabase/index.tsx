@@ -13,6 +13,7 @@ import React, {
   useCallback,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
 } from "react";
@@ -226,7 +227,10 @@ export const DeckDatabase: React.FC<{
     if (viewport) viewport.scrollTop = 0;
   }, []);
   const { t: i18n } = useTranslation("BuildDeck");
-  const source = showMdproDecks ? undefined : related;
+  const source = useMemo(() => {
+    if (showMdproDecks || !related) return;
+    return catalog.find((card) => card.id === related.id) ?? related;
+  }, [showMdproDecks, related, catalog]);
   const relatedHeader = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     scrollToTop();
