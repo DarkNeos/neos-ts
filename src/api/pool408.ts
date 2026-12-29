@@ -1,13 +1,13 @@
 /** Parse in an inert template. Never mount the remote scripts or images. */
 export function parse408Pool(html: string): ReadonlySet<number> {
   const template = document.createElement("template");
-  // HTML parsers automatically close a truncated table. Mark explicit endings
-  // with a void element. It cannot terminate comments or raw text, so only
-  // a real table end produces a sibling in the inert document.
-  template.innerHTML = html.replace(
-    /<\/tr>\s*<\/tbody>\s*<\/table>/gi,
-    "$&<wbr data-pool-end>",
-  );
+  template.innerHTML = html
+    // A fragment parser drops html/body tags. Preserve their attributes on
+    // inert containers so the same checks cover the whole ancestor chain.
+    .replace(/<(\/?)(?:html|body)(?=[\s/>])/gi, "<$1div")
+    // HTML parsers automatically close a truncated table. Mark explicit
+    // endings with a void element that cannot close comments or raw text.
+    .replace(/<\/tr>\s*<\/tbody>\s*<\/table>/gi, "$&<wbr data-pool-end>");
   const tables = template.content.querySelectorAll("table");
   const table = tables[0];
   if (

@@ -43,8 +43,9 @@ tables, and the template never enters the document or loads its images.
 Require one complete table with unique sequence and password headers.
 Read labels and numbers as plain text or a single text span so embedded
 scripts and styles cannot contribute digits. The published labels and their
-ancestors have no inline styles. Reject hidden attributes and inline styles on
-this path because the template has no computed layout. If the source starts
+ancestors have no inline styles. Preserve the attributes of the HTML and body
+wrappers on inert containers during fragment parsing. Reject hidden attributes
+and inline styles on this path because the template has no computed layout. If the source starts
 styling these fields inline, review the new markup before accepting it.
 Reject shifted columns, merged cells, invalid or duplicate passwords and
 broken numbering. A void element after each explicit table ending marks

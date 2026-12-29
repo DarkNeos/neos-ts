@@ -460,6 +460,9 @@ test("408 ignores archived markup and rejects ambiguous or truncated tables", as
   const archived = `<!--${old}${old}-->`;
   const pages = [
     shifted,
+    `<!doctype html><html hidden><body>${current}</body></html>`,
+    `<html><body hidden>${current}</body></html>`,
+    `<html><BODY style="opacity:0">${current}</BODY></html>`,
     current.replace("55144522", "5514<script>4522</script>"),
     current.replace("55144522", "5514<style>4522</style>"),
     current.replace("<span>1</span>", "<script>1</script>"),
@@ -480,7 +483,7 @@ test("408 ignores archived markup and rejects ambiguous or truncated tables", as
     ),
     archived + current.slice(0, -10),
     current.replace("<td>", '<td colspan="2">'),
-    `${archived}<script>${old}</script><template>${old}</template>${current}`,
+    `<!doctype html><html><body class="typora-export">${archived}<script>${old}</script><template>${old}</template>${current}</body></html>`,
   ];
   let attempts = 0;
   await page.route(pool408Url, (route) =>
