@@ -1,58 +1,12 @@
-import { isExtraDeckCard, isMonster, isToken, ruleName } from "@/common";
+import { isToken, ruleName } from "@/common";
 
 import type { CardMeta } from "./cards";
 
-export type Relation = "NamedCards" | "SeriesCards" | "ConditionCards";
+export type Relation = "NamedCards" | "SeriesCards";
 
 export interface RelatedResult {
   cards: CardMeta[];
   reasons: Map<number, Relation>;
-}
-
-interface Condition {
-  race: number;
-  level: number;
-  comparison?: string;
-}
-
-// Require the Level and race to modify the same monster. A distant clause
-// may describe a different monster, a cost, or a restriction on the player.
-const patterns = [
-  /(\d+)星(以下|以上)?的?([^\s「」的族]{1,8})族怪兽/gu,
-  /レベル(\d+)(以下|以上)?の?([^\s「」の族]{1,10})族モンスター/gu,
-  /\bLevel (\d+)(?: or (lower|higher))? ([\w -]{1,24}?)(?:-Type)? monsters?\b/gi,
-];
-
-function conditions(text: string, races: ReadonlyMap<string, number>) {
-  const result: Condition[] = [];
-  for (const pattern of patterns) {
-    for (const [, level, comparison, name] of text.matchAll(pattern)) {
-      const race = races.get(name.toLowerCase());
-      if (race)
-        result.push({
-          race,
-          level: Number(level),
-          comparison: comparison?.toLowerCase(),
-        });
-    }
-  }
-  return result;
-}
-
-function matches({ race, level, comparison }: Condition, { data }: CardMeta) {
-  const type = data.type ?? 0;
-  if (
-    data.race !== race ||
-    !isMonster(type) ||
-    isExtraDeckCard(type) ||
-    !data.level
-  )
-    return false;
-  if (comparison === "以下" || comparison === "lower")
-    return data.level <= level;
-  if (comparison === "以上" || comparison === "higher")
-    return data.level >= level;
-  return data.level === level;
 }
 
 function addSeriesCodes(codes: Set<number>, card: CardMeta) {
@@ -73,11 +27,7 @@ function append<K, V>(index: Map<K, V[]>, key: K, value: V) {
 export function indexRelatedCards(
   pool: readonly CardMeta[],
   setNames: ReadonlyMap<number, string>,
-  raceNames: ReadonlyMap<number, string>,
 ) {
-  const races = new Map<string, number>();
-  for (const [race, label] of raceNames)
-    races.set(label.normalize("NFKC").replace(/族$/, "").toLowerCase(), race);
   const sets = new Map<string, number[]>();
   for (const [code, labels] of setNames) {
     const name = labels.split("\t")[0].normalize("NFKC").trim();
@@ -109,13 +59,6 @@ export function indexRelatedCards(
   const support = new Map<number, CardMeta[]>();
   const references = new Map<CardMeta, Set<string>>();
   const families = new Map<CardMeta, Set<number>>();
-  const byRace = new Map<number, CardMeta[]>();
-  const filters = new Map<CardMeta, Condition[]>();
-  const providers = new Map<
-    number,
-    { card: CardMeta; condition: Condition }[]
-  >();
-
   for (const [id, variants] of printings) {
     const card = byId.get(id) ?? variants[0];
     const labels = new Set<string>();
@@ -141,33 +84,17 @@ export function indexRelatedCards(
     for (const code of family) append(members, code, card);
 
     const quoted = new Set<string>();
-    const rules: Condition[] = [];
     for (const desc of descriptions) {
       for (const match of desc.matchAll(
         /「([^」]+)」|『([^』]+)』|“([^”]+)”|"([^"]+)"/gu,
       ))
         quoted.add(match[1] ?? match[2] ?? match[3] ?? match[4]);
-      for (const rule of conditions(desc, races)) {
-        if (
-          !rules.some(
-            (other) =>
-              other.race === rule.race &&
-              other.level === rule.level &&
-              other.comparison === rule.comparison,
-          )
-        )
-          rules.push(rule);
-      }
     }
     if (quoted.size) references.set(card, quoted);
     for (const label of quoted) {
       append(mentions, label, card);
       for (const code of sets.get(label) ?? []) append(support, code, card);
     }
-    if (card.data.race) append(byRace, card.data.race, card);
-    if (rules.length) filters.set(card, rules);
-    for (const condition of rules)
-      append(providers, condition.race, { card, condition });
   }
 
   return (id: number): RelatedResult => {
@@ -194,15 +121,6 @@ export function indexRelatedCards(
         collect(support.get(code), "SeriesCards");
       for (const code of families.get(source) ?? [])
         collect(members.get(code), "SeriesCards");
-
-      for (const rule of filters.get(source) ?? [])
-        collect(
-          byRace.get(rule.race)?.filter((card) => matches(rule, card)),
-          "ConditionCards",
-        );
-      for (const { card, condition } of providers.get(source.data.race ?? 0) ??
-        [])
-        if (matches(condition, source)) collect([card], "ConditionCards");
     }
     return { cards, reasons };
   };

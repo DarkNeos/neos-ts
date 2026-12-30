@@ -13,8 +13,8 @@ editing actions change the draft. Side decking has no such action.
 
 At main `fbf65b38`, the release and prerelease CDBs are already searchable
 through sql.js. Format 1103 supplies its own card rows. The existing FTS
-projection has text, stats, alias and a lossless decimal setcode. The same
-language's strings.conf supplies series and monster race labels. Portuguese
+projection has text, alias and a lossless decimal setcode. The same
+language's strings.conf supplies series labels. Portuguese
 uses English card resources. Use this data for both new and historical cards
 without maintaining a separate card list or shipping scripts to the browser.
 
@@ -24,16 +24,19 @@ none for Reinforcement of the Army. A script-derived comparison index covered
 14,086 sources at ~1.7 MB gzip with shared lists. Its 651 Reinforcement results
 included 11 Extra Deck monsters. It also missed a White Stone reference from
 alternate art. A generated index would need a licensed generator and
-synchronized releases for multiple pools. Use a lazy local index with
-conservative text patterns for common Level and race conditions. This trades
-coverage of complex effects for small transfer cost and updates with the
-active databases.
+synchronized releases for multiple pools.
+
+The two groups use a lazy index over the active database. The editor
+deliberately omits Level and monster type (race)
+suggestions in both directions. Matching these attributes alone produces
+large lists without establishing a specific link. The normal search filters
+remain available for players who want to explore those attributes.
 
 - Use the same unfiltered pool as ordinary search. Keep one representative
   per artwork family, preferring the base if available and otherwise the first
   eligible printing. Use the artwork alias even when two printings have
   different translations. Pool the eligible printings' labels, descriptions
-  and series codes before indexing references and conditions. Normalize
+  and series codes before indexing references. Normalize
   lookup keys with NFKC for Japanese punctuation and compatibility
   characters. Display the original text. Rule-name aliases remain distinct.
   Exclude tokens and the source family.
@@ -44,17 +47,9 @@ active databases.
   exact labels like /Assault Mode and D/D, and split multi-character
   synonyms like Polymerization/Fusion. Some names such as 融合 also
   identify a series. Text alone cannot always disambiguate them.
-- Put condition matches last with a visible qualification. Look for explicit
-  localized Level and race phrases, excluding Extra Deck monsters. This is
-  a discovery aid. It cannot determine effect legality, interpret arbitrary
-  Lua, or resolve every restriction, alternative, unquoted or translated name.
-
-With the same Chinese release input, the implementation found at least one
-match for 12,627 IDs. Reinforcement had 622 candidates including Avian and
-zero Extra Deck monsters. Under the OCG filter with prereleases those numbers
-were 12,703 of 15,107 sources and 623 candidates. The Chinese 1103 pool yielded
-3,605 of 5,314 sources and 285 candidates. These counts depend on the resource
-versions and include broad conditions. They describe coverage only.
+- A card with only generic conditions can have no results. It can still
+  appear through an explicit mention or series link. Return to search and
+  the normal card controls remain available in the empty state.
 
 ## State and compatibility
 
@@ -68,8 +63,7 @@ allows three copies across zones even when a list shows a lower limit.
 
 Both searches use [the page pool](deck-page-environment.md). A blank search
 supplies the catalog. The related module loads only on first use, caches
-the index by catalog identity and drops results from stale sources. The lazy
-JavaScript chunk measured about 1.47 kB gzip in the local build. Changing
+the index by catalog identity and drops results from stale sources. Changing
 format or receiving a new dynamic 408 response replaces the catalog. OCG/TCG
 use the same availability bits as keyword search. Resolve the source label
 in the current catalog, as historical names can differ. A missing source
@@ -80,10 +74,11 @@ inference is needed.
 ## Verification
 
 Check both layouts and entry points, Blue-Eyes and its alternate art, Ultimate
-Dragon's repeated material, both White Stones, and Reinforcement with Avian
-and Clay Guardsman. Exercise the localized parsers, subtype masks, aliases,
-empty data and duplicated IDs. Switch sources, environments and banlists,
-including during a delayed request. Verify return to a filtered, sorted query,
+Dragon's repeated material and both White Stones. Verify that Reinforcement
+and Avian do not suggest each other solely by Level and race, even when a
+card also has an explicit reference. Exercise localized names, subtype
+masks, aliases, empty data and duplicated IDs. Switch sources, environments
+and banlists, including during a delayed request. Verify return to a filtered, sorted query,
 a failed resource, explicit additions and the copy cap. Recheck Deck Plaza,
 the tour and side decking. Exercise 408 failure and retry with changing
 responses.

@@ -153,6 +153,10 @@ for (const phone of [false, true]) {
           "传说的白石",
           "太古的白石",
         ]);
+        await expect(page.locator("[data-relation]")).toHaveText([
+          "卡名引用与素材 · 2",
+          "系列与支援 · 1",
+        ]);
         await press(back(page));
       }
       await press(card(page, blue));
@@ -191,9 +195,16 @@ for (const phone of [false, true]) {
       );
       await press(card(page, army, "main"));
       await press(related(page));
-      await expect(page.getByText(/仅供参考/)).toBeVisible();
-      await expect(card(page, 21844576)).toBeVisible();
-      await expect(card(page, 8593259)).toHaveCount(0);
+      await expect(page.getByText("找不到相应卡片")).toBeVisible();
+      await expect(results(page)).toHaveCount(0);
+      await press(back(page));
+      await search(page, "羽翼侠");
+      await press(card(page, 21844576));
+      await press(related(page));
+      await expect(results(page)).toHaveText(["元素英雄 黏土守卫侠"]);
+      await expect(page.locator("[data-relation]")).toHaveText([
+        "系列与支援 · 1",
+      ]);
     });
   });
 }
@@ -259,8 +270,8 @@ test("late module load cannot replace the new source and empty lists can exit", 
   await related(page).click();
   await expect(header(page)).toContainText("增援");
   resume();
-  await expect(card(page, 21844576)).toBeVisible();
-  await expect(card(page, legend)).toHaveCount(0);
+  await expect(page.getByText("找不到相应卡片")).toBeVisible();
+  await expect(results(page)).toHaveCount(0);
   await back(page).click();
   await card(page, 11).click();
   await related(page).click();

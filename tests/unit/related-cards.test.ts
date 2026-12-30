@@ -44,7 +44,6 @@ test("both directions, repeated materials, release precedence, artwork and rule 
       card(10, "仪式", "『混沌战士』"),
     ],
     new Map([[221, "青眼\tブルーアイズ"]]),
-    empty,
   );
   assert.deepEqual(find(alt.id), find(base.id));
   assert.deepEqual(
@@ -90,7 +89,6 @@ test("signed 64-bit codes, synonyms and parent masks preserve the low word", () 
       [0x1008, "E"],
       [0x4008, "D"],
     ]),
-    empty,
   );
   assert.deepEqual(
     find(1).cards.map((c) => c.id),
@@ -100,49 +98,29 @@ test("signed 64-bit codes, synonyms and parent masks preserve the low word", () 
   assert.deepEqual(find(4).cards, []);
 });
 
-test("localized conditions exclude non-monsters, tokens, Extra Deck cards and other races", () => {
-  const monster = { type: 17, level: 3, race: 1 };
-  for (const [race, text] of [
-    ["战士", "①：从卡组把1只4星以下的战士族怪兽加入手卡。"],
-    ["戦士族", "デッキからレベル４以下の戦士族モンスター１体を手札に加える。"],
-    [
-      "Warrior",
-      "Add 1 Level 4 or lower Warrior monster from your Deck to your hand.",
-    ],
-  ]) {
-    const spell = card(32807846, "增援", text);
-    const avian = card(21844576, "羽翼侠", "", monster);
-    const other = [2, 0x41, 0x2001, 0x4001, 0x800001, 0x4000001].map(
-      (type, i) => card(i + 1, "x", "", { ...monster, type }),
-    );
-    const find = indexRelatedCards(
-      [
-        spell,
-        avian,
-        ...other,
-        card(11, "high", "", { ...monster, level: 5 }),
-        card(12, "wrong", "", { ...monster, race: 2 }),
-        card(13, "boundary", "", { ...monster, level: 4 }),
-      ],
-      empty,
-      new Map([[1, race]]),
-    );
-    assert.deepEqual(
-      [...find(spell.id).reasons],
-      [
-        [avian.id, "ConditionCards"],
-        [13, "ConditionCards"],
-      ],
-    );
-    assert.deepEqual(find(avian.id).cards, [spell]);
-  }
+test("Level and race alone never link cards in either direction", () => {
+  const spell = card(
+    32807846,
+    "增援",
+    "从卡组把1只4星以下的战士族怪兽加入手卡。",
+  );
+  const avian = card(21844576, "元素英雄 羽翼侠", "", {
+    type: 17,
+    level: 3,
+    race: 1,
+  });
+  const support = card(3, "支援", "「增援」");
+  const find = indexRelatedCards([spell, avian, support], empty);
+  assert.deepEqual(find(spell.id).cards, [support]);
+  assert.deepEqual(find(avian.id).cards, []);
+  assert.deepEqual(find(support.id).cards, [spell]);
 });
 
 test("a restricted pool can contain two artworks without their base", () => {
   const a = card(101, "A", "", { alias: 100 });
   const b = card(102, "A", "", { alias: 100 });
   const support = card(200, "B", "「A」");
-  const find = indexRelatedCards([a, b, support], empty, empty);
+  const find = indexRelatedCards([a, b, support], empty);
   assert.deepEqual(find(100).cards, []);
   assert.deepEqual(find(101).cards, [support]);
   assert.deepEqual(find(102).cards, [support]);
@@ -157,7 +135,6 @@ test("related series are mutual across parent and sibling masks", () => {
   const find = indexRelatedCards(
     [parent, elemental, destiny, spell],
     new Map([[0x3008, "Elemental HERO"]]),
-    empty,
   );
   assert.deepEqual(find(1).cards, [elemental, destiny]);
   assert.deepEqual(find(2).cards, [spell, parent, destiny]);
@@ -178,7 +155,6 @@ test("slashes in localized series names survive alongside alternate labels", () 
     const find = indexRelatedCards(
       [member, support, card(3, "Other", '"D"')],
       new Map([[0x104f, label]]),
-      empty,
     );
     assert.deepEqual(find(member.id).cards, [support]);
     assert.deepEqual(find(support.id).cards, [member]);
@@ -188,7 +164,6 @@ test("slashes in localized series names survive alongside alternate labels", () 
   const find = indexRelatedCards(
     [fusion, card(2, "A", '"Fusion"'), card(3, "B", '"Polymerization"')],
     new Map([[0x46, "Polymerization/Fusion"]]),
-    empty,
   );
   assert.deepEqual(find(2).cards, [fusion]);
   assert.deepEqual(find(3).cards, [fusion]);
@@ -204,7 +179,7 @@ test("artwork aliases keep quoted labels in both directions even when translatio
     [other, original, third],
     [other, third],
   ]) {
-    const find = indexRelatedCards([...pool, support, member], empty, empty);
+    const find = indexRelatedCards([...pool, support, member], empty);
     const representative = pool.includes(original) ? original : other;
     assert.deepEqual(find(support.id).cards, [representative]);
     assert.deepEqual(find(member.id).cards, [representative]);
@@ -235,16 +210,15 @@ test("eligible artwork contributes descriptions and series to a single represent
   const other = card(201, "Other");
   const member = card(300, "Member", "", { setcode: 42 });
   const warrior = card(400, "Warrior", "", { type: 17, level: 4, race: 1 });
-  const rest = [material, other, member, warrior];
-  const races = new Map([[1, "Warrior"]]);
-  const find = indexRelatedCards([base, variant, ...rest], empty, races);
+  const rest = [material, other, member];
+  const find = indexRelatedCards([base, variant, warrior, ...rest], empty);
   assert.deepEqual(find(100), find(101));
   assert.deepEqual(find(100).cards, rest);
+  assert.deepEqual(find(warrior.id).cards, []);
   for (const target of rest) assert.deepEqual(find(target.id).cards, [base]);
-  const limited = indexRelatedCards([base, ...rest], empty, races);
+  const limited = indexRelatedCards([base, ...rest], empty);
   assert.deepEqual(limited(100).cards, [material]);
   assert.deepEqual(limited(variant.id).cards, []);
-  assert.deepEqual(limited(400).cards, []);
 });
 
 test("Japanese mentions match the localized card and series punctuation widths", () => {
@@ -263,7 +237,6 @@ test("Japanese mentions match the localized card and series punctuation widths",
       [0x48, "Ｎｏ."],
       [0xc008, "Ｄ-ＨＥＲＯ"],
     ]),
-    empty,
   );
   assert.deepEqual(find(wall.id).cards, [member]);
   assert.deepEqual(find(member.id).cards, [name, wall]);

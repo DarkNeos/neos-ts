@@ -1,9 +1,8 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { type CardMeta, fetchStrings, getSetNames, Region } from "@/api";
+import { type CardMeta, getSetNames } from "@/api";
 import type { indexRelatedCards, RelatedResult } from "@/api/relatedCards";
-import { Race2StringCodeMap } from "@/common";
 import { Loading } from "@/ui/Shared";
 
 import { CardResults } from "./CardResults";
@@ -35,10 +34,7 @@ export function RelatedResults({
         if (!active) return;
         let find = indexes.get(catalog);
         if (!find) {
-          const races = new Map<number, string>();
-          for (const [race, label] of Race2StringCodeMap)
-            races.set(race, fetchStrings(Region.System, label));
-          find = indexRelatedCards(catalog, getSetNames(), races);
+          find = indexRelatedCards(catalog, getSetNames());
           indexes.set(catalog, find);
         }
         setLookup({ catalog, source, result: find(source) });
