@@ -10,10 +10,12 @@ or route transition has cleared. Players can also start it from the header.
 
 Ten steps point to Deck Edit, Single Player, Custom Room for tag play,
 Classic servers, Custom Room for advanced rules, the competitive and casual
-queues, Replay, Spectator List and Appearance. The text names the controls
-inside each dialog so the player can follow the instructions. The two MC
-steps explain sign-in, deck selection, ladder play and the weekly exclusion
-of the 20 most used competitive decks from casual matchmaking.
+queues, Replay, Spectator List and Appearance. The Simplified Chinese
+guide opens with short hints about deck editing, one-on-one play against
+the AI, the menu path for tag rooms and the 408 and 1103 formats.
+The next steps point to advanced room options and distinguish ranked
+ladder play from casual matchmaking. The hints describe the modes
+without starting a game or changing the selected deck.
 
 Next and Finish only change the tour. They never activate a mode, change a
 deck, edit a room draft or contact a server. A player can still click the

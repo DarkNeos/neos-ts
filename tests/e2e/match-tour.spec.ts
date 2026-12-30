@@ -139,19 +139,22 @@ test("closing early preserves independent first visits when starting in the edit
 });
 
 const steps = [
-  ["卡组编辑", /组卡页.*新建.*编辑/],
-  ["单人模式", /AI 对手.*Koishi.*超先行服/],
+  ["卡组编辑", "点击「卡组编辑」进入组卡页。"],
+  ["单人模式", "和人机进行 1v1 对战。"],
   [
     "自定义房间",
-    /Koishi.*超先行服.*高级选项 → 决斗模式 → 双人组队（2v2）.*服务器.*完整房间密码.*三人.*四人.*准备.*房主/,
+    "通过「高级选项 → 决斗模式 → 双人组队（2v2）」创建双人对战房间。",
   ],
-  ["怀旧服", /408.*1103.*建房.*完整密码.*加入房间/],
-  ["自定义房间", /高级选项.*初始 LP.*最终房间密码/],
-  ["MC竞技匹配", /天梯排名.*登录萌卡.*出战卡组.*MC竞技匹配/],
-  ["MC娱乐匹配", /登录萌卡.*出战卡组.*休闲.*过去一周.*竞技匹配.*20.*禁用/],
+  ["怀旧服", "游玩 408 或 1103 环境，体验复古游戏王的乐趣。"],
+  ["自定义房间", "展开「高级选项」，可以设置自定义对局。"],
+  ["MC竞技匹配", "想和高手过招？来试试 MC 竞技匹配，冲击天梯排名。"],
+  [
+    "MC娱乐匹配",
+    "不想被主流卡组恶心？来试试娱乐向的环境，这里可以尽情享受游戏王的乐趣。",
+  ],
   ["录像回放", /本地录像.*开始回放/],
   ["MC观战列表", /登录萌卡.*房间.*进入观战/],
-  ["外观", /位置.*卡套/],
+  ["外观", "这里可以更换卡套等外观。"],
 ] as const;
 
 async function checkPosition(page: Page, name: string) {
@@ -293,8 +296,10 @@ test("the highlighted room dialogs own Escape and expose the advertised options"
   await page.getByTestId("classic-1103").click();
   await expect(page.getByTestId("match-modal-server")).toContainText("1103");
   await expect(page.getByTestId("match-modal-join")).toBeEnabled();
-  await expect(page.getByRole("dialog").locator(":focus")).toHaveCount(1);
+  const room = page.getByRole("dialog", { name: /1103/ });
+  await expect(room.locator(":focus")).toHaveCount(1);
   await page.keyboard.press("Escape");
+  await expect(room).toBeHidden();
   await expect(title(page)).toBeVisible();
   await close(page).click();
   await page.getByTestId("match-mode-custom-room").click();
