@@ -14,6 +14,11 @@ setting applies to live play, spectating, training and replay, including when
 playback is paused. It measures the local page. Neither server timing nor the
 replay speed determines the number.
 
+On short desktop windows, a player hint and the FPS readout can put the bottom
+of the panel below the card inspector's usual top edge. When the counter is
+present the inspector uses the existing measured opponent panel height to
+reserve space for both rows. Touch layouts retain their own measured docks.
+
 While enabled, one component counts intervals between animation frame callbacks
 over successive windows of at least 500 ms. The first timestamp establishes a
 baseline. Each result is the rounded interval count divided by actual elapsed

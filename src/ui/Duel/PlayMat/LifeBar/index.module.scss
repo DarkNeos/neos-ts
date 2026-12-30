@@ -236,6 +236,13 @@
   }
 }
 
+// The desktop inspector shares this column with the current player hints.
+:global(body):has(> .container .fps) {
+  --duel-op-clearance: calc(
+    max(12px, env(safe-area-inset-top)) + var(--duel-op-height, 0px) + 4px
+  );
+}
+
 .fps {
   pointer-events: none;
   color: var(--signal);

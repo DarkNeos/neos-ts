@@ -4,9 +4,13 @@
   width: clamp(164px, 19vw, 240px) !important;
   left: 12px;
   --inset: 108px;
-  top: var(--inset);
+  --detail-top: max(var(--inset), var(--duel-op-clearance, 0px));
+  top: var(--detail-top);
   height: calc(
-    100dvh / var(--duel-ui-scale) - var(--inset) - max(var(--inset), var(--duel-companion-space, 0px))
+    100dvh / var(--duel-ui-scale) - var(--detail-top) - max(
+        var(--inset),
+        var(--duel-companion-space, 0px)
+      )
   ) !important;
   position: relative;
   border-radius: 14px;
@@ -117,10 +121,12 @@
 @media (max-width: 900px) and (orientation: portrait) {
   // 场上选卡时利用牌面上方的空间，避免详情挡住左侧候选。
   .drawer.field-selection {
-    top: 108px;
+    --inset: 108px;
     height: max(
       96px,
-      calc(50dvh - 310px * var(--neos-adaptive-scale) - 120px)
+      calc(
+        50dvh - 310px * var(--neos-adaptive-scale) - var(--detail-top) - 12px
+      )
     ) !important;
   }
 }

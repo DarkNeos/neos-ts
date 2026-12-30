@@ -185,6 +185,47 @@ test("card hints show counters and declarations, retain duplicate descriptions, 
   await expect(detail.getByTestId("card-current-hint")).toHaveCount(0);
 });
 
+test("card details leave the FPS readout and opponent hints visible on short desktops", async ({
+  page,
+}, info) => {
+  await setup(page);
+  await page.evaluate(async () => {
+    const { settingStore } = await import("/src/stores/settingStore/index.ts");
+    settingStore.saveDuelConfig({ showFps: true });
+  });
+  await playerHint(page, 1, 6, 1000001 * 16);
+  await source(page).click();
+  const fps = page.getByTestId("duel-fps");
+  const hint = page.getByTestId("duel-player-hint");
+  const detail = page.locator(".duel-inspection-detail .neos-drawer-header");
+  await expect(fps).toHaveText(/^\d+ FPS$/);
+  await expect(hint).toHaveText("附加效果说明");
+  await expect(detail).toBeVisible();
+
+  for (const viewport of [
+    { width: 800, height: 500 },
+    { width: 1360, height: 490 },
+  ]) {
+    await page.setViewportSize(viewport);
+    await expect
+      .poll(async () => {
+        const top = await detail.evaluate(
+          (el) => el.getBoundingClientRect().top,
+        );
+        const bottom = await fps
+          .or(hint)
+          .evaluateAll((els) =>
+            Math.max(...els.map((el) => el.getBoundingClientRect().bottom)),
+          );
+        return top - bottom;
+      })
+      .toBeGreaterThan(0);
+    await page.screenshot({
+      path: info.outputPath(`fps-${viewport.width}.png`),
+    });
+  }
+});
+
 test("player hints update each side and enforce and release grave inspection restrictions", async ({
   page,
 }) => {
