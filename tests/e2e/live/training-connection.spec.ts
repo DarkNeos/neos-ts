@@ -178,12 +178,21 @@ async function checkIdleClose(page: Page, session: Session, events: string[]) {
 }
 
 async function openEditor(page: Page) {
-  await page.goto("/build");
+  // Enter through the lobby so a resource failure can be retried even
+  // while the editor loader is waiting for its banlist and strings.
+  await page.goto("/match");
+  await page
+    .getByRole("link", { name: "组卡", exact: true })
+    .click({ timeout: 30000 });
   const start = page.getByTestId("deck-start-training");
   const retry = page.getByRole("button", { name: "重新加载资源" });
-  await start.or(retry).first().waitFor({ timeout: 120000 });
-  if (await retry.isVisible()) await retry.click();
-  await start.click({ timeout: 120000 });
+  for (let attempt = 0; attempt < 2; attempt++) {
+    await start.or(retry).first().waitFor({ timeout: 90000 });
+    if (!(await retry.isVisible())) break;
+    await retry.click();
+    await expect(retry).toBeHidden();
+  }
+  await start.click({ timeout: 90000 });
 }
 
 test.describe.configure({ mode: "parallel" });
@@ -194,9 +203,9 @@ for (const mode of long ? ["active", "thinking", "idle"] : ["active", "idle"]) {
     : `editor training accepts a summon and restarts after ${mode} play`;
   test(title, async ({ page }, info) => {
     test.skip(!LIVE_E2E_ENABLED);
-    const interval = long ? 45_000 : 3000;
+    const duration = long ? 900_000 : 6000;
     const rounds = long ? 20 : 2;
-    test.setTimeout(interval * rounds + 360000);
+    test.setTimeout(duration + 360000);
     await returningDeckEditor({ page });
     await installOnlyLiveDeck(page, {
       deckName: "Training",
@@ -234,26 +243,36 @@ for (const mode of long ? ["active", "thinking", "idle"] : ["active", "idle"]) {
       const session = await opening(0);
       await setChainSetting(page, "ignore");
       trace.log("main1 ready");
-      const start = Date.now();
-      const before = session.lastSend;
-      for (let i = 0; i < rounds; i++) {
-        // For thinking, leave the prompt untouched for five intervals at
-        // a time. Only real spell activations should restart the idle timer.
-        if (
-          mode === "active" ||
-          (mode === "thinking" && i > 0 && i % 5 === 0)
-        ) {
-          const mark = session.game.length;
-          await activateHandCard(page, upstart);
-          await expect.poll(() => session.game.slice(mark)).toContain(MSG_DRAW);
-          await mainPhase(page);
-        }
-        await page.waitForTimeout(
-          Math.max(0, start + (i + 1) * interval - Date.now()),
-        );
+      async function pause(ms: number) {
+        const lastSend = session.lastSend;
+        await page.waitForTimeout(ms);
+        expect(session.lastSend).toBe(lastSend);
         if (!guard) checkLive(session);
       }
-      if (mode === "idle") expect(session.lastSend).toBe(before);
+      async function playSpell() {
+        const mark = session.game.length;
+        await activateHandCard(page, upstart);
+        await expect.poll(() => session.game.slice(mark)).toContain(MSG_DRAW);
+        await mainPhase(page);
+      }
+
+      if (mode === "active") {
+        const start = Date.now();
+        for (let i = 1; i <= rounds; i++) {
+          await playSpell();
+          const next = start + i * (duration / rounds);
+          await page.waitForTimeout(Math.max(0, next - Date.now()));
+          checkLive(session);
+        }
+      } else if (mode === "thinking") {
+        await pause(225_000);
+        for (let i = 0; i < 3; i++) {
+          await playSpell();
+          await pause(225_000);
+        }
+      } else {
+        await pause(duration);
+      }
       expect(trace.sessions).toHaveLength(1);
       if (guard) {
         await checkIdleClose(page, session, trace.events);
@@ -269,9 +288,14 @@ for (const mode of long ? ["active", "thinking", "idle"] : ["active", "idle"]) {
       const mark = session.game.length;
       await normalSummonToMainMonsterZone(page, { cardCode: elf, sequence: 2 });
       await mainPhase(page);
-      expect(session.game.slice(mark)).toEqual(
-        expect.arrayContaining([MSG_MOVE, MSG_SELECT_IDLE_CMD]),
-      );
+      await expect
+        .poll(() => {
+          const move = session.game.indexOf(MSG_MOVE, mark);
+          return (
+            move >= mark && session.game.includes(MSG_SELECT_IDLE_CMD, move + 1)
+          );
+        })
+        .toBe(true);
       checkLive(session);
       await page.screenshot({ path: info.outputPath(mode + ".png") });
       trace.log("restart requested");
