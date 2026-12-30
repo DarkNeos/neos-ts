@@ -1,0 +1,48 @@
+# First visit to the duel lobby
+
+Players can reach several different room forms from /match. In particular,
+two-on-two games use Custom Room, and the two MC queues apply different
+rules. The lobby header offers a Lobby tour for guests and signed-in players.
+It starts automatically once the lobby resources are ready and the entrance
+or route transition has cleared. Players can also start it from the header.
+
+## What the guide shows
+
+Ten steps point to Deck Edit, Single Player, Custom Room for tag play,
+Classic servers, Custom Room for advanced rules, the competitive and casual
+queues, Replay, Spectator List and Appearance. The text names the controls
+inside each dialog so the player can follow the instructions. The two MC
+steps explain sign-in, deck selection, ladder play and the weekly exclusion
+of the 20 most used competitive decks from casual matchmaking.
+
+Next and Finish only change the tour. They never activate a mode, change a
+deck, edit a room draft or contact a server. A player can still click the
+highlighted button. Menus and dialogs take priority over the guide and own Escape
+while open. An automatic start preserves focus on an active control. Closing or finishing the guide returns focus to the launcher.
+Reopening it always starts at Deck Edit.
+
+## Ownership and compatibility
+
+Match owns its current step. The shared tour presents the same callout,
+highlight, progress and keyboard controls as the deck editor. Each page
+resolves its own targets and keeps its own actions. The overlay measures
+the real controls in viewport coordinates and follows scrolling and
+resizing. Keep the editor's card selection, inspector and tab logic local
+to the editor.
+
+Remember the first visible step immediately, even if the player leaves
+early. Store the lobby preference in neos.matchTour.seen independently
+of neos.deckTour.seen. Both fall back to session storage and then to
+memory within the document. Recheck the preference before revealing a
+pending automatic tour in case another tab has already shown it.
+
+## Checks
+
+Use fresh Chrome contexts on desktop and mobile. Hold the initial curtain
+and delay resources to check that neither consumes the visit. Check early
+dismissal, completion, reload, navigation in both directions between the
+editor and lobby, two manual restarts and keyboard focus. Inspect each
+anchor and instruction, the tag and classic server choices and the final
+password preview. Monitor network and preference changes while advancing.
+Run the existing deck tour and lobby regressions alongside the unit checks
+for positioning and first-visit state.

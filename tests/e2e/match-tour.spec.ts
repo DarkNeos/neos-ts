@@ -1,0 +1,270 @@
+import { expect, type Page, test } from "@playwright/test";
+
+import { mockLobbyResources } from "./helpers/lobbyResources";
+
+const launcher = (page: Page) => page.getByRole("button", { name: "大厅引导" });
+const title = (page: Page) => page.locator("#tour-title");
+const next = (page: Page) => page.getByRole("button", { name: "下一步" });
+const close = (page: Page) => page.getByRole("button", { name: "关闭引导" });
+const seen = (page: Page) =>
+  page.evaluate(() => localStorage.getItem("neos.matchTour.seen"));
+
+async function quietLobby(page: Page) {
+  await expect(page.getByTestId("match-mode-competitive")).toBeEnabled();
+  await expect(page.getByTestId("site-entrance")).toBeHidden();
+  await expect(page.getByTestId("route-veil")).toBeHidden();
+  await expect(launcher(page)).toHaveAttribute("aria-expanded", "false");
+  await expect(title(page)).toHaveCount(0);
+}
+
+test.beforeEach(async ({ page }) => {
+  await mockLobbyResources(page);
+});
+
+test("waits for the entrance before displaying and remembering the first step", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  const now = Date.now();
+  await page.clock.install({ time: now });
+  await page.clock.pauseAt(now + 1000);
+  await page.goto("/match", { waitUntil: "domcontentloaded" });
+  await expect(title(page)).toBeAttached();
+  await page.clock.runFor(100);
+  await expect(page.getByTestId("site-entrance")).toBeVisible();
+  await expect(title(page)).toBeHidden();
+  expect(await seen(page)).toBeNull();
+  await page.clock.resume();
+  await expect(next(page)).toBeFocused();
+  await expect(page.getByTestId("site-entrance")).toBeHidden();
+  expect(await seen(page)).toBe("1");
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await quietLobby(page);
+});
+
+test("a pending start rechecks the browser preference after a blocking dialog", async ({
+  page,
+}) => {
+  const database = Promise.withResolvers<void>();
+  await page.route(/\.cdb(?:\?.*)?$/, async (route) => {
+    await database.promise;
+    await route.fallback();
+  });
+  await page.goto("/match", { waitUntil: "domcontentloaded" });
+  try {
+    await expect(page.getByTestId("match-mode-competitive")).toBeDisabled();
+    await expect(title(page)).toHaveCount(0);
+    await page.getByTestId("match-mode-replay").click();
+    await expect(page.getByRole("dialog", { name: "选择回放" })).toBeVisible();
+  } finally {
+    database.resolve();
+  }
+  await expect(title(page)).toBeAttached();
+  await expect(title(page)).toBeHidden();
+  expect(await seen(page)).toBeNull();
+  await page.evaluate(() => localStorage.setItem("neos.matchTour.seen", "1"));
+  await page.keyboard.press("Escape");
+  await quietLobby(page);
+  await expect(page.getByTestId("match-mode-replay")).toBeFocused();
+});
+
+test("closing early preserves independent first visits when starting in the editor", async ({
+  page,
+}) => {
+  await page.goto("/build", { waitUntil: "domcontentloaded" });
+  await expect(title(page)).toHaveText("搜卡");
+  await close(page).click();
+  expect(await seen(page)).toBeNull();
+  await page.getByRole("link", { name: "匹配", exact: true }).click();
+  await expect(title(page)).toHaveText("组建卡组");
+  await next(page).click();
+  await expect(title(page)).toHaveText("单人模式");
+  await close(page).click();
+  await expect(launcher(page)).toBeFocused();
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await quietLobby(page);
+  await page.getByTestId("deck-edit").click();
+  await expect(page.getByRole("button", { name: "组卡引导" })).toBeEnabled();
+  await expect(title(page)).toHaveCount(0);
+  await page.goBack({ waitUntil: "domcontentloaded" });
+  await quietLobby(page);
+  for (let run = 0; run < 2; run++) {
+    await launcher(page).click();
+    await expect(title(page)).toHaveText("组建卡组");
+    await expect(page.getByText("第 1 步，共 10 步")).toBeVisible();
+    await next(page).click();
+    await page.keyboard.press("Escape");
+    await expect(launcher(page)).toBeFocused();
+  }
+});
+
+const steps = [
+  ["卡组编辑", /组卡页.*新建.*编辑/],
+  ["单人模式", /AI 对手.*Koishi.*超先行服/],
+  [
+    "自定义房间",
+    /Koishi.*超先行服.*高级选项 → 决斗模式 → 双人组队（2v2）.*服务器.*完整房间密码.*三人.*四人.*准备.*房主/,
+  ],
+  ["怀旧服", /408.*1103.*建房.*完整密码.*加入房间/],
+  ["自定义房间", /高级选项.*初始 LP.*最终房间密码/],
+  ["MC竞技匹配", /天梯排名.*登录萌卡.*出战卡组.*MC竞技匹配/],
+  ["MC娱乐匹配", /登录萌卡.*出战卡组.*休闲.*过去一周.*竞技匹配.*20.*禁用/],
+  ["录像回放", /本地录像.*开始回放/],
+  ["MC观战列表", /登录萌卡.*房间.*进入观战/],
+  ["外观", /位置.*卡套/],
+] as const;
+
+async function checkPosition(page: Page, name: string) {
+  const target = page.getByRole("button", { name, exact: true });
+  const ring = page.getByTestId("tour-highlight");
+  const panel = page.locator('[aria-labelledby="tour-title"]');
+  await expect(target).toBeInViewport({ ratio: 0.99 });
+  await expect(ring).toBeVisible();
+  await expect(panel).toBeInViewport({ ratio: 0.99 });
+  await expect
+    .poll(async () => {
+      const a = (await target.boundingBox())!;
+      const h = (await ring.boundingBox())!;
+      const b = (await panel.boundingBox())!;
+      return (
+        Math.abs(h.x + 3 - a.x) < 1 &&
+        Math.abs(h.y + 3 - a.y) < 1 &&
+        Math.abs(h.width - 6 - a.width) < 1 &&
+        Math.abs(h.height - 6 - a.height) < 1 &&
+        (b.x + b.width <= a.x ||
+          b.y + b.height <= a.y ||
+          b.x >= a.x + a.width ||
+          b.y >= a.y + a.height)
+      );
+    })
+    .toBe(true);
+}
+
+for (const phone of [false, true]) {
+  test.describe(phone ? "phone" : "desktop", () => {
+    test.use(
+      phone
+        ? {
+            viewport: { width: 390, height: 844 },
+            isMobile: true,
+            hasTouch: true,
+          }
+        : {},
+    );
+    test("each step points at its real button without triggering it, then the editor still gets a tour", async ({
+      page,
+    }, info) => {
+      const actions: string[] = [];
+      await page.route(/\/accounts\/authUser|\/ygopro\/match/, (route) => {
+        actions.push("matchmaking");
+        return route.abort();
+      });
+      await page.routeWebSocket(/^wss:/, (socket) => {
+        actions.push(socket.url());
+      });
+      // Exercise both guest and signed-in queue buttons without a live account.
+      const login = Buffer.from(
+        "id=12345&external_id=12345&username=observer&token=test",
+      ).toString("base64");
+      await page.goto(
+        phone ? "/match" : "/match/?sso=" + encodeURIComponent(login),
+        { waitUntil: "domcontentloaded" },
+      );
+      await expect(next(page)).toBeFocused();
+      const preferences = () => page.evaluate(() => ({ ...localStorage }));
+      const before = await preferences();
+      const deck = page.getByTestId("match-deck-select");
+      const selected = await deck.textContent();
+      for (const [index, [name, hint]] of steps.entries()) {
+        await expect(page.locator("#tour-body")).toHaveText(hint);
+        await expect(
+          page.getByText(`第 ${index + 1} 步，共 10 步`),
+        ).toBeVisible();
+        await checkPosition(page, name);
+        await close(page).click({ trial: true });
+        if ([0, 2, 6, 9].includes(index))
+          await page.screenshot({
+            path: info.outputPath(`step-${index + 1}.png`),
+            animations: "disabled",
+          });
+        const advance =
+          index < steps.length - 1
+            ? next(page)
+            : page.getByRole("button", { name: "完成", exact: true });
+        if (phone) await advance.tap();
+        else await advance.click();
+      }
+      await quietLobby(page);
+      await expect(launcher(page)).toBeFocused();
+      expect(actions).toEqual([]);
+      expect(await preferences()).toEqual(before);
+      expect(await deck.textContent()).toEqual(selected);
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+      await page.reload({ waitUntil: "domcontentloaded" });
+      await quietLobby(page);
+      await page.getByTestId("deck-edit").click();
+      await expect(title(page)).toHaveText("搜卡");
+      await expect(next(page)).toBeFocused();
+      await close(page).click();
+      await page.goBack({ waitUntil: "domcontentloaded" });
+      await quietLobby(page);
+    });
+  });
+}
+
+test("the highlighted room dialogs own Escape and expose the advertised options", async ({
+  page,
+}) => {
+  await page.goto("/match", { waitUntil: "domcontentloaded" });
+  await next(page).click();
+  await page.getByTestId("match-mode-single-player").click();
+  await expect(page.getByTestId("single-player-ai-select")).toBeVisible();
+  await expect(page.getByTestId("single-player-server")).toHaveCount(2);
+  await expect(title(page)).toBeHidden();
+  await expect(
+    page.getByRole("dialog", { name: "单人模式" }).locator(":focus"),
+  ).toHaveCount(1);
+  await page.keyboard.press("Escape");
+  await expect(title(page)).toBeVisible();
+  await next(page).click();
+  await page.getByTestId("match-mode-custom-room").click();
+  await expect(page.getByTestId("match-modal-server")).toContainText("Koishi");
+  await page.getByTestId("match-advanced-toggle").click();
+  await page.getByTestId("match-advanced-mode").click();
+  await page.getByRole("option", { name: "双人组队（2v2）" }).click();
+  await page.getByTestId("match-advanced-room-name").fill("demo");
+  await page.getByTestId("match-advanced-start-lp").fill("6000");
+  await expect(page.getByTestId("match-advanced-preview")).toHaveText(
+    "T,LP6000#demo",
+  );
+  await page.keyboard.press("Escape");
+  await next(page).click();
+  await page.getByTestId("match-mode-classic").click();
+  await expect(page.getByTestId("classic-408")).toBeEnabled();
+  await page.getByTestId("classic-1103").click();
+  await expect(page.getByTestId("match-modal-server")).toContainText("1103");
+  await expect(page.getByTestId("match-modal-join")).toBeEnabled();
+  await expect(page.getByRole("dialog").locator(":focus")).toHaveCount(1);
+  await page.keyboard.press("Escape");
+  await expect(title(page)).toBeVisible();
+  await close(page).click();
+  await page.getByTestId("match-mode-custom-room").click();
+  await expect(page.getByTestId("match-modal-password")).toHaveValue(
+    "T,LP6000#demo",
+  );
+});
+
+test("the first step leaves the deck picker and its options usable", async ({
+  page,
+}) => {
+  await page.goto("/match", { waitUntil: "domcontentloaded" });
+  await expect(next(page)).toBeFocused();
+  const picker = page.getByTestId("match-deck-select");
+  await picker.click();
+  await expect(title(page)).toBeHidden();
+  await page.getByRole("option", { name: "Hero", exact: true }).click();
+  await expect(picker).toContainText("Hero");
+  await expect(title(page)).toBeVisible();
+  await close(page).click();
+  await expect(picker).toContainText("Hero");
+});
