@@ -20,7 +20,7 @@ import { settingStore } from "@/stores/settingStore";
 import i18next from "@/ui/I18N/resources";
 
 import { faceupField, fieldPoint } from "../fieldGeometry";
-import { summonEntrance, type SummonEntrance } from "./entrance";
+import { type SummonEntrance, summonEntrance } from "./entrance";
 import styles from "./index.module.scss";
 
 type SummonKind = "normal" | "special" | "flip";
