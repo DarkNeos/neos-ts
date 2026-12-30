@@ -73,7 +73,7 @@
   color: var(--ink-light);
 }
 
-.line,
+.invitation,
 .status {
   display: flex;
   justify-content: space-between;
@@ -81,11 +81,12 @@
   gap: 12px;
   font-size: 0.85rem;
   line-height: 1.8;
-  b {
-    white-space: nowrap;
-  }
-  span {
-    overflow-wrap: anywhere;
+}
+
+.invitation {
+  flex-wrap: wrap;
+  > button {
+    margin-left: auto;
   }
 }
 

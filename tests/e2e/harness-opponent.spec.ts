@@ -104,19 +104,14 @@ const reveal = game(
   }),
 );
 
-async function setup(
-  page: Page,
-  deck = "Drytron",
-  fault = "",
-  beforePick?: () => Promise<void>,
-) {
+async function mockPair(page: Page, fault = "") {
   const sockets: WebSocketRoute[] = [];
   const sends: Buffer[][] = [[], [], [], []];
   const names: string[] = [];
   const codes: string[] = [];
   const packets = (seat: number, op: number) =>
     sends[seat].filter((b) => b[2] === op);
-  await page.routeWebSocket(/koishi.*:7211/, (socket) => {
+  await page.routeWebSocket(/^wss:\/\//, (socket) => {
     const i = sockets.length;
     if (i === 2) names.length = 0;
     sockets.push(socket);
@@ -154,6 +149,16 @@ async function setup(
         );
     });
   });
+  return { sockets, sends, packets, codes };
+}
+
+async function setup(
+  page: Page,
+  deck = "Drytron",
+  fault = "",
+  beforePick?: () => Promise<void>,
+) {
+  const { sockets, sends, packets, codes } = await mockPair(page, fault);
   const harness = await openOpponent(page, deck, beforePick);
   const call = await harness.invite();
   const respond = async (desc: string, decision?: any) => {
@@ -242,6 +247,122 @@ async function setup(
   };
   return { sockets, sends, packets, prepare, begin, respond, call, harness };
 }
+
+async function chooseServer(page: Page, name: string) {
+  await page.getByTestId("harness-server").click();
+  await page
+    .locator(".neos-select-item-option:visible")
+    .filter({ hasText: name })
+    .click();
+}
+
+for (const [name, expected] of [
+  ["Koishi服", "wss://koishi.momobako.com:7211/"],
+  ["超先行服", "wss://koishi.momobako.com:889/"],
+  ["408环境", "wss://koishi.momobako.com:1408/"],
+  ["1103环境", "wss://ws.ocg1103nexus.com/neos"],
+  ["自定义服务器", "wss://duel.example.test:2443/room?mode=single"],
+]) {
+  test("both invited seats use " + name, async ({ page }) => {
+    const { sockets, codes, packets } = await mockPair(page);
+    const harness = await openOpponent(page);
+    await expect(page.getByTestId("harness-server")).toContainText("Koishi服");
+    await chooseServer(page, name);
+    if (name === "自定义服务器") {
+      await page
+        .getByTestId("harness-server-address")
+        .fill("  duel.example.test:2443/room?mode=single  ");
+    }
+    const call = await harness.invite();
+    const ready = await call("waitForAction");
+    expect(ready?.action).toBe("ready");
+    expect(sockets.map((s) => s.url())).toEqual([expected, expected]);
+    expect(codes).toEqual([codes[0], codes[0]]);
+    expect(packets(0, 2)).toHaveLength(0);
+    expect(await call("ready", ready.requestId)).toBe("submitted");
+    await expect.poll(() => packets(1, 2)).toHaveLength(1);
+    await call("stop");
+  });
+}
+
+test("only a valid endpoint enables an invitation and copied prompts are scoped to one guest", async ({
+  page,
+}) => {
+  const { sockets } = await mockPair(page);
+  const harness = await openOpponent(page);
+  const dialog = page.getByRole("dialog", { name: "单人模式" });
+  await expect(dialog).not.toContainText("主卡组 / 额外卡组");
+  await expect(dialog).not.toContainText("CDP");
+  await chooseServer(page, "自定义服务器");
+  const input = page.getByTestId("harness-server-address");
+  const invite = page.getByTestId("harness-invite");
+  const copy = page.getByTestId("harness-copy-prompt");
+  await expect(invite).toHaveText("确认卡组并邀请 Agent");
+  await expect(invite).toBeDisabled();
+  await expect(copy).toHaveCount(0);
+  for (const bad of [
+    "ws://example.test",
+    "https://example.test",
+    "wss://u:p@example.test",
+    "host:99999",
+    "//other.test",
+  ]) {
+    await input.fill(bad);
+    await expect(input).toHaveAttribute("aria-invalid", "true");
+    await expect(invite).toBeDisabled();
+  }
+  await input.fill("wss://duel.example.test:443/neos?secret=private");
+  await expect(input).toHaveAttribute("aria-invalid", "false");
+  await invite.click();
+  const old = await harness.call("pending");
+  expect(old.inviteId).toBeTruthy();
+  await expect(input).toBeDisabled();
+  await expect(dialog.getByRole("status")).toHaveText("等待 Agent 接入...");
+  await expect(copy).toContainText("复制提示词给 Agent");
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: {
+        writeText: async () => {
+          throw new Error("Denied");
+        },
+      },
+    });
+  });
+  await copy.click();
+  await expect(page.getByText("复制失败", { exact: true })).toBeVisible();
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: {
+        writeText: async (text: string) => {
+          document.body.dataset.prompt = text;
+        },
+      },
+    });
+  });
+  await copy.click();
+  const prompt = await page.locator("body").getAttribute("data-prompt");
+  expect(prompt).toContain(old.inviteId);
+  expect(prompt).toContain("window.neosAgent.opponent");
+  expect(prompt).toContain("waitForDecision");
+  expect(prompt).not.toMatch(/duel.example.test|secret|private|Drytron|Hero/);
+  expect(await harness.call("pending")).toEqual(old);
+  await dialog.getByRole("button", { name: "取消邀请" }).click();
+  await expect(copy).toHaveCount(0);
+  await invite.click();
+  await copy.click();
+  const next = await harness.call("pending");
+  await expect(page.locator("body")).toHaveAttribute(
+    "data-prompt",
+    new RegExp(next.inviteId),
+  );
+  expect(next.inviteId).not.toEqual(old.inviteId);
+  expect(await harness.call("create", old.inviteId)).toBeNull();
+  await dialog.getByRole("button", { name: "Winbot" }).click();
+  expect(await harness.call("pending")).toBeNull();
+  expect(sockets).toHaveLength(0);
+});
 
 for (const fault of ["intruder", "host", "rules", "missing"]) {
   test("no deck upload on " + fault, async ({ page }) => {

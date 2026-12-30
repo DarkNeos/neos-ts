@@ -83,7 +83,9 @@ or "unknown" (delivery uncertain). Only wait again after "submitted".
 
 This namespace controls only the guest in a player-created My Harness game.
 Use trusted local CDP and a dedicated Chrome profile. A debugger has full
-page access. The player picks both decks and clicks Invite in Single Player.
+page access. The player picks both decks and the server in Single Player. When given a
+copied invitation prompt, check its ID against pending() before create().
+Stop on a mismatch or expiry. Never substitute a different invitation.
 Leave navigation, the human seat, Start, UI prompts and replay to the player.
 The existing takeover API stays separate. Each call below uses this namespace.
 

@@ -4,12 +4,10 @@ Open Single Player in the lobby on desktop Chrome. In the Chinese UI,
 **Winbot** opens the server bot picker and **本地 Agent** opens the local
 invitation. Switching back to Winbot cancels a pending invitation.
 
-Keep the selected deck
-for yourself and choose a saved deck for the guest. Confirm the list before
-inviting a trusted local CDP client. The guest receives a copy of all three
-zones. It cannot select a library entry or set the endpoint, nickname or
-room code. A browser debugger can inspect the entire page. Use a separate
-browser profile and only grant debugging access to trusted programs.
+Choose both decks and the server in the same dialog. The guest gets all
+three zones of its deck. The agent cannot select a library entry, endpoint,
+nickname or room code. Only use a trusted server and a trusted local CDP
+client in a dedicated profile. A debugger can inspect the entire page.
 
 ## Boundaries
 
@@ -39,20 +37,41 @@ Chrome suites including ordinary bot and training sessions.
 
 ## Invitation and play
 
-On **Match → Single Player → My Harness**, select a saved local deck or a
-confirmed personal cloud deck. Both seats may use the same list. Check the
-two sources and main, extra and side counts. Invitations expire after two
-minutes. Changing account, cancelling, leaving or refreshing revokes them.
+In **Match → Single Player → My Harness**, select a saved local deck or a
+confirmed personal cloud deck. The two seats may use the same list.
+
+The server menu uses the same named-room presets as Custom Room. Koishi
+is the default. Pre-release, 408 and 1103 use their configured endpoints,
+including the 1103 path. For a custom server, enter a host and port or a
+full `wss://` address. The input is local to this dialog. Both sockets use
+the same normalized address captured on invitation. The server must
+support named, checked, shuffled single games and two guest connections.
+MyCard matchmaking and authenticated private rooms have separate login
+and pairing flows. For local testing on 1103, open Neos at an
+[accepted origin](1103-environment.md), such as `http://127.0.0.1:4173`.
+
+After inviting, copy the prompt beside the waiting status and give it to
+the local agent. The prompt identifies the pending invitation and tells
+the agent how to read the guest API guide. It omits deck contents, server
+address and session credentials. A copied prompt is for one invitation
+only. Verify its ID before creation. Invitations expire after two minutes.
+Changing account, cancelling, leaving or refreshing revokes them.
+
+Test that both sockets target the chosen server, invalid addresses block
+invitation, cancellation invalidates old prompts and clipboard errors
+leave the invitation usable.
 
 Use the same page's main world through CDP with `Runtime.evaluate`,
 `awaitPromise: true` and `returnByValue: true`. Keep the session ID in the
-client. The example uses a local variable for readability.
+client. Set `expectedId` to the invitation ID in the copied prompt.
 
 ```js
 const api = window.neosAgent.opponent;
 const invitation = api.pending();
-if (!invitation) throw Error("No invitation");
-const { sessionId } = api.create(invitation.inviteId);
+if (!invitation || invitation.inviteId !== expectedId) throw Error("Wrong invitation");
+const session = api.create(expectedId);
+if (!session) throw Error("Invitation no longer available");
+const { sessionId } = session;
 const timer = setInterval(() => api.heartbeat(sessionId), 10000);
 try {
   for (;;) {
@@ -91,7 +110,7 @@ alone supplies no winner.
 
 - `OpponentMatch` creates the normal UI connection first and a separate
   registered guest after room, host and seat confirmation. The random
-  Koishi named room and matching player names are consistency checks.
+  room code and matching player names are consistency checks.
   Room list privacy and authentication of other players are not guaranteed.
   Both peers must report matching checked, shuffled single-game rules.
 - `roomActions` binds the seat, stage, choice generation and connection.

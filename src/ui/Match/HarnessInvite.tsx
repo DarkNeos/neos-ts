@@ -1,3 +1,4 @@
+import { CopyOutlined } from "@ant-design/icons";
 import { isEqual } from "lodash-es";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -10,24 +11,29 @@ import { type IDeck } from "@/stores";
 import { deckLibraryStore } from "@/stores/deckLibraryStore";
 import {
   inviteOpponent,
+  opponent,
   opponentState,
   stopOpponent,
 } from "@/ui/Agent/opponent";
-import { Button, Select, useFeedback } from "@/ui/controls";
+import { Button, Input, Select, useFeedback } from "@/ui/controls";
 import { DeckLibraryPicker } from "@/ui/Shared/DeckLibraryPicker";
 
+import {
+  CUSTOM_SERVER,
+  KOISHI_INDEX,
+  roomServerAddress,
+  useRoomServerOptions,
+} from "./roomServers";
 import styles from "./SinglePlayerContent.module.scss";
 
-function sizes(deck?: Pick<IDeck, "main" | "extra" | "side">) {
-  return deck
-    ? [deck.main.length, deck.extra.length, deck.side.length].join(" / ")
-    : "";
-}
 export function HarnessInvite() {
   const { t } = useTranslation("Match");
   const { message } = useFeedback();
   const { entries, selectedEntry, selectingId } = useSnapshot(deckLibraryStore);
   const { stage, reason } = useSnapshot(opponentState);
+  const servers = useRoomServerOptions();
+  const [serverId, setServerId] = useState(KOISHI_INDEX);
+  const [customAddress, setCustomAddress] = useState("");
   const [id, setId] = useState("");
   const [deck, setDeck] = useState<IDeck>();
   const [reading, setReading] = useState(false);
@@ -67,6 +73,30 @@ export function HarnessInvite() {
       if (token === version.current) setReading(false);
     }
   };
+  const copyPrompt = async () => {
+    const invitation = opponent.pending();
+    if (!invitation) return message.error(t("Harness_Expired"));
+    try {
+      await navigator.clipboard.writeText(
+        t("HarnessPrompt", { inviteId: invitation.inviteId }),
+      );
+      message.success(t("DeckSelect:CopySuccessful"));
+    } catch {
+      message.error(t("DeckSelect:CopyFailed"));
+    }
+  };
+
+  const custom = serverId === CUSTOM_SERVER;
+  let address = "";
+  let addressError = "";
+  if (!custom || customAddress.trim()) {
+    try {
+      address = roomServerAddress(serverId, customAddress);
+    } catch (error) {
+      addressError =
+        error instanceof Error ? error.message : t("Errors:BadAddress");
+    }
+  }
   const guest = entries.find((e) => e.id === id);
   const valid = deck && guest && !guest.cached && isEqual(guest.deck, deck);
   return (
@@ -92,34 +122,52 @@ export function HarnessInvite() {
         }))}
         onChange={(v) => void read(String(v))}
       />
-      <section className={styles.preview}>
-        <div className={styles.heading}>
-          <strong>Koishi · {t("CustomRoomContent:SingleMatchMode")}</strong>
-          <span>
-            {["main", "extra", "side"]
-              .map((z) => t("AIDeckZone_" + z))
-              .join(" / ")}
-          </span>
-        </div>
-        <div className={styles.line}>
-          <span>
-            {t("WaitRoom:Self")} · {selectedEntry?.deckName} ·{" "}
-            {source(selectedEntry?.source === "cloud")}
-          </span>
-          <b>{sizes(selectedEntry?.deck as IDeck)}</b>
-        </div>
-        <div className={styles.line}>
-          <span>
-            {t("Harness")} · {guest?.deckName ?? "—"}{" "}
-            {guest && " · " + source(guest.source === "cloud")}
-          </span>
-          <b>{sizes(deck)}</b>
-        </div>
-      </section>
-      <small>{t("HarnessNote")}</small>
+      <label htmlFor="harness-server">{t("MatchModal:Server")}</label>
+      <Select
+        id="harness-server"
+        data-testid="harness-server"
+        aria-label={t("MatchModal:Server")}
+        value={serverId}
+        options={servers}
+        disabled={locked}
+        onChange={setServerId}
+      />
+      {custom && (
+        <Input
+          data-testid="harness-server-address"
+          aria-label={t("MatchModal:ServerAddress")}
+          placeholder={t("MatchModal:ServerAddressPlaceholder")}
+          value={customAddress}
+          onChange={(event) => setCustomAddress(event.target.value)}
+          disabled={locked}
+          autoCapitalize="none"
+          autoComplete="off"
+          autoCorrect="off"
+          spellCheck={false}
+          status={addressError ? "error" : undefined}
+          aria-invalid={!!addressError}
+          aria-describedby={addressError ? "harness-address-error" : undefined}
+        />
+      )}
+      {addressError && (
+        <span role="alert" id="harness-address-error">
+          {addressError}
+        </span>
+      )}
       {locked ? (
         <>
-          <span role="status">{t("Harness_" + stage)}</span>
+          <div className={styles.invitation}>
+            <span role="status">{t("Harness_" + stage)}</span>
+            {stage === "invited" && (
+              <Button
+                data-testid="harness-copy-prompt"
+                icon={<CopyOutlined />}
+                onClick={copyPrompt}
+              >
+                {t("HarnessCopyPrompt")}
+              </Button>
+            )}
+          </div>
           <Button onClick={stopOpponent}>{t("HarnessCancel")}</Button>
         </>
       ) : (
@@ -132,6 +180,7 @@ export function HarnessInvite() {
             type="primary"
             data-testid="harness-invite"
             disabled={
+              !address ||
               !valid ||
               !selectedEntry?.deck?.main.length ||
               !!selectingId ||
@@ -140,11 +189,12 @@ export function HarnessInvite() {
             onClick={() => {
               const saved = deckLibraryStore.entries.find((e) => e.id === id);
               if (
+                !address ||
                 !deck ||
                 !saved ||
                 saved.cached ||
                 !isEqual(saved.deck, deck) ||
-                !inviteOpponent(deck)
+                !inviteOpponent(deck, address)
               )
                 message.error(t("HarnessChange"));
             }}

@@ -6,7 +6,6 @@ import { ygopro } from "@/api";
 import { adaptStoc } from "@/api/ocgcore/ocgAdapter/adapter";
 import type { YgoProPacket } from "@/api/ocgcore/ocgAdapter/packet";
 import * as wire from "@/api/ocgcore/ocgAdapter/protoDecl";
-import { useConfig } from "@/config";
 import type { Container } from "@/container";
 import {
   currentUIContainer,
@@ -89,7 +88,7 @@ export function opponentBusy() {
   return !!current;
 }
 
-export function inviteOpponent(deck: IDeck) {
+export function inviteOpponent(deck: IDeck, address: string) {
   if (
     current ||
     !supportsAgent() ||
@@ -102,7 +101,7 @@ export function inviteOpponent(deck: IDeck) {
   )
     return false;
   last = undefined;
-  current = new OpponentMatch(deck);
+  current = new OpponentMatch(deck, address);
   return true;
 }
 export function stopOpponent() {
@@ -152,7 +151,10 @@ class OpponentMatch {
   private started: (number | undefined)[] = [];
   private joined = [false, false];
   agent?: DuelAgent;
-  constructor(deck: IDeck) {
+  constructor(
+    deck: IDeck,
+    private readonly address: string,
+  ) {
     this.deck = {
       deckName: deck.deckName,
       main: [...deck.main],
@@ -248,9 +250,7 @@ class OpponentMatch {
     );
   };
   private async open() {
-    const server = useConfig().servers.find((s) => s.name === "koishi");
-    if (!server) throw Error();
-    const ip = server.ip + ":" + server.port;
+    const ip = this.address;
     resetUniverse();
     // The UI socket can outlive this match. Do not retain the guest through it.
     const receiveHost = hostReceiver(this, (p) => this.receive(0, p));
