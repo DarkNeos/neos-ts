@@ -108,10 +108,15 @@ test("Enter cannot activate a mode scrolled away by the first hint", async ({
   await expect(page.getByRole("dialog")).toHaveCount(1);
 });
 
-for (const dialog of [false, true]) {
-  test(`resizing the lobby${
-    dialog ? " behind a dialog" : ""
-  } cannot leave focus on a mode scrolled out of sight`, async ({ page }) => {
+for (const scenario of [
+  "once",
+  "behind a dialog",
+  "back to its original size",
+]) {
+  test(`resizing the lobby ${scenario} cannot leave focus on a mode scrolled out of sight`, async ({
+    page,
+  }) => {
+    const dialog = scenario === "behind a dialog";
     await page.setViewportSize({ width: 390, height: 640 });
     await page.goto("/match", { waitUntil: "domcontentloaded" });
     await expect(next(page)).toBeFocused();
@@ -123,7 +128,12 @@ for (const dialog of [false, true]) {
       await expect(title(page)).toBeHidden();
       await expect(page.locator(".neos-modal :focus")).toHaveCount(1);
     }
-    await page.setViewportSize({ width: 390, height: 634 });
+    if (scenario === "back to its original size") {
+      // Browsers can coalesce a rapid sequence into a single resize event.
+      await page.evaluate(() => window.dispatchEvent(new Event("resize")));
+    } else {
+      await page.setViewportSize({ width: 390, height: 634 });
+    }
     if (dialog) {
       await page.keyboard.press("Escape");
       await expect(title(page)).toBeVisible();
@@ -135,6 +145,21 @@ for (const dialog of [false, true]) {
     await expect(title(page)).toHaveText("单人模式");
   });
 }
+
+test("focus follows the final hint size when leaving compact layout", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 449 });
+  await page.goto("/match", { waitUntil: "domcontentloaded" });
+  await next(page).click();
+  const mode = page.getByTestId("match-mode-mc-custom-room");
+  await mode.focus();
+  await expect(mode).toBeFocused();
+  await page.setViewportSize({ width: 390, height: 452 });
+  await expect(next(page)).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(title(page)).toHaveText("双人组队（2v2）");
+});
 
 test("the first hint preserves focus on a partly visible mode", async ({
   page,

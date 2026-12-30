@@ -81,6 +81,7 @@ function hasVisibleFocus(screen: Rect, origin: Rect, panel: HTMLElement) {
 
 interface Layout {
   screen: Rect;
+  revealCount: number;
   target?: Rect;
   destination?: Rect;
   hint?: string;
@@ -127,10 +128,14 @@ export function Tour<Step extends string>({
   const panel = useRef<HTMLDivElement>(null);
   const next = useRef<HTMLButtonElement>(null);
   const focusedStep = useRef<Step>();
-  const [layout, setLayout] = useState<Layout>(() => ({ screen: viewport() }));
+  const [layout, setLayout] = useState<Layout>(() => ({
+    screen: viewport(),
+    revealCount: 0,
+  }));
 
   useLayoutEffect(() => {
     let current: HTMLElement | null = null;
+    let revealCount = 0;
     let frame = 0;
     const targets = resolveStep(step);
     let observed = new Set<Element>();
@@ -153,11 +158,15 @@ export function Tour<Step extends string>({
       }
       if (!paused && target && target !== current) {
         current = target;
+        // A burst of resize events can end at the original viewport size.
+        // Track the scroll itself, including one deferred behind a dialog.
+        revealCount++;
         if (reveal) reveal();
         else target.scrollIntoView({ block: "center", inline: "nearest" });
       }
       const measured = new Set<Element>();
       const value = {
+        revealCount,
         menu: visible(
           avoid ?? target?.closest('[role="menu"]'),
           screen,
@@ -236,40 +245,41 @@ export function Tour<Step extends string>({
     layout;
   const [size, setSize] = useState({ width: 0, height: 0 });
   const visiblePanel = !!size.width && !paused;
-  const previousScreen = useRef<Rect>();
+  const checkedReveal = useRef(0);
   useLayoutEffect(() => {
-    if (!visiblePanel) {
-      // Resizing behind a dialog defers the scroll until the guide resumes.
-      // Check the restored focus then, even if the screen size changed back.
-      previousScreen.current = undefined;
-      return;
-    }
-    const repositioned = !isEqual(previousScreen.current, screen);
-    previousScreen.current = screen;
+    if (!visiblePanel) return;
     const starting = focusedStep.current !== step;
+    if (!starting && checkedReveal.current === layout.revealCount) return;
+    // Wait for the ResizeObserver to place the callout with its new size.
+    const element = panel.current!;
+    if (
+      element.offsetWidth !== size.width ||
+      element.offsetHeight !== size.height
+    )
+      return;
+    checkedReveal.current = layout.revealCount;
     if (starting) {
       preference.remember();
       focusedStep.current = step;
-    } else if (
-      !repositioned ||
-      !preservePageFocus ||
-      document.activeElement === document.body
-    ) {
-      // Ordinary scrolling doesn't move focus.
+    } else if (!preservePageFocus || document.activeElement === document.body)
       return;
-    }
     // Revealing the target at startup or after a resize can hide a mode.
     if (
       !preservePageFocus ||
       (starting && !automatic) ||
-      !hasVisibleFocus(
-        screen,
-        layer.current!.getBoundingClientRect(),
-        panel.current!,
-      )
+      !hasVisibleFocus(screen, layer.current!.getBoundingClientRect(), element)
     )
       next.current?.focus({ preventScroll: true });
-  }, [step, visiblePanel, preference, automatic, preservePageFocus, screen]);
+  }, [
+    step,
+    visiblePanel,
+    preference,
+    automatic,
+    preservePageFocus,
+    screen,
+    layout.revealCount,
+    size,
+  ]);
   useLayoutEffect(() => {
     const element = panel.current!;
     const resize = new ResizeObserver(() => {

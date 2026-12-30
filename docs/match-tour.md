@@ -25,6 +25,8 @@ while open, including the frame when a dialog first appears. The lobby
 checks the focused control when the automatic tour starts and when a
 resize brings the target back into view. If a dialog is open during a
 resize, the guide checks the restored focus when the dialog closes.
+The check follows each automatic scroll once the hint has its final
+size, even when a rapid resize ends at the original viewport dimensions.
 A partially visible button keeps focus. If the hint or scrolling hides
 it completely, focus moves to Next so Enter cannot activate a hidden mode.
 The editor still focuses Next. Closing or finishing the lobby guide brings
