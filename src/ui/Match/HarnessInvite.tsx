@@ -110,7 +110,7 @@ export function HarnessInvite() {
         </div>
         <div className={styles.line}>
           <span>
-            Harness · {guest?.deckName ?? "—"}{" "}
+            {t("Harness")} · {guest?.deckName ?? "—"}{" "}
             {guest && " · " + source(guest.source === "cloud")}
           </span>
           <b>{sizes(deck)}</b>

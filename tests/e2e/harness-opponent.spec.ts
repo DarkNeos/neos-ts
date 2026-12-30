@@ -599,7 +599,10 @@ test("cancel, reuse and account replacement revoke old invites and room IDs", as
   await call("stop");
   await expect(page).toHaveURL(/\/match\/?$/);
   await page.getByTestId("match-mode-single-player").click();
-  await page.getByTestId("harness-mode").click();
+  await expect(
+    page.getByRole("button", { name: "Winbot", exact: true }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "本地 Agent", exact: true }).click();
   await page.getByTestId("harness-deck").click();
   await page
     .locator(".neos-select-item-option:visible")

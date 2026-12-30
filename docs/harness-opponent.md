@@ -1,6 +1,10 @@
 # Play against your own Harness
 
-Open Single Player in the lobby on desktop Chrome. Keep the selected deck
+Open Single Player in the lobby on desktop Chrome. In the Chinese UI,
+**Winbot** opens the server bot picker and **本地 Agent** opens the local
+invitation. Switching back to Winbot cancels a pending invitation.
+
+Keep the selected deck
 for yourself and choose a saved deck for the guest. Confirm the list before
 inviting a trusted local CDP client. The guest receives a copy of all three
 zones. It cannot select a library entry or set the endpoint, nickname or
