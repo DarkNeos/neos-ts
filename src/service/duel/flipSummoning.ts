@@ -11,7 +11,7 @@ export default async (
   flipSummoning: ygopro.StocGameMessage.MsgFlipSummoning,
 ) => {
   if (container.conn.cancelled) return;
-  playEffect(AudioActionType.SOUND_FILP);
+  if (!container.context.headless) playEffect(AudioActionType.SOUND_FILP);
 
   const context = container.context;
   fetchEsHintMeta({
@@ -25,9 +25,10 @@ export default async (
     flipSummoning.code,
     flipSummoning.location,
   );
-  await displaySummonEffect(
-    flipSummoning.location,
-    fetchCard(flipSummoning.code).data.type ?? 0,
-    "flip",
-  );
+  if (!container.context.headless)
+    await displaySummonEffect(
+      flipSummoning.location,
+      fetchCard(flipSummoning.code).data.type ?? 0,
+      "flip",
+    );
 };

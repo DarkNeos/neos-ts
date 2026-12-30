@@ -77,6 +77,17 @@ async function setup(page: Page, source = "custom") {
   await page.waitForTimeout(1100);
 }
 
+for (const mode of ["athletic", "entertain", "custom", "watch", "replay", "training", "ai"]) {
+  test("opponent cannot attach to " + mode, async ({page})=>{
+    await setup(page, mode);
+    const result = await page.evaluate(async ()=>{
+      const api = window.neosAgent.opponent;
+      return [api.pending(),api.create("fake"),api.observe("fake"),await api.waitForAction("fake"),api.ready("fake","fake"),api.act("fake",{}),window.__sent.length];
+    });
+    expect(result).toEqual([null,null,null,null,"rejected","rejected",0]);
+  });
+}
+
 test("duel chat keeps the field centered and shrinks after sending wrapped text", async ({
   page,
 }) => {

@@ -12,7 +12,7 @@ export default async (
   chaining: ygopro.StocGameMessage.MsgChaining,
 ) => {
   if (container.conn.cancelled) return;
-  playEffect(AudioActionType.SOUND_ACTIVATE);
+  if (!container.context.headless) playEffect(AudioActionType.SOUND_ACTIVATE);
   const context = container.context;
   fetchEsHintMeta({
     context,
@@ -56,6 +56,7 @@ export default async (
 
     context.historyStore.putEffect(context, meta.id, location);
 
+    if (context.headless) return;
     // 发动效果动画
     const controller = new AbortController();
     const unregister = registerDuelDialogReset(() => controller.abort());

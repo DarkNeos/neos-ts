@@ -4,6 +4,8 @@ import ErrorType = ygopro.StocErrorMsg.ErrorType;
 import { Container } from "@/container";
 import { AudioActionType, playEffect } from "@/infra/audio";
 
+import { acknowledgeRoom } from "./actions";
+
 const DECKERROR_LFLIST = 0x1;
 const DECKERROR_OCGONLY = 0x2;
 const DECKERROR_TCGONLY = 0x3;
@@ -19,10 +21,11 @@ export default async function handleErrorMsg(
   errorMsg: ygopro.StocErrorMsg,
 ) {
   const { error_type, error_code } = errorMsg;
-  playEffect(AudioActionType.SOUND_INFO);
+  if (!container.context.headless) playEffect(AudioActionType.SOUND_INFO);
 
   const roomStore = container.context.roomStore;
 
+  acknowledgeRoom(container);
   switch (error_type) {
     case ErrorType.JOINERROR: {
       roomStore.errorMsg = fetchStrings(Region.System, 1403 + error_code);
@@ -35,6 +38,7 @@ export default async function handleErrorMsg(
       const baseMsg = i18next.t("WaitRoom:Invalid", {
         name: card.text.name || code,
       });
+      acknowledgeRoom(container);
       switch (flag) {
         case DECKERROR_LFLIST: {
           roomStore.errorMsg = baseMsg + i18next.t("WaitRoom:Banlist");

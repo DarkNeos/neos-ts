@@ -3,9 +3,10 @@ import { isGraveInspectionBlocked } from "@/api/duelHints";
 import type { Container } from "@/container";
 import { selectionPrompt } from "@/stores/cardSelectionProcess";
 import type { CardSelectionOption } from "@/stores/cardSelectionTypes";
-import { duelSelection } from "@/stores/duelSelection";
+import { selectionFor } from "@/stores/duelSelection";
 
 import type { Offer } from "./bridge";
+import { visibleIdentity } from "./projection";
 import type { Choice } from "./session";
 
 export function describeSlot(
@@ -38,8 +39,13 @@ function describeCard(container: Container, option: CardSelectionOption) {
     tributeValue,
     effectDesc,
   } = option;
+  const opponent = location && !mat.isMe(location.controller);
+  const card = opponent && container.context.cardStore.find(location);
   const disclosed =
-    offeredCode && (!location || !isGraveInspectionBlocked(location, mat));
+    offeredCode &&
+    (!location || !isGraveInspectionBlocked(location, mat)) &&
+    (!opponent ||
+      (card && card.code === offeredCode && visibleIdentity(card, "opponent")));
   return [
     describeSlot(container, location),
     disclosed ? [offeredCode, meta.text.name].join(" ") : "unknown card",
@@ -58,6 +64,7 @@ export function offerSelection(
   offer: Offer,
   result: Promise<unknown>,
 ) {
+  const duelSelection = selectionFor(container);
   const { state } = duelSelection;
   const request = state.request;
   if (!request) return;

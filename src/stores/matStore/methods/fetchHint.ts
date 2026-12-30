@@ -3,22 +3,25 @@ import { DESCRIPTION_LIMIT, fetchStrings, getStrings } from "@/api";
 import { fetchCard } from "@/api/cards";
 import { formatCardName } from "@/api/cardText";
 
-import { matStore } from "../store";
+import type { MatStore } from "../store";
 
-export const fetchCommonHintMeta = (code: number) => {
+export const fetchCommonHintMeta = (matStore: MatStore, code: number) => {
   matStore.hint.code = code;
   matStore.hint.msg = getStrings(code);
 };
 
-export const fetchSelectHintMeta = ({
-  selectHintData,
-  esHint,
-  selectPlace,
-}: {
-  selectHintData: number;
-  esHint?: string;
-  selectPlace?: boolean;
-}) => {
+export const fetchSelectHintMeta = (
+  matStore: MatStore,
+  {
+    selectHintData,
+    esHint,
+    selectPlace,
+  }: {
+    selectHintData: number;
+    esHint?: string;
+    selectPlace?: boolean;
+  },
+) => {
   let selectHintMeta = "";
   const cardHint =
     selectHintData !== 0 && (selectPlace ?? selectHintData > DESCRIPTION_LIMIT);

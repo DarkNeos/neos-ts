@@ -1,11 +1,14 @@
 import { v4 as uuid } from "uuid";
 import { subscribe } from "valtio";
 
-import { ygopro } from "@/api";
-import type { Container } from "@/container";
 import { getUIContainer, hasUIConnection } from "@/container/compat";
 import { allowsAgent } from "@/container/sessionSource";
 import { duelPrompts, expectDuel } from "@/service/duel/agent/bridge";
+import type {
+  Receipt,
+  RoomAction as Action,
+  RoomControls as Controls,
+} from "@/service/room/actions";
 import {
   type IDeck,
   replayStore,
@@ -18,19 +21,8 @@ import { deckLibraryStore } from "@/stores/deckLibraryStore";
 
 import { selectedLocal } from "./decks";
 
-type Hand = "rock" | "paper" | "scissors";
-interface Controls {
-  container: Container;
-  deck?: IDeck;
-  canStart: boolean;
-  ready: () => boolean | "partial";
-  start: () => boolean;
-  chooseHand: (choice: Hand) => boolean;
-  chooseTurn: (first: boolean) => boolean;
-}
-type Action = "ready" | "start" | "chooseHand" | "chooseTurn";
 type Step = { action: Action; requestId: string } | { action: "duel" };
-const State = ygopro.StocHsPlayerChange.State;
+
 const changed = new EventTarget();
 let controls: Controls | undefined;
 
@@ -135,28 +127,15 @@ export function openRoomSession(
       controls?.container !== container
     )
       return;
-    switch (roomStore.stage) {
-      case RoomStage.WAITING:
-        if (
-          controls.deck &&
-          JSON.stringify(controls.deck) === deckVersion &&
-          me.state === State.NO_READY &&
-          other?.name
-        )
-          return "ready";
-        if (
-          controls.canStart &&
-          roomStore.isHost &&
-          me.state === State.READY &&
-          other?.state === State.READY
-        )
-          return "start";
-        break;
-      case RoomStage.HAND_SELECTING:
-        return "chooseHand";
-      case RoomStage.TP_SELECTING:
-        return "chooseTurn";
-    }
+    if (
+      !other?.name ||
+      !controls.deck ||
+      JSON.stringify(controls.deck) !== deckVersion
+    )
+      return;
+    return (["ready", "start", "chooseHand", "chooseTurn"] as const).find(
+      controls.available,
+    );
   }
 
   function inspect() {
@@ -206,7 +185,7 @@ export function openRoomSession(
         inspect();
       });
     },
-    submit(cmd: Action, requestId: string, value?: string) {
+    submit(cmd: Action, requestId: string, value?: string): Receipt {
       inspect();
       if (
         !active ||
@@ -216,33 +195,15 @@ export function openRoomSession(
         requestId !== pending.requestId
       )
         return "rejected";
-      if (
-        pending.action !== cmd ||
-        (cmd === "chooseHand" &&
-          value !== "rock" &&
-          value !== "paper" &&
-          value !== "scissors") ||
-        (cmd === "chooseTurn" && value !== "first" && value !== "second")
-      ) {
+      if (pending.action !== cmd) {
         stop();
         return "rejected";
       }
       pending.sent = true;
       if (cmd === "ready" || cmd === "start") submitted.add(cmd);
-      try {
-        const sent =
-          cmd === "chooseHand"
-            ? controls.chooseHand(value as Hand)
-            : cmd === "chooseTurn"
-            ? controls.chooseTurn(value === "first")
-            : controls[cmd]();
-        if (sent === true) return "submitted";
-        stop();
-        return sent === "partial" ? "unknown" : "rejected";
-      } catch {
-        stop();
-        return "unknown";
-      }
+      const result = controls.submit(cmd, value);
+      if (result !== "submitted") stop();
+      return result;
     },
   };
 }

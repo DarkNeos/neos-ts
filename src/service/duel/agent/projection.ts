@@ -20,7 +20,7 @@ import type {
 
 const { HAND, DECK, EXTRA, GRAVE, REMOVED, MZONE, SZONE } = ygopro.CardZone;
 const { FACEUP, FACEUP_ATTACK, FACEUP_DEFENSE } = ygopro.CardPosition;
-function visibleIdentity(card: CardType, side: Side) {
+export function visibleIdentity(card: CardType, side: Side) {
   const { zone, position } = card.location;
   if (!card.code) return false;
   if (zone === HAND) return side === "self" || card.handCode === card.code;

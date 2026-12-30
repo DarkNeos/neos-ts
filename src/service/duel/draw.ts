@@ -40,6 +40,7 @@ export default async (
     card.location.sequence = Number(idx) + handsLength;
   }
 
+  if (context.headless) return;
   playEffect(AudioActionType.SOUND_DRAW);
 
   // 抽卡动画
@@ -52,10 +53,11 @@ export default async (
         .map(async (card) => {
           const index = newHands.findIndex((drawn) => drawn.uuid === card.uuid);
           if (index > 0)
-            await presentationDelay(
-              index * duelAnimation.drawStagger,
-              controller.signal,
-            );
+            if (!container.context.headless)
+              await presentationDelay(
+                index * duelAnimation.drawStagger,
+                controller.signal,
+              );
           if (!controller.signal.aborted && !container.conn.isClosed())
             await callCardMove(card.uuid);
         }),

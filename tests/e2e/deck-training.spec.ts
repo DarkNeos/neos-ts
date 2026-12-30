@@ -1615,8 +1615,15 @@ test("CDP lobby navigation and guide", async ({ page }) => {
   const paths = await page.evaluate(async () => {
     const a = window.neosAgent;
     const text = document.body.innerText.trim();
-    for (const method of Object.keys(a))
-      if (!text.includes(method + "(")) throw Error(method);
+    for (const [key, value] of Object.entries(a)) {
+      if (typeof value === "function") {
+        if (!text.includes(key + "(")) throw Error(key);
+      } else {
+        const section = a.help().find(part => part.startsWith("## window.neosAgent." + key + " "));
+        for (const method of Object.keys(value))
+          if (!section?.includes(method + "(")) throw Error(key + "." + method);
+      }
+    }
     if (text !== a.help().join("\n"))
       throw Error("Incomplete guide");
     if (a.status().canEdit || !a.status().canNavigate) throw Error("Unexpected guide status");

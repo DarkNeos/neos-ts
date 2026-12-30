@@ -54,6 +54,7 @@ export default async (
   ].forEach((card, sequence) => {
     card.location.sequence = sequence;
   });
+  if (context.headless) return;
   await Promise.all(
     [...deck, ...grave, ...extra].map((card) => callCardMove(card.uuid)),
   );

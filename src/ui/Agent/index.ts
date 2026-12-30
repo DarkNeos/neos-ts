@@ -34,6 +34,12 @@ import {
   selectLocal,
 } from "./decks";
 import prompt from "./guide.md?raw";
+import {
+  configureOpponent,
+  leaveOpponent,
+  opponent,
+  opponentBusy,
+} from "./opponent";
 import { openRoomSession } from "./room";
 
 interface RoomOptions {
@@ -70,6 +76,15 @@ export function createAgent(router: ReturnType<typeof createBrowserRouter>) {
   // Leaving a room via history also ends the connection. Stop alone never does.
   let path = router.state.location.pathname;
   router.subscribe(({ location: next }) => {
+    if (
+      opponentBusy() &&
+      (next.search ||
+        next.hash ||
+        (!["/waitroom", "/duel"].includes(next.pathname) &&
+          (lobbyPath(next.pathname) !== "/match" ||
+            lobbyPath(path) !== "/match")))
+    )
+      leaveOpponent();
     if (path === next.pathname) return;
     path = next.pathname;
     if (!routes.includes(lobbyPath(path))) return;
@@ -89,7 +104,7 @@ export function createAgent(router: ReturnType<typeof createBrowserRouter>) {
       current.pathname === location.pathname
     );
   }
-  const idle = () => routeReady() && idlePage();
+  const idle = () => !opponentBusy() && routeReady() && idlePage();
   const lobby = () => idle() && lobbyPath() !== "/for-agent";
   let busy = false;
   let room: ReturnType<typeof openRoomSession> | undefined;
@@ -136,7 +151,12 @@ export function createAgent(router: ReturnType<typeof createBrowserRouter>) {
     }
   }
 
+  configureOpponent(
+    () => !busy && !room && routeReady() && idlePage(),
+    () => void router.navigate("/match", { replace: true }),
+  );
   return Object.freeze({
+    opponent,
     help: () => prompt.trim().split(/\n(?=## )/),
     listRoutes: () => [...routes],
     async navigate(path: string) {
@@ -149,7 +169,7 @@ export function createAgent(router: ReturnType<typeof createBrowserRouter>) {
     status: () => ({
       page: location.pathname,
       loaded: routeReady() && initStore.ready,
-      deckName: selectedLocal()?.deckName ?? null,
+      deckName: opponentBusy() ? null : selectedLocal()?.deckName ?? null,
       connection: connectionStore.phase,
       canNavigate: idle() && canSelect() && !busy,
       canEdit: initStore.ready && lobby() && canSelect() && !busy,

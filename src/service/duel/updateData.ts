@@ -123,7 +123,9 @@ export default async (container: Container, updateData: MsgUpdateData) => {
               )
                 store.resetFieldState(target);
               // 卡组中的里侧攻守不改变画面，层级由卡片组件随序号同步。
-              if (!hiddenDeckUpdate) await callCardMove(target.uuid);
+              if (!hiddenDeckUpdate)
+                if (!container.context.headless)
+                  await callCardMove(target.uuid);
             }
           }
           const meta = target.meta;

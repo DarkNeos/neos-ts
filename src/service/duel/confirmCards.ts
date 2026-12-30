@@ -2,11 +2,10 @@ import { fetchCard, ygopro } from "@/api";
 import { Container } from "@/container";
 import { AudioActionType, playEffect } from "@/infra/audio";
 import { type CardType, replayStore } from "@/stores";
-import { registerDuelDialogReset } from "@/stores/duelDialogs";
 import { callCardConfirm } from "@/ui/Duel/PlayMat/Card";
 
 import { offerFor } from "./agent/bridge";
-import { displayConfirmCardsModal } from "./decisions";
+import { decisionsFor } from "./decisions";
 import { captureRequest, retireRequest } from "./request";
 
 const { DECK, EXTRA, GRAVE, REMOVED } = ygopro.CardZone;
@@ -62,7 +61,7 @@ export default async (
   if (!targets.length || container.conn.isClosed()) return;
   const controller = new AbortController();
   // 断线或退出时取消尚未结束的展示动画，释放当前消息的等待。
-  const unregister = registerDuelDialogReset(() => controller.abort());
+  const unregister = context.scope.register(() => controller.abort());
   try {
     const { FirstStrike, SecondStrike } =
       ygopro.StocGameMessage.MsgStart.PlayerType;
@@ -82,18 +81,19 @@ export default async (
     for (let start = 0; start < targets.length; start += groupSize) {
       if (!active()) return;
       const group = targets.slice(start, start + groupSize);
-      playEffect(AudioActionType.SOUND_REVEAL);
-      await Promise.all(
-        group.map((target, index) =>
-          callCardConfirm(target.uuid, {
-            signal: controller.signal,
-            spread:
-              spread && isStack(target)
-                ? { index, count: group.length }
-                : undefined,
-          }),
-        ),
-      );
+      if (!container.context.headless) playEffect(AudioActionType.SOUND_REVEAL);
+      if (!context.headless)
+        await Promise.all(
+          group.map((target, index) =>
+            callCardConfirm(target.uuid, {
+              signal: controller.signal,
+              spread:
+                spread && isStack(target)
+                  ? { index, count: group.length }
+                  : undefined,
+            }),
+          ),
+        );
       if (!needsDialog) {
         for (const target of group) {
           if (target.code === 0) target.meta = { id: 0, data: {}, text: {} };
@@ -102,9 +102,10 @@ export default async (
     }
     // 所有组归位后只等待一次本地确认，不向服务器发送选卡响应。
     if (needsDialog && active()) {
-      await displayConfirmCardsModal(
+      const offer = offerFor(container);
+      await decisionsFor(offer).displayConfirmCardsModal(
         targets,
-        offerFor(container),
+        offer,
         confirmCards.cards.map((card) => card.code),
       );
     }

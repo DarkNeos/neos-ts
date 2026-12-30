@@ -6,7 +6,7 @@ export default function handleChat(
   container: Container,
   message: Extract<ygopro.YgoStocMsg, { msg: "stoc_chat" }>,
 ) {
-  playEffect(AudioActionType.SOUND_CHAT);
+  if (!container.context.headless) playEffect(AudioActionType.SOUND_CHAT);
   const context = container.context;
   const chat = message.stoc_chat;
   context.chatStore.receive(chat.player, chat.msg);

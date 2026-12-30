@@ -23,7 +23,7 @@ export default async (container: Container, posChange: MsgPosChange) => {
       context.cardStore.resetFieldState(target);
 
     // TODO: 暂时用`Move`动画，后续可以单独实现一个改变表示形式的动画
-    await callCardMove(target.uuid);
+    if (!container.context.headless) await callCardMove(target.uuid);
   } else {
     console.warn(`<PosChange>target from ${posChange.card_info} is null`);
   }

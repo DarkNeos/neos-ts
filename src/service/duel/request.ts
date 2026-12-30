@@ -1,42 +1,30 @@
 import type { Container } from "@/container";
-import { currentUIContainer } from "@/container/compat";
-import {
-  markDuelPromptChange,
-  registerDuelDialogReset,
-  runDuelCleanup,
-} from "@/stores/duelDialogs";
-import { duelSelection } from "@/stores/duelSelection";
+import { isCurrent } from "@/container/compat";
+import { runDuelCleanup } from "@/stores/duelDialogs";
+import { selectionFor } from "@/stores/duelSelection";
 
-import { resetPlacement } from "./choosePlace";
-import { resetCounters } from "./counters";
-import { resetDecisions } from "./decisions";
+import { choosePlaceFor } from "./choosePlace";
+import { countersFor } from "./counters";
+import { createDecisions } from "./decisions";
 
-let generation = 0;
-registerDuelDialogReset(() => {
-  generation++;
-});
-
-/** Capture the owner before presentation or asynchronous card lookup. */
 export function captureRequest(container: Container) {
-  const id = generation;
-  const owner = currentUIContainer();
+  const { scope } = container.context;
+  const id = scope.generation;
   return () =>
     !container.conn.cancelled &&
-    generation === id &&
-    (!owner || owner === container) &&
-    currentUIContainer() === owner;
+    scope.generation === id &&
+    isCurrent(container);
 }
 
 export function retireRequest(container: Container) {
-  if (currentUIContainer() !== container) return;
-  generation++;
-  const { matStore } = container.context;
+  if (!isCurrent(container)) return;
+  const { scope, matStore } = container.context;
+  scope.generation++;
   if (!runDuelCleanup(() => matStore.clearPhaseCommands()))
     runDuelCleanup(() => matStore.activeActions.reset());
-  runDuelCleanup(resetPlacement);
-  runDuelCleanup(resetCounters);
-  resetDecisions();
-  runDuelCleanup(() => duelSelection.reset());
-  // Release the retiring selection’s hints before changing their owner.
-  markDuelPromptChange();
+  runDuelCleanup(choosePlaceFor(container).resetPlacement);
+  runDuelCleanup(countersFor(container).resetCounters);
+  scope.use(createDecisions).resetDecisions();
+  runDuelCleanup(() => selectionFor(container).reset());
+  scope.version++;
 }

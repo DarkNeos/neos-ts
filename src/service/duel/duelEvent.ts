@@ -56,6 +56,7 @@ export default async (container: Container, event: DuelEvent) => {
     const entry = matStore.chainCards[event.index - 1];
     if (!entry || entry.solved) return;
     if (event.stage === "built") {
+      if (container.context.headless) return;
       entry.building = true;
       // 短闪与发动收回并行，不另加协议等待。
       void presentationDelay(duelAnimation.chain.built).then(() => {
@@ -65,7 +66,8 @@ export default async (container: Container, event: DuelEvent) => {
       for (const item of matStore.chainCards) item.resolving = false;
       entry.building = false;
       entry.resolving = true;
-      await presentationDelay(duelAnimation.chain.solving);
+      if (!container.context.headless)
+        await presentationDelay(duelAnimation.chain.solving);
     }
   } else if (event.kind === "chain-result") {
     const entry = matStore.chainCards[event.index - 1];
@@ -78,10 +80,11 @@ export default async (container: Container, event: DuelEvent) => {
     }`;
     matStore.hint.esHint = text;
     historyStore.putHint(container.context, entry.controller, text, entry.code);
-    playEffect(AudioActionType.SOUND_INFO);
+    if (!container.context.headless) playEffect(AudioActionType.SOUND_INFO);
     if (!entry.resolving) {
       entry.resolving = true;
-      await presentationDelay(duelAnimation.chain.solving);
+      if (!container.context.headless)
+        await presentationDelay(duelAnimation.chain.solving);
       entry.resolving = false;
     }
   }

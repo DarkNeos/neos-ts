@@ -1,10 +1,5 @@
-import {
-  type ChoiceKind,
-  type DuelActionInitiator,
-  finishDuelAction,
-  notifyDuelAction,
-} from "./duelAction.ts";
-import { createDuelDialog } from "./duelDialogs.ts";
+import { type ChoiceKind, type DuelActionInitiator } from "./duelAction.ts";
+import { createDuelDialog, type DuelScope, uiScope } from "./duelDialogs.ts";
 
 interface ChoiceRequest<T> {
   /** Omit for a nested UI chooser whose parent submits the actual command. */
@@ -26,13 +21,20 @@ export class DuelChoice<T> {
   };
   private dialog: ReturnType<typeof createDuelDialog<T | undefined>>;
 
-  constructor(close: () => void) {
-    this.dialog = createDuelDialog<T | undefined>(() => {
-      const request = this.current;
-      this.current = undefined;
-      request?.signal?.removeEventListener("abort", request.abort);
-      close();
-    }, undefined);
+  private readonly scope: DuelScope;
+  constructor(close: () => void, scope: DuelScope = uiScope) {
+    this.scope = scope;
+    this.dialog = createDuelDialog<T | undefined>(
+      () => {
+        const request = this.current;
+        this.current = undefined;
+        request?.signal?.removeEventListener("abort", request.abort);
+        close();
+      },
+      undefined,
+      false,
+      scope,
+    );
   }
 
   reset() {
@@ -76,7 +78,7 @@ export class DuelChoice<T> {
   edited(id: number, initiator: DuelActionInitiator = "human") {
     const request = this.current;
     if (request?.id === id && request.kind && !request.submitting)
-      notifyDuelAction(request.kind, initiator, "edit");
+      this.scope.events.notifyDuelAction(request.kind, initiator, "edit");
   }
 
   submit(
@@ -101,9 +103,13 @@ export class DuelChoice<T> {
       // A nested picker still needs its original wait to deliver a value.
       if (request.kind) {
         request.submittedValue = value;
-        return finishDuelAction(request.kind, initiator, () => {
-          if (this.current === request) this.dialog.finish(value);
-        });
+        return this.scope.events.finishDuelAction(
+          request.kind,
+          initiator,
+          () => {
+            if (this.current === request) this.dialog.finish(value);
+          },
+        );
       }
       if (this.current !== request) return false;
       this.dialog.finish(value);

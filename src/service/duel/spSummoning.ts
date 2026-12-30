@@ -13,11 +13,12 @@ export default async (
 ) => {
   if (container.conn.cancelled) return;
   const type = fetchCard(spSummoning.code).data.type ?? 0;
-  playEffect(
-    type & TYPE_TOKEN
-      ? AudioActionType.SOUND_TOKEN
-      : AudioActionType.SOUND_SPECIAL_SUMMON,
-  );
+  if (!container.context.headless)
+    playEffect(
+      type & TYPE_TOKEN
+        ? AudioActionType.SOUND_TOKEN
+        : AudioActionType.SOUND_SPECIAL_SUMMON,
+    );
 
   const context = container.context;
   fetchEsHintMeta({
@@ -31,5 +32,6 @@ export default async (
     spSummoning.code,
     spSummoning.location,
   );
-  await displaySummonEffect(spSummoning.location, type, "special");
+  if (!container.context.headless)
+    await displaySummonEffect(spSummoning.location, type, "special");
 };

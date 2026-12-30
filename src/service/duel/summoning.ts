@@ -11,7 +11,7 @@ export default async (
   summoning: ygopro.StocGameMessage.MsgSummoning,
 ) => {
   if (container.conn.cancelled) return;
-  playEffect(AudioActionType.SOUND_SUMMON);
+  if (!container.context.headless) playEffect(AudioActionType.SOUND_SUMMON);
 
   const context = container.context;
   fetchEsHintMeta({
@@ -21,9 +21,10 @@ export default async (
   });
 
   context.historyStore.putSummon(context, summoning.code, summoning.location);
-  await displaySummonEffect(
-    summoning.location,
-    fetchCard(summoning.code).data.type ?? 0,
-    "normal",
-  );
+  if (!container.context.headless)
+    await displaySummonEffect(
+      summoning.location,
+      fetchCard(summoning.code).data.type ?? 0,
+      "normal",
+    );
 };

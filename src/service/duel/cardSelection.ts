@@ -1,5 +1,5 @@
 import type { Container } from "@/container";
-import { duelSelection, openCardSelection } from "@/stores/duelSelection";
+import { openCardSelection, selectionFor } from "@/stores/duelSelection";
 import { resetFieldPrompt } from "@/stores/fieldCards";
 import {
   displayFieldSelection,
@@ -20,8 +20,8 @@ export async function selectCards(
     (offer && !offer.current())
   )
     return;
-  resetFieldPrompt();
-  duelSelection.reset();
+  resetFieldPrompt(container);
+  selectionFor(container).reset();
   const result =
     displayFieldSelection(container, options) ??
     openCardSelection(container, { ...options, horizontal: true });

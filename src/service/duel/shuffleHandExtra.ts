@@ -2,7 +2,6 @@ import { type CardMeta, fetchCard, ygopro } from "@/api";
 import { Container } from "@/container";
 import { AudioActionType, playEffect } from "@/infra/audio";
 import { CardType } from "@/stores";
-import { registerDuelDialogReset } from "@/stores/duelDialogs";
 import { callCardMove, callCardShuffle } from "@/ui/Duel/PlayMat/Card";
 
 type MsgShuffleHandExtra = ygopro.StocGameMessage.MsgShuffleHandExtra;
@@ -27,7 +26,7 @@ export default async (
 ) => {
   if (container.conn.cancelled) return;
   const context = container.context;
-  playEffect(AudioActionType.SOUND_SHUFFLE);
+  if (!container.context.headless) playEffect(AudioActionType.SOUND_SHUFFLE);
   const { cards: codes, player: controller, zone } = shuffleHandExtra;
 
   const cards = context.cardStore
@@ -42,7 +41,7 @@ export default async (
   const animateHand = zone === HAND && targetCards.length > 1;
   const abort = new AbortController();
   // 服务器正常断开后仍按序处理已收消息，主动退出或回放定位才取消。
-  const unregister = registerDuelDialogReset(() => abort.abort(), true);
+  const unregister = context.scope.register(() => abort.abort(), true);
   try {
     await Promise.all(
       targetCards.map((card, index) => {
@@ -62,13 +61,13 @@ export default async (
           setCardCode(card, code);
           card.descriptionHints = {};
         };
-        if (animateHand)
+        if (animateHand && !context.headless)
           return callCardShuffle(card.uuid, {
             signal: abort.signal,
             onCovered: update,
           });
         update();
-        return callCardMove(card.uuid);
+        if (!context.headless) return callCardMove(card.uuid);
       }),
     );
   } finally {

@@ -7,7 +7,7 @@ export default (
   container: Container,
   newTurn: ygopro.StocGameMessage.MsgNewTurn,
 ) => {
-  playEffect(AudioActionType.SOUND_NEXT_TURN);
+  if (!container.context.headless) playEffect(AudioActionType.SOUND_NEXT_TURN);
   const context = container.context;
   const player = newTurn.player;
   context.matStore.currentPlayer = player;

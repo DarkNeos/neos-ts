@@ -9,7 +9,7 @@ import {
 import { Container } from "@/container";
 
 import { offerFor } from "./agent/bridge";
-import { displayOptionModal } from "./decisions";
+import { decisionsFor } from "./decisions";
 
 export default async (
   _container: Container,
@@ -17,7 +17,8 @@ export default async (
 ) => {
   const options = selectOption.options;
 
-  await displayOptionModal(
+  const offer = offerFor(_container, selectOption.player);
+  await decisionsFor(offer).displayOptionModal(
     fetchStrings(Region.System, 556),
     options.length
       ? options.map(({ code, response }) => ({
@@ -28,6 +29,6 @@ export default async (
         }))
       : [{ info: fetchStrings(Region.System, 556), response: 0 }],
     1,
-    offerFor(_container, selectOption.player),
+    offer,
   );
 };

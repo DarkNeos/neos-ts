@@ -8,7 +8,8 @@ export default function handleHsPlayerEnter(
 ) {
   const { name, pos } = message.stoc_hs_player_enter;
   if (pos < 0 || pos > 5) return;
-  playEffect(AudioActionType.SOUND_PLAYER_ENTER);
+  if (!container.context.headless)
+    playEffect(AudioActionType.SOUND_PLAYER_ENTER);
   const room = container.context.roomStore;
   const player = room.players[pos];
   if (player && (!player.name || player.name === name)) {

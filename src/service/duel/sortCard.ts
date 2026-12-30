@@ -1,7 +1,7 @@
 import { fetchCard, ygopro } from "@/api";
 
 import type { Offer } from "./agent/bridge";
-import { displaySortCardModal } from "./decisions";
+import { decisionsFor } from "./decisions";
 
 type MsgSortCard = ygopro.StocGameMessage.MsgSortCard;
 
@@ -13,5 +13,5 @@ export default async (sortCard: MsgSortCard, offer?: Offer) => {
       response: response!,
     };
   });
-  await displaySortCardModal(options, offer);
+  await decisionsFor(offer).displaySortCardModal(options, offer);
 };

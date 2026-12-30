@@ -22,7 +22,8 @@ export default (container: Container, updateCounter: MsgUpdateCounter) => {
         } else {
           target.counters[counterType] = count;
         }
-        playEffect(AudioActionType.SOUND_COUNTER_ADD);
+        if (!container.context.headless)
+          playEffect(AudioActionType.SOUND_COUNTER_ADD);
         break;
       }
       case ygopro.StocGameMessage.MsgUpdateCounter.ActionType.REMOVE: {
@@ -32,7 +33,8 @@ export default (container: Container, updateCounter: MsgUpdateCounter) => {
             target.counters[counterType] - count,
           );
         }
-        playEffect(AudioActionType.SOUND_COUNTER_REMOVE);
+        if (!container.context.headless)
+          playEffect(AudioActionType.SOUND_COUNTER_REMOVE);
         break;
       }
       default: {

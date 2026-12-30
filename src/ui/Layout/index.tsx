@@ -36,6 +36,7 @@ import { PageDiagnostics, RecentDiagnostics } from "@/ui/Shared/Diagnostics";
 import { signIn } from "@/ui/Shared/useRequireLogin";
 
 import { setCssProperties } from "../Duel/PlayMat/css";
+import { OpponentStatus } from "../Match/HarnessInvite";
 import { SettingDialog } from "../Setting";
 import { ConnectionStatus } from "../Shared/ConnectionStatus";
 import { HomeScreenGuide, useHomeScreenGuide } from "./HomeScreenGuide";
@@ -432,6 +433,7 @@ export const Component = () => {
         }
       >
         <ConnectionStatus />
+        <OpponentStatus />
         <PageDiagnostics
           key={outletSection}
           locationKey={locationKey}

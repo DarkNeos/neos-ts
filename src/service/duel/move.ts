@@ -241,6 +241,7 @@ export default async (container: Container, move: MsgMove) => {
     material.location.position = to.position;
   }
 
+  if (context.headless) return;
   // 维护完了之后，开始播放音效和动画
 
   if (to.zone === REMOVED) {

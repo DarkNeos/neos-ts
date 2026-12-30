@@ -28,7 +28,7 @@ export default async function battle(
     card.meta.data.atk = stats.attack;
     card.meta.data.def = stats.defense;
   }
-  if (isRebuilding()) return;
+  if (container.context.headless || isRebuilding()) return;
 
   const declaration = {
     attackerUuid: attacker.uuid,

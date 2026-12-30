@@ -15,15 +15,16 @@ export default async (
   const operation = shuffleDeck.deckOperation;
   if (operation?.kind === "reverse") {
     context.matStore.deckReserved = !context.matStore.deckReserved;
-    await Promise.all(
-      context.cardStore.inner
-        .filter(
-          (card) =>
-            card.location.zone === ygopro.CardZone.DECK &&
-            !card.location.is_overlay,
-        )
-        .map((card) => callCardMove(card.uuid)),
-    );
+    if (!context.headless)
+      await Promise.all(
+        context.cardStore.inner
+          .filter(
+            (card) =>
+              card.location.zone === ygopro.CardZone.DECK &&
+              !card.location.is_overlay,
+          )
+          .map((card) => callCardMove(card.uuid)),
+      );
     return;
   }
   const player = shuffleDeck.player;
@@ -44,7 +45,7 @@ export default async (
     card.location.position = operation.faceup
       ? ygopro.CardPosition.FACEUP_ATTACK
       : ygopro.CardPosition.FACEDOWN_DEFENSE;
-    await callCardMove(card.uuid);
+    if (!container.context.headless) await callCardMove(card.uuid);
     if (operation.code > 0)
       await confirmCards(container, {
         player,
@@ -59,7 +60,7 @@ export default async (
       });
     return;
   }
-  playEffect(AudioActionType.SOUND_SHUFFLE);
+  if (!container.context.headless) playEffect(AudioActionType.SOUND_SHUFFLE);
   context.matStore.clearChainBindings(deck.map((card) => card.uuid));
   for (const card of deck) {
     context.cardStore.resetFieldState(card);
@@ -69,6 +70,7 @@ export default async (
     card.originalData = undefined;
     card.location.position = ygopro.CardPosition.FACEDOWN_DEFENSE;
   }
+  if (context.headless) return;
   const controller = new AbortController();
   const unregister = registerDuelDialogReset(() => controller.abort());
   try {

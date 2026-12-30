@@ -1,0 +1,114 @@
+# Play against your own Harness
+
+Open Single Player in the lobby on desktop Chrome. Keep the selected deck
+for yourself and choose a saved deck for the guest. Confirm the list before
+inviting a trusted local CDP client. The guest receives a copy of all three
+zones. It cannot select a library entry or set the endpoint, nickname or
+room code. A browser debugger can inspect the entire page. Use a separate
+browser profile and only grant debugging access to trusted programs.
+
+## Boundaries
+
+One document owns one visible player and one headless guest. Each has a
+Container, a Context, an ordered socket consumer and independent prompt,
+clock and command state. The coordinator owns the one-use invitation,
+pair identity and lease. It waits for the host before opening the guest
+and verifies standard single rules, roles and both complete rosters before
+enabling uploads. Only the host starts a game. No automatic recovery,
+spectator switching, server bot or rematch runs in this mode.
+
+Both seats use the same room operations and duel handlers. Input adapters
+only select a current operation. Its owner validates and edits the request,
+sends through its captured connection and handles reset. The guest skips
+presentation and recording. Its private decision stream derives from its
+own incoming messages. The existing agent allowlist and takeover semantics
+apply only to the visible client outside this mode.
+
+## Verification
+
+Exercise Koishi with two clients in one tab first. Check both perspectives,
+deck bytes, independent deadlines and packet order. Compare UI and CDP
+edits and a single confirmation of picks 3, undo, 2, 1. Test revoked and
+late requests, seat changes, rejection, disconnect and result delivery.
+Replay only the host recording. Run type, lint, build, unit, Agent and
+Chrome suites including ordinary bot and training sessions.
+
+## Invitation and play
+
+On **Match → Single Player → My Harness**, select a saved local deck or a
+confirmed personal cloud deck. Both seats may use the same list. Check the
+two sources and main, extra and side counts. Invitations expire after two
+minutes. Changing account, cancelling, leaving or refreshing revokes them.
+
+Use the same page's main world through CDP with `Runtime.evaluate`,
+`awaitPromise: true` and `returnByValue: true`. Keep the session ID in the
+client. The example uses a local variable for readability.
+
+```js
+const api = window.neosAgent.opponent;
+const invitation = api.pending();
+if (!invitation) throw Error("No invitation");
+const { sessionId } = api.create(invitation.inviteId);
+const timer = setInterval(() => api.heartbeat(sessionId), 10000);
+try {
+  for (;;) {
+    const step = await api.waitForAction(sessionId);
+    if (!step) return;
+    if (step.action === "duel") break;
+    const answer = { ready: [], chooseHand: ["rock"], chooseTurn: ["first"] };
+    const receipt = api[step.action](sessionId, step.requestId, ...answer[step.action]);
+    if (receipt !== "submitted") return;
+  }
+  let after;
+  for (;;) {
+    const d = await api.waitForDecision(sessionId, after);
+    if (!d) break;
+    const actionId = await chooseOne(d);
+    if (api.act(sessionId, {requestId: d.requestId, revision: d.revision, actionId}) !== "submitted") break;
+    after = d.requestId;
+  }
+  console.log(api.status(sessionId));
+} finally {
+  clearInterval(timer);
+  api.stop(sessionId);
+}
+```
+
+Wrap the example in an async function. Supply `chooseOne` from your own
+Harness. Run the heartbeat independently of model inference. A 60-second
+gap closes the guest. Never retry an uncertain response. Read the
+[API reference](../src/ui/Agent/guide.md) for declaration search, decision
+labels and failure handling. The player clicks Ready and Start and operates
+all human prompts. Either party can stop the guest. During play the host
+keeps the table and can exit or receive the server result. A disconnect
+alone supplies no winner.
+
+## Implementation and limits
+
+- `OpponentMatch` creates the normal UI connection first and a separate
+  registered guest after room, host and seat confirmation. The random
+  Koishi named room and matching player names are consistency checks.
+  Room list privacy and authentication of other players are not guaranteed.
+  Both peers must report matching checked, shuffled single-game rules.
+- `roomActions` binds the seat, stage, choice generation and connection.
+  Both CDP adapters and the waiting room call its eligibility and submission
+  functions. Each seat uses a separate pending-send set. An accepted local
+  send is distinct from the server's ready notification.
+- Each Context has its own stores and DuelScope. `captureRequest` guards
+  async work. Commands, phases and exact card actions validate through
+  ActiveActionProcess. A temporary play setting requests available chains.
+  CardSelectionProcess owns preselection, legality, toggles and ordered
+  confirmation. Placement, declaration, counter and dialog handlers bind
+  to the same request regardless of presentation. Only the UI scope has
+  React consumers, manual takeover, global feedback and recording.
+- `socketOwner` resolves the original connection at receipt and send.
+  A detached socket cannot mutate a replacement. The guest never writes
+  the stored side deck or the host playback stream. The public API hides
+  unconfirmed opponent identities. A full CDP debugger has access to the
+  host page. Use trusted software on a loopback port.
+
+For a reproducible comparison run `npm run test:e2e -- --project=chrome tests/e2e/harness-opponent.spec.ts`.
+The deterministic server fixtures use actual Chrome and CDP. For the live
+room run `npm run test:e2e:live -- tests/e2e/live/harness-opponent.spec.ts`.
+This opens a Koishi game with two test decks, plays through a phase change,
+surrenders the human seat and checks the downloaded replay in the player.

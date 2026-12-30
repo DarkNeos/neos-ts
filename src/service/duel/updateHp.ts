@@ -18,16 +18,17 @@ export default async (
   let amount = 0;
   if (msgUpdateHp.type_ === MsgUpdateHp.ActionType.DAMAGE) {
     if (source !== "cost") {
-      playEffect(AudioActionType.SOUND_DAMAGE);
+      if (!container.context.headless) playEffect(AudioActionType.SOUND_DAMAGE);
       fetchEsHintMeta({ context, originMsg: i18next.t("Hint:Damage") });
     }
     amount = -msgUpdateHp.value;
   } else if (msgUpdateHp.type_ === MsgUpdateHp.ActionType.RECOVER) {
-    playEffect(AudioActionType.SOUND_RECOVER);
+    if (!container.context.headless) playEffect(AudioActionType.SOUND_RECOVER);
     fetchEsHintMeta({ context, originMsg: i18next.t("Hint:Recover") });
     amount = msgUpdateHp.value;
   }
   player.life += amount;
+  if (context.headless) return;
   if (
     context.matStore.initInfo.me.life >
     context.matStore.initInfo.op.life * 2

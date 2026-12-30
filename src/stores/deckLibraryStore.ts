@@ -195,6 +195,25 @@ export const deckLibraryStore = proxy({
     return personalCloudDeckStore.resolve(record.deckId);
   },
 
+  async readForPlay(
+    id: string,
+    current: () => boolean = () => true,
+  ): Promise<IDeck | undefined> {
+    const owner = session;
+    const entry = deckLibraryStore.entries.find((item) => item.id === id);
+    if (
+      entry?.source === "cloud" &&
+      entry.deck &&
+      (await upgradeReleasedCards(entry.deck)) !== entry.deck
+    ) {
+      if (!current() || owner !== session) return;
+      await personalCloudDeckStore.refresh().catch(() => undefined);
+    }
+    if (!current() || owner !== session) return;
+    const deck = await deckLibraryStore.resolve(id);
+    if (current() && owner === session) return deck;
+  },
+
   async select(
     id: string,
     purpose: "edit" | "play" = "edit",
@@ -203,22 +222,14 @@ export const deckLibraryStore = proxy({
     const currentSession = session;
     deckLibraryStore.selectingId = id;
     try {
-      // 对战选择器会直接提交所选卡组。编辑器在自动换号写回前另行核对。
-      const entry =
+      const deck =
         purpose === "play"
-          ? deckLibraryStore.entries.find((item) => item.id === id)
-          : undefined;
-      if (
-        entry?.source === "cloud" &&
-        entry.deck &&
-        (await upgradeReleasedCards(entry.deck)) !== entry.deck
-      ) {
-        if (revision !== selectionRevision || currentSession !== session)
-          return;
-        await personalCloudDeckStore.refresh().catch(() => undefined);
-      }
-      if (revision !== selectionRevision || currentSession !== session) return;
-      const deck = await deckLibraryStore.resolve(id);
+          ? await deckLibraryStore.readForPlay(
+              id,
+              () => revision === selectionRevision,
+            )
+          : await deckLibraryStore.resolve(id);
+      if (!deck) return;
       if (revision !== selectionRevision || currentSession !== session) return;
       deckLibraryStore.selectedId = id;
       if (id.startsWith("local:")) deckStore.selectedDeckName = deck.deckName;

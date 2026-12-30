@@ -29,5 +29,5 @@ export default async (
     targetUuid: target?.uuid,
     directAttack: attack.direct_attack,
   };
-  await presentationDelay(200);
+  if (!container.context.headless) await presentationDelay(200);
 };

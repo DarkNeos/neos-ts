@@ -1,6 +1,8 @@
 import { ygopro } from "@/api";
 import { Container } from "@/container";
 
+import { acknowledgeRoom } from "./actions";
+
 export default function handleHsPlayerChange(
   container: Container,
   message: Extract<ygopro.YgoStocMsg, { msg: "stoc_hs_player_change" }>,
@@ -10,6 +12,11 @@ export default function handleHsPlayerChange(
   const State = ygopro.StocHsPlayerChange.State;
   if (pos < 0 || pos > 5) return;
   const player = room.players[pos];
+  if (
+    pos === room.localSeat &&
+    (state === State.READY || state === State.NO_READY)
+  )
+    acknowledgeRoom(container);
   switch (state) {
     case State.MOVE:
       if (target === pos || target < 0 || target > 5 || !player) return;

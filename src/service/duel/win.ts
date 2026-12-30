@@ -15,6 +15,10 @@ export default async (container: Container, win: MsgWin) => {
   context.matStore.deckReserved = false;
   context.matStore.chainCards = [];
   context.matStore.stopClock();
+  if (context.headless) {
+    context.scope.reset();
+    return;
+  }
   const { win_player, reason } = win;
 
   const isWin = win_player === 2 ? null : context.matStore.isMe(win_player);

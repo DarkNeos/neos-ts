@@ -12,13 +12,6 @@ import { remainingTime } from "./clock";
 import { ChainSetting, InitInfo, MatState } from "./types";
 
 /**
- * 根据controller判断是自己还是对方。
- * 这个无需export，尽量逻辑收拢在store内部。
- */
-const getWhom = (controller: number): "me" | "op" =>
-  isMe(controller) ? "me" : "op";
-
-/**
  * 根据自己的先后手判断是否是自己
  * 原本名字叫judgeSelf
  */
@@ -47,106 +40,113 @@ const defaultInitInfo = {
   extraSize: 0,
 };
 
-const initInfo: MatState["initInfo"] = proxy({
-  me: { ...defaultInitInfo },
-  op: { ...defaultInitInfo },
-  of: (controller: number) => initInfo[getWhom(controller)],
-  set: (controller: number, obj: Partial<InitInfo>) => {
-    initInfo[getWhom(controller)] = {
-      ...initInfo[getWhom(controller)],
-      ...obj,
-    };
-  },
-});
+function createInitialState(owner: () => MatStore) {
+  const getWhom = (controller: number) =>
+    isMe(controller, owner()) ? "me" : "op";
+  const initInfo: MatState["initInfo"] = proxy({
+    me: { ...defaultInitInfo },
+    op: { ...defaultInitInfo },
+    of: (controller: number) => initInfo[getWhom(controller)],
+    set: (controller: number, obj: Partial<InitInfo>) => {
+      initInfo[getWhom(controller)] = {
+        ...initInfo[getWhom(controller)],
+        ...obj,
+      };
+    },
+  });
 
-const initialState: Omit<MatState, "reset" | "clearPhaseCommands"> = {
-  chains: [],
-  attackMessage: null,
-  attackDeclaration: null,
-  chainCards: [],
-  playerHints: {},
-  timeLimits: {
-    activePlayer: null,
-    receivedAt: 0,
-    limit: 0,
-    // 时间限制
-    me: -1,
-    op: -1,
-    of: (controller: number) => matStore.timeLimits[getWhom(controller)],
-    set: (controller: number, time: number) => {
-      matStore.stopClock();
-      matStore.timeLimits[getWhom(controller)] = Math.max(0, time);
-      matStore.timeLimits.limit = Math.max(matStore.timeLimits.limit, time);
-      matStore.timeLimits.activePlayer = controller;
-      matStore.timeLimits.receivedAt = Date.now();
+  const initialState: Omit<MatState, "reset" | "clearPhaseCommands"> = {
+    chains: [],
+    attackMessage: null,
+    attackDeclaration: null,
+    chainCards: [],
+    playerHints: {},
+    timeLimits: {
+      activePlayer: null,
+      receivedAt: 0,
+      limit: 0,
+      // 时间限制
+      me: -1,
+      op: -1,
+      of: (controller: number) => owner().timeLimits[getWhom(controller)],
+      set: (controller: number, time: number) => {
+        owner().stopClock();
+        owner().timeLimits[getWhom(controller)] = Math.max(0, time);
+        owner().timeLimits.limit = Math.max(owner().timeLimits.limit, time);
+        owner().timeLimits.activePlayer = controller;
+        owner().timeLimits.receivedAt = Date.now();
+      },
     },
-  },
-  stopClock: () => {
-    const clock = matStore.timeLimits;
-    if (clock.activePlayer === null) return;
-    const who = getWhom(clock.activePlayer);
-    clock[who] = remainingTime(clock[who], clock.receivedAt, Date.now());
-    clock.activePlayer = null;
-  },
-  initInfo,
-  selfType: ygopro.StocTypeChange.SelfType.UNKNOWN,
-  waitingForPlayer: false,
-  hint: { code: -1 },
-  currentPlayer: -1,
-  phase: {
-    currentPhase: ygopro.StocGameMessage.MsgNewPhase.PhaseType.UNKNOWN,
-    command: null,
-    enableBp: false, // 允许进入战斗阶段
-    enableM2: false, // 允许进入M2阶段
-    enableEp: false, // 允许回合结束
-  },
-  unimplemented: 0,
-  handResults: {
-    me: 0,
-    op: 0,
-    of: (controller: number) => matStore.handResults[getWhom(controller)],
-    set(controller, result) {
-      matStore.handResults[getWhom(controller)] = result;
+    stopClock: () => {
+      const clock = owner().timeLimits;
+      if (clock.activePlayer === null) return;
+      const who = getWhom(clock.activePlayer);
+      clock[who] = remainingTime(clock[who], clock.receivedAt, Date.now());
+      clock.activePlayer = null;
     },
-  },
-  tossResult: undefined,
-  chainSetting: ChainSetting.CHAIN_SMART,
-  deckReserved: false,
-  duelEnd: false,
-  // methods
-  isMe,
-  turnCount: 0,
-  error: "",
-};
+    initInfo,
+    selfType: ygopro.StocTypeChange.SelfType.UNKNOWN,
+    waitingForPlayer: false,
+    hint: { code: -1 },
+    currentPlayer: -1,
+    phase: {
+      currentPhase: ygopro.StocGameMessage.MsgNewPhase.PhaseType.UNKNOWN,
+      command: null,
+      enableBp: false, // 允许进入战斗阶段
+      enableM2: false, // 允许进入M2阶段
+      enableEp: false, // 允许回合结束
+    },
+    unimplemented: 0,
+    handResults: {
+      me: 0,
+      op: 0,
+      of: (controller: number) => owner().handResults[getWhom(controller)],
+      set(controller, result) {
+        owner().handResults[getWhom(controller)] = result;
+      },
+    },
+    tossResult: undefined,
+    chainSetting: ChainSetting.CHAIN_SMART,
+    deckReserved: false,
+    duelEnd: false,
+    // methods
+    isMe: (player) => isMe(player, owner()),
+    turnCount: 0,
+    error: "",
+  };
+
+  return initialState;
+}
 
 export class MatStore implements MatState, NeosStore {
   readonly activeActions = ref(new ActiveActionProcess<CardType>());
   readonly battlePresentation = ref(new BattlePresentation());
   attackMessage: MatState["attackMessage"] = null;
   attackDeclaration: MatState["attackDeclaration"] = null;
-  stopClock = initialState.stopClock;
-  chains = initialState.chains;
+  private readonly initial = ref(createInitialState(() => proxy(this)));
+  stopClock = this.initial.stopClock;
+  chains = this.initial.chains;
   chainCards: MatState["chainCards"] = [];
   playerHints: MatState["playerHints"] = {};
-  chainSetting = initialState.chainSetting;
-  deckReserved = initialState.deckReserved;
-  timeLimits = initialState.timeLimits;
-  initInfo = initialState.initInfo;
+  chainSetting = this.initial.chainSetting;
+  deckReserved = this.initial.deckReserved;
+  timeLimits = this.initial.timeLimits;
+  initInfo = this.initial.initInfo;
   observerSide = 0;
-  selfType = initialState.selfType;
-  waitingForPlayer = initialState.waitingForPlayer;
-  hint = initialState.hint;
-  currentPlayer = initialState.currentPlayer;
-  phase = initialState.phase;
-  unimplemented = initialState.unimplemented;
-  handResults = initialState.handResults;
-  tossResult = initialState.tossResult;
-  duelEnd = initialState.duelEnd;
-  turnCount = initialState.turnCount;
-  error = initialState.error;
+  selfType = this.initial.selfType;
+  waitingForPlayer = this.initial.waitingForPlayer;
+  hint = this.initial.hint;
+  currentPlayer = this.initial.currentPlayer;
+  phase = this.initial.phase;
+  unimplemented = this.initial.unimplemented;
+  handResults = this.initial.handResults;
+  tossResult = this.initial.tossResult;
+  duelEnd = this.initial.duelEnd;
+  turnCount = this.initial.turnCount;
+  error = this.initial.error;
 
   // methods
-  isMe = initialState.isMe;
+  isMe = this.initial.isMe;
   clearAttack(): void {
     this.attackMessage = null;
     this.clearAttackPresentation();
@@ -183,8 +183,8 @@ export class MatStore implements MatState, NeosStore {
     this.timeLimits.activePlayer = null;
     this.timeLimits.receivedAt = 0;
     this.timeLimits.limit = 0;
-    this.initInfo.me = defaultInitInfo;
-    this.initInfo.op = defaultInitInfo;
+    this.initInfo.me = { ...defaultInitInfo };
+    this.initInfo.op = { ...defaultInitInfo };
     this.observerSide = 0;
     this.selfType = ygopro.StocTypeChange.SelfType.UNKNOWN;
     this.waitingForPlayer = false;
@@ -203,7 +203,7 @@ export class MatStore implements MatState, NeosStore {
     this.tossResult = undefined;
     this.duelEnd = false;
     this.turnCount = 0;
-    this.error = initialState.error;
+    this.error = this.initial.error;
   }
 }
 
