@@ -281,6 +281,8 @@
     "Attribute": "Attribute",
     "Race": "Race",
     "Type": "Type",
+    "MatchAny": "Match any",
+    "MatchAll": "Match all",
     "Level": "Level",
     "PendulumScale": "Pendulum Scale",
     "Attack": "Attack",

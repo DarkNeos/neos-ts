@@ -281,6 +281,8 @@
     "Attribute": "属性",
     "Race": "種族",
     "Type": "カードの種類",
+    "MatchAny": "いずれか",
+    "MatchAll": "すべて",
     "Level": "レベル",
     "PendulumScale": "ペンデュラムスケール",
     "Attack": "攻撃力",
