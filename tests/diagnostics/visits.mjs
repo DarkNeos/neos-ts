@@ -82,7 +82,12 @@ async function profile(time) {
   return context;
 }
 
-async function totals(label, date, pv, uv) {
+async function totals(label, date, pv, uv, browserViews = pv) {
+  // A database commit can be visible to psql before the browser's response
+  // handler has recorded it. Wait for both before advancing to another tab.
+  await expect
+    .poll(() => sent.filter((v) => v.day === date).length)
+    .toBe(browserViews);
   const expected = date + "," + pv + "," + uv;
   await expect
     .poll(() => run("/receiver/visits", date), { timeout: 10000 })
@@ -282,6 +287,7 @@ try {
     "2000-01-01",
     1,
     1,
+    0, // Seeded directly in PostgreSQL to exercise expiry.
   );
 
   sql(
