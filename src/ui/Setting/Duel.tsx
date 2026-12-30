@@ -1,4 +1,4 @@
-import { PictureOutlined } from "@ant-design/icons";
+import { DashboardOutlined, PictureOutlined } from "@ant-design/icons";
 import { useTranslation } from "react-i18next";
 import { useSnapshot } from "valtio";
 
@@ -43,6 +43,14 @@ export const DuelSetting = () => {
           onChange={(fieldArtwork) =>
             settingStore.saveDuelConfig({ fieldArtwork })
           }
+        />
+      </div>
+      <div className={styles.row}>
+        <Toggle
+          icon={<DashboardOutlined />}
+          label={t("ShowFps")}
+          checked={duel.showFps}
+          onChange={(showFps) => settingStore.saveDuelConfig({ showFps })}
         />
       </div>
     </div>

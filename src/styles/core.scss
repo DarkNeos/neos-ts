@@ -396,6 +396,9 @@ html:is([data-duel-portrait], [data-duel-landscape]) {
 
 html[data-duel-landscape] {
   --duel-dock-width: var(--duel-rail);
+  --duel-rail-height: calc(
+    var(--duel-surface-height) - var(--duel-dock-top, 0px)
+  );
   --duel-detail-start: calc(var(--duel-op-height, 32px) + 4px);
   --duel-notice-space: 0px;
   // Give a transient message one row and its gap beside a pending decision.
@@ -407,7 +410,7 @@ html[data-duel-landscape] {
   }
   --duel-dock-limit: min(
     235px,
-    calc(var(--duel-surface-height) - 48px - var(--duel-notice-space))
+    calc(var(--duel-rail-height) - 48px - var(--duel-notice-space))
   );
   // The latest decision wins over a previously open reader. The player can
   // still inspect a pile or open chat during that decision, then return to it.
@@ -427,7 +430,7 @@ html[data-duel-landscape] {
       &:has(.duel-chain-panel) {
         --duel-dock-limit: min(
           220px,
-          calc(var(--duel-surface-height) - 130px - var(--duel-notice-space))
+          calc(var(--duel-rail-height) - 130px - var(--duel-notice-space))
         );
       }
     }
@@ -478,6 +481,7 @@ html[data-duel-landscape] {
   .duel-right-rail {
     position: absolute;
     inset: 0 0 0 auto;
+    margin-top: var(--duel-dock-top, 0px);
     width: var(--duel-rail);
     display: flex;
     flex-direction: column;
@@ -525,7 +529,7 @@ html[data-duel-landscape] {
     left: auto;
     width: var(--duel-rail);
     // A temporary reader borrows the choice column until explicitly closed.
-    top: 0;
+    top: var(--duel-dock-top, 0px);
     .neos-drawer-content-wrapper {
       width: 100% !important;
     }

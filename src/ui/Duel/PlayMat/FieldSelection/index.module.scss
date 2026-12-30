@@ -89,7 +89,7 @@
     // Leave a scrollable link and the toolbar reachable even with a long effect.
     min-height: 64px;
     max-height: calc(
-      var(--duel-surface-height) - 130px - var(--duel-notice-space)
+      var(--duel-rail-height) - 130px - var(--duel-notice-space)
     );
     overflow-y: auto;
     overflow-wrap: anywhere;

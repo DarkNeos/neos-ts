@@ -235,3 +235,51 @@
     }
   }
 }
+
+.fps {
+  position: fixed;
+  top: max(12px, env(safe-area-inset-top));
+  right: max(12px, env(safe-area-inset-right));
+  pointer-events: none;
+  border: 1px solid var(--rim);
+  border-radius: 6px;
+  background: var(--panel);
+  color: var(--signal);
+  font:
+    700 12px/20px ui-monospace,
+    monospace;
+  white-space: nowrap;
+  text-align: center;
+  // Keep space for three digits so changes never move the player panels.
+  width: calc(7ch + 12px);
+}
+
+// The 22px badge and a 4px gap precede any other panel in this corner.
+:global(html):has(.fps) {
+  --duel-fps-clearance: calc(max(12px, env(safe-area-inset-top)) + 26px);
+}
+
+:global(html[data-duel-portrait]) .fps {
+  position: static;
+  flex: none;
+  font-size: 11px;
+}
+
+:global(html[data-duel-landscape]) {
+  .fps {
+    inset: 0 0 auto auto;
+  }
+  &:has(.fps) {
+    --duel-dock-top: 26px;
+  }
+}
+
+:global(html:not([data-duel-portrait], [data-duel-landscape])):has(.fps) {
+  :global(.duel-side-drawer),
+  :global(.duel-notices .neos-notification) {
+    top: var(--duel-fps-clearance);
+  }
+  :global(.duel-notices .neos-message) {
+    max-width: calc(100% - 168px);
+  }
+}
