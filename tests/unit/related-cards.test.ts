@@ -193,3 +193,29 @@ test("slashes in localized series names survive alongside alternate labels", () 
   assert.deepEqual(find(2).cards, [fusion]);
   assert.deepEqual(find(3).cards, [fusion]);
 });
+
+test("artwork aliases keep quoted labels in both directions even when translations differ", () => {
+  const original = card(100, "Original", "", { setcode: 42 });
+  const other = card(101, "Alternate", "", { alias: 100, setcode: 42 });
+  const third = card(102, "Reprint", "", { alias: 100, setcode: 42 });
+  const support = card(200, "Support", '"Reprint" and "Alternate"');
+  const member = card(300, "Member", "", { setcode: 42 });
+  for (const pool of [
+    [other, original, third],
+    [other, third],
+  ]) {
+    const find = indexRelatedCards([...pool, support, member], empty, empty);
+    const representative = pool.includes(original) ? original : other;
+    assert.deepEqual(find(support.id).cards, [representative]);
+    assert.deepEqual(find(member.id).cards, [representative]);
+    for (const source of pool) {
+      assert.deepEqual(
+        [...find(source.id).reasons],
+        [
+          [support.id, "NamedCards"],
+          [member.id, "SeriesCards"],
+        ],
+      );
+    }
+  }
+});

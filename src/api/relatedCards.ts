@@ -100,6 +100,7 @@ export function indexRelatedCards(
 
   // An environment can admit several printings without their original ID.
   const printings = new Map<number, CardMeta>();
+  const artworkNames = new Map<CardMeta, string[]>();
   const names = new Map<string, CardMeta[]>();
   const mentions = new Map<string, CardMeta[]>();
   const members = new Map<number, CardMeta[]>();
@@ -118,8 +119,13 @@ export function indexRelatedCards(
     const { name, desc } = card.text;
     if (alias && !ruleName(id, alias)) {
       const base = byId.get(alias) ?? printings.get(alias);
-      if (base && base.text.name === name) {
+      if (base) {
         byId.set(id, base);
+        // Artwork identity is independent of the translation on a printing.
+        if (name && name !== base.text.name) {
+          append(names, name, base);
+          append(artworkNames, base, name);
+        }
         continue;
       }
       printings.set(alias, card);
@@ -167,6 +173,8 @@ export function indexRelatedCards(
       const quoted = references.get(source) ?? [];
       for (const label of quoted) collect(names.get(label), "NamedCards");
       collect(mentions.get(source.text.name ?? ""), "NamedCards");
+      for (const name of artworkNames.get(source) ?? [])
+        collect(mentions.get(name), "NamedCards");
 
       for (const label of quoted)
         for (const code of sets.get(label) ?? [])

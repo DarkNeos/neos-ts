@@ -31,8 +31,10 @@ active databases.
 
 - Use the same unfiltered pool as ordinary search. Keep one representative
   per artwork family, preferring the base if available and otherwise the first
-  eligible printing. Rule-name aliases remain distinct. Exclude tokens and
-  the source family.
+  eligible printing. Use the artwork alias even when two printings have
+  different translations. Keep both labels for quoted-name lookups in
+  either direction. Rule-name aliases remain distinct. Exclude tokens
+  and the source family.
 - Rank quoted full names (including named materials) and reverse mentions
   first, then quoted series support in both directions and shared series.
   Decode four 16-bit entries. A shared parent mask connects sibling series
@@ -65,7 +67,7 @@ allows three copies across zones even when a list shows a lower limit.
 Both searches use [the page pool](deck-page-environment.md). A blank search
 supplies the catalog. The related module loads only on first use, caches
 the index by catalog identity and drops results from stale sources. The lazy
-JavaScript chunk measured about 1.4 kB gzip in the local build. Changing
+JavaScript chunk measured about 1.45 kB gzip in the local build. Changing
 format or receiving a new dynamic 408 response replaces the catalog. OCG/TCG
 use the same availability bits as keyword search. Resolve the source label
 in the current catalog, as historical names can differ. A missing source
