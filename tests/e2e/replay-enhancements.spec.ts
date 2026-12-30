@@ -1,8 +1,9 @@
-import { readFile } from "node:fs/promises";
-
 import { expect, test } from "@playwright/test";
 
 import { expectCardFace } from "./helpers/card-geometry";
+import { returningDeckEditor } from "./helpers/deckTour";
+import { readYdkDeck } from "./helpers/live";
+import { mockLobbyResources } from "./helpers/lobbyResources";
 import {
   advanceReplayTo,
   buildReplayRecord,
@@ -419,6 +420,8 @@ test("parses large server replay packets and rejects incomplete framing", async 
 test("exports and saves extracted decks from the replay picker", async ({
   page,
 }, info) => {
+  await returningDeckEditor({ page });
+  await mockLobbyResources(page);
   const file = await writeReplayFixture(
     info,
     "export.yrp3d",
@@ -428,32 +431,120 @@ test("exports and saves extracted decks from the replay picker", async ({
   await page.getByText("录像回放", { exact: true }).click();
   await page.locator('input[type="file"]').setInputFiles(file);
   await page.getByRole("button", { name: "提取卡组", exact: true }).click();
-  const deck = page.getByTestId("replay-extracted-deck").first();
-  await expect(deck).toContainText("Alpha");
-  await expect(deck).toContainText("主卡组和额外卡组完整");
+  const dialog = page.getByRole("dialog", { name: "提取录像卡组" });
+  await expect(dialog.getByRole("heading")).toHaveText(["第 1 局"]);
+  await expect(dialog.getByText("服务器录像不包含副卡组。")).toBeVisible();
+  const alpha = dialog.getByRole("group", { name: "Alpha" });
+  const beta = dialog.getByRole("group", { name: "Beta" });
+  await expect(alpha.getByText("完整", { exact: true })).toBeVisible();
+  const columns = await dialog
+    .getByRole("group")
+    .evaluateAll((rows) =>
+      rows.map((row) =>
+        Array.from(
+          row.querySelectorAll("dd, button"),
+          (cell) => cell.getBoundingClientRect().left,
+        ),
+      ),
+    );
+  expect(columns[0]).toEqual(columns[1]);
   const downloaded = page.waitForEvent("download");
-  await deck.getByRole("button", { name: "导出 YDK" }).click();
+  await alpha.getByRole("button", { name: "导出 YDK" }).click();
   const download = await downloaded;
   const path = info.outputPath("extracted.ydk");
   await download.saveAs(path);
-  const ydk = await readFile(path, "utf8");
-  expect(ydk.match(/^46986414$/gm)).toHaveLength(2);
-  expect(ydk).toContain("#extra\n23995346");
+  expect(await readYdkDeck(path, "Alpha")).toMatchObject({
+    main: [46986414, 46986414, 89631139],
+    extra: [23995346],
+    side: [],
+  });
   for (let index = 0; index < 2; index++) {
-    await deck.getByRole("button", { name: "保存到本地卡组" }).click();
+    await beta.getByRole("button", { name: "保存到本地卡组" }).click();
     await expect(
-      page.getByText(`已保存：录像 1 - Alpha${index ? " (2)" : ""}`, {
+      page.getByText(`已保存：录像 1 - Beta${index ? " (2)" : ""}`, {
         exact: true,
       }),
     ).toBeVisible();
   }
   await page.goto("/build");
   await expect(
-    page.getByText("录像 1 - Alpha", { exact: true }).first(),
+    page.getByRole("button", { name: "录像 1 - Beta (2)", exact: true }),
   ).toBeVisible();
+  await page
+    .getByRole("button", { name: "录像 1 - Beta", exact: true })
+    .click();
+  const expected = {
+    main: [15025844, 89631139, 15025844],
+    extra: [23995346],
+    side: [],
+  };
+  for (const zone of ["main", "extra", "side"] as const) {
+    const cards = page
+      .locator(`[data-deck-zone="${zone}"]`)
+      .getByTestId("deck-card");
+    await expect
+      .poll(() =>
+        cards.evaluateAll((nodes) =>
+          nodes.map((node) => Number(node.getAttribute("data-card-code"))),
+        ),
+      )
+      .toEqual(expected[zone]);
+  }
+});
+
+test("groups replay decks by game and explains disabled actions during playback", async ({
+  page,
+}, info) => {
+  await mockLobbyResources(page);
+  await page.setViewportSize({ width: 667, height: 320 });
+  const players = [
+    {
+      name: "LongPlayerName123456",
+      main: [46986414, 0, 89631139],
+      extra: [23995346],
+    },
+    { name: "Empty", main: [], extra: [] },
+  ];
+  const file = await writeReplayFixture(
+    info,
+    "multiple.yrp3d",
+    combine([
+      sequence(),
+      buildReplayRecord(231, serverReplayPayload(false, players)),
+      sequence(),
+      embeddedDecks(true),
+    ]),
+  );
+  await uploadReplay(page, file);
+  await pauseReplay(page);
+  await page.getByTestId("replay-extract-decks").click();
+  const dialog = page.getByRole("dialog", { name: "提取录像卡组" });
+  await expect(dialog.getByRole("heading")).toHaveText(["第 1 局", "第 2 局"]);
+  const decks = dialog.getByTestId("replay-extracted-deck");
+  await expect(decks).toHaveCount(4);
+  await expect(decks.first()).toContainText(players[0].name);
+  await expect(decks.first().getByRole("definition")).toHaveText([
+    "2 / 3",
+    "1 / 1",
+  ]);
+  await expect(decks.first()).toContainText("不完整");
+  await expect(decks.nth(1)).toContainText("空卡组");
+  for (const deck of [decks.first(), decks.nth(1)]) {
+    await expect(deck.getByRole("button", { name: "导出 YDK" })).toBeDisabled();
+    await expect(
+      deck.getByRole("button", { name: "保存到本地卡组" }),
+    ).toBeDisabled();
+  }
+  await decks.last().scrollIntoViewIfNeeded();
+  await expect(decks.last()).toBeInViewport({ ratio: 1 });
   await expect(
-    page.getByText("录像 1 - Alpha (2)", { exact: true }).first(),
-  ).toBeVisible();
+    decks.last().getByRole("button", { name: "导出 YDK" }),
+  ).toBeEnabled();
+  await dialog.getByRole("button", { name: "关闭" }).click();
+  const toggle = page.getByTestId("replay-toggle");
+  const previous = await toggle.getAttribute("data-replay-index");
+  await page.getByTestId("replay-advance").click();
+  await expect(toggle).not.toHaveAttribute("data-replay-index", previous!);
 });
 
 test("can restart during animation and leave during a rebuild", async ({
