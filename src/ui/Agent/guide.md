@@ -90,7 +90,7 @@ Leave navigation, the human seat, Start, UI prompts and replay to the player.
 The existing takeover API stays separate. Each call below uses this namespace.
 
 pending() -> {inviteId, expiresAt} | null
-  A one-use invitation for this document. Expires after two minutes.
+  A one-use invitation for this document. Expires after ten minutes.
 create(inviteId) -> {sessionId} | null
   Consumes the invitation immediately. Keep sessionId as sid in your client.
 heartbeat(sid) -> boolean

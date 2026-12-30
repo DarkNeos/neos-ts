@@ -129,7 +129,7 @@ function hostReceiver(
 }
 class OpponentMatch {
   readonly inviteId = uuid();
-  readonly expiresAt = Date.now() + 120_000;
+  readonly expiresAt = Date.now() + 10 * 60_000;
   readonly owner = accountStore.user;
   private readonly accountId = accountStore.user?.id;
   readonly controller = new AbortController();

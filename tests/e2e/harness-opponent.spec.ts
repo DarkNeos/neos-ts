@@ -285,6 +285,27 @@ for (const [name, expected] of [
   });
 }
 
+test("a pending invitation expires exactly ten minutes after issue", async ({
+  page,
+}) => {
+  await page.clock.install();
+  const { sockets } = await mockPair(page);
+  const harness = await openOpponent(page);
+  const issuedAt = (await page.evaluate(() => Date.now())) + 5_000;
+  await page.clock.pauseAt(issuedAt);
+  const invite = page.getByTestId("harness-invite");
+  await invite.click();
+  const invitation = await harness.call("pending");
+  expect(invitation.expiresAt).toBe(issuedAt + 600_000);
+  await page.clock.fastForward(599_999);
+  expect(await harness.call("pending")).toEqual(invitation);
+  await page.clock.fastForward(1);
+  expect(await harness.call("pending")).toBeNull();
+  expect(await harness.call("create", invitation.inviteId)).toBeNull();
+  await expect(invite).toBeEnabled();
+  expect(sockets).toHaveLength(0);
+});
+
 test("only a valid endpoint enables an invitation and copied prompts are scoped to one guest", async ({
   page,
 }) => {

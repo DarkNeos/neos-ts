@@ -54,8 +54,10 @@ After inviting, copy the prompt beside the waiting status and give it to
 the local agent. The prompt identifies the pending invitation and tells
 the agent how to read the guest API guide. It omits deck contents, server
 address and session credentials. A copied prompt is for one invitation
-only. Verify its ID before creation. Invitations expire after two minutes.
-Changing account, cancelling, leaving or refreshing revokes them.
+only. Verify its ID before creation. Invitations expire ten minutes after
+the player clicks Invite. Copying the prompt leaves the deadline unchanged.
+Changing account, cancelling, leaving or refreshing revokes the invitation
+immediately. On acceptance the 60-second heartbeat timer takes over.
 
 Test that both sockets target the chosen server, invalid addresses block
 invitation, cancellation invalidates old prompts and clipboard errors
