@@ -253,6 +253,28 @@ try {
   );
   await totals("no carryover", "2027-01-03", 0, 0);
   await speculative.close();
+
+  // Reproduce both persisted pageshow sequences without depending on
+  // whether the test browser elects to cache a document under automation.
+  const restoreTime = "2027-01-04T00:00:00Z";
+  run("sh", "-c", "echo " + restoreTime + " > /tmp/clock");
+  await fresh.clock.setFixedTime(new Date(restoreTime));
+  const restored = fresh.pages()[0];
+  await restored.evaluate(() => {
+    dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }));
+  });
+  await totals("restored same section", "2027-01-04", 1, 1);
+  await restored.locator('nav a[href="/build"]').click();
+  await expect(restored.getByTestId("deck-editor-header")).toBeVisible();
+  await totals("editor before leaving document", "2027-01-04", 2, 1);
+  await restored.evaluate(() => {
+    dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }));
+    history.replaceState({ key: "restored-home" }, "", "/");
+    dispatchEvent(new PopStateEvent("popstate", { state: history.state }));
+  });
+  await expect(restored.getByTestId("deck-editor-header")).toBeHidden();
+  await expect(restored.getByTestId("route-veil")).toBeHidden();
+  await totals("restored editor then popstate to home", "2027-01-04", 3, 1);
   run("sh", "-c", "echo " + midnight + " > /tmp/clock");
 
   assert.equal(

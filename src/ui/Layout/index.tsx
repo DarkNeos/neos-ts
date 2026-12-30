@@ -440,7 +440,7 @@ export const Component = () => {
           locationKey={locationKey}
           route={routeCategory("/" + outletSection)}
         >
-          <PageVisit />
+          <PageVisit section={outletSection} />
           {outlet}
         </PageDiagnostics>
       </main>

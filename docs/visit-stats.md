@@ -12,8 +12,11 @@ The page observer mounts inside the successful outlet of the route veil
 and on the standalone agent guide. A fresh document, refresh or change of
 displayed section counts once, including back and forward navigation.
 A prerender counts only upon activation. Restoring a document from the
-back/forward cache also counts. The old outlet
-can stay mounted during a transition. Pending destinations, dialogs, URL
+back/forward cache also counts. For a traversal across several history
+entries, the browser can restore the old document before selecting a new
+section. Wait until after the history event to count a same-section restore.
+A different section counts itself on mount. The old outlet can stay
+mounted during a transition. Pending destinations, dialogs, URL
 parameters, trailing slashes, state replacements and rerenders add nothing.
 
 On each view the browser determines the Beijing date and atomically reuses
