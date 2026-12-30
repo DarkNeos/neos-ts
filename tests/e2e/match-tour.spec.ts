@@ -34,7 +34,20 @@ test("waits for the entrance before displaying and remembering the first step", 
   await expect(page.getByTestId("site-entrance")).toBeVisible();
   await expect(title(page)).toBeHidden();
   expect(await seen(page)).toBeNull();
+  const lobby = page.locator("[data-tour-viewport]");
+  await lobby.evaluate((element) => {
+    element.inert = true;
+  });
   await page.clock.resume();
+  await expect(page.getByTestId("site-entrance")).toBeHidden();
+  await expect(title(page)).toBeHidden();
+  expect(await seen(page)).toBeNull();
+  await lobby.evaluate((element) => {
+    const unrelated = document.createElement("main");
+    unrelated.inert = true;
+    document.body.append(unrelated);
+    element.inert = false;
+  });
   await expect(next(page)).toBeFocused();
   await expect(page.getByTestId("site-entrance")).toBeHidden();
   expect(await seen(page)).toBe("1");
@@ -196,12 +209,21 @@ for (const phone of [false, true]) {
       }
       await quietLobby(page);
       await expect(launcher(page)).toBeFocused();
+      await expect(launcher(page)).toBeInViewport();
       expect(actions).toEqual([]);
       expect(await preferences()).toEqual(before);
       expect(await deck.textContent()).toEqual(selected);
       await expect(page.getByRole("dialog")).toHaveCount(0);
       await page.reload({ waitUntil: "domcontentloaded" });
       await quietLobby(page);
+      if (phone) {
+        await launcher(page).tap();
+        for (let step = 1; step < 8; step++) await next(page).tap();
+        await expect(title(page)).toHaveText("录像回放");
+        await close(page).tap();
+        await expect(launcher(page)).toBeFocused();
+        await expect(launcher(page)).toBeInViewport();
+      }
       await page.getByTestId("deck-edit").click();
       await expect(title(page)).toHaveText("搜卡");
       await expect(next(page)).toBeFocused();

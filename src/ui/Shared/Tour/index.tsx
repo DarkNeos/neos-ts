@@ -84,6 +84,7 @@ interface TourProps<Step extends string> {
   preference: ReturnType<typeof createTourPreference>;
   resolveStep: (step: Step) => () => TourTargets;
   automatic: boolean;
+  preserveFocusOnStart?: boolean;
   onVisit: (next?: Step, automatic?: boolean) => void;
 }
 
@@ -94,6 +95,7 @@ export function Tour<Step extends string>({
   preference,
   resolveStep,
   automatic,
+  preserveFocusOnStart = false,
   onVisit,
 }: TourProps<Step>) {
   const { t } = useTranslation(namespace);
@@ -125,7 +127,7 @@ export function Tour<Step extends string>({
       const paused =
         !!blocked ||
         !!find('[data-testid="site-entrance"]') ||
-        !!find("main[inert]") ||
+        !!find("[data-tour-step]")?.closest("[inert]") ||
         Array.from(
           document.querySelectorAll('.neos-modal[role="dialog"]'),
         ).some((dialog) => dialog.getClientRects().length);
@@ -230,11 +232,15 @@ export function Tour<Step extends string>({
     // modal to the invoking control unless the player moved to another step.
     if (visiblePanel && focusedStep.current !== step) {
       preference.remember();
-      if (!automatic || document.activeElement === document.body)
+      if (
+        !automatic ||
+        !preserveFocusOnStart ||
+        document.activeElement === document.body
+      )
         next.current?.focus({ preventScroll: true });
       focusedStep.current = step;
     }
-  }, [step, visiblePanel, preference, automatic]);
+  }, [step, visiblePanel, preference, automatic, preserveFocusOnStart]);
   useLayoutEffect(() => {
     const element = panel.current!;
     const resize = new ResizeObserver(() => {

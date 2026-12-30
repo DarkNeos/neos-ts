@@ -18,7 +18,9 @@ of the 20 most used competitive decks from casual matchmaking.
 Next and Finish only change the tour. They never activate a mode, change a
 deck, edit a room draft or contact a server. A player can still click the
 highlighted button. Menus and dialogs take priority over the guide and own Escape
-while open. An automatic start preserves focus on an active control. Closing or finishing the guide returns focus to the launcher.
+while open. An automatic lobby start preserves focus on an active control.
+The editor still focuses Next. Closing or finishing the lobby guide brings
+the launcher back into view and restores focus.
 Reopening it always starts at Deck Edit.
 
 ## Ownership and compatibility

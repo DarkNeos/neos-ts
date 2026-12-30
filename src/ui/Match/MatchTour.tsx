@@ -47,7 +47,7 @@ export function MatchTour({ ready }: { ready: boolean }) {
   const button = useRef<HTMLButtonElement>(null);
   const [tour, setTour] = useState<{ step: Step; automatic: boolean }>();
   const visit = useCallback((step?: Step, automatic = false) => {
-    if (!step && !automatic) button.current?.focus({ preventScroll: true });
+    if (!step && !automatic) button.current?.focus();
     setTour(step ? { step, automatic } : undefined);
   }, []);
 
@@ -61,6 +61,7 @@ export function MatchTour({ ready }: { ready: boolean }) {
         className={styles.tour}
         ref={button}
         aria-expanded={!!tour}
+        data-tour-step={tour?.step}
         icon={<QuestionCircleOutlined />}
         onClick={() => visit(tour ? undefined : steps[0])}
       >
@@ -71,6 +72,7 @@ export function MatchTour({ ready }: { ready: boolean }) {
           {...tour}
           steps={steps}
           namespace="MatchTour"
+          preserveFocusOnStart
           preference={preference}
           resolveStep={resolveStep}
           onVisit={visit}
