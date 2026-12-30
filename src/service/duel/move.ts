@@ -48,15 +48,6 @@ export default async (container: Container, move: MsgMove) => {
     }
   }
 
-  // log出来看看
-  console.color("green")(
-    `${meta.text.name} ${ygopro.CardZone[from.zone]}:${from.sequence}${
-      from.is_overlay ? ":" + from.overlay_sequence : ""
-    } → ${ygopro.CardZone[to.zone]}:${to.sequence}${
-      to.is_overlay ? ":" + to.overlay_sequence : ""
-    }`,
-  );
-
   let target: CardType;
 
   if (fromEmpty) {
@@ -105,7 +96,6 @@ export default async (container: Container, move: MsgMove) => {
       console.warn(
         `<Move>card from zone=${from.zone}, controller=${from.controller} sequence=${from.sequence} is null`,
       );
-      console.info(context.cardStore.at(from.zone, from.controller));
       return;
     }
   }

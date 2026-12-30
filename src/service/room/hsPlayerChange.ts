@@ -12,11 +12,7 @@ export default function handleHsPlayerChange(
   const State = ygopro.StocHsPlayerChange.State;
   if (pos < 0 || pos > 5) return;
   const player = room.players[pos];
-  if (
-    pos === room.localSeat &&
-    (state === State.READY || state === State.NO_READY)
-  )
-    acknowledgeRoom(container);
+  acknowledgeRoom(container, pos, state === State.READY);
   switch (state) {
     case State.MOVE:
       if (target === pos || target < 0 || target > 5 || !player) return;

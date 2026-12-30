@@ -43,6 +43,7 @@ export class RoomStore implements NeosStore {
   isSinglePlayer: boolean = false; // 从单人模式入口建立的 AI 对局
   deferDeckUpload = false;
   pairLocked = false;
+  cancellingReady = false;
   // Repeated server prompts can have the same stage and options.
   choiceGeneration = 0;
   enteredWithoutCode = false;
@@ -153,6 +154,7 @@ export class RoomStore implements NeosStore {
     this.localPlayerName = "";
     this.deferDeckUpload = false;
     this.pairLocked = false;
+    this.cancellingReady = false;
     this.choiceGeneration = 0;
     this.enteredWithoutCode = false;
     this.allowsRoomAI = false;

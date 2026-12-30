@@ -17,19 +17,9 @@ import type {
   Projection,
   Side,
 } from "./session";
+import { knownIdentity } from "./visibility";
 
 const { HAND, DECK, EXTRA, GRAVE, REMOVED, MZONE, SZONE } = ygopro.CardZone;
-const { FACEUP, FACEUP_ATTACK, FACEUP_DEFENSE } = ygopro.CardPosition;
-export function visibleIdentity(card: CardType, side: Side) {
-  const { zone, position } = card.location;
-  if (!card.code) return false;
-  if (zone === HAND) return side === "self" || card.handCode === card.code;
-  return (
-    [GRAVE, REMOVED, MZONE, SZONE, EXTRA].includes(zone) &&
-    [FACEUP, FACEUP_ATTACK, FACEUP_DEFENSE].includes(position)
-  );
-}
-
 function cardView(
   card: CardType,
   side: Side,
@@ -140,19 +130,7 @@ export function createProjection(container: Container, signal?: AbortSignal) {
   const { cardStore, matStore: mat, historyStore } = container.context;
   const sideOf = (player: number): Side =>
     mat.isMe(player) ? "self" : "opponent";
-  // Materials inherit visibility from the host at the same field slot.
-  const known = (card: CardType) => {
-    const { controller, zone, sequence, is_overlay } = card.location;
-    const side = sideOf(controller);
-    if (!is_overlay) return visibleIdentity(card, side);
-    const host = cardStore.at(zone, controller, sequence);
-    return !!(
-      card.code &&
-      [MZONE, SZONE].includes(zone) &&
-      host &&
-      visibleIdentity(host, side)
-    );
-  };
+  const known = (card: CardType) => knownIdentity(container, card);
   const ids = new Map<
     string,
     { id: string; code: number; generation?: number }

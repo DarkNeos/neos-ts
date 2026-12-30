@@ -48,7 +48,7 @@ export default async (
         const code = codes[index];
         if (code === undefined) {
           console.warn(
-            `<ShuffleHandExtra>missing code, controller=${controller}, zone=${zone}, sequence=${card.location.sequence}, codes=${codes}`,
+            `<ShuffleHandExtra>missing code, controller=${controller}, zone=${zone}, sequence=${card.location.sequence}`,
           );
           return;
         }

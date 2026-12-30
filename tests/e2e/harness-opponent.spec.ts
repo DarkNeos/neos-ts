@@ -51,7 +51,7 @@ const chain = (player: number, forced: number) =>
     new w.YGOProMsgSelectChain().fromPartial({
       player,
       count: 1,
-      specialCount: 1,
+      specialCount: 0,
       chains: [{ ...card(0, player, 16), forced, desc: 0, edesc: 0 }],
     }),
   );
@@ -309,6 +309,13 @@ test("compare real UI and CDP edits, legal actions, and full wire sequences for 
   for (const ai of [false, true]) {
     const { sockets, begin, respond, packets, sends, call } = await setup(page);
     await begin(ai);
+    // Match the guest seat's explicit chain setting before comparing prompts.
+    await page.getByTestId("duel-chain-setting").click();
+    await page.getByTestId("duel-chain-setting-available").click();
+    await expect(page.getByTestId("duel-chain-setting")).toHaveAttribute(
+      "data-chain-setting",
+      "available",
+    );
     const i = Number(ai);
     const socket = sockets[i];
     const sent = () => packets(i, 1);
@@ -372,6 +379,18 @@ test("compare real UI and CDP edits, legal actions, and full wire sequences for 
           ),
         ).toEqual(selected);
         expect(
+          now.actions
+            .filter((a) => /^(PICK|REMOVE)/.test(a.description))
+            .map((a) => a.description.slice(0, a.description.indexOf(" self"))),
+        ).toEqual(
+          [0, 1, 2]
+            .filter((j) => selected.length < 2 || selected.includes(j))
+            .map(
+              (j) =>
+                (selected.includes(j) ? "REMOVE" : "PICK") + " #" + (j + 1),
+            ),
+        );
+        expect(
           now.actions.some((a) => a.description.startsWith("SUBMIT")),
         ).toBe(k === 3);
       } else {
@@ -382,6 +401,16 @@ test("compare real UI and CDP edits, legal actions, and full wire sequences for 
         await expect(page.getByTestId("duel-select-card-progress")).toHaveText(
           selected.length + " / 2",
         );
+        for (const j of [0, 1, 2]) {
+          const button = page.getByTestId("duel-select-card-option").nth(j);
+          await expect(button).toHaveAttribute(
+            "aria-pressed",
+            String(selected.includes(j)),
+          );
+          await expect(button).toBeEnabled({
+            enabled: selected.length < 2 || selected.includes(j),
+          });
+        }
         await expect(page.getByTestId("duel-select-card-submit")).toBeEnabled({
           enabled: k === 3,
         });
@@ -695,3 +724,94 @@ for (const ai of [false, true]) {
     },
   );
 }
+
+test("a rejected start is retired when readiness changes, and unready blocks start while pending", async ({
+  page,
+}) => {
+  const { sockets, prepare, packets } = await setup(page);
+  await prepare();
+  const start = page.getByTestId("waitroom-start");
+  await start.evaluate((b) => b.click());
+  expect(packets(0, 37)).toHaveLength(1);
+  const change = (status: number) =>
+    sockets.forEach((s) =>
+      s.send(
+        Buffer.from(
+          new w.YGOProStocHsPlayerChange()
+            .fromPartial({ status })
+            .toFullPayload(),
+        ),
+      ),
+    );
+  change(26);
+  await expect(start).toBeDisabled();
+  change(25);
+  await expect(start).toBeEnabled();
+  const toggle = page.getByTestId("waitroom-ready-toggle");
+  await toggle.click();
+  await expect.poll(() => packets(0, 35).length).toBe(1);
+  await expect(start).toBeDisabled();
+  change(10);
+  await expect(toggle).toBeEnabled();
+  await toggle.click();
+  await expect.poll(() => packets(0, 34).length).toBe(2);
+  change(9);
+  await start.click();
+  await expect.poll(() => packets(0, 37).length).toBe(2);
+});
+
+test("effect and ordering text respect hidden hands and set cards, including on retry", async ({
+  page,
+}) => {
+  const { sockets, begin, call, respond, packets } = await setup(page);
+  await begin(true);
+  const secret = {
+    code: 46986414,
+    controller: 1,
+    location: 2,
+    sequence: 0,
+    position: 0,
+  };
+  const socket = sockets[1];
+  const check = (view: any) => {
+    expect(JSON.stringify(view)).not.toMatch(/46986414|黑魔术师/);
+    expect(JSON.stringify(view)).toContain("unknown card");
+  };
+  socket.send(
+    game(
+      new w.YGOProMsgSelectEffectYn().fromPartial({
+        player: 0,
+        ...secret,
+        desc: 0,
+      }),
+    ),
+  );
+  const first = await call("waitForDecision");
+  check(first);
+  await respond("NO", first);
+  socket.send(framed([1]));
+  const retry = await call("waitForDecision", first.requestId);
+  check(retry);
+  expect(retry.requestId).not.toBe(first.requestId);
+  await respond("NO", retry);
+  const code = Buffer.alloc(4);
+  code.writeUInt32LE(secret.code);
+  socket.send(framed([50, ...code, 1, 2, 0, 0, 1, 4, 2, 8, 0, 0, 0, 0]));
+  socket.send(
+    game(
+      new w.YGOProMsgSortCard().fromPartial({
+        player: 0,
+        count: 2,
+        cards: [{ ...secret, location: 4, sequence: 2 }, card(0)],
+      }),
+    ),
+  );
+  const order = await call("waitForDecision", retry.requestId);
+  check(order);
+  await respond("ORDER #1", order);
+  check(await call("observe"));
+  await respond("ORDER #2");
+  await respond("SUBMIT sort");
+  await expect.poll(() => packets(1, 1).length).toBe(3);
+  expect(packets(0, 1)).toHaveLength(0);
+});

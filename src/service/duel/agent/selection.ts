@@ -1,13 +1,12 @@
 import { ygopro } from "@/api";
-import { isGraveInspectionBlocked } from "@/api/duelHints";
 import type { Container } from "@/container";
 import { selectionPrompt } from "@/stores/cardSelectionProcess";
 import type { CardSelectionOption } from "@/stores/cardSelectionTypes";
 import { selectionFor } from "@/stores/duelSelection";
 
 import type { Offer } from "./bridge";
-import { visibleIdentity } from "./projection";
 import type { Choice } from "./session";
+import { disclosed } from "./visibility";
 
 export function describeSlot(
   container: Container,
@@ -29,7 +28,6 @@ export function describeSlot(
 }
 
 function describeCard(container: Container, option: CardSelectionOption) {
-  const { matStore: mat } = container.context;
   const {
     location,
     meta,
@@ -39,21 +37,15 @@ function describeCard(container: Container, option: CardSelectionOption) {
     tributeValue,
     effectDesc,
   } = option;
-  const opponent = location && !mat.isMe(location.controller);
-  const card = opponent && container.context.cardStore.find(location);
-  const disclosed =
-    offeredCode &&
-    (!location || !isGraveInspectionBlocked(location, mat)) &&
-    (!opponent ||
-      (card && card.code === offeredCode && visibleIdentity(card, "opponent")));
+  const known = disclosed(container, offeredCode, location);
   return [
     describeSlot(container, location),
-    disclosed ? [offeredCode, meta.text.name].join(" ") : "unknown card",
+    known ? [offeredCode, meta.text.name].join(" ") : "unknown card",
     tributeValue ? "tribute " + tributeValue : "",
     level1 !== undefined
       ? "value " + level1 + (level2 ? " or " + level2 : "")
       : "",
-    disclosed ? effectDesc : "",
+    known ? effectDesc : "",
   ]
     .filter(Boolean)
     .join(" ");

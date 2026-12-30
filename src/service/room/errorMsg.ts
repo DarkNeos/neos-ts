@@ -38,7 +38,6 @@ export default async function handleErrorMsg(
       const baseMsg = i18next.t("WaitRoom:Invalid", {
         name: card.text.name || code,
       });
-      acknowledgeRoom(container);
       switch (flag) {
         case DECKERROR_LFLIST: {
           roomStore.errorMsg = baseMsg + i18next.t("WaitRoom:Banlist");

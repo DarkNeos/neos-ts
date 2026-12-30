@@ -162,7 +162,7 @@ export function CardChoices({ kind }: CardChoicesProps) {
               aria-pressed={selected}
               icon={!gallery && selected && <CheckOutlined />}
               type={selected ? "primary" : "default"}
-              disabled={!dialog && !duelSelection.canChoose(index)}
+              disabled={!duelSelection.canChoose(index)}
               onDoubleClick={dialog ? () => controls.quick(index) : undefined}
               onClick={() => {
                 if (!controls.current()) return;

@@ -76,7 +76,6 @@ export default async (
         },
       );
     });
-    console.color("blue")(`${target.meta.text.name} chaining`);
     console.info(
       `<Chaining>chain stack length = ${context.matStore.chains.length}`,
     );

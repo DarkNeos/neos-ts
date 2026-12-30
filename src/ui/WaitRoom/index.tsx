@@ -146,6 +146,7 @@ const ActiveRoom: React.FC = () => {
   const confirmedReady =
     !menu &&
     !room.pairLocked &&
+    !room.cancellingReady &&
     !selectingId &&
     seats.every((i) => players[i]?.state === PlayerState.READY) &&
     controls.available("start");
@@ -304,7 +305,11 @@ const ActiveRoom: React.FC = () => {
                       <Button
                         data-testid="waitroom-ready-toggle"
                         data-player-ready={ready}
-                        disabled={!!selectingId || room.pairLocked}
+                        disabled={
+                          !!selectingId ||
+                          room.pairLocked ||
+                          room.cancellingReady
+                        }
                         onClick={onReady}
                       >
                         {i18n(ready ? "CancelReady" : "DuelReady")}

@@ -62,8 +62,6 @@ export function openDuelList(
   const list = proxy({
     count,
     selected: [] as number[],
-    // A manual multi-select can temporarily exceed the limit. Only offer
-    // removal to a controller until the answer fits again.
     available(response: number) {
       return (
         offered.has(response) &&
@@ -73,7 +71,7 @@ export function openDuelList(
       );
     },
     toggle(response: number, initiator: DuelActionInitiator = "human") {
-      if (!request.editable() || !offered.has(response)) return false;
+      if (!request.editable() || !list.available(response)) return false;
       list.selected = toggleOption(list.selected, response, count);
       request.edited(initiator);
       return true;

@@ -17,8 +17,17 @@ export type Receipt = "submitted" | "rejected" | "unknown";
 
 // A successful send consumes the local request, even before server acknowledgement.
 const sent = new WeakMap<Container, Set<RoomAction>>();
-export function acknowledgeRoom(container: Container) {
-  sent.get(container)?.delete("ready");
+export function acknowledgeRoom(
+  container: Container,
+  pos?: number,
+  ready = false,
+) {
+  const room = container.context.roomStore;
+  if (!ready) sent.get(container)?.delete("start");
+  if (pos === undefined || pos === room.localSeat) {
+    sent.get(container)?.delete("ready");
+    if (!ready) room.cancellingReady = false;
+  }
 }
 export function roomActions(
   container: Container,
@@ -61,6 +70,7 @@ export function roomActions(
       case "start":
         return (
           stage === RoomStage.WAITING &&
+          !room.cancellingReady &&
           room.isHost &&
           !selecting() &&
           Array.from(
@@ -82,7 +92,10 @@ export function roomActions(
     return true;
   }
   function unready() {
-    if (live() && stage === RoomStage.WAITING) sendHsNotReady(conn);
+    if (!live() || stage !== RoomStage.WAITING || room.cancellingReady) return;
+    // A deck change must exclude Start before NO_READY comes back.
+    room.cancellingReady = me?.state === State.READY;
+    if (!sendHsNotReady(conn)) room.cancellingReady = false;
   }
   function submit(action: RoomAction, value?: string): Receipt {
     if (!available(action)) return "rejected";

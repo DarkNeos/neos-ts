@@ -2,6 +2,8 @@ import { ygopro } from "@/api";
 import { Container } from "@/container";
 import { AudioActionType, playEffect } from "@/infra/audio";
 
+import { acknowledgeRoom } from "./actions";
+
 export default function handleHsPlayerEnter(
   container: Container,
   message: Extract<ygopro.YgoStocMsg, { msg: "stoc_hs_player_enter" }>,
@@ -15,6 +17,7 @@ export default function handleHsPlayerEnter(
   if (player && (!player.name || player.name === name)) {
     player.name = name;
   } else {
+    acknowledgeRoom(container, pos);
     room.players[pos] = {
       name,
       state: ygopro.StocHsPlayerChange.State.NO_READY,

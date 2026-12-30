@@ -1338,6 +1338,8 @@ test("a cloud deck is directly selectable in match and room and sends its exact 
       ...(await import("/src/api/index.ts")),
     };
     window.__cloudDeckPackets = [];
+    // The test connection represents a room after JOIN_GAME.
+    roomStore.joined = true;
     initUIContainer({
       isClosed: () => false,
       close: () => {},

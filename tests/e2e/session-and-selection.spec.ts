@@ -77,14 +77,24 @@ async function setup(page: Page, source = "custom") {
   await page.waitForTimeout(1100);
 }
 
-for (const mode of ["athletic", "entertain", "custom", "watch", "replay", "training", "ai"]) {
-  test("opponent cannot attach to " + mode, async ({page})=>{
+for (const mode of [
+  "athletic", "entertain", "custom", "watch", "replay", "training", "ai",
+]) {
+  test("opponent cannot attach to " + mode, async ({ page }) => {
     await setup(page, mode);
-    const result = await page.evaluate(async ()=>{
+    const result = await page.evaluate(async () => {
       const api = window.neosAgent.opponent;
-      return [api.pending(),api.create("fake"),api.observe("fake"),await api.waitForAction("fake"),api.ready("fake","fake"),api.act("fake",{}),window.__sent.length];
+      return [
+        api.pending(),
+        api.create("fake"),
+        api.observe("fake"),
+        await api.waitForAction("fake"),
+        api.ready("fake", "fake"),
+        api.act("fake", {}),
+        window.__sent.length,
+      ];
     });
-    expect(result).toEqual([null,null,null,null,"rejected","rejected",0]);
+    expect(result).toEqual([null, null, null, null, "rejected", "rejected", 0]);
   });
 }
 
@@ -2378,7 +2388,7 @@ test("card-name formatting covers effect descriptions and hints without nesting 
     });
     const preHint = matStore.hint.esHint;
     localStorage.setItem("!system_569", "请选择[%ls]的放置位置");
-    fetchSelectHintMeta({ selectHintData: 1000001 });
+    fetchSelectHintMeta(matStore, { selectHintData: 1000001 });
     return {
       effect: getCardStr(meta, 0),
       alreadyQuoted: getCardStr(meta, 1),
@@ -3517,6 +3527,40 @@ async function fullGame(page: Page) {
   });
 }
 
+bridgeTest("material candidates inherit the opposing host's visibility", async (page) => {
+  await fullGame(page);
+  const [hidden, visible] = await page.evaluate(async () => {
+    const { cardStore } = window.__stores;
+    const { CardZone, CardPosition } = window.__protocol;
+    const { act, next, api } = window.__play;
+    const host = window.__card(CardZone.MZONE, 2, 33, 1);
+    const material = window.__card(CardZone.MZONE, 2, 98765432, 1);
+    material.uuid = "opposing-material";
+    Object.assign(material.location, { is_overlay: true, overlay_sequence: 0 });
+    cardStore.inner = [host, material];
+    const read = async (position) => {
+      cardStore.inner[0].location.position = position;
+      const answered = window.__game("select_card", {
+        player: 0,
+        cancelable: true, min: 1, max: 1,
+        cards: [{ code: material.code, location: material.location, response: 0 }],
+      });
+      await next();
+      const prompt = api.observe();
+      act(prompt, "CANCEL");
+      await answered;
+      return prompt;
+    };
+    return [
+      await read(CardPosition.FACEDOWN_DEFENSE),
+      await read(CardPosition.FACEUP_ATTACK),
+    ];
+  });
+  expect(JSON.stringify(hidden)).not.toContain("98765432");
+  expect(hidden.actions[0].description).toContain("unknown card");
+  expect(visible.actions[0].description).toContain("98765432");
+});
+
 bridgeTest(
   "battle, targeting, opponent chains and later turns keep control",
   async (page) => {
@@ -4091,10 +4135,11 @@ bridgeTest(
       const prompt = await page.evaluate(async (prefix) => {
         const { api, act } = window.__play;
         const { cardStore } = window.__stores;
-        const { HAND, GRAVE, DECK } = window.__protocol.CardZone;
+        // Hand cards use the field picker. Use pile cards to exercise modal preselection.
+        const { GRAVE, DECK } = window.__protocol.CardZone;
         const chain = ["CHAIN", "PASS"].includes(prefix);
         const card = window.__card(
-          chain ? HAND : prefix === "PICK" ? GRAVE : DECK,
+          chain || prefix === "PICK" ? GRAVE : DECK,
           0,
           1000001,
         );
@@ -4292,12 +4337,12 @@ for (const kind of ["card", "chain", "toggle"]) {
         );
         const { api, ask } = window.__play;
         const { cardStore } = window.__stores;
-        const { HAND, MZONE } = window.__protocol.CardZone;
+        const { GRAVE, MZONE } = window.__protocol.CardZone;
         const events = [];
         window.__actions = events;
         onDuelAction((event) => events.push(event));
         cardStore.inner = [0, 1].map((i) =>
-          window.__card(kind === "card" ? HAND : MZONE, i, 1000001),
+          window.__card(kind === "card" ? GRAVE : MZONE, i, 1000001),
         );
         const cards = cardStore.inner.map(({ code, location }, response) => ({
           code,
@@ -4710,7 +4755,7 @@ bridgeTest(
       onDuelAction((event) => window.__actions.push(event));
       const { cardStore } = window.__stores;
       cardStore.inner = [0, 1].map((i) =>
-        window.__card(window.__protocol.CardZone.HAND, i, 1000001),
+        window.__card(window.__protocol.CardZone.GRAVE, i, 1000001),
       );
       void window.__game("select_card", {
         player: 0,
@@ -4805,7 +4850,7 @@ for (const kind of ["card", "chain"]) {
             special_count: 0,
           });
         } else {
-          const card = window.__card(window.__protocol.CardZone.HAND, 0, 1000001);
+          const card = window.__card(window.__protocol.CardZone.GRAVE, 0, 1000001);
           cardStore.inner = [card];
           void window.__game("select_card", {
             player: 0,
@@ -4885,7 +4930,7 @@ for (const automatic of [false, true]) {
           "/src/service/duel/decisions.ts"
         );
         const { cardStore, matStore } = window.__stores;
-        const card = window.__card(window.__protocol.CardZone.HAND, 0, 1000001);
+        const card = window.__card(window.__protocol.CardZone.GRAVE, 0, 1000001);
         cardStore.inner = [card];
         const socket = window.__duel.conn.ws;
         const send = socket.send.bind(socket);
@@ -4958,7 +5003,7 @@ for (const mode of ["next", "hint", "disconnect"]) {
         const { matStore, cardStore } = window.__stores;
         matStore.hint.esHint = "old title";
         matStore.hint.esSelectHint = "old instructions";
-        const card = window.__card(window.__protocol.CardZone.HAND, 0, 1000001);
+        const card = window.__card(window.__protocol.CardZone.GRAVE, 0, 1000001);
         cardStore.inner = [card];
         window.__original = window.__game("select_card", {
           player: 0,

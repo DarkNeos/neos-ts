@@ -33,9 +33,11 @@ import {
   yesNoDialog,
 } from "./agent/dialogs";
 import { listDialog } from "./agent/listDialog";
+import { disclosed } from "./agent/visibility";
 
 type Options = { info: string; response: number; card?: CardMeta }[];
 interface SortOption {
+  location?: ygopro.CardLocation;
   meta: CardMeta;
   response: number;
 }
@@ -150,8 +152,10 @@ export function createDecisions(scope: DuelScope) {
         request,
         "sort",
         () => "Choose order",
-        options.map(({ meta, response }) => ({
-          info: [meta.id, meta.text.name].join(" "),
+        options.map(({ meta, response, location }) => ({
+          info: disclosed(offer.container, meta.id, location)
+            ? [meta.id, meta.text.name].join(" ")
+            : "unknown card",
           response,
         })),
         list,
@@ -177,6 +181,7 @@ export function createDecisions(scope: DuelScope) {
     code = 0,
     offer?: Offer,
     acknowledge: () => boolean = () => true,
+    location?: ygopro.CardLocation,
   ) {
     const { conn, eligible } = connection(offer);
     const request = openAnswers(
@@ -198,7 +203,17 @@ export function createDecisions(scope: DuelScope) {
     (offer?.container ?? getUIContainer()).context.matStore.hint.esHint =
       undefined;
     Object.assign(yesNoState, { msg: title, code, confirmOnly, request });
-    offer?.(yesNoDialog(request, title, code, confirmOnly));
+    if (offer) {
+      const hide = location && !disclosed(offer.container, code, location);
+      offer(
+        yesNoDialog(
+          request,
+          hide ? "Activate effect of unknown card?" : title,
+          hide ? 0 : code,
+          confirmOnly,
+        ),
+      );
+    }
     return (await request.answer) ?? false;
   }
 

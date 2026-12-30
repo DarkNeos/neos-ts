@@ -98,13 +98,19 @@ alone supplies no winner.
   async work. Commands, phases and exact card actions validate through
   ActiveActionProcess. A temporary play setting requests available chains.
   CardSelectionProcess owns preselection, legality, toggles and ordered
-  confirmation. Placement, declaration, counter and dialog handlers bind
+  confirmation. At capacity both interfaces only allow removal in a
+  multi-pick. Changing readiness retires an outstanding start and the
+  host must wait for the server to acknowledge a cancellation.
+  Placement, declaration, counter and dialog handlers bind
   to the same request regardless of presentation. Only the UI scope has
   React consumers, manual takeover, global feedback and recording.
 - `socketOwner` resolves the original connection at receipt and send.
   A detached socket cannot mutate a replacement. The guest never writes
   the stored side deck or the host playback stream. The public API hides
-  unconfirmed opponent identities. A full CDP debugger has access to the
+  unconfirmed opponent identities across the board, effect questions,
+  sort labels and selection candidates. Materials inherit visibility
+  from the card holding them. Explicit reveals last for the prompt.
+  A full CDP debugger has access to the
   host page. Use trusted software on a loopback port.
 
 For a reproducible comparison run `npm run test:e2e -- --project=chrome tests/e2e/harness-opponent.spec.ts`.

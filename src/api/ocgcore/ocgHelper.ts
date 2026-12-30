@@ -47,7 +47,7 @@ export function sendHsNotReady(conn: WebSocketStream) {
   };
   const payload = encodeCtos(hasNotReady);
 
-  sendSocketData(conn, payload);
+  return sendSocketData(conn, payload);
 }
 
 export function sendHsToObserver(conn: WebSocketStream) {

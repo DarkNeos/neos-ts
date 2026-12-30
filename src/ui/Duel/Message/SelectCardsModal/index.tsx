@@ -239,6 +239,7 @@ export const SelectCardsModal: React.FC<SelectCardsModalProps> = ({
                             card.selected ? i18next.t("Duel:Undo") : ""
                           }`}
                           aria-pressed={checked}
+                          disabled={!process.canChoose(index)}
                           data-card-code={card.meta.id}
                           data-card-controller={card.location?.controller}
                           data-card-zone={
