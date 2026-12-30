@@ -21,7 +21,9 @@ without starting a game or changing the selected deck.
 Next and Finish only change the tour. They never activate a mode, change a
 deck, edit a room draft or contact a server. A player can still click the
 highlighted button. Menus and dialogs take priority over the guide and own Escape
-while open. An automatic lobby start preserves focus on an active control.
+while open. An automatic lobby start preserves focus if the active control
+remains visible. If scrolling to Deck Edit or showing the hint hides the
+control, focus moves to Next so Enter cannot activate a hidden mode.
 The editor still focuses Next. Closing or finishing the lobby guide brings
 the launcher back into view and restores focus, even if it already had
 focus when the player scrolled away and pressed Escape.

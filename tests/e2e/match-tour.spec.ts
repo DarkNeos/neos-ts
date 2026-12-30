@@ -86,6 +86,28 @@ test("Escape reveals the launcher even when it already has focus", async ({
   await expect(launcher(page)).toBeInViewport({ ratio: 0.99 });
 });
 
+test("Enter cannot activate a mode scrolled away by the first hint", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 640 });
+  const resume = await delayDatabase(page);
+  const appearance = page.getByTestId("match-mode-appearance");
+  try {
+    await page.goto("/match", { waitUntil: "domcontentloaded" });
+    await expect(page.getByTestId("site-entrance")).toBeHidden();
+    await appearance.focus();
+    await expect(appearance).toBeInViewport();
+  } finally {
+    resume();
+  }
+  await expect(title(page)).toBeVisible();
+  await expect(appearance).not.toBeInViewport();
+  await expect(next(page)).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(title(page)).toHaveText("单人模式");
+  await expect(page.getByRole("dialog")).toHaveCount(1);
+});
+
 test("a pending start rechecks the browser preference after a blocking dialog", async ({
   page,
 }) => {

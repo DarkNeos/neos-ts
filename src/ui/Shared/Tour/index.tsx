@@ -19,6 +19,17 @@ import {
 const find = (selector: string) =>
   document.querySelector<HTMLElement>(selector);
 
+function hasVisibleFocus() {
+  const active = document.activeElement;
+  if (!active || active === document.body) return false;
+  // Revealing the first target can scroll the focused control out of view
+  // or cover it with the callout. Check after both have been positioned.
+  const { left, top, width, height } = active.getBoundingClientRect();
+  return active.contains(
+    document.elementFromPoint(left + width / 2, top + height / 2),
+  );
+}
+
 function viewport() {
   const view = window.visualViewport;
   const left = view?.offsetLeft ?? 0;
@@ -232,11 +243,7 @@ export function Tour<Step extends string>({
     // modal to the invoking control unless the player moved to another step.
     if (visiblePanel && focusedStep.current !== step) {
       preference.remember();
-      if (
-        !automatic ||
-        !preserveFocusOnStart ||
-        document.activeElement === document.body
-      )
+      if (!automatic || !preserveFocusOnStart || !hasVisibleFocus())
         next.current?.focus({ preventScroll: true });
       focusedStep.current = step;
     }
