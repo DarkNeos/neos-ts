@@ -4,6 +4,7 @@ import json
 import re
 from collections import Counter
 from contextlib import closing
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from uuid import UUID
 from time import monotonic, time
@@ -46,13 +47,31 @@ def releases():
     return known | {key for key, seen in tracked.items() if seen >= time() - 7 * 86400}
 
 
+BEIJING = timezone(timedelta(hours=8))
+
+
+def validate_uuid(value):
+    if type(value) is not str or str(UUID(value)) != value or UUID(value).version != 4:
+        raise ValueError
+    return value
+
+
+def validate_visit(raw, now):
+    visit = json.loads(raw, object_pairs_hook=unique_keys)
+    if type(visit) is not dict or set(visit) != {"day", "event_id", "visitor_id"}:
+        raise ValueError
+    day = visit["day"]
+    # Accept a delivery in flight at midnight without moving it into the next day.
+    if day not in (now.date().isoformat(), (now - timedelta(minutes=1)).date().isoformat()):
+        raise ValueError
+    return day, validate_uuid(visit["event_id"]), validate_uuid(visit["visitor_id"])
+
+
 def validate(raw, releases):
     batch = json.loads(raw, object_pairs_hook=unique_keys)
     if type(batch) is not dict or set(batch) != {"case_id", "release", "events"}:
         raise ValueError
-    case = batch["case_id"]
-    if type(case) is not str or str(UUID(case)) != case or UUID(case).version != 4:
-        raise ValueError
+    case = validate_uuid(batch["case_id"])
     release = batch["release"]
     if type(release) is not str or not re.fullmatch(r"[a-zA-Z0-9.-]{1,80}", release):
         raise ValueError
@@ -107,7 +126,8 @@ def application(env, start_response):
         count_response(status)
         start_response(status, headers)
         return []
-    if env["PATH_INFO"] != "/v1/events" or env.get("QUERY_STRING"):
+    path = env["PATH_INFO"]
+    if path not in {"/v1/events", "/v1/visits"} or env.get("QUERY_STRING"):
         return reply("404 Not Found")
     if origin not in ORIGINS:
         return reply("403 Forbidden")
@@ -126,16 +146,24 @@ def application(env, start_response):
         return reply("415 Unsupported Media Type")
     try:
         size = int(env.get("CONTENT_LENGTH") or "0")
-        if not 0 < size <= 16384:
+        is_visit = path == "/v1/visits"
+        if not 0 < size <= (256 if is_visit else 16384):
             return reply("413 Content Too Large")
         raw = env["wsgi.input"].read(size)
-        case, release, events = validate(raw, releases())
+        if is_visit:
+            visit = validate_visit(raw, datetime.now(BEIJING))
+        else:
+            case, release, events = validate(raw, releases())
         with closing(psycopg2.connect(dbname="neos_diagnostics", connect_timeout=2)) as db:
             with db, db.cursor() as cur:
-                cur.execute("SELECT collect_batch(%s, %s, %s::jsonb)",
-                            (case, release, json.dumps(events)))
-                accepted = cur.fetchone()[0]
-        return reply("204 No Content" if accepted else "429 Too Many Requests")
+                if is_visit:
+                    cur.execute("SELECT collect_visit(%s, %s, %s)", visit)
+                else:
+                    cur.execute("SELECT collect_batch(%s, %s, %s::jsonb)",
+                                (case, release, json.dumps(events)))
+                    if not cur.fetchone()[0]:
+                        return reply("429 Too Many Requests")
+        return reply("204 No Content")
     except UnknownRelease:
         return reply("409 Conflict")
     except (ValueError, TypeError, RecursionError, UnicodeError):

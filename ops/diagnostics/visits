@@ -1,0 +1,10 @@
+#!/bin/sh
+set -eu
+case "${1-}" in
+    [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]) [ "$#" -eq 1 ] || exit 2 ;;
+    *) echo 'Usage: visits YYYY-MM-DD (Beijing time)' >&2; exit 2 ;;
+esac
+exec runuser -u neos_reader -- psql -X -q --csv -v ON_ERROR_STOP=1 -d neos_diagnostics -v "day=$1" <<'SQL'
+SELECT day, COALESCE(pv, 0) AS pv, COALESCE(uv, 0) AS uv
+FROM (SELECT :'day'::date AS day) requested LEFT JOIN daily_visits USING (day);
+SQL

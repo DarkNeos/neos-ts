@@ -33,6 +33,7 @@ import { deckLibraryStore } from "@/stores/deckLibraryStore";
 import { mdproDeckStore } from "@/stores/mdproDeckStore";
 import { Avatar, Button, Dropdown } from "@/ui/controls";
 import { PageDiagnostics, RecentDiagnostics } from "@/ui/Shared/Diagnostics";
+import { PageVisit } from "@/ui/Shared/PageVisit";
 import { signIn } from "@/ui/Shared/useRequireLogin";
 
 import { setCssProperties } from "../Duel/PlayMat/css";
@@ -439,6 +440,7 @@ export const Component = () => {
           locationKey={locationKey}
           route={routeCategory("/" + outletSection)}
         >
+          <PageVisit />
           {outlet}
         </PageDiagnostics>
       </main>

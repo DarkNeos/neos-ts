@@ -37,7 +37,7 @@ aspg psql -X -v ON_ERROR_STOP=1 -d neos_diagnostics -c 'SET ROLE neos_owner' -f 
 install -d -m 755 /opt/neos-diagnostics /etc/neos-diagnostics
 install -d -m 750 -o neos_collector -g neos_ingress /var/lib/neos-ingress
 install -m 644 receiver.py sync_release.py /opt/neos-diagnostics/
-install -m 755 lookup /opt/neos-diagnostics/lookup
+install -m 755 lookup visits /opt/neos-diagnostics/
 touch /etc/neos-diagnostics/releases
 chmod 644 /etc/neos-diagnostics/releases
 install -m 644 neos-diagnostics*.service neos-diagnostics*.timer /etc/systemd/system/

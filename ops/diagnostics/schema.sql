@@ -44,8 +44,42 @@ END;
 $$;
 REVOKE ALL ON FUNCTION collect_batch(uuid, text, jsonb) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION collect_batch(uuid, text, jsonb) TO neos_collector;
+
+-- Keep no event-to-visitor mapping. Only the day totals outlive deduplication.
+CREATE TABLE IF NOT EXISTS visit_events (
+    event_id uuid PRIMARY KEY, day date NOT NULL
+);
+CREATE TABLE IF NOT EXISTS visit_visitors (
+    day date NOT NULL, visitor_id uuid NOT NULL, PRIMARY KEY (day, visitor_id)
+);
+CREATE TABLE IF NOT EXISTS daily_visits (
+    day date PRIMARY KEY, pv bigint NOT NULL, uv bigint NOT NULL
+);
+GRANT SELECT ON daily_visits TO neos_reader;
+
+CREATE OR REPLACE FUNCTION collect_visit(visit_day date, event_key uuid, visitor_key uuid)
+RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+    INSERT INTO visit_events(event_id, day) VALUES (event_key, visit_day)
+        ON CONFLICT DO NOTHING;
+    IF NOT FOUND THEN RETURN; END IF;
+
+    INSERT INTO visit_visitors(day, visitor_id) VALUES (visit_day, visitor_key)
+        ON CONFLICT DO NOTHING;
+    INSERT INTO daily_visits(day, pv, uv) VALUES (visit_day, 1, FOUND::int)
+        ON CONFLICT (day) DO UPDATE SET pv = daily_visits.pv + 1,
+                                        uv = daily_visits.uv + EXCLUDED.uv;
+END;
+$$;
+REVOKE ALL ON FUNCTION collect_visit(date, uuid, uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION collect_visit(date, uuid, uuid) TO neos_collector;
+
 CREATE OR REPLACE FUNCTION expire_events() RETURNS void LANGUAGE sql SECURITY DEFINER
     SET search_path = pg_catalog, public, pg_temp AS $$
+    DELETE FROM visit_events
+        WHERE day < ((statement_timestamp() AT TIME ZONE 'Asia/Shanghai') - interval '1 minute')::date;
+    DELETE FROM visit_visitors
+        WHERE day < ((statement_timestamp() AT TIME ZONE 'Asia/Shanghai') - interval '1 minute')::date;
     DELETE FROM client_events WHERE received_at < statement_timestamp() - interval '7 days';
 $$;
 REVOKE ALL ON FUNCTION expire_events() FROM PUBLIC;

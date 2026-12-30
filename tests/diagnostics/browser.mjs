@@ -5,11 +5,15 @@ import assert from "node:assert/strict";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { chromium, expect } from "@playwright/test";
-import initSqlJs from "sql.js";
+import {
+  endpoint,
+  mockRoom,
+  origin,
+  packet,
+  root,
+  serveAsset,
+} from "./fixture.mjs";
 
-const origin = "https://neos.moecube.com";
-const endpoint = "https://neos-diagnostics.moecube.com:444/v1/events";
-const root = path.resolve(process.env.NEOS_DIAGNOSTICS_DIST || "dist");
 const save = process.env.NEOS_DIAGNOSTICS_EVIDENCE;
 const online = process.env.NEOS_DIAGNOSTICS_LIVE === "1";
 const output = {};
@@ -23,13 +27,6 @@ const entryURL = new URL(entry, origin).href;
 const { release } = JSON.parse(
   await readFile(path.join(root, "diagnostics-release.json")),
 );
-const sql = await initSqlJs();
-const db = new sql.Database();
-db.run(
-  "CREATE TABLE datas (id INTEGER, type INTEGER, alias INTEGER DEFAULT 0); CREATE TABLE texts (id INTEGER, name TEXT, desc TEXT)",
-);
-const cards = Buffer.from(db.export());
-db.close();
 const args = [];
 if (process.env.NEOS_DIAGNOSTICS_EDGE) {
   const { isIPv4 } = await import("node:net");
@@ -142,27 +139,11 @@ try {
         body: "data",
       });
     }
-    if (url.pathname.endsWith(".cdb")) return route.fulfill({ body: cards });
-    if (url.pathname.endsWith(".conf"))
-      return route.fulfill({ body: "!system 1211 确认" });
-    if (url.pathname.endsWith("/version.txt"))
-      return route.fulfill({ body: "1792173550" });
-    if (url.pathname.endsWith("test-release-v2.json"))
-      return route.fulfill({ json: [] });
-    if (url.pathname.includes("/api/mdpro3/deck/list"))
-      return route.fulfill({
-        json: { code: 0, data: { total: 0, records: [] } },
-      });
-    const filePath = url.pathname.replace(/^\/neos\//, "/");
-    if (url.origin !== origin && !filePath.startsWith("/assets/"))
-      return route.abort();
-    const local = path.resolve(
-      root,
-      "." + (req.isNavigationRequest() ? "/index.html" : filePath),
-    );
-    if (!local.startsWith(root + path.sep)) return route.abort();
     if (req.url() === entryURL) {
-      const js = await readFile(local, "utf8");
+      const js = await readFile(
+        path.join(root, url.pathname.replace(/^\/neos\//, "/")),
+        "utf8",
+      );
       const wrapped = js.replace(
         /path:"([^"]+)",lazy:\(\)=>(\w+)\(/g,
         (_, name, preload) =>
@@ -185,14 +166,7 @@ try {
         contentType: "application/javascript",
       });
     }
-    try {
-      return await route.fulfill({
-        path: local,
-        headers: { "Access-Control-Allow-Origin": origin },
-      });
-    } catch {
-      return route.abort();
-    }
+    return serveAsset(route);
   });
   page.on("response", (response) => {
     const req = response.request();
@@ -200,26 +174,9 @@ try {
       received.push({ ...req.postDataJSON(), status: response.status() });
     }
   });
-  function packet(proto, payload) {
-    const body = Buffer.from(payload);
-    const data = Buffer.alloc(body.length + 3);
-    data.writeUInt16LE(body.length + 1);
-    data[2] = proto;
-    body.copy(data, 3);
-    return data;
-  }
   let connection;
-  await page.routeWebSocket(/wss?:\/\//, (socket) => {
+  await mockRoom(page, (socket) => {
     connection = socket;
-    socket.onMessage((message) => {
-      if (Buffer.from(message)[2] !== 18) return;
-      const room = Buffer.alloc(20);
-      room[4] = 5;
-      room[16] = 5;
-      room[17] = 1;
-      room.writeUInt32LE(8000, 12);
-      socket.send(Buffer.concat([packet(18, room), packet(19, [0])]));
-    });
   });
   async function fault(key, value) {
     await page.evaluate(([k, v]) => sessionStorage.setItem(k, v), [key, value]);

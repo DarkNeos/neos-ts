@@ -1,8 +1,9 @@
 import json
 import unittest
+from datetime import datetime, timedelta
 from uuid import uuid4
 
-from receiver import UnknownRelease, validate
+from receiver import BEIJING, UnknownRelease, validate, validate_visit
 
 
 class ValidationTests(unittest.TestCase):
@@ -45,6 +46,30 @@ class ValidationTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 self.batch["events"] = events
                 self.parse()
+
+
+class VisitTests(unittest.TestCase):
+    def setUp(self):
+        self.now = datetime(2027, 1, 1, 0, 0, 59, tzinfo=BEIJING)
+        self.visit = {"day": "2027-01-01", "event_id": str(uuid4()), "visitor_id": str(uuid4())}
+
+    def test_beijing_rollover(self):
+        self.assertEqual(validate_visit(json.dumps(self.visit), self.now), tuple(self.visit.values()))
+        self.visit["day"] = "2026-12-31"
+        self.assertEqual(validate_visit(json.dumps(self.visit), self.now)[0], "2026-12-31")
+        with self.assertRaises(ValueError):
+            validate_visit(json.dumps(self.visit), self.now + timedelta(seconds=1))
+
+    def test_only_accepts_the_three_typed_fields(self):
+        for key, value in (("url", "/"), ("case_id", str(uuid4())), ("day", "2027-01-02"),
+                           ("day", "20270101"), ("visitor_id", "user"), ("visitor_id", None),
+                           ("event_id", "AD1DFE9B-84DF-4F17-983A-78347F189C88"), ("event_id", 123),
+                           ("event_id", "00000000-0000-0000-0000-000000000000")):
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                validate_visit(json.dumps(dict(self.visit, **{key: value})), self.now)
+        for raw in ("[]", "{}", '{"day":"2027-01-01",' + json.dumps(self.visit)[1:]):
+            with self.assertRaises(ValueError):
+                validate_visit(raw, self.now)
 
 
 if __name__ == "__main__":
