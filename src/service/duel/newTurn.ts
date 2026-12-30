@@ -1,14 +1,14 @@
 import { ygopro } from "@/api";
 import { Container } from "@/container";
-import { AudioActionType, playEffect } from "@/infra/audio";
+import { AudioActionType } from "@/infra/audio";
 import { liveProgress } from "@/infra/diagnostics";
 
 export default (
   container: Container,
   newTurn: ygopro.StocGameMessage.MsgNewTurn,
 ) => {
-  playEffect(AudioActionType.SOUND_NEXT_TURN);
   const context = container.context;
+  context.presentation.sound(AudioActionType.SOUND_NEXT_TURN);
   const player = newTurn.player;
   context.matStore.currentPlayer = player;
   context.matStore.turnCount = context.matStore.turnCount + 1;

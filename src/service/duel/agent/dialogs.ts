@@ -28,19 +28,24 @@ export function yesNoDialog(
   };
 }
 
+export function revealText(codes: number[]) {
+  return (
+    "Revealed cards: " +
+    codes
+      .map((code) =>
+        code ? code + " " + (fetchCard(code).text.name ?? "") : "unknown",
+      )
+      .join(", ")
+  );
+}
+
 export function revealDialog(
   request: ReturnType<typeof openAnswers<boolean>>,
   codes: number[],
 ): Dialog {
   return {
     ...yesNoDialog(request, "", 0, true),
-    question: () =>
-      "Revealed cards: " +
-      codes
-        .map((code) =>
-          code ? code + " " + (fetchCard(code).text.name ?? "") : "unknown",
-        )
-        .join(", "),
+    question: () => revealText(codes),
   };
 }
 

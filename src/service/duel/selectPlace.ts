@@ -3,7 +3,7 @@ import { Container } from "@/container";
 import { InteractType } from "@/stores";
 
 import { publishAgentPrompt } from "./agent/bridge";
-import { beginPlacement, resetPlacement } from "./choosePlace";
+import { choosePlaceFor } from "./choosePlace";
 import { captureRequest } from "./request";
 
 type MsgSelectPlace = ygopro.StocGameMessage.MsgSelectPlace;
@@ -11,6 +11,7 @@ type MsgSelectPlace = ygopro.StocGameMessage.MsgSelectPlace;
 export default async (container: Container, selectPlace: MsgSelectPlace) => {
   const conn = container.conn;
   const context = container.context;
+  const { beginPlacement, resetPlacement } = choosePlaceFor(container);
   resetPlacement();
   if (
     !selectPlace.cancelable &&

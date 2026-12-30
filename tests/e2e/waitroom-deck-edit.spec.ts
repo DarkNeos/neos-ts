@@ -39,6 +39,8 @@ async function setup(page: Page) {
       side: [15025844],
     });
     stores.deckStore.selectedDeckName = "Deck A";
+    stores.roomStore.joined = true;
+    stores.roomStore.mode = 0;
     stores.roomStore.selfType = ygopro.StocTypeChange.SelfType.PLAYER1;
     stores.roomStore.players = [
       {

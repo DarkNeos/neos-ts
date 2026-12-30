@@ -1,6 +1,6 @@
 import { ygopro } from "@/api";
 import { Container } from "@/container";
-import { AudioActionType, playEffect } from "@/infra/audio";
+import { AudioActionType } from "@/infra/audio";
 
 type MsgUpdateCounter = ygopro.StocGameMessage.MsgUpdateCounter;
 
@@ -22,7 +22,7 @@ export default (container: Container, updateCounter: MsgUpdateCounter) => {
         } else {
           target.counters[counterType] = count;
         }
-        playEffect(AudioActionType.SOUND_COUNTER_ADD);
+        context.presentation.sound(AudioActionType.SOUND_COUNTER_ADD);
         break;
       }
       case ygopro.StocGameMessage.MsgUpdateCounter.ActionType.REMOVE: {
@@ -32,7 +32,7 @@ export default (container: Container, updateCounter: MsgUpdateCounter) => {
             target.counters[counterType] - count,
           );
         }
-        playEffect(AudioActionType.SOUND_COUNTER_REMOVE);
+        context.presentation.sound(AudioActionType.SOUND_COUNTER_REMOVE);
         break;
       }
       default: {

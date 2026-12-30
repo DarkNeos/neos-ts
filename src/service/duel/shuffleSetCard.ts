@@ -1,8 +1,7 @@
 import { ygopro } from "@/api";
 import type { Container } from "@/container";
-import { AudioActionType, playEffect } from "@/infra/audio";
-import { registerDuelDialogReset } from "@/stores/duelDialogs";
-import { callCardMove, callSetCardShuffle } from "@/ui/Duel/PlayMat/Card";
+import { AudioActionType } from "@/infra/audio";
+import { callSetCardShuffle } from "@/ui/Duel/PlayMat/Card";
 
 export default async (
   { context, conn }: Container,
@@ -12,7 +11,7 @@ export default async (
   }: ygopro.StocGameMessage.MsgShuffleSetCard,
 ) => {
   if (conn.cancelled) return;
-  playEffect(AudioActionType.SOUND_SHUFFLE);
+  context.presentation.sound(AudioActionType.SOUND_SHUFFLE);
   const store = context.cardStore;
   // Snapshot identities and attachments before the first slot changes.
   const groups = from_locations.map(({ zone, controller, sequence }) => ({
@@ -40,17 +39,17 @@ export default async (
   }
   const hosts = groups.flatMap(({ host }) => (host ? [host] : []));
   const abort = new AbortController();
-  const unregister = registerDuelDialogReset(() => abort.abort(), true);
+  const unregister = context.scope.register(() => abort.abort(), true);
   try {
     const attachments = groups.flatMap(({ host, materials }) => {
       if (!host) return [];
       return materials.map((material) => {
         material.location.sequence = host.location.sequence;
-        return callCardMove(material.uuid);
+        return context.presentation.move(material.uuid);
       });
     });
     await Promise.all([
-      callSetCardShuffle(hosts, abort.signal),
+      context.presentation.run(() => callSetCardShuffle(hosts, abort.signal)),
       ...attachments,
     ]);
   } finally {

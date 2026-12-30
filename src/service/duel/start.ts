@@ -8,7 +8,13 @@ import { sleep } from "@/infra";
 import { liveProgress } from "@/infra/diagnostics";
 import i18next from "@/infra/i18n";
 import { isRebuilding } from "@/infra/replayPresentation";
-import { replayStore, resetDuel, RoomStage, SideStage } from "@/stores";
+import {
+  ChainSetting,
+  replayStore,
+  resetDuel,
+  RoomStage,
+  SideStage,
+} from "@/stores";
 import { settingStore } from "@/stores/settingStore";
 
 import { genCard } from "../utils";
@@ -20,11 +26,16 @@ export default async (
 ) => {
   const context = container.context;
   // 下一局开局时才清理上一局，结算后等待服务器期间保留最终场地。
-  if (context.cardStore.inner.length) resetDuel();
+  if (context.cardStore.inner.length) {
+    if (context.headless) throw new Error("Unexpected restart");
+    resetDuel();
+  }
   if (replayStore.isReplay) {
     replayStore.game += 1;
   }
-  context.matStore.chainSetting = settingStore.duel.initialChain;
+  context.matStore.chainSetting = context.headless
+    ? ChainSetting.CHAIN_AVAILABLE
+    : settingStore.duel.initialChain;
   // MSG_START 是最终先后攻结果；与请求不符时终止训练，避免误以为设置生效。
   const training = context.trainingStore.session;
   if (
@@ -159,5 +170,7 @@ export default async (
   }
 
   // 开局停顿只控制节奏，不能保证懒加载的决斗页面已经挂载。
-  if (!isRebuilding()) await sleep(useConfig().startDelay);
+  await context.presentation.run(() => {
+    if (!isRebuilding()) return sleep(useConfig().startDelay);
+  });
 };

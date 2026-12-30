@@ -1,7 +1,10 @@
+import { proxy } from "valtio";
+
 // Context of a Duel, containing datas and states
 // that we need to interact with server and player
 import {
   CardStore,
+  type ChainSetting,
   ChatStore,
   HistoryStore,
   MatStore,
@@ -10,8 +13,13 @@ import {
   SideStore,
   TrainingStore,
 } from "@/stores";
+import { DuelScope, uiScope } from "@/stores/duelDialogs";
+
+import { type DuelPresentation, silentPresentation } from "./presentation";
 
 interface ContextInitInfo {
+  scope: DuelScope;
+  presentation: DuelPresentation;
   matStore?: MatStore;
   cardStore?: CardStore;
   placeStore?: PlaceStore;
@@ -24,6 +32,13 @@ interface ContextInitInfo {
 }
 
 export class Context {
+  readonly scope: DuelScope;
+  readonly presentation: DuelPresentation;
+  // A temporary play grant can request prompts without changing the user's saved setting.
+  chainOverride?: { setting: ChainSetting };
+  get headless() {
+    return this.scope !== uiScope;
+  }
   public matStore: MatStore;
   public cardStore: CardStore;
   public placeStore: PlaceStore;
@@ -47,13 +62,15 @@ export class Context {
       historyStore,
       trainingStore,
     } = initInfo ?? {};
-    this.matStore = matStore ?? new MatStore();
-    this.cardStore = cardStore ?? new CardStore();
-    this.placeStore = placeStore ?? new PlaceStore();
-    this.roomStore = roomStore ?? new RoomStore();
-    this.chatStore = chatStore ?? new ChatStore();
-    this.sideStore = sideStore ?? new SideStore();
-    this.historyStore = historyStore ?? new HistoryStore();
-    this.trainingStore = trainingStore ?? new TrainingStore();
+    this.scope = initInfo?.scope ?? new DuelScope();
+    this.presentation = initInfo?.presentation ?? silentPresentation;
+    this.matStore = matStore ?? proxy(new MatStore());
+    this.cardStore = cardStore ?? proxy(new CardStore());
+    this.placeStore = placeStore ?? proxy(new PlaceStore());
+    this.roomStore = roomStore ?? proxy(new RoomStore());
+    this.chatStore = chatStore ?? proxy(new ChatStore());
+    this.sideStore = sideStore ?? proxy(new SideStore());
+    this.historyStore = historyStore ?? proxy(new HistoryStore());
+    this.trainingStore = trainingStore ?? proxy(new TrainingStore());
   }
 }

@@ -48,15 +48,6 @@ export default async (container: Container, move: MsgMove) => {
     }
   }
 
-  // log出来看看
-  console.color("green")(
-    `${meta.text.name} ${ygopro.CardZone[from.zone]}:${from.sequence}${
-      from.is_overlay ? ":" + from.overlay_sequence : ""
-    } → ${ygopro.CardZone[to.zone]}:${to.sequence}${
-      to.is_overlay ? ":" + to.overlay_sequence : ""
-    }`,
-  );
-
   let target: CardType;
 
   if (fromEmpty) {
@@ -105,7 +96,6 @@ export default async (container: Container, move: MsgMove) => {
       console.warn(
         `<Move>card from zone=${from.zone}, controller=${from.controller} sequence=${from.sequence} is null`,
       );
-      console.info(context.cardStore.at(from.zone, from.controller));
       return;
     }
   }
@@ -241,64 +231,66 @@ export default async (container: Container, move: MsgMove) => {
     material.location.position = to.position;
   }
 
-  // 维护完了之后，开始播放音效和动画
+  await context.presentation.run(async () => {
+    // 维护完了之后，开始播放音效和动画
 
-  if (to.zone === REMOVED) {
-    playEffect(AudioActionType.SOUND_BANISHED);
-  } else if (
-    (to.zone === MZONE || to.zone === SZONE) &&
-    (to.position === FACEDOWN ||
-      to.position === FACEDOWN_ATTACK ||
-      to.position === FACEDOWN_DEFENSE)
-  ) {
-    playEffect(AudioActionType.SOUND_SET);
-  } else if ((reason & REASON_DESTROY) > 0) {
-    playEffect(AudioActionType.SOUND_DESTROYED);
-  }
+    if (to.zone === REMOVED) {
+      playEffect(AudioActionType.SOUND_BANISHED);
+    } else if (
+      (to.zone === MZONE || to.zone === SZONE) &&
+      (to.position === FACEDOWN ||
+        to.position === FACEDOWN_ATTACK ||
+        to.position === FACEDOWN_DEFENSE)
+    ) {
+      playEffect(AudioActionType.SOUND_SET);
+    } else if ((reason & REASON_DESTROY) > 0) {
+      playEffect(AudioActionType.SOUND_DESTROYED);
+    }
 
-  const overlayAnimation = to.is_overlay
-    ? [MZONE, SZONE].includes(to.zone)
-      ? "attach"
-      : !from.is_overlay
-      ? "prepare"
-      : undefined
-    : undefined;
-  const enteringWithMaterials =
-    to.zone === MZONE && from.zone !== MZONE && attachedMaterials.length > 0;
-  const targetMove = fromEmpty
-    ? Promise.resolve()
-    : callCardMove(target.uuid, {
-        fromZone: from.zone,
-        overlayAnimation,
-        destruction:
-          (reason & REASON_DESTROY) !== 0 &&
-          !from.is_overlay &&
-          !to.is_overlay &&
-          [MZONE, SZONE, HAND].includes(from.zone) &&
-          ![MZONE, SZONE, HAND].includes(to.zone)
-            ? { position: from.position }
-            : undefined,
-      });
-  const moveMaterials = () =>
-    Promise.all(
-      attachedMaterials.map((material) =>
-        callCardMove(material.uuid, {
-          overlayAnimation: enteringWithMaterials ? "summon" : undefined,
-        }),
-      ),
-    );
-  // 先让宿主落场，再让素材一起滑入卡底，避免素材逐张往返或遮住宿主。
-  const p = enteringWithMaterials
-    ? targetMove.then(moveMaterials)
-    : Promise.all([targetMove, moveMaterials()]);
-  // 如果from或者to是手卡，那么需要刷新除了这张卡之外，这个玩家的所有手卡
-  if ([from.zone, to.zone].includes(HAND)) {
-    const pHands = context.cardStore
-      .at(HAND, target.location.controller)
-      .filter((c) => c.uuid !== target.uuid)
-      .map(async (c) => await callCardMove(c.uuid));
-    await Promise.all([p, ...pHands]);
-  } else {
-    await p;
-  }
+    const overlayAnimation = to.is_overlay
+      ? [MZONE, SZONE].includes(to.zone)
+        ? "attach"
+        : !from.is_overlay
+        ? "prepare"
+        : undefined
+      : undefined;
+    const enteringWithMaterials =
+      to.zone === MZONE && from.zone !== MZONE && attachedMaterials.length > 0;
+    const targetMove = fromEmpty
+      ? Promise.resolve()
+      : callCardMove(target.uuid, {
+          fromZone: from.zone,
+          overlayAnimation,
+          destruction:
+            (reason & REASON_DESTROY) !== 0 &&
+            !from.is_overlay &&
+            !to.is_overlay &&
+            [MZONE, SZONE, HAND].includes(from.zone) &&
+            ![MZONE, SZONE, HAND].includes(to.zone)
+              ? { position: from.position }
+              : undefined,
+        });
+    const moveMaterials = () =>
+      Promise.all(
+        attachedMaterials.map((material) =>
+          callCardMove(material.uuid, {
+            overlayAnimation: enteringWithMaterials ? "summon" : undefined,
+          }),
+        ),
+      );
+    // 先让宿主落场，再让素材一起滑入卡底，避免素材逐张往返或遮住宿主。
+    const p = enteringWithMaterials
+      ? targetMove.then(moveMaterials)
+      : Promise.all([targetMove, moveMaterials()]);
+    // 如果from或者to是手卡，那么需要刷新除了这张卡之外，这个玩家的所有手卡
+    if ([from.zone, to.zone].includes(HAND)) {
+      const pHands = context.cardStore
+        .at(HAND, target.location.controller)
+        .filter((c) => c.uuid !== target.uuid)
+        .map(async (c) => await callCardMove(c.uuid));
+      await Promise.all([p, ...pHands]);
+    } else {
+      await p;
+    }
+  });
 };

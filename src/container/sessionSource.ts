@@ -1,6 +1,8 @@
 export type AgentMode = "practice" | "ai" | "training";
 export type SessionSource =
   | AgentMode
+  | "harness-host"
+  | "harness-opponent"
   | "athletic"
   | "entertain"
   | "private"

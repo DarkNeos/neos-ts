@@ -54,7 +54,9 @@ export default async (
   ].forEach((card, sequence) => {
     card.location.sequence = sequence;
   });
-  await Promise.all(
-    [...deck, ...grave, ...extra].map((card) => callCardMove(card.uuid)),
-  );
+  await context.presentation.run(async () => {
+    await Promise.all(
+      [...deck, ...grave, ...extra].map((card) => callCardMove(card.uuid)),
+    );
+  });
 };

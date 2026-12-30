@@ -4,7 +4,7 @@ import { test } from "node:test";
 import {
   waitingDeckAction,
   waitingDeckKey,
-} from "../../src/ui/WaitRoom/deckSync.ts";
+} from "../../src/service/room/deckSync.ts";
 
 const deck = { deckName: "Blue", main: [1, 2], extra: [3], side: [4] };
 

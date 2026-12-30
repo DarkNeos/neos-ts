@@ -31,11 +31,13 @@ import {
 import { useConfig } from "@/config";
 import { type AIBot, getAIPassword } from "@/config/aiBots";
 import { AudioActionType, changeScene } from "@/infra/audio";
+import { supportsAgent } from "@/service/duel/agent/bridge";
 import { classicServers, isClassicServer } from "@/service/room/roomCode";
 import { accountStore, initStore, resetUniverse, roomStore } from "@/stores";
 import { sleeveUrl } from "@/stores/appearanceStore";
 import { connectionStore } from "@/stores/connectionStore";
 import { deckLibraryStore } from "@/stores/deckLibraryStore";
+import { stopOpponent } from "@/ui/Agent/opponent";
 import { Button, useFeedback } from "@/ui/controls";
 import { DeckLibraryPicker } from "@/ui/Shared/DeckLibraryPicker";
 import { DeckEditButton, DeckShelf } from "@/ui/Shared/DeckShelf";
@@ -47,6 +49,7 @@ import { Appearance } from "./Appearance";
 import hourglass from "./classic/hourglass.svg";
 import classicStyles from "./classic/index.module.scss";
 import { CustomRoomContent } from "./CustomRoomContent";
+import { HarnessInvite } from "./HarnessInvite";
 import styles from "./index.module.scss";
 import {
   createRoomDraft,
@@ -80,7 +83,7 @@ export const Component: React.FC = () => {
   const { message } = useFeedback();
   const requireLogin = useRequireLogin();
   const { selectedEntry } = useSnapshot(deckLibraryStore);
-  const { joined } = useSnapshot(roomStore);
+  const { joined, pairLocked } = useSnapshot(roomStore);
   const { ready, loading } = useSnapshot(initStore);
   const { phase: connectionPhase } = useSnapshot(connectionStore);
   useEffect(() => {
@@ -93,6 +96,7 @@ export const Component: React.FC = () => {
   const [singleLoading, setSingleLoading] = useState<
     "koishi" | "pre-release" | false
   >(false);
+  const [harness, setHarness] = useState(false);
   const [singleOpen, setSingleOpen] = useState(false);
   const [selectedAI, setSelectedAI] = useState<AIBot>();
   const [appearanceOpen, setAppearanceOpen] = useState(false);
@@ -282,7 +286,7 @@ export const Component: React.FC = () => {
   };
 
   useEffect(() => {
-    if (inLobby && joined) {
+    if (inLobby && joined && !pairLocked) {
       setSingleLoading(false);
       setSingleOpen(false);
       setAthleticMatchLoading(false);
@@ -293,7 +297,7 @@ export const Component: React.FC = () => {
       closeRoom();
       navigate(`/waitroom`);
     }
-  }, [inLobby, joined]);
+  }, [inLobby, joined, pairLocked]);
 
   return (
     <>
@@ -394,7 +398,10 @@ export const Component: React.FC = () => {
               desc={i18n("SinglePlayerModeDesc")}
               icon={singleLoading ? <LoadingOutlined /> : <RobotOutlined />}
               testId="match-mode-single-player"
-              onClick={() => setSingleOpen(true)}
+              onClick={() => {
+                setHarness(false);
+                setSingleOpen(true);
+              }}
             />
             <Mode
               title={i18n("ReplayTitle")}
@@ -466,43 +473,73 @@ export const Component: React.FC = () => {
         width={640}
         centered
         onCancel={() => {
+          stopOpponent();
           disconnectSession();
           setSingleLoading(false);
           setSingleOpen(false);
         }}
         footer={
-          <div className={styles.serverActions}>
-            <Button
-              data-testid="single-player-server"
-              type="primary"
-              data-server="koishi"
-              block
-              size="large"
-              disabled={!!singleLoading}
-              loading={singleLoading === "koishi"}
-              onClick={() => onAIMatch("koishi")}
-            >
-              {roomI18n("KoishiServer")} (7210)
-            </Button>
-            <Button
-              data-testid="single-player-server"
-              data-server="pre-release"
-              block
-              size="large"
-              disabled={!!singleLoading}
-              loading={singleLoading === "pre-release"}
-              onClick={() => onAIMatch("pre-release")}
-            >
-              {roomI18n("UltraPreemptiveServer")}
-            </Button>
-          </div>
+          harness ? null : (
+            <div className={styles.serverActions}>
+              <Button
+                data-testid="single-player-server"
+                type="primary"
+                data-server="koishi"
+                block
+                size="large"
+                disabled={!!singleLoading}
+                loading={singleLoading === "koishi"}
+                onClick={() => onAIMatch("koishi")}
+              >
+                {roomI18n("KoishiServer")} (7210)
+              </Button>
+              <Button
+                data-testid="single-player-server"
+                data-server="pre-release"
+                block
+                size="large"
+                disabled={!!singleLoading}
+                loading={singleLoading === "pre-release"}
+                onClick={() => onAIMatch("pre-release")}
+              >
+                {roomI18n("UltraPreemptiveServer")}
+              </Button>
+            </div>
+          )
         }
       >
-        <SinglePlayerContent
-          selected={selectedAI}
-          disabled={!!singleLoading}
-          onChange={setSelectedAI}
-        />
+        {supportsAgent() && (
+          <div style={{ display: "flex", gap: 8, marginBottom: 16 }}>
+            <Button
+              type={!harness ? "primary" : "default"}
+              aria-pressed={!harness}
+              onClick={() => {
+                stopOpponent();
+                setHarness(false);
+              }}
+            >
+              {i18n("ServerBot")}
+            </Button>
+            <Button
+              data-testid="harness-mode"
+              aria-pressed={harness}
+              type={harness ? "primary" : "default"}
+              disabled={!!singleLoading}
+              onClick={() => setHarness(true)}
+            >
+              {i18n("Harness")}
+            </Button>
+          </div>
+        )}
+        {harness ? (
+          <HarnessInvite />
+        ) : (
+          <SinglePlayerContent
+            selected={selectedAI}
+            disabled={!!singleLoading}
+            onChange={setSelectedAI}
+          />
+        )}
       </LobbyDialog>
       <LobbyDialog
         open={inLobby && roomDialog === "classic"}

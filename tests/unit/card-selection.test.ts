@@ -43,6 +43,10 @@ test("same-name candidates remain distinct and a response is sent once", async (
   assert.equal(selection.state.active, true);
   selection.toggle(1);
   assert.equal(selection.canChoose(2), false);
+  const controls = selection.controls(selection.state.id);
+  assert.equal(controls.toggle(2), false);
+  assert.equal(controls.answer(2, "agent"), false);
+  assert.deepEqual([...selection.state.selected], [0, 1]);
   selection.submit();
   selection.submit();
   selection.quickSubmit(2);

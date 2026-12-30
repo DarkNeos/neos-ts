@@ -5,18 +5,24 @@ import type { Container } from "@/container";
 
 import type { CardSelectionOption } from "./cardSelectionTypes";
 import type { CardType } from "./cardStore";
+import { uiScope } from "./duelDialogs";
 
 type Inspect = (card: CardSelectionOption | CardType) => void;
 type FieldClick = (card: CardType, inspect: Inspect) => void;
 
-export const fieldInteraction = proxy({
-  active: false,
-  click: undefined as FieldClick | undefined,
-});
-let reset: (() => void) | undefined;
+const createField = () =>
+  proxy({
+    reset: undefined as (() => void) | undefined,
+    active: false,
+    click: undefined as FieldClick | undefined,
+  });
+export const fieldInteraction = uiScope.use(createField);
+export function getField(container: Container) {
+  return container.context.scope.use(createField);
+}
 
-export function resetFieldPrompt() {
-  reset?.();
+export function resetFieldPrompt(container: Container) {
+  getField(container).reset?.();
 }
 
 export function resolveFieldCard(
@@ -40,17 +46,18 @@ export function bindFieldCards(
   handle: FieldClick,
   close: () => void,
 ) {
+  const fieldInteraction = getField(container);
   for (const card of container.context.cardStore.inner)
     card.idleInteractivities = [];
   fieldInteraction.click = handle;
-  reset = close;
+  fieldInteraction.reset = close;
   fieldInteraction.active = true;
   return () => {
     if (fieldInteraction.click !== handle) return;
     for (const card of cards)
       if (card) card.selectInfo = { selectable: false, selected: false };
     fieldInteraction.click = undefined;
-    reset = undefined;
+    fieldInteraction.reset = undefined;
     fieldInteraction.active = false;
   };
 }

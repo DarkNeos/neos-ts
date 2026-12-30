@@ -1,4 +1,3 @@
-import { cloneDeep } from "lodash-es";
 import { proxy } from "valtio";
 
 import { ygopro } from "@/api";
@@ -36,7 +35,7 @@ const genPLaces = (n: number): BlockState[] =>
     chainIndex: [],
   }));
 
-const initialState = {
+const initialState = () => ({
   [MZONE]: {
     me: genPLaces(7),
     op: genPLaces(7),
@@ -61,7 +60,7 @@ const initialState = {
     me: genPLaces(100),
     op: genPLaces(100),
   },
-};
+});
 
 export class PlaceStore implements NeosStore {
   cancelPlacement?: (initiator?: DuelActionInitiator) => boolean;
@@ -77,7 +76,7 @@ export class PlaceStore implements NeosStore {
       me: BlockState[];
       op: BlockState[];
     };
-  } = initialState;
+  } = initialState();
   of(
     context: Context,
     location: {
@@ -105,11 +104,7 @@ export class PlaceStore implements NeosStore {
     this.selectPlaceResponses = [];
   }
   reset(): void {
-    const resetObj = cloneDeep(initialState);
-    Object.keys(resetObj).forEach((key) => {
-      // @ts-ignore
-      this.inner[key] = resetObj[key];
-    });
+    this.inner = initialState();
     this.startPlaceSelection(1);
   }
 }

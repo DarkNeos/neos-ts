@@ -1,7 +1,6 @@
 import { ygopro } from "@/api";
 import { Container } from "@/container";
 import i18next from "@/infra/i18n";
-import { presentationDelay } from "@/infra/presentationDelay";
 
 import { fetchEsHintMeta } from "./util";
 
@@ -29,5 +28,5 @@ export default async (
     targetUuid: target?.uuid,
     directAttack: attack.direct_attack,
   };
-  await presentationDelay(200);
+  await context.presentation.delay(200);
 };

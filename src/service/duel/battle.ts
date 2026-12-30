@@ -28,46 +28,49 @@ export default async function battle(
     card.meta.data.atk = stats.attack;
     card.meta.data.def = stats.defense;
   }
-  if (isRebuilding()) return;
+  await container.context.presentation.run(async () => {
+    if (isRebuilding()) return;
 
-  const declaration = {
-    attackerUuid: attacker.uuid,
-    targetUuid: target?.uuid,
-    directAttack: !event.defender,
-  };
-  matStore.attackDeclaration = declaration;
-  playEffect(
-    event.defender
-      ? AudioActionType.SOUND_ATTACK
-      : AudioActionType.SOUND_DIRECT_ATTACK,
-  );
-  await matStore.battlePresentation.play((signal, impact) => {
-    let targetHit = Promise.resolve();
-    const onImpact = () => {
-      // 使用身份判断，旧演出结束时不能清除新一次攻击的指向。
-      if (
-        matStore.attackDeclaration?.attackerUuid === declaration.attackerUuid &&
-        !signal.aborted
-      )
-        matStore.attackDeclaration = null;
-      impact();
+    const declaration = {
+      attackerUuid: attacker.uuid,
+      targetUuid: target?.uuid,
+      directAttack: !event.defender,
     };
-    return callCardAttack(attacker.uuid, {
-      ...(event.defender
-        ? ({ directAttack: false, target: event.defender.location } as const)
-        : ({ directAttack: true } as const)),
-      attack: event.attacker.attack,
-      signal,
-      onImpact: () => {
-        if (target && !signal.aborted)
-          targetHit = callCardHit(target.uuid, {
-            origin: event.attacker.location,
-            signal,
-          });
-        onImpact();
-      },
-    })
-      .then(() => targetHit)
-      .finally(onImpact);
+    matStore.attackDeclaration = declaration;
+    playEffect(
+      event.defender
+        ? AudioActionType.SOUND_ATTACK
+        : AudioActionType.SOUND_DIRECT_ATTACK,
+    );
+    await matStore.battlePresentation.play((signal, impact) => {
+      let targetHit = Promise.resolve();
+      const onImpact = () => {
+        // 使用身份判断，旧演出结束时不能清除新一次攻击的指向。
+        if (
+          matStore.attackDeclaration?.attackerUuid ===
+            declaration.attackerUuid &&
+          !signal.aborted
+        )
+          matStore.attackDeclaration = null;
+        impact();
+      };
+      return callCardAttack(attacker.uuid, {
+        ...(event.defender
+          ? ({ directAttack: false, target: event.defender.location } as const)
+          : ({ directAttack: true } as const)),
+        attack: event.attacker.attack,
+        signal,
+        onImpact: () => {
+          if (target && !signal.aborted)
+            targetHit = callCardHit(target.uuid, {
+              origin: event.attacker.location,
+              signal,
+            });
+          onImpact();
+        },
+      })
+        .then(() => targetHit)
+        .finally(onImpact);
+    });
   });
 }

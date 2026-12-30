@@ -12,12 +12,10 @@ import { useSnapshot } from "valtio";
 
 import { forbidden, sendChat } from "@/api";
 import { useConfig } from "@/config";
-import { formatServerAddress } from "@/config/server";
-import { normalizeWebSocketAddress, WebSocketStream } from "@/infra";
+import type { WebSocketStream } from "@/infra";
 import { isCustomAIRoom } from "@/service/room/aiMenu";
 import {
   buildRoomCode,
-  classicServers,
   createRoomCodeFallbackName,
   initialRoomCodeOptions,
   isClassicServer,
@@ -33,15 +31,16 @@ import { LobbyDialog } from "@/ui/Shared/LobbyDialog";
 
 import { AdvancedRoomOptions } from "../AdvancedRoomOptions";
 import classicStyles from "../classic/index.module.scss";
+import {
+  CUSTOM_SERVER,
+  KOISHI_INDEX,
+  roomServerAddress,
+  useRoomServerOptions,
+} from "../roomServers";
 import { connectSrvpro, disconnectSession } from "../util";
 import styles from "./index.module.scss";
 
-const NeosConfig = useConfig();
-const serverConfig = NeosConfig.servers;
-
-const KOISHI_INDEX = 0;
-const PRERELEASE_INDEX = 3;
-const CUSTOM_SERVER = -1;
+const serverConfig = useConfig().servers;
 const CUSTOM_SERVER_ADDRESS_KEY = "neos.customServerAddress";
 
 const {
@@ -145,6 +144,7 @@ export const MatchModal: React.FC<Props> = ({
   );
   const [confirmLoading, setConfirmLoading] = useState(false);
   const { t: i18n } = useTranslation("MatchModal");
+  const serverOptions = useRoomServerOptions();
   const isCustomServer = serverId === CUSTOM_SERVER;
   const serverName = serverConfig[serverId]?.name;
   const classic = isClassicServer(serverName);
@@ -155,7 +155,7 @@ export const MatchModal: React.FC<Props> = ({
     serverName === "koishi" || serverName === "pre-release";
   const serverAddress = isCustomServer
     ? customAddress
-    : normalizeWebSocketAddress(genServerAddress(serverId));
+    : roomServerAddress(serverId, customAddress);
   const composeRoom = (options: RoomCodeOptions, name: string) =>
     buildRoomCode(options, name, fallbackName, forbidden.items.length, classic);
   const roomCodeBuild = composeRoom(advanced, roomName);
@@ -219,7 +219,7 @@ export const MatchModal: React.FC<Props> = ({
     }
     let address: string;
     try {
-      address = normalizeWebSocketAddress(serverAddress);
+      address = roomServerAddress(serverId, customAddress);
       setAddressError("");
     } catch (error) {
       setAddressError(
@@ -325,26 +325,7 @@ export const MatchModal: React.FC<Props> = ({
             aria-label={i18n("Server")}
             disabled={confirmLoading}
             value={serverId}
-            options={[
-              {
-                value: KOISHI_INDEX,
-                label: i18n("KoishiServer"),
-              },
-              {
-                value: PRERELEASE_INDEX,
-                label: i18n("UltraPreemptiveServer"),
-              },
-              ...classicServers.flatMap((name) => {
-                const value = serverConfig.findIndex(
-                  (server) => server.name === name,
-                );
-                return value === -1 ? [] : [{ value, label: i18n(name) }];
-              }),
-              {
-                value: CUSTOM_SERVER,
-                label: i18n("CustomServer"),
-              },
-            ]}
+            options={serverOptions}
             onChange={handleServerChange}
           />
         </div>
@@ -469,8 +450,4 @@ export const MatchModal: React.FC<Props> = ({
       </div>
     </LobbyDialog>
   );
-};
-
-const genServerAddress = (id: number) => {
-  return formatServerAddress(serverConfig[id]);
 };

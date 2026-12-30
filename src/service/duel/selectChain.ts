@@ -4,9 +4,9 @@ import i18next from "@/infra/i18n";
 import { ChainSetting, fetchSelectHintMeta } from "@/stores";
 
 import { fetchCheckCardMeta } from "../utils";
-import { offerFor, wantsChain } from "./agent/bridge";
+import { offerFor } from "./agent/bridge";
 import { selectCards } from "./cardSelection";
-import { displayYesNoModal } from "./decisions";
+import { decisionsFor } from "./decisions";
 
 type MsgSelectChain = ygopro.StocGameMessage.MsgSelectChain;
 export default async (container: Container, selectChain: MsgSelectChain) => {
@@ -17,8 +17,8 @@ export default async (container: Container, selectChain: MsgSelectChain) => {
   const spCount = selectChain.special_count;
   const chains = selectChain.chains;
   const chainSetting =
-    chains.length && wantsChain(container)
-      ? ChainSetting.CHAIN_AVAILABLE
+    chains.length && context.chainOverride
+      ? context.chainOverride.setting
       : context.matStore.chainSetting;
 
   // 计算强制发动的卡片数量
@@ -28,7 +28,13 @@ export default async (container: Container, selectChain: MsgSelectChain) => {
   if (!chains.length) {
     if (chainSetting !== ChainSetting.CHAIN_ALL && pass()) return;
     if (offer.current() && !conn.isClosed())
-      await displayYesNoModal(i18next.t("Hint:NoChain"), true, 0, offer, pass);
+      await decisionsFor(offer).displayYesNoModal(
+        i18next.t("Hint:NoChain"),
+        true,
+        0,
+        offer,
+        pass,
+      );
     return;
   }
 
@@ -42,7 +48,7 @@ export default async (container: Container, selectChain: MsgSelectChain) => {
   )
     return;
 
-  fetchSelectHintMeta({ selectHintData: 203 });
+  fetchSelectHintMeta(context.matStore, { selectHintData: 203 });
   const { selectables } = await fetchCheckCardMeta(context, chains);
   await selectCards(
     container,

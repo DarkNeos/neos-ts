@@ -9,7 +9,6 @@ export default (
   for (const location of becomeTarget.locations) {
     const target = context.cardStore.find(location);
     if (target) {
-      console.info(`${target.meta.text.name} become target`);
       target.targeted = true;
       const index = context.matStore.chainCards.length;
       const chain = context.matStore.chainCards[index - 1];

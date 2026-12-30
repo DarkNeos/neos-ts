@@ -6,19 +6,10 @@ import {
   UserOutlined,
 } from "@ant-design/icons";
 
+import { roomActions } from "@/service/room/actions";
 import { LiveCaseButton } from "@/ui/Shared/Diagnostics";
 import HandType = ygopro.HandType;
-import {
-  sendHandResult,
-  sendHsNotReady,
-  sendHsReady,
-  sendHsStart,
-  sendHsToDuelList,
-  sendHsToObserver,
-  sendTpResult,
-  sendUpdateDeck,
-  ygopro,
-} from "@/api";
+import { sendHsToDuelList, sendHsToObserver, ygopro } from "@/api";
 import PlayerState = ygopro.StocHsPlayerChange.State;
 import SelfType = ygopro.StocTypeChange.SelfType;
 import classNames from "classnames";
@@ -36,7 +27,6 @@ import {
   resetUniverse,
   RoomStage,
   roomStore,
-  sideStore,
   trainingStore,
 } from "@/stores";
 import { deckLibraryStore } from "@/stores/deckLibraryStore";
@@ -49,16 +39,11 @@ import { DeckEditButton, DeckShelf } from "@/ui/Shared/DeckShelf";
 
 import { AddAI } from "./AddAI";
 import { Chat } from "./Chat";
-import { waitingDeckAction, waitingDeckKey } from "./deckSync";
 import styles from "./index.module.scss";
 import { Mora, MoraPopover, Tp, TpPopover } from "./Popover";
 import { useDeckImagePreload } from "./useDeckImagePreload";
 
 const NeosConfig = useConfig();
-
-// What this connection last uploaded for a seat, outside the component so a
-// round trip through the editor still knows what the server holds.
-const uploadedDecks = new WeakMap<object, string>();
 
 export const loader: LoaderFunction = async () => {
   // 更新场景
@@ -147,11 +132,20 @@ const ActiveRoom: React.FC = () => {
     seats.splice(seat, 1);
     seats.unshift(seat);
   }
+  const controls = roomActions(
+    container,
+    deck,
+    () => !!deckLibraryStore.selectingId,
+  );
+  // Read the snapshots here so readiness and choice replacement cause a rebind.
   const confirmedReady =
     !menu &&
-    seat !== undefined &&
-    !!me &&
-    seats.every((index) => players[index]?.state === PlayerState.READY);
+    !room.pairLocked &&
+    !room.cancellingReady &&
+    !selectingId &&
+    seats.every((i) => players[i]?.state === PlayerState.READY) &&
+    controls.available("start");
+  const choiceGeneration = room.choiceGeneration;
   const navigate = useNavigate();
 
   useDeckImagePreload(
@@ -166,101 +160,50 @@ const ActiveRoom: React.FC = () => {
     seat,
   );
 
-  const updateDeck = (deck: IDeck) => {
-    if (!sendUpdateDeck(container.conn, deck)) return false;
-    if (seat !== undefined)
-      uploadedDecks.set(container, waitingDeckKey(seat, deck));
-    // 设置side里面的卡组
-    sideStore.setSideDeck(deck);
-    return true;
-  };
-
-  // A ready seat must not start with the old deck while its owner is editing.
   const onBeforeDeckEdit = () => {
-    const editingSeat = roomStore.localSeat;
-    if (
-      roomStore.stage === RoomStage.WAITING &&
-      editingSeat !== undefined &&
-      roomStore.players[editingSeat]?.state === PlayerState.READY
-    )
-      sendHsNotReady(container.conn);
-  };
-
-  const ready = () => {
-    if (!deck) {
-      message.error(i18n("SelectDeck"));
-      return false;
-    }
-    if (!updateDeck(deck)) return false;
-    // The room may already have accepted the deck as an implicit Ready.
-    return sendHsReady(container.conn) || "partial";
+    if (me?.state === PlayerState.READY) controls.unready();
   };
   const onReady = () => {
-    if (
-      deckLibraryStore.selectingId ||
-      !me ||
-      roomStore.stage !== RoomStage.WAITING
-    )
-      return;
-    if (me.state === PlayerState.NO_READY) ready();
-    else sendHsNotReady(container.conn);
+    if (me?.state === PlayerState.READY) return controls.unready();
+    if (!deck) return message.error(i18n("SelectDeck"));
+    controls.submit("ready");
   };
-  const start = () => sendHsStart(container.conn);
-  const chooseHand = (mora: "rock" | "paper" | "scissors") => {
-    if (
-      roomStore.stage !== RoomStage.HAND_SELECTING ||
-      !sendHandResult(container.conn, mora)
-    )
-      return false;
-    roomStore.stage = RoomStage.HAND_SELECTED;
-    return true;
-  };
-  const chooseTurn = (first: boolean) => {
-    if (
-      roomStore.stage !== RoomStage.TP_SELECTING ||
-      !sendTpResult(container.conn, first)
-    )
-      return false;
-    roomStore.stage = RoomStage.TP_SELECTED;
-    return true;
-  };
-
+  const start = () => controls.submit("start");
+  const chooseHand = (hand: "rock" | "paper" | "scissors") =>
+    controls.submit("chooseHand", hand);
+  const chooseTurn = (first: boolean) =>
+    controls.submit("chooseTurn", first ? "first" : "second");
   useEffect(() => {
     if (
       training ||
       // Deck upload alone can start a game, even after a takeover.
-      room.deferDeckUpload ||
+      room.pairLocked ||
       !deck ||
       seat === undefined ||
       !me ||
       room.stage !== RoomStage.WAITING
     )
       return;
-    const action = waitingDeckAction({
-      uploaded: uploadedDecks.get(container),
-      current: waitingDeckKey(seat, deck),
-      ready: me.state === PlayerState.READY,
-      notReady: me.state === PlayerState.NO_READY,
-    });
+    const action = controls.deckAction();
     if (action === "cancel-ready") {
-      sendHsNotReady(container.conn);
+      controls.unready();
       return;
     }
     // Some servers implicitly ready the seat on UPDATE_DECK. A passive library
     // sync must leave it unready, including after an explicit cancellation.
-    if (action === "upload" && updateDeck(deck)) sendHsNotReady(container.conn);
-  }, [deck, seat, room.stage, room.deferDeckUpload, me, training]);
-  useEffect(() =>
-    bindRoomControls({
-      container,
-      deck,
-      canStart: confirmedReady,
-      ready,
-      start,
-      chooseHand,
-      chooseTurn,
-    }),
-  );
+    if (!room.deferDeckUpload && action === "upload" && controls.upload(deck)) {
+      controls.unready();
+    }
+  }, [
+    deck,
+    seat,
+    room.stage,
+    room.pairLocked,
+    room.deferDeckUpload,
+    me,
+    training,
+  ]);
+  useEffect(() => bindRoomControls(controls));
   useEffect(() => {
     if (room.stage === RoomStage.DUEL_START) {
       // 决斗开始，跳转决斗页面
@@ -347,7 +290,11 @@ const ActiveRoom: React.FC = () => {
                       <Button
                         data-testid="waitroom-ready-toggle"
                         data-player-ready={ready}
-                        disabled={!!selectingId}
+                        disabled={
+                          !!selectingId ||
+                          room.pairLocked ||
+                          room.cancellingReady
+                        }
                         onClick={onReady}
                       >
                         {i18n(ready ? "CancelReady" : "DuelReady")}
@@ -373,7 +320,11 @@ const ActiveRoom: React.FC = () => {
                 entry={{ id: selectedEntry.id, deck: selectedEntry.deck }}
                 returnTo="/waitroom"
                 onOpen={onBeforeDeckEdit}
-                editable={room.stage === RoomStage.WAITING}
+                editable={
+                  !room.pairLocked &&
+                  container.source !== "harness-host" &&
+                  room.stage === RoomStage.WAITING
+                }
               />
             )}
           <div className={styles.controls}>
@@ -447,6 +398,7 @@ const ActiveRoom: React.FC = () => {
                 {(!training ||
                   (manualSetup && room.confirmedSingleSeat !== undefined)) && (
                   <ActionButton
+                    key={choiceGeneration}
                     ready={confirmedReady}
                     onStart={start}
                     onMoraSelect={chooseHand}
@@ -562,13 +514,15 @@ const Controller: React.FC<{
         style={{ width: "min(220px, 46vw)" }}
         disabled={snapRoom.stage !== RoomStage.WAITING || !seated}
       />
-      {snapRoom.stage === RoomStage.WAITING && seated && (
-        <DeckEditButton
-          deckId={editDeckId}
-          returnTo="/waitroom"
-          onOpen={onBeforeDeckEdit}
-        />
-      )}
+      {container.source !== "harness-host" &&
+        snapRoom.stage === RoomStage.WAITING &&
+        seated && (
+          <DeckEditButton
+            deckId={editDeckId}
+            returnTo="/waitroom"
+            onOpen={onBeforeDeckEdit}
+          />
+        )}
       {snapRoom.allowSpectatorSwitch && (
         <Button
           disabled={

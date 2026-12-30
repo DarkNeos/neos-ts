@@ -63,7 +63,12 @@ async function setup(page: Page) {
 }
 
 async function navigate(page: Page, path: string) {
-  await page.evaluate((path) => {
+  await page.evaluate(async (path) => {
+    if (path === "/waitroom") {
+      const { roomStore } = await import("/src/stores/index.ts");
+      roomStore.mode = 0;
+      roomStore.joined = true;
+    }
     history.pushState({}, "", path);
     dispatchEvent(new PopStateEvent("popstate"));
   }, path);
@@ -136,6 +141,7 @@ test("empty deck list does not crash the room or send a ready packet", async ({
 test("rock, scissors and paper use the server's wire values and display each player's result", async ({
   page,
 }) => {
+  await mockLobbyResources(page);
   await setup(page);
   await navigate(page, "/waitroom");
   await expect(page.getByTestId("waitroom-ready-toggle")).toBeVisible();
@@ -145,8 +151,12 @@ test("rock, scissors and paper use the server's wire values and display each pla
     ["paper", 3, "rock"],
   ] as const) {
     await page.evaluate(async () => {
-      const { eventbus, Task } = await import("/src/infra/index.ts");
-      eventbus.emit(Task.Mora);
+      const { default: selectHand } = await import("/src/service/mora/selectHand.ts");
+      const { getUIContainer } = await import("/src/container/compat.ts");
+      selectHand(getUIContainer(), {
+        msg: "stoc_select_hand",
+        stoc_select_hand: {},
+      });
     });
     await page.getByTestId(`waitroom-mora-${mora}`).click();
     expect((await packets(page)).at(-1)!.slice(2)).toEqual([3, wire]);

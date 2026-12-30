@@ -2,7 +2,9 @@ import { fetchCard, fetchStrings, Region, ygopro } from "@/api";
 import i18next from "@/infra/i18n";
 import ErrorType = ygopro.StocErrorMsg.ErrorType;
 import { Container } from "@/container";
-import { AudioActionType, playEffect } from "@/infra/audio";
+import { AudioActionType } from "@/infra/audio";
+
+import { acknowledgeRoom } from "./actions";
 
 const DECKERROR_LFLIST = 0x1;
 const DECKERROR_OCGONLY = 0x2;
@@ -19,10 +21,11 @@ export default async function handleErrorMsg(
   errorMsg: ygopro.StocErrorMsg,
 ) {
   const { error_type, error_code } = errorMsg;
-  playEffect(AudioActionType.SOUND_INFO);
+  container.context.presentation.sound(AudioActionType.SOUND_INFO);
 
   const roomStore = container.context.roomStore;
 
+  acknowledgeRoom(container);
   switch (error_type) {
     case ErrorType.JOINERROR: {
       roomStore.errorMsg = fetchStrings(Region.System, 1403 + error_code);

@@ -4,6 +4,7 @@ import { Context } from "./context";
 import type { SessionSource } from "./sessionSource";
 
 export class Container {
+  allowSend?: (opcode: number) => boolean;
   public context: Context;
   public conn: WebSocketStream;
   public readonly source: SessionSource;

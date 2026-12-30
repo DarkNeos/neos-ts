@@ -1,7 +1,6 @@
 import { v4 as uuid } from "uuid";
 
 import { fetchCard, ygopro } from "@/api";
-import { callCardMove } from "@/ui/Duel/PlayMat/Card";
 
 import { genCard } from "../utils";
 import MsgUpdateData = ygopro.StocGameMessage.MsgUpdateData;
@@ -123,7 +122,8 @@ export default async (container: Container, updateData: MsgUpdateData) => {
               )
                 store.resetFieldState(target);
               // 卡组中的里侧攻守不改变画面，层级由卡片组件随序号同步。
-              if (!hiddenDeckUpdate) await callCardMove(target.uuid);
+              if (!hiddenDeckUpdate)
+                await container.context.presentation.move(target.uuid);
             }
           }
           const meta = target.meta;
@@ -193,7 +193,6 @@ export default async (container: Container, updateData: MsgUpdateData) => {
           console.warn(
             `<UpdateData>target from zone=${zone}, controller=${controller}, sequence=${sequence} is null`,
           );
-          console.info(field);
         }
       }
     }
