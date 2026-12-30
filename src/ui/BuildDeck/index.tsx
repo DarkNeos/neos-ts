@@ -75,8 +75,7 @@ import { DeckDatabase, type RelatedRequest } from "./DeckDatabase";
 import { DeckSelect } from "./DeckSelect";
 import styles from "./index.module.scss";
 import { editDeckStore, hasDeckEdits } from "./store";
-import { DeckTour, type Step, steps } from "./Tour";
-import { hasSeenDeckTour } from "./Tour/firstVisit";
+import { DeckTour, deckTourPreference, type Step, steps } from "./Tour";
 import { useAddCard } from "./useAddCard";
 import {
   copyDeckToClipboard,
@@ -180,7 +179,7 @@ const Workbench = () => {
   }, [progress]);
 
   useEffect(() => {
-    if (progress === 1 && !hasSeenDeckTour()) visit(steps[0], true);
+    if (progress === 1 && !deckTourPreference.hasSeen()) visit(steps[0], true);
   }, [progress, visit]);
 
   const selectEntry = async (id: string) => {

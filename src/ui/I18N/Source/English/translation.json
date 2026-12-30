@@ -142,12 +142,37 @@
     "SleeveCount": "Sleeves: {{count}}",
     "Classic": "Classic sleeve"
   },
-  "DeckTour": {
-    "Start": "Editor tour",
+  "Tour": {
     "Next": "Next",
     "Close": "Close tour",
     "Finish": "Finish",
-    "Progress": "Step {{current}} of {{total}}",
+    "Progress": "Step {{current}} of {{total}}"
+  },
+  "MatchTour": {
+    "Start": "Lobby tour",
+    "Edit": "Build a deck",
+    "EditHint": "Open Deck Edit to create a deck or edit the one you selected.",
+    "Solo": "Play solo",
+    "SoloHint": "Choose an AI opponent or keep the random selection. Pick Koishi or Ultra Preemptive to play.",
+    "Tag": "Tag (2v2)",
+    "TagHint": "In Custom Room, pick Koishi or Ultra Preemptive. Choose Advanced options → Duel Mode → Tag (2v2). Share the server and full room password with three friends. Once all four choose decks and ready up, the host starts the game.",
+    "Classic": "Classic servers",
+    "ClassicHint": "Pick 408 or 1103. Enter a new password to host or a friend’s full password for the same format to join. Click Join the Room.",
+    "Rules": "Room rules",
+    "RulesHint": "In Custom Room, open Advanced options. Change Initial LP or the starting hand size and check the Final room password below.",
+    "Ranked": "Competitive matchmaking",
+    "RankedHint": "Climb the ladder. Sign in to MyCard from the account menu, choose a deck at the top and click Competitive Matchmaking to queue.",
+    "Casual": "Casual matchmaking",
+    "CasualHint": "Sign in to MyCard, pick a deck and click Casual Matchmaking for a relaxed duel. The 20 most played competitive decks from the past week are banned here.",
+    "Replay": "Watch a replay",
+    "ReplayHint": "Choose a local replay file or drop it into the dialog, then click Start Replay.",
+    "Watch": "Spectate a duel",
+    "WatchHint": "Sign in to MyCard, open Spectator List, pick a room and click Enter Spectator Mode.",
+    "Appearance": "Change sleeves",
+    "AppearanceHint": "Open Appearance, choose a deck slot and select a sleeve. Your choice is saved on this device."
+  },
+  "DeckTour": {
+    "Start": "Editor tour",
     "Search": "Search for cards",
     "SearchHint": "In Card Database, enter a name or keyword. Press Enter or select the magnifying glass to see results.",
     "Add": "Add a card",

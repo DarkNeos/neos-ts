@@ -32,6 +32,23 @@
     }
   }
 }
+.heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 18px;
+}
+.heading .tour {
+  color: var(--signal);
+  border-radius: 20px;
+  background: var(--glass);
+  font-weight: 700;
+  &:hover,
+  &:focus-visible {
+    color: var(--void);
+    background: var(--signal);
+  }
+}
 .deckTools {
   display: flex;
   flex-wrap: wrap;
@@ -297,12 +314,17 @@ $hover-ease: cubic-bezier(0.16, 0.84, 0.24, 1);
   }
   .header {
     margin: 12px 0;
-    h1 {
-      width: 100%;
-      justify-content: space-between;
-      flex-wrap: wrap;
-      gap: 8px;
+    h1 img {
+      display: none;
     }
+  }
+  .heading {
+    width: 100%;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .heading .tour {
+    min-height: 38px;
   }
   .queues {
     grid-template-columns: 1fr;

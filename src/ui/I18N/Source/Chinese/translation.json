@@ -142,12 +142,37 @@
     "CheckServerConfiguration": "未配置所选服务器，请检查服务器配置",
     "Classic": "经典卡背"
   },
-  "DeckTour": {
-    "Start": "组卡引导",
+  "Tour": {
     "Next": "下一步",
     "Close": "关闭引导",
     "Finish": "完成",
-    "Progress": "第 {{current}} 步，共 {{total}} 步",
+    "Progress": "第 {{current}} 步，共 {{total}} 步"
+  },
+  "MatchTour": {
+    "Start": "大厅引导",
+    "Edit": "组建卡组",
+    "EditHint": "点击「卡组编辑」进入组卡页。",
+    "Solo": "单人模式",
+    "SoloHint": "和人机进行 1v1 对战。",
+    "Tag": "双人组队（2v2）",
+    "TagHint": "通过「高级选项 → 决斗模式 → 双人组队（2v2）」创建双人对战房间。",
+    "Classic": "怀旧服",
+    "ClassicHint": "游玩怀旧服，体验复古游戏王的乐趣。",
+    "Rules": "房间高级设置",
+    "RulesHint": "展开「高级选项」，可以设置自定义对局。",
+    "Ranked": "MC竞技匹配",
+    "RankedHint": "想和高手过招？来试试 MC 竞技匹配，冲击天梯排名。",
+    "Casual": "MC娱乐匹配",
+    "CasualHint": "不想被主流卡组恶心？来试试娱乐向的环境，这里可以尽情享受游戏王的乐趣。",
+    "Replay": "录像回放",
+    "ReplayHint": "选择本地录像文件，或把文件拖入窗口，再点「开始回放」。",
+    "Watch": "MC观战列表",
+    "WatchHint": "登录萌卡后打开「MC观战列表」，选中一个房间，再点「进入观战」。",
+    "Appearance": "更换卡套",
+    "AppearanceHint": "这里可以更换卡套等外观。"
+  },
+  "DeckTour": {
+    "Start": "组卡引导",
     "Search": "搜卡",
     "SearchHint": "在「卡片数据库」输入卡名或关键词，按回车或点放大镜查看结果。",
     "Add": "添加卡",

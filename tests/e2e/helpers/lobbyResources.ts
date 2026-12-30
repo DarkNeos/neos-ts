@@ -1,6 +1,13 @@
 import { expect, type Page } from "@playwright/test";
 import { localReplayResources } from "../../helpers/localReplayResources";
 
+// Lobby workflows that assume no visible guide use a returning profile.
+export async function returningLobby({ page }: { page: Page }) {
+  await page.addInitScript(() =>
+    localStorage.setItem("neos.matchTour.seen", "1"),
+  );
+}
+
 export async function mockLobbyResources(page: Page) {
   const { databases } = await localReplayResources();
   await page.route("**/version.txt", (route) => route.fulfill({ body: "1" }));

@@ -142,12 +142,37 @@
     "EnterSpectatorMode": "Assistir",
     "PleaseSelectTheRoomToSpectate": "Selecione uma sala para assistir"
   },
-  "DeckTour": {
-    "Start": "Guia do editor",
+  "Tour": {
     "Next": "Avançar",
     "Close": "Fechar guia",
     "Finish": "Concluir",
-    "Progress": "Passo {{current}} de {{total}}",
+    "Progress": "Passo {{current}} de {{total}}"
+  },
+  "MatchTour": {
+    "Start": "Guia do saguão",
+    "Edit": "Monte um deck",
+    "EditHint": "Abra Edição de deck para criar um deck ou editar o que você selecionou.",
+    "Solo": "Jogue sozinho",
+    "SoloHint": "Escolha um oponente de IA ou mantenha a seleção aleatória. Toque em Servidor Koishi ou Servidor Ultra Preemptivo para jogar.",
+    "Tag": "Duplas (2v2)",
+    "TagHint": "Em Sala Personalizada, escolha Koishi ou Ultra Preemptivo. Selecione Opções avançadas → Modo de Duelo → Duplas (2v2). Passe o servidor e a senha completa aos outros três jogadores. Quando os quatro escolherem os decks e estiverem prontos, o anfitrião inicia o duelo.",
+    "Classic": "Servidores clássicos",
+    "ClassicHint": "Escolha 408 ou 1103. Digite uma nova senha para criar uma sala ou a senha completa de um amigo no mesmo formato. Toque em Entrar na Sala.",
+    "Rules": "Regras da sala",
+    "RulesHint": "Em Sala Personalizada, abra Opções avançadas. Altere os LP iniciais ou o tamanho da mão inicial e confira a Senha final da sala abaixo.",
+    "Ranked": "Duelo Competitivo",
+    "RankedHint": "Dispute uma posição no ranking. Entre no MyCard pelo menu da conta, escolha seu deck no topo e toque em Duelo Competitivo para entrar na fila.",
+    "Casual": "Duelo Casual",
+    "CasualHint": "Entre no MyCard, escolha seu deck e toque em Duelo Casual para jogar por diversão. Os 20 decks mais usados no competitivo na última semana são proibidos aqui.",
+    "Replay": "Replay",
+    "ReplayHint": "Selecione um arquivo de replay local ou arraste-o para a janela. Toque em Iniciar Replay.",
+    "Watch": "Assista a um duelo",
+    "WatchHint": "Entre no MyCard, abra a Lista de espectadores, selecione uma sala e toque em Assistir.",
+    "Appearance": "Troque os protetores",
+    "AppearanceHint": "Abra Aparência, escolha a posição do deck e selecione o protetor. A escolha é salva neste dispositivo."
+  },
+  "DeckTour": {
+    "Start": "Guia do editor",
     "Search": "Buscar cartas",
     "SearchHint": "No Banco de Dados de Cartas, digite um nome ou uma palavra-chave. Pressione Enter ou toque na lupa para ver os resultados.",
     "Add": "Adicionar uma carta",
