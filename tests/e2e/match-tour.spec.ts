@@ -108,22 +108,33 @@ test("Enter cannot activate a mode scrolled away by the first hint", async ({
   await expect(page.getByRole("dialog")).toHaveCount(1);
 });
 
-test("resizing the lobby cannot leave focus on a mode scrolled out of sight", async ({
-  page,
-}) => {
-  await page.setViewportSize({ width: 390, height: 640 });
-  await page.goto("/match", { waitUntil: "domcontentloaded" });
-  await expect(next(page)).toBeFocused();
-  const appearance = page.getByTestId("match-mode-appearance");
-  await appearance.focus();
-  await expect(appearance).toBeInViewport();
-  await page.setViewportSize({ width: 390, height: 634 });
-  await expect(page.getByTestId("deck-edit")).toBeInViewport();
-  await expect(appearance).not.toBeInViewport();
-  await expect(next(page)).toBeFocused();
-  await page.keyboard.press("Enter");
-  await expect(title(page)).toHaveText("单人模式");
-});
+for (const dialog of [false, true]) {
+  test(`resizing the lobby${
+    dialog ? " behind a dialog" : ""
+  } cannot leave focus on a mode scrolled out of sight`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 640 });
+    await page.goto("/match", { waitUntil: "domcontentloaded" });
+    await expect(next(page)).toBeFocused();
+    const appearance = page.getByTestId("match-mode-appearance");
+    await appearance.focus();
+    await expect(appearance).toBeInViewport();
+    if (dialog) {
+      await page.keyboard.press("Enter");
+      await expect(title(page)).toBeHidden();
+      await expect(page.locator(".neos-modal :focus")).toHaveCount(1);
+    }
+    await page.setViewportSize({ width: 390, height: 634 });
+    if (dialog) {
+      await page.keyboard.press("Escape");
+      await expect(title(page)).toBeVisible();
+    }
+    await expect(page.getByTestId("deck-edit")).toBeInViewport();
+    await expect(appearance).not.toBeInViewport();
+    await expect(next(page)).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(title(page)).toHaveText("单人模式");
+  });
+}
 
 test("the first hint preserves focus on a partly visible mode", async ({
   page,

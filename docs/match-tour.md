@@ -23,9 +23,10 @@ deck, edit a room draft or contact a server. A player can still click the
 highlighted button. Menus and dialogs take priority over the guide and own Escape
 while open, including the frame when a dialog first appears. The lobby
 checks the focused control when the automatic tour starts and when a
-resize brings the target back into view. A partially visible button keeps
-focus. If the hint or scrolling hides it completely, focus moves to Next
-so Enter cannot activate a hidden mode.
+resize brings the target back into view. If a dialog is open during a
+resize, the guide checks the restored focus when the dialog closes.
+A partially visible button keeps focus. If the hint or scrolling hides
+it completely, focus moves to Next so Enter cannot activate a hidden mode.
 The editor still focuses Next. Closing or finishing the lobby guide brings
 the launcher back into view and restores focus, even if it already had
 focus when the player scrolled away and pressed Escape.

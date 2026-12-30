@@ -236,21 +236,26 @@ export function Tour<Step extends string>({
     layout;
   const [size, setSize] = useState({ width: 0, height: 0 });
   const visiblePanel = !!size.width && !paused;
-  const previousScreen = useRef(screen);
+  const previousScreen = useRef<Rect>();
   useLayoutEffect(() => {
-    const resized = !isEqual(previousScreen.current, screen);
+    if (!visiblePanel) {
+      // Resizing behind a dialog defers the scroll until the guide resumes.
+      // Check the restored focus then, even if the screen size changed back.
+      previousScreen.current = undefined;
+      return;
+    }
+    const repositioned = !isEqual(previousScreen.current, screen);
     previousScreen.current = screen;
-    if (!visiblePanel) return;
     const starting = focusedStep.current !== step;
     if (starting) {
       preference.remember();
       focusedStep.current = step;
     } else if (
-      !resized ||
+      !repositioned ||
       !preservePageFocus ||
       document.activeElement === document.body
     ) {
-      // Ordinary scrolling and closing a modal don't move focus.
+      // Ordinary scrolling doesn't move focus.
       return;
     }
     // Revealing the target at startup or after a resize can hide a mode.
