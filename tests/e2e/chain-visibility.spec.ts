@@ -2794,6 +2794,17 @@ test("face-up summon entrances release consecutive messages and the next choice 
     expect(await order()).toEqual(before);
     await expect(stage).toHaveAttribute("data-entrance", theme);
     await expect(zone).toHaveAttribute("data-entrance", theme);
+    const creature = stage.locator("img");
+    await expect(creature).toBeVisible();
+    await expect(creature).toHaveAttribute(
+      "src",
+      theme === "seal" ? /owl\.webp/ : /storm-dragon\.webp/,
+    );
+    await expect
+      .poll(() =>
+        creature.evaluate((image: HTMLImageElement) => image.naturalWidth),
+      )
+      .toBeGreaterThan(0);
     await expect(stage).toContainText(name);
     await expect(stage).toContainText(`ATK ${atk}`);
     await expect(stage).toContainText(`DEF ${def}`);
@@ -2819,6 +2830,35 @@ test("face-up summon entrances release consecutive messages and the next choice 
   await page.getByTestId("duel-yesno-yes").click();
   await expect.poll(order).toEqual([60, 61, 62, 63, 62, 63, 60, 61, 13]);
   expect(await page.evaluate(() => window.__sent.length)).toBe(1);
+});
+
+test("missing summon artwork leaves the caption and releases the next message", async ({
+  page,
+}) => {
+  await page.route(/\/owl\.webp(\?.*)?$/, (route) =>
+    route.request().resourceType() === "image"
+      ? route.abort()
+      : route.continue(),
+  );
+  await page.clock.install({ time: new Date("2026-10-12T00:00:00Z") });
+  await setup(page, true, entranceDatabase);
+  await page.clock.pauseAt(new Date("2026-10-12T00:00:30Z"));
+  await page.evaluate(
+    (packet) => {
+      window.__pacingOrder = [];
+      void window.__chainSend(packet).then(() => window.__pacingOrder.push(60));
+      void window.__chainSend([61]).then(() => window.__pacingOrder.push(61));
+    },
+    [60, ...u32(46986414), 0, 4, 1, 1],
+  );
+  const stage = page.getByTestId("duel-summon-entrance");
+  await page.clock.runFor(500);
+  await expect(stage).toContainText("黑魔导");
+  await expect(stage.locator("img")).toHaveJSProperty("hidden", true);
+  expect(await page.evaluate(() => window.__pacingOrder)).toEqual([]);
+  await page.clock.runFor(500);
+  await expect(stage).toHaveCount(0);
+  expect(await page.evaluate(() => window.__pacingOrder)).toEqual([60, 61]);
 });
 
 test("flip summon entrance scales once and disabling animations releases and bypasses the wait", async ({

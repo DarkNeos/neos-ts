@@ -22,6 +22,10 @@ import i18next from "@/ui/I18N/resources";
 import { faceupField, fieldPoint } from "../fieldGeometry";
 import { type SummonEntrance, summonEntrance } from "./entrance";
 import styles from "./index.module.scss";
+import owl from "./owl.webp";
+import dragon from "./storm-dragon.webp";
+
+const artwork = { seal: owl, beam: dragon };
 
 type SummonKind = "normal" | "special" | "flip";
 interface SummonInfo {
@@ -105,6 +109,16 @@ export function displaySummonEffect(
 
 export const SummonEffect = () => {
   const { effect } = useSnapshot(state);
+  const { enabled } = useSnapshot(settingStore.animation);
+  useEffect(() => {
+    if (!enabled) return;
+    // Warm the local artwork without putting image loads on the duel queue.
+    for (const src of Object.values(artwork)) {
+      const image = new Image();
+      image.fetchPriority = "low";
+      image.src = src;
+    }
+  }, [enabled]);
   useEffect(() => {
     mounted = true;
     return () => {
@@ -153,8 +167,18 @@ export const SummonEffect = () => {
             data-entrance={entrance.theme}
             style={timing}
           >
-            <div className={styles.emblem} aria-hidden="true">
-              <i />
+            <div className={styles.scene} aria-hidden="true">
+              <div className={styles.emblem}>
+                <i />
+              </div>
+              <div className={styles.creature}>
+                <img
+                  alt=""
+                  src={artwork[entrance.theme]}
+                  onError={(event) => (event.currentTarget.hidden = true)}
+                />
+                <i className={styles.flare} />
+              </div>
             </div>
             <div className={styles.caption}>
               <strong>{entrance.name}</strong>
