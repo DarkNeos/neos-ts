@@ -12,7 +12,8 @@ Ten steps point to Deck Edit, Single Player, Custom Room for tag play,
 Classic servers, Custom Room for advanced rules, the competitive and casual
 queues, Replay, Spectator List and Appearance. The Simplified Chinese
 guide opens with short hints about deck editing, one-on-one play against
-the AI, the menu path for tag rooms and the 408 and 1103 formats.
+the AI, the menu path for tag rooms and classic play. Players choose
+408 or 1103 after opening Classic servers.
 The next steps point to advanced room options and distinguish ranked
 ladder play from casual matchmaking. The hints describe the modes
 without starting a game or changing the selected deck.
