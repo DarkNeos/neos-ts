@@ -12,9 +12,9 @@ export default async (
   spSummoning: ygopro.StocGameMessage.MsgSpSummoning,
 ) => {
   if (container.conn.cancelled) return;
-  const type = fetchCard(spSummoning.code).data.type ?? 0;
+  const card = fetchCard(spSummoning.code);
   playEffect(
-    type & TYPE_TOKEN
+    (card.data.type ?? 0) & TYPE_TOKEN
       ? AudioActionType.SOUND_TOKEN
       : AudioActionType.SOUND_SPECIAL_SUMMON,
   );
@@ -31,5 +31,5 @@ export default async (
     spSummoning.code,
     spSummoning.location,
   );
-  await displaySummonEffect(spSummoning.location, type, "special");
+  await displaySummonEffect(spSummoning.location, card, "special");
 };

@@ -54,3 +54,226 @@
     transform: scale(1);
   }
 }
+
+// One shared clock. Only the last quarter lights the actual monster zone.
+.effect[data-entrance] {
+  .ring {
+    animation: return-pulse calc(var(--summon-duration) * 0.25) steps(2)
+      calc(var(--summon-duration) * 0.75) both;
+  }
+  .glow {
+    display: none;
+  }
+}
+
+@keyframes return-pulse {
+  0% {
+    opacity: 0;
+    transform: scale(0.55);
+  }
+  50% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.35);
+  }
+}
+
+.stage[data-entrance="seal"],
+.effect[data-entrance="seal"] {
+  color: #d8a5ff;
+  --light: #9d44ff;
+}
+.stage[data-entrance="beam"],
+.effect[data-entrance="beam"] {
+  color: #a8efff;
+  --light: #168cff;
+}
+
+.stage {
+  position: fixed;
+  inset: 0;
+  z-index: 900;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+  background: radial-gradient(ellipse at center, #0a0d2188, #030616dc 75%);
+  animation: veil var(--summon-duration) steps(4) both;
+}
+
+.emblem {
+  position: relative;
+  width: min(45vmin, 400px);
+  aspect-ratio: 1;
+  background: radial-gradient(ellipse 50% 1%, white 4%, transparent),
+    radial-gradient(ellipse 1.2% 30%, white 5%, transparent),
+    radial-gradient(
+      circle,
+      white 1%,
+      currentColor 4%,
+      var(--light) 16%,
+      transparent 65%
+    );
+  animation: emerge var(--summon-duration) steps(4) both;
+
+  &::before,
+  &::after,
+  i {
+    content: "";
+    position: absolute;
+    inset: 8%;
+  }
+}
+
+.stage[data-entrance="seal"] .emblem {
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 1px,
+    0 0 24px var(--light),
+    inset 0 0 28px var(--light);
+  background-image: radial-gradient(ellipse 45% 1%, white 5%, transparent),
+    radial-gradient(ellipse 1% 45%, white 5%, transparent),
+    radial-gradient(
+      circle,
+      white 1%,
+      currentColor 4%,
+      var(--light) 12%,
+      transparent 42%
+    ),
+    radial-gradient(
+      circle,
+      transparent 36%,
+      currentColor 36.5%,
+      transparent 37% 60%,
+      currentColor 60.5%,
+      transparent 61%
+    ),
+    radial-gradient(circle, #260f56 12%, #6226be55 56%, transparent 70%);
+  &::before {
+    inset: 2%;
+    border-radius: 50%;
+    background: repeating-conic-gradient(
+      currentColor 0deg 1deg,
+      transparent 1deg 6deg
+    );
+    mask-image: radial-gradient(circle, transparent 65%, black 65%);
+  }
+  &::after,
+  i {
+    inset: 20%;
+    border: 2px solid #f8e6ff;
+    box-shadow:
+      0 0 12px var(--light),
+      inset 0 0 12px var(--light);
+  }
+  i {
+    transform: rotate(45deg);
+  }
+}
+
+.stage[data-entrance="beam"] .emblem {
+  &::before {
+    inset: -50% -20%;
+    background: linear-gradient(
+      90deg,
+      transparent 25%,
+      currentColor 25.3%,
+      transparent 25.6% 29%,
+      var(--light) 39%,
+      white 39.5%,
+      var(--light) 40%,
+      white 49% 51%,
+      var(--light) 60%,
+      transparent 68%,
+      currentColor 68.4%,
+      transparent 69%
+    );
+    mask-image: radial-gradient(ellipse 50% 50%, black 5%, transparent);
+    transform: skewX(-22deg);
+  }
+  &::after,
+  i {
+    inset: 0 18%;
+    clip-path: polygon(
+      50% 0,
+      100% 50%,
+      50% 100%,
+      0 50%,
+      50% 0,
+      50% 3%,
+      3% 50%,
+      50% 97%,
+      97% 50%,
+      50% 3%
+    );
+    background: linear-gradient(135deg, white 35%, currentColor 50%, white 65%);
+  }
+  i {
+    transform: scale(0.72);
+    background: currentColor;
+  }
+}
+
+.caption {
+  position: relative;
+  margin-top: 4vmin;
+  padding: 1.5vmin 0;
+  width: min(92vw, 580px);
+  text-align: center;
+  font-size: clamp(12px, 2vmin, 18px);
+  line-height: 1.35;
+  text-shadow:
+    0 1px 5px #050719,
+    0 0 15px var(--light);
+  background: linear-gradient(
+    90deg,
+    transparent,
+    #06091ce8 30% 70%,
+    transparent
+  );
+  strong {
+    display: block;
+    color: white;
+    font-size: 1.8em;
+    letter-spacing: 0.08em;
+    margin-bottom: 0.15em;
+  }
+  span {
+    margin: 0 0.65em;
+  }
+  b {
+    color: white;
+    font-size: 1.2em;
+  }
+}
+
+@keyframes veil {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  25%,
+  75% {
+    opacity: 1;
+  }
+}
+
+@keyframes emerge {
+  0% {
+    transform: scale(0.4) rotate(-24deg);
+  }
+  25% {
+    transform: scale(1.04);
+    animation-timing-function: steps(8);
+  }
+  75% {
+    transform: scale(0.94) rotate(8deg);
+  }
+  100% {
+    transform: scale(0.25) rotate(12deg);
+  }
+}

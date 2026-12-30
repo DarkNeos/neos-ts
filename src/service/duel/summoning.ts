@@ -23,7 +23,7 @@ export default async (
   context.historyStore.putSummon(context, summoning.code, summoning.location);
   await displaySummonEffect(
     summoning.location,
-    fetchCard(summoning.code).data.type ?? 0,
+    fetchCard(summoning.code),
     "normal",
   );
 };

@@ -10,7 +10,7 @@ export const duelAnimation = {
   reveal: { enter: 150, hold: 300, leave: 150 },
   confirm: { enter: 100, hold: 800, leave: 100 },
   confirmSpread: { enter: 400, hold: 420, leave: 220 },
-  summon: { normal: 120, special: 220, typed: 320, token: 100 },
+  summon: { normal: 120, special: 220, typed: 320, token: 100, entrance: 1000 },
   overlay: { absorb: 290, fade: 60, stagger: 20 },
   deckShuffle: 800,
   handShuffle: { gather: 240, split: 150, cross: 190, spread: 270 },
