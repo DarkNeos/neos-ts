@@ -4,8 +4,15 @@ import { expect, type Locator, type Page, test } from "@playwright/test";
 import initSqlJs from "sql.js";
 
 import { trackCardRenders } from "./helpers/card-renders";
+import {
+  buildMinimalDuelReplay,
+  buildReplayRecord,
+  uploadReplay,
+  writeReplayFixture,
+} from "./helpers/replay";
 
 let database: Buffer;
+let entranceDatabase: Buffer;
 test.beforeAll(async () => {
   const SQL = await initSqlJs();
   const db = new SQL.Database();
@@ -24,16 +31,23 @@ test.beforeAll(async () => {
     ]);
   }
   database = Buffer.from(db.export());
+  db.run(`
+    ALTER TABLE datas ADD COLUMN atk INTEGER;
+    ALTER TABLE datas ADD COLUMN def INTEGER;
+    INSERT INTO datas VALUES (46986414, 17, 2500, 2100), (89631139, 17, 3000, 2500);
+    INSERT INTO texts VALUES (46986414, '黑魔导', ''), (89631139, '青眼白龙', '');
+  `);
+  entranceDatabase = Buffer.from(db.export());
   db.close();
 });
 
-async function setup(page: Page, animations = false) {
+async function resources(page: Page, cards: Buffer) {
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.route("**/ygopro-super-pre/data/version.txt", (route) =>
     route.fulfill({ body: "1792173550" }),
   );
   await page.route(/\.cdb(?:\?.*)?$/, (route) =>
-    route.fulfill({ body: database }),
+    route.fulfill({ body: cards }),
   );
   await page.route("**/*.conf", (route) =>
     route.fulfill({
@@ -49,6 +63,16 @@ async function setup(page: Page, animations = false) {
       body: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 146"><rect width="100" height="146" fill="#a48152"/><text x="8" y="75" fill="white">CHAIN</text></svg>',
     }),
   );
+  await page.route(/\/(46986414|89631139)\.(webp|jpg)(\?.*)?$/, (route) =>
+    route.fulfill({
+      contentType: "image/svg+xml",
+      body: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 146"><rect width="100" height="146" fill="#102442"/><path d="M50 15L91 73L50 131L9 73Z" fill="none" stroke="#a8efff" stroke-width="3"/></svg>',
+    }),
+  );
+}
+
+async function setup(page: Page, animations = false, cards = database) {
+  await resources(page, cards);
   await page.goto("/match");
   await expect(page.getByTestId("match-deck-select")).toBeVisible();
   await page.evaluate(async (animations) => {
@@ -2731,4 +2755,183 @@ test("destruction follows replay speed and token destruction never flies to a gr
   await expect(
     page.locator('[data-card-zone="GRAVE"][data-card-controller="0"]'),
   ).toHaveCount(0);
+});
+
+test("face-up summon entrances release consecutive messages and the next choice in order", async ({
+  page,
+}, info) => {
+  await page.clock.install({ time: new Date("2026-10-12T00:00:00Z") });
+  await setup(page, true, entranceDatabase);
+  await page.clock.pauseAt(new Date("2026-10-12T00:00:30Z"));
+  await page.evaluate(
+    (packets) => {
+      window.__pacingOrder = [];
+      for (const payload of packets)
+        void window
+          .__chainSend(payload)
+          .then(() => window.__pacingOrder.push(payload[0]));
+    },
+    [
+      [60, ...u32(46986414), 0, 4, 1, 1],
+      [61],
+      [62, ...u32(89631139), 0, 4, 3, 4],
+      [63],
+      [62, ...u32(46986414), 1, 4, 0, 8],
+      [63],
+      [60, ...u32(1000001), 1, 4, 1, 1],
+      [61],
+      [13, 0, ...u32(203)],
+    ],
+  );
+  const stage = page.getByTestId("duel-summon-entrance");
+  const zone = page.getByTestId("duel-summon-effect");
+  const order = () => page.evaluate(() => window.__pacingOrder);
+  for (const [theme, name, atk, def, before] of [
+    ["seal", "黑魔导", 2500, 2100, []],
+    ["beam", "青眼白龙", 3000, 2500, [60, 61]],
+  ] as const) {
+    await page.clock.runFor(500);
+    expect(await order()).toEqual(before);
+    await expect(stage).toHaveAttribute("data-entrance", theme);
+    await expect(zone).toHaveAttribute("data-entrance", theme);
+    const creature = stage.locator("img");
+    await expect(creature).toBeVisible();
+    await expect(creature).toHaveAttribute(
+      "src",
+      theme === "seal" ? /owl\.webp/ : /storm-dragon\.webp/,
+    );
+    await expect
+      .poll(() =>
+        creature.evaluate((image: HTMLImageElement) => image.naturalWidth),
+      )
+      .toBeGreaterThan(0);
+    await expect(stage).toContainText(name);
+    await expect(stage).toContainText(`ATK ${atk}`);
+    await expect(stage).toContainText(`DEF ${def}`);
+    await stage.evaluate((node) => {
+      for (const animation of node.getAnimations({ subtree: true })) {
+        animation.pause();
+        animation.currentTime = 500;
+      }
+    });
+    await page.screenshot({ path: info.outputPath(theme + ".png") });
+    await page.clock.runFor(500);
+  }
+  await page.clock.runFor(110);
+  await expect(stage).toHaveCount(0);
+  await expect(zone).toHaveAttribute("data-kind", "special");
+  await page.clock.runFor(170);
+  await expect(stage).toHaveCount(0);
+  await expect(zone).toHaveAttribute("data-kind", "normal");
+  await page.clock.runFor(100);
+  await expect(zone).toHaveCount(0);
+  expect(await order()).toEqual([60, 61, 62, 63, 62, 63, 60, 61]);
+  await page.clock.resume();
+  await page.getByTestId("duel-yesno-yes").click();
+  await expect.poll(order).toEqual([60, 61, 62, 63, 62, 63, 60, 61, 13]);
+  expect(await page.evaluate(() => window.__sent.length)).toBe(1);
+});
+
+test("missing summon artwork leaves the caption and releases the next message", async ({
+  page,
+}) => {
+  await page.route(/\/owl\.webp(\?.*)?$/, (route) =>
+    route.request().resourceType() === "image"
+      ? route.abort()
+      : route.continue(),
+  );
+  await page.clock.install({ time: new Date("2026-10-12T00:00:00Z") });
+  await setup(page, true, entranceDatabase);
+  await page.clock.pauseAt(new Date("2026-10-12T00:00:30Z"));
+  await page.evaluate(
+    (packet) => {
+      window.__pacingOrder = [];
+      void window.__chainSend(packet).then(() => window.__pacingOrder.push(60));
+      void window.__chainSend([61]).then(() => window.__pacingOrder.push(61));
+    },
+    [60, ...u32(46986414), 0, 4, 1, 1],
+  );
+  const stage = page.getByTestId("duel-summon-entrance");
+  await page.clock.runFor(500);
+  await expect(stage).toContainText("黑魔导");
+  await expect(stage.locator("img")).toHaveJSProperty("hidden", true);
+  expect(await page.evaluate(() => window.__pacingOrder)).toEqual([]);
+  await page.clock.runFor(500);
+  await expect(stage).toHaveCount(0);
+  expect(await page.evaluate(() => window.__pacingOrder)).toEqual([60, 61]);
+});
+
+test("flip summon entrance scales once and disabling animations releases and bypasses the wait", async ({
+  page,
+}) => {
+  await page.clock.install({ time: new Date("2026-10-12T00:00:00Z") });
+  await setup(page, true, entranceDatabase);
+  await page.clock.pauseAt(new Date("2026-10-12T00:00:30Z"));
+  const packet = [64, ...u32(46986414), 0, 4, 1, 1];
+  await page.evaluate(async (packet) => {
+    const { settingStore } = await import("/src/stores/settingStore/index.ts");
+    settingStore.saveAnimationConfig({ speed: 0 });
+    void window.__chainSend(packet);
+  }, packet);
+  await page.clock.runFor(1100);
+  const stage = page.getByTestId("duel-summon-entrance");
+  await expect(stage).toHaveAttribute("data-entrance", "seal");
+  expect(
+    await stage.evaluate(
+      (node) => node.getAnimations()[0].effect!.getTiming().duration,
+    ),
+  ).toBeCloseTo((1000 * 400) / 190, 1);
+  await page.evaluate(async () => {
+    const { settingStore } = await import("/src/stores/settingStore/index.ts");
+    settingStore.saveAnimationConfig({ enabled: false });
+  });
+  await send(page, packet);
+  await expect(stage).toHaveCount(0);
+  await expect(page.getByTestId("duel-summon-effect")).toHaveCount(0);
+});
+
+test("replay summon entrance uses replay speed and seeking skips the entire presentation", async ({
+  page,
+}, info) => {
+  await resources(page, entranceDatabase);
+  const minimal = buildMinimalDuelReplay();
+  const startLength = 5 + 17; // YRP3D record header and MSG_START payload
+  const file = await writeReplayFixture(
+    info,
+    "entrance.yrp3d",
+    Uint8Array.from([
+      ...minimal.slice(0, startLength),
+      ...buildReplayRecord(
+        50,
+        Uint8Array.of(...u32(89631139), 0, 1, 39, 2, 0, 4, 2, 1, ...u32(0)),
+      ),
+      ...buildReplayRecord(62, Uint8Array.of(...u32(89631139), 0, 4, 2, 1)),
+      ...buildReplayRecord(63, new Uint8Array()),
+      ...minimal.slice(startLength),
+    ]),
+  );
+  await uploadReplay(page, file);
+  await page.getByTestId("replay-restart").click();
+  const toggle = page.getByTestId("replay-toggle");
+  await expect(toggle).toHaveAttribute("data-replay-index", "0");
+  await expect(page.getByTestId("replay-advance")).toBeEnabled();
+  await page.getByTestId("replay-speed").click();
+  await page.getByText("2×", { exact: true }).click();
+  await page.getByTestId("replay-advance").click();
+  await expect(toggle).toHaveAttribute("data-replay-index", "1");
+  await page.getByTestId("replay-advance").click();
+  const stage = page.getByTestId("duel-summon-entrance");
+  await expect(stage).toHaveAttribute("data-entrance", "beam");
+  await expect(stage).toHaveCSS("animation-duration", "0.5s");
+  await expect(toggle).toHaveAttribute("data-replay-index", "2");
+  await page.getByTestId("replay-swap").click();
+  await expect(toggle).toHaveAttribute("data-replay-seeking", "false");
+  await expect(stage).toHaveCount(0);
+  await expect(toggle).toHaveAttribute("data-replay-index", "2");
+  await expect(
+    page.locator('[data-card-zone="MZONE"][data-card-code="89631139"]'),
+  ).toHaveCount(1);
+  await page.getByTestId("replay-advance").click();
+  await expect(toggle).toHaveAttribute("data-replay-index", "3");
+  await expect(stage).toHaveCount(0);
 });

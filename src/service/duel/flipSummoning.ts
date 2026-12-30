@@ -27,7 +27,7 @@ export default async (
   );
   await displaySummonEffect(
     flipSummoning.location,
-    fetchCard(flipSummoning.code).data.type ?? 0,
+    fetchCard(flipSummoning.code),
     "flip",
   );
 };
