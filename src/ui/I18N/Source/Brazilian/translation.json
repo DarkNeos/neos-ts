@@ -609,6 +609,7 @@
     "ChainIgnore": "Ignorar · pular correntes opcionais",
     "ChainHint": "Aplicado no início de cada duelo. Você pode mudar durante a partida.",
     "FieldArtwork": "Mostrar ilustrações do campo",
+    "ShowFps": "Mostrar taxa de quadros",
     "LanguageName": "Português do Brasil",
     "RecoverDefault": "Restaurar padrões"
   },

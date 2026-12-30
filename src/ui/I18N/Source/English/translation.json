@@ -609,6 +609,7 @@
     "ChainIgnore": "Ignore — skip optional chains",
     "ChainHint": "Applied at the start of each duel. You can still change it during play.",
     "FieldArtwork": "Show field artwork",
+    "ShowFps": "Show frame rate",
     "LanguageName": "English",
     "RecoverDefault": "Restore defaults"
   },

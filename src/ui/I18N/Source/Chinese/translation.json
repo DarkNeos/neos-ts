@@ -610,6 +610,7 @@
     "ChainIgnore": "不连锁：跳过可选连锁询问",
     "ChainHint": "进入每一局对战时生效，对战中仍可临时切换。",
     "FieldArtwork": "显示场地立绘",
+    "ShowFps": "显示帧率",
     "LanguageName": "简体中文"
   },
   "DeckResults": {

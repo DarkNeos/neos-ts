@@ -235,3 +235,29 @@
     }
   }
 }
+
+.fps {
+  pointer-events: none;
+  color: var(--signal);
+  font:
+    700 12px/1.2 ui-monospace,
+    monospace;
+  white-space: nowrap;
+  grid-column: 1 / -1;
+}
+
+@media (min-height: 501px) {
+  :global(html:not([data-duel-portrait], [data-duel-landscape]))
+    .life-bar:has(.fps) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    .fps {
+      grid-area: 1 / 2;
+    }
+    .hints,
+    .life {
+      grid-column: 1 / -1;
+    }
+  }
+}

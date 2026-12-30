@@ -13,6 +13,7 @@ import { settingStore } from "@/stores/settingStore";
 import i18next from "@/ui/I18N/resources";
 
 import { usePanelBounds } from "../../usePanelBounds";
+import { FpsCounter } from "./FpsCounter";
 import styles from "./index.module.scss";
 import { playerTimer } from "./playerTimer";
 import { useClockNow } from "./useClockNow";
@@ -96,6 +97,7 @@ const LifeBarItem: React.FC<{
 }) => {
   const [player, setPlayer] = useState<HTMLDivElement | null>(null);
   usePanelBounds(player, isMe ? "--duel-me-height" : "--duel-op-height");
+  const { showFps } = useSnapshot(settingStore).duel;
   const animatedLife = useAnimatedLifeNumber(life);
   const timer = playerTimer(timeLimit, totalTime);
   return (
@@ -136,6 +138,7 @@ const LifeBarItem: React.FC<{
             {timer.text}
           </span>
         )}
+        {!isMe && showFps && <FpsCounter />}
       </div>
       {timer && (
         <div

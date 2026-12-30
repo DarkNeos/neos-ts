@@ -610,6 +610,7 @@
     "ChainIgnore": "オフ（任意のチェーンをスキップ）",
     "ChainHint": "各デュエルの開始時に適用されます。デュエル中も一時的に変更できます。",
     "FieldArtwork": "フィールドのイラストを表示",
+    "ShowFps": "フレームレートを表示",
     "LanguageName": "日本語"
   },
   "DeckResults": {
