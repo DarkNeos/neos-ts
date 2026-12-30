@@ -100,7 +100,12 @@ alone supplies no winner.
   CardSelectionProcess owns preselection, legality, toggles and ordered
   confirmation. At capacity both interfaces only allow removal in a
   multi-pick. Changing readiness retires an outstanding start and the
-  host must wait for the server to acknowledge a cancellation.
+  host must wait for the server to acknowledge a cancellation. A fresh
+  server readiness cycle grants a new request ID. A reversal of the
+  visible client's own Ready still ends a legacy takeover, so that the
+  player decides whether to upload the deck again. The successful upload
+  is recorded in the shared action even when CDP prepared the deck.
+  Switching decks on takeover prevents Start until confirmed again.
   Placement, declaration, counter and dialog handlers bind
   to the same request regardless of presentation. Only the UI scope has
   React consumers, manual takeover, global feedback and recording.
@@ -110,6 +115,9 @@ alone supplies no winner.
   unconfirmed opponent identities across the board, effect questions,
   sort labels and selection candidates. Materials inherit visibility
   from the card holding them. Explicit reveals last for the prompt.
+  For up to three cards the animation has no confirmation step. The
+  next decision includes the disclosed codes once, without consulting
+  stored deck identities. A zero code stays unknown.
   A full CDP debugger has access to the
   host page. Use trusted software on a loopback port.
 

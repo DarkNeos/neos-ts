@@ -12,7 +12,9 @@ export default function handleHsPlayerChange(
   const State = ygopro.StocHsPlayerChange.State;
   if (pos < 0 || pos > 5) return;
   const player = room.players[pos];
-  acknowledgeRoom(container, pos, state === State.READY);
+  // Repeated status snapshots cannot acknowledge a new pending send.
+  if (state !== player?.state)
+    acknowledgeRoom(container, pos, state === State.READY);
   switch (state) {
     case State.MOVE:
       if (target === pos || target < 0 || target > 5 || !player) return;

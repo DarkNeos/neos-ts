@@ -4,7 +4,7 @@ import { AudioActionType, playEffect } from "@/infra/audio";
 import { type CardType, replayStore } from "@/stores";
 import { callCardConfirm } from "@/ui/Duel/PlayMat/Card";
 
-import { offerFor } from "./agent/bridge";
+import { offerFor, rememberReveal } from "./agent/bridge";
 import { decisionsFor } from "./decisions";
 import { captureRequest, retireRequest } from "./request";
 
@@ -39,13 +39,14 @@ export default async (
         .sort((a, b) => b.location.sequence - a.location.sequence)
     : [];
   const targets: CardType[] = [];
+  const codes: number[] = [];
 
   for (const [index, card] of confirmCards.cards.entries()) {
     const target = isDeckTop
       ? deck[index]
       : context.cardStore.at(card.location, card.controller, card.sequence);
     if (!target) {
-      console.warn(`card of ${card} is null`);
+      console.warn("Missing reveal target");
       continue;
     }
     if (card.code !== 0) {
@@ -55,6 +56,7 @@ export default async (
       if (target.meta.id !== card.code) target.meta = fetchCard(card.code);
     }
     targets.push(target);
+    codes.push(card.code);
     context.historyStore.putConfirmed(context, target.meta.id, target.location);
   }
 
@@ -100,14 +102,11 @@ export default async (
         }
       }
     }
+    if (!multiple && isPlayer && active()) rememberReveal(container, codes);
     // 所有组归位后只等待一次本地确认，不向服务器发送选卡响应。
     if (needsDialog && active()) {
       const offer = offerFor(container);
-      await decisionsFor(offer).displayConfirmCardsModal(
-        targets,
-        offer,
-        confirmCards.cards.map((card) => card.code),
-      );
+      await decisionsFor(offer).displayConfirmCardsModal(targets, offer, codes);
     }
   } finally {
     unregister();

@@ -9,6 +9,7 @@ import {
 import {
   CTOS_HAND_RESULT,
   CTOS_HS_READY,
+  CTOS_HS_NOT_READY,
   CTOS_HS_START,
   CTOS_JOIN_GAME,
   CTOS_RESPONSE,
@@ -1988,6 +1989,68 @@ test("CDP lobby host starts once", async ({ page }) => {
   expect(sent(sessions[0], CTOS_TP_RESULT)[0][3]).toBe(0);
   expect(sessions).toHaveLength(1);
 });
+
+test("CDP lobby deck change on takeover cancels Ready before starting with another deck", async ({ page }) => {
+  const sessions = await mockServer(page);
+  await openEditor(page, savedDeck);
+  const id = await page.evaluate(async (deck) => {
+    const { deckStore } = await import("/src/stores/index.ts");
+    await deckStore.add({ ...deck, deckName: "Deck B", main: [1000003] });
+    deckStore.selectedDeckName = deck.deckName;
+    return window.neosAgent.joinRoom({ mode: "practice", deckName: deck.deckName });
+  }, savedDeck);
+  expect(id).toBeTruthy();
+  await readyUp(page, await nextStep(page, id));
+  const session = sessions[0];
+  const change = (value: number) => packet(STOC_HS_PLAYER_CHANGE, [value]);
+  session.socket.send(
+    Buffer.concat([packet(STOC_TYPE_CHANGE, [0x10]), change(9), change(0x19)]),
+  );
+  const start = await nextStep(page, id);
+  expect(start.action).toBe("start");
+  const button = page.getByTestId("waitroom-start");
+  await expect(button).toBeEnabled();
+  await page.getByTestId("waitroom-deck-select").click();
+  await page.locator('.neos-select-item-option[title="Deck B"]').click();
+  await expect.poll(() => sent(session, CTOS_HS_NOT_READY).length).toBe(1);
+  await expect(button).toBeDisabled();
+  expect(await answer(page, "start", start.requestId)).toBe("rejected");
+  expect(sent(session, CTOS_HS_START)).toHaveLength(0);
+  expect(sent(session, CTOS_UPDATE_DECK)).toHaveLength(1);
+  session.socket.send(change(10));
+  await page.getByTestId("waitroom-ready-toggle").click();
+  await expect.poll(() => sent(session, CTOS_HS_READY).length).toBe(2);
+  const uploads = sent(session, CTOS_UPDATE_DECK);
+  expect(uploads).toHaveLength(2);
+  expect(uploads[1].readUInt32LE(11)).toBe(1000003);
+  session.socket.send(change(9));
+  await button.click();
+  await expect.poll(() => sent(session, CTOS_HS_START).length).toBe(1);
+});
+
+test("CDP lobby renews Start only after the other player becomes ready again", async ({ page }) => {
+  const { session, pending, wait } = await agentRoom(page, "practice");
+  await readyUp(page, await wait());
+  const change = (value: number) => packet(STOC_HS_PLAYER_CHANGE, [value]);
+  session.socket.send(
+    Buffer.concat([packet(STOC_TYPE_CHANGE, [0x10]), change(9), change(0x19)]),
+  );
+  const first = await wait();
+  expect(first.action).toBe("start");
+  expect(await answer(page, "start", first.requestId)).toBe("submitted");
+  const read = await pending();
+  session.socket.send(Buffer.concat([change(0x19), change(0x1a), change(0x19)]));
+  const next = await read();
+  expect(next.action).toBe("start");
+  expect(next.requestId).not.toBe(first.requestId);
+  expect(await answer(page, "start", first.requestId)).toBe("rejected");
+  expect(await answer(page, "start", next.requestId)).toBe("submitted");
+  expect(await answer(page, "start", next.requestId)).toBe("rejected");
+  await expect.poll(() => sent(session, CTOS_HS_START).length).toBe(2);
+  expect(sent(session, CTOS_UPDATE_DECK)).toHaveLength(1);
+  expect(sent(session, CTOS_HS_READY)).toHaveLength(1);
+});
+
 for (const failure of ["deck", "ready", "hand", "turn"]) {
   test(`CDP lobby handles failed ${failure} sends`, async ({ page }) => {
     const { session, wait } = await agentRoom(page, "practice");

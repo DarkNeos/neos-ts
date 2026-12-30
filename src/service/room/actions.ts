@@ -11,6 +11,12 @@ import type { Container } from "@/container";
 import { isCurrent } from "@/container/compat";
 import { type IDeck, RoomStage } from "@/stores";
 
+import { waitingDeckAction, waitingDeckKey } from "./deckSync";
+
+// Keep the last successful upload through a round trip to the editor.
+// Every input path must compare against the same seat and three deck zones.
+const uploadedDecks = new WeakMap<Container, string>();
+
 const State = ygopro.StocHsPlayerChange.State;
 export type RoomAction = "ready" | "start" | "chooseHand" | "chooseTurn";
 export type Receipt = "submitted" | "rejected" | "unknown";
@@ -57,6 +63,15 @@ export function roomActions(
       stage === room.stage
     );
   }
+  function deckAction() {
+    if (seat === undefined || !deck) return "idle";
+    return waitingDeckAction({
+      uploaded: uploadedDecks.get(container),
+      current: waitingDeckKey(seat, deck),
+      ready: me?.state === State.READY,
+      notReady: me?.state === State.NO_READY,
+    });
+  }
   function available(action: RoomAction) {
     if (!live() || submitted.has(action)) return false;
     switch (action) {
@@ -71,6 +86,7 @@ export function roomActions(
         return (
           stage === RoomStage.WAITING &&
           !room.cancellingReady &&
+          deckAction() !== "cancel-ready" &&
           room.isHost &&
           !selecting() &&
           Array.from(
@@ -86,8 +102,14 @@ export function roomActions(
     }
   }
   function upload(deck: IDeck) {
-    if (!live() || stage !== RoomStage.WAITING || !sendUpdateDeck(conn, deck))
+    if (
+      !live() ||
+      seat === undefined ||
+      stage !== RoomStage.WAITING ||
+      !sendUpdateDeck(conn, deck)
+    )
       return false;
+    uploadedDecks.set(container, waitingDeckKey(seat, deck));
     sideStore.setSideDeck(deck);
     return true;
   }
@@ -133,6 +155,6 @@ export function roomActions(
         submitted.delete(action);
     }
   }
-  return { container, deck, available, submit, upload, unready };
+  return { container, deck, available, submit, upload, unready, deckAction };
 }
 export type RoomControls = ReturnType<typeof roomActions>;

@@ -728,7 +728,8 @@ for (const ai of [false, true]) {
 test("a rejected start is retired when readiness changes, and unready blocks start while pending", async ({
   page,
 }) => {
-  const { sockets, prepare, packets } = await setup(page);
+  const { sockets, prepare, packets, call } = await setup(page);
+  const original = await call("waitForAction");
   await prepare();
   const start = page.getByTestId("waitroom-start");
   await start.evaluate((b) => b.click());
@@ -745,6 +746,15 @@ test("a rejected start is retired when readiness changes, and unready blocks sta
     );
   change(26);
   await expect(start).toBeDisabled();
+  const next = await call("waitForAction");
+  expect(next.action).toBe("ready");
+  expect(next.requestId).not.toBe(original.requestId);
+  expect(await call("ready", original.requestId)).toBe("rejected");
+  expect(packets(1, 2)).toHaveLength(1);
+  expect(await call("ready", next.requestId)).toBe("submitted");
+  expect(await call("ready", next.requestId)).toBe("rejected");
+  await expect.poll(() => packets(1, 34).length).toBe(2);
+  expect(packets(1, 2)).toHaveLength(2);
   change(25);
   await expect(start).toBeEnabled();
   const toggle = page.getByTestId("waitroom-ready-toggle");
@@ -813,5 +823,73 @@ test("effect and ordering text respect hidden hands and set cards, including on 
   await respond("ORDER #2");
   await respond("SUBMIT sort");
   await expect.poll(() => packets(1, 1).length).toBe(3);
+  expect(packets(0, 1)).toHaveLength(0);
+});
+
+test("a short reveal reaches just the guest's next prompt without a separate response or a cached identity", async ({
+  page,
+}) => {
+  const { sockets, begin, packets, call, respond } = await setup(page);
+  await begin(true);
+  const revealTop = (code: number) =>
+    game(
+      new w.YGOProMsgConfirmDeckTop().fromPartial({
+        player: 0,
+        count: 1,
+        cards: [{ ...card(0), code }],
+      }),
+    );
+  const question = game(
+    new w.YGOProMsgSelectYesNo().fromPartial({ player: 0, desc: 1211 }),
+  );
+  sockets[1].send(Buffer.concat([revealTop(46986414), question]));
+  const first = await call("waitForDecision");
+  expect(first.prompt).toBe("yesNo");
+  expect(first.question).toContain("Revealed cards: 46986414");
+  expect(JSON.stringify(first.cards)).not.toContain("46986414");
+  expect(packets(1, 1)).toHaveLength(0);
+  await respond("NO", first);
+  sockets[1].send(Buffer.concat([revealTop(0), question]));
+  const second = await call("waitForDecision", first.requestId);
+  expect(second.question).toContain("Revealed cards: unknown");
+  expect(JSON.stringify(second)).not.toContain("46986414");
+  await respond("NO", second);
+  sockets[1].send(question);
+  const last = await call("waitForDecision", second.requestId);
+  expect(last.question).not.toContain("Revealed cards");
+  await respond("NO", last);
+  await expect.poll(() => packets(1, 1).length).toBe(3);
+  expect(packets(0, 1)).toHaveLength(0);
+});
+test("interleaved time limits and stopping the guest leave the human clock running", async ({
+  page,
+}) => {
+  const { sockets, begin, packets, call } = await setup(page);
+  await begin(true);
+  const clock = (player: number, left_time: number) =>
+    Buffer.from(
+      new w.YGOProStocTimeLimit()
+        .fromPartial({ player, left_time })
+        .toFullPayload(),
+    );
+  sockets[0].send(clock(1, 120));
+  sockets[1].send(clock(0, 67));
+  await expect.poll(() => packets(0, 21).length).toBe(1);
+  await expect.poll(() => packets(1, 21).length).toBe(1);
+  const timer = page.locator(
+    '[data-testid="duel-player-timer"][data-player="me"]',
+  );
+  const seconds = async () =>
+    Number(await timer.getByRole("progressbar").getAttribute("aria-valuenow"));
+  await expect(timer).toBeVisible();
+  const before = await seconds();
+  expect(before).toBeGreaterThan(105);
+  const guest = (await call("observe")).seconds.self;
+  expect(guest).toBeGreaterThan(50);
+  expect(guest).toBeLessThanOrEqual(67);
+  await call("stop");
+  expect(await call("observe")).toBeNull();
+  await expect.poll(seconds).toBeLessThan(before);
+  expect(await seconds()).toBeGreaterThan(95);
   expect(packets(0, 1)).toHaveLength(0);
 });

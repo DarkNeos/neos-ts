@@ -39,16 +39,11 @@ import { DeckEditButton, DeckShelf } from "@/ui/Shared/DeckShelf";
 
 import { AddAI } from "./AddAI";
 import { Chat } from "./Chat";
-import { waitingDeckAction, waitingDeckKey } from "./deckSync";
 import styles from "./index.module.scss";
 import { Mora, MoraPopover, Tp, TpPopover } from "./Popover";
 import { useDeckImagePreload } from "./useDeckImagePreload";
 
 const NeosConfig = useConfig();
-
-// What this connection last uploaded for a seat, outside the component so a
-// round trip through the editor still knows what the server holds.
-const uploadedDecks = new WeakMap<object, string>();
 
 export const loader: LoaderFunction = async () => {
   // 更新场景
@@ -165,17 +160,13 @@ const ActiveRoom: React.FC = () => {
     seat,
   );
 
-  const remember = (deck: IDeck) => {
-    if (seat !== undefined)
-      uploadedDecks.set(container, waitingDeckKey(seat, deck));
-  };
   const onBeforeDeckEdit = () => {
     if (me?.state === PlayerState.READY) controls.unready();
   };
   const onReady = () => {
     if (me?.state === PlayerState.READY) return controls.unready();
     if (!deck) return message.error(i18n("SelectDeck"));
-    if (controls.submit("ready") === "submitted") remember(deck);
+    controls.submit("ready");
   };
   const start = () => controls.submit("start");
   const chooseHand = (hand: "rock" | "paper" | "scissors") =>
@@ -193,12 +184,7 @@ const ActiveRoom: React.FC = () => {
       room.stage !== RoomStage.WAITING
     )
       return;
-    const action = waitingDeckAction({
-      uploaded: uploadedDecks.get(container),
-      current: waitingDeckKey(seat, deck),
-      ready: me.state === PlayerState.READY,
-      notReady: me.state === PlayerState.NO_READY,
-    });
+    const action = controls.deckAction();
     if (action === "cancel-ready") {
       controls.unready();
       return;
@@ -206,7 +192,6 @@ const ActiveRoom: React.FC = () => {
     // Some servers implicitly ready the seat on UPDATE_DECK. A passive library
     // sync must leave it unready, including after an explicit cancellation.
     if (!room.deferDeckUpload && action === "upload" && controls.upload(deck)) {
-      remember(deck);
       controls.unready();
     }
   }, [

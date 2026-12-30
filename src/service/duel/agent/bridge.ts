@@ -16,6 +16,7 @@ import { type DuelScope, uiScope } from "@/stores/duelDialogs";
 import { getField } from "@/stores/fieldCards";
 
 import { captureRequest } from "../request";
+import { revealText } from "./dialogs";
 import { clearMascot, withMascot } from "./mascot";
 import { createProjection } from "./projection";
 import {
@@ -108,11 +109,20 @@ function createBridge(
       ? "win"
       : "loss";
   }
+  // A short reveal is an animation, not a server question. Carry only
+  // explicitly shown identities into this seat's next actionable request.
+  let shown: { owner: Container; codes: number[] } | undefined;
+  function rememberReveal(owner: Container, codes: number[]) {
+    if (!eligible(owner)) return;
+    if (shown?.owner !== owner) shown = { owner, codes: [] };
+    shown.codes = shown.codes.concat(codes).slice(-60);
+  }
   let pending:
     | {
         container: Container;
         kind: Kind;
         dialog?: Dialog;
+        reveal?: string;
         id: number;
         valid: () => boolean;
         current: () => boolean;
@@ -188,6 +198,7 @@ function createBridge(
   }
 
   scope.register(() => {
+    shown = undefined;
     clearPending();
     const ui = guest ?? currentUIContainer();
     const finished = ui && receivedDuelEnd(ui.conn);
@@ -204,6 +215,8 @@ function createBridge(
   ) {
     if (!isCurrent(container)) return;
     clearPending();
+    if (["start", "reload_field", "tag_swap", "win"].includes(kind))
+      shown = undefined;
     if (kind === "win") {
       if (eligible(container) && winner !== undefined)
         outcome = { generation: connectionStore.generation, winner };
@@ -268,8 +281,12 @@ function createBridge(
     ].map((store) => subscribe(store, invalidate, true));
     if (kind === "place")
       subscriptions.push(subscribe(places, invalidate, true));
+    const reveal =
+      shown?.owner === container ? revealText(shown.codes) : undefined;
+    shown = undefined;
     pending = {
       container,
+      reveal,
       dialog,
       kind,
       id: ++serial,
@@ -389,6 +406,10 @@ function createBridge(
             .choices()
             .map((choice) => ({ ...choice }));
         }
+        if (current.reveal)
+          view.question = [current.reveal, view.question]
+            .filter(Boolean)
+            .join(" · ");
         for (const choice of view.choices) {
           const send = choice.submit;
           choice.submit = (initiator, model) => {
@@ -455,6 +476,7 @@ function createBridge(
     duelResult,
     stopAgent,
     beforeAgentMessage,
+    rememberReveal,
     publishAgentPrompt,
     startSession,
     declarations,
@@ -488,6 +510,9 @@ export function publishAgentPrompt(
   ...args: Parameters<typeof ui.publishAgentPrompt>
 ) {
   bridgeFor(args[0])?.publishAgentPrompt(...args);
+}
+export function rememberReveal(container: Container, codes: number[]) {
+  bridgeFor(container)?.rememberReveal(container, codes);
 }
 export function offerFor(container: Container, player?: number): Offer {
   const current = captureRequest(container);

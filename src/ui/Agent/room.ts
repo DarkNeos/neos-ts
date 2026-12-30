@@ -48,7 +48,9 @@ export function openRoomSession(
   let seat: number | undefined;
   let player: ReturnType<typeof roomStore.getMePlayer>;
   let opponent: typeof player;
-  const submitted = new Set<"ready" | "start">();
+  // Existing takeover permits one deck upload. A reversal of our own
+  // readiness returns control to the human, even if the room is unchanged.
+  let mayUpload = true;
   let pending:
     | { action: Action; requestId: string; sent: boolean; generation: number }
     | undefined;
@@ -146,9 +148,7 @@ export function openRoomSession(
       pending?.action !== cmd ||
       pending?.generation !== roomStore.choiceGeneration
     ) {
-      // Transient eligibility changes cannot acknowledge earlier sends.
-      if ((cmd === "ready" || cmd === "start") && submitted.has(cmd))
-        return stop();
+      if (cmd === "ready" && !mayUpload) return stop();
       pending = cmd
         ? {
             action: cmd,
@@ -200,7 +200,7 @@ export function openRoomSession(
         return "rejected";
       }
       pending.sent = true;
-      if (cmd === "ready" || cmd === "start") submitted.add(cmd);
+      if (cmd === "ready") mayUpload = false;
       const result = controls.submit(cmd, value);
       if (result !== "submitted") stop();
       return result;

@@ -146,7 +146,6 @@ class OpponentMatch {
   private bridge?: ReturnType<typeof bindOpponent>;
   private request?: Request & { generation: number };
   private waiter?: (step: Step | null) => void;
-  private readySent = false;
   private sessionId?: string;
   private paired = false;
   private terminal = false;
@@ -441,7 +440,7 @@ class OpponentMatch {
     }
     const controls = roomActions(guest, this.deck);
     const action = (["ready", "chooseHand", "chooseTurn"] as const).find(
-      (a) => (a !== "ready" || !this.readySent) && controls.available(a),
+      controls.available,
     );
     if (!action) {
       this.request = undefined;
@@ -480,10 +479,7 @@ class OpponentMatch {
       return "rejected";
     const result = roomActions(this.guest, this.deck).submit(action, value);
     if (result === "unknown") this.stop("Unknown");
-    if (result === "submitted") {
-      this.request = undefined;
-      if (action === "ready") this.readySent = true;
-    }
+    if (result === "submitted") this.request = undefined;
     return result;
   }
   declarations(requestId: number, query: string | number, page?: number) {
