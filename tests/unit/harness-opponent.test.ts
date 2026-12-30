@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { silentPresentation } from "../../src/container/presentation.ts";
 import { allowsAgent } from "../../src/container/sessionSource.ts";
 import { counts, paired, standard } from "../../src/service/room/pair.ts";
 import { ActiveActionProcess } from "../../src/stores/activeActionProcess.ts";
@@ -112,4 +113,19 @@ test("phase legality reads the owner at listing and submission, including on sen
     assert.equal(process.submitPhase(id, "battle", undefined, source), false);
     assert.equal(calls, 2);
   }
+});
+
+test("a silent seat skips UI work but commits covered cards unless cancelled", async () => {
+  const abort = new AbortController();
+  let updates = 0;
+  const commit = () => {
+    updates++;
+  };
+  await silentPresentation.run(() => assert.fail("started a UI effect"));
+  const shuffled = silentPresentation.shuffleHand("card", abort.signal, commit);
+  assert.equal(updates, 1);
+  await shuffled;
+  abort.abort();
+  await silentPresentation.shuffleHand("card", abort.signal, commit);
+  assert.equal(updates, 1);
 });

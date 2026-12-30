@@ -4,7 +4,6 @@ import { AudioActionType, playEffect } from "@/infra/audio";
 import { duelAnimation } from "@/infra/duelAnimation";
 import i18next from "@/infra/i18n";
 import { presentationDelay } from "@/infra/presentationDelay";
-import { registerDuelDialogReset } from "@/stores/duelDialogs";
 import { callCardMove } from "@/ui/Duel/PlayMat/Card";
 
 import { fetchEsHintMeta } from "./util";
@@ -40,29 +39,31 @@ export default async (
     card.location.sequence = Number(idx) + handsLength;
   }
 
-  if (context.headless) return;
-  playEffect(AudioActionType.SOUND_DRAW);
+  await context.presentation.run(async () => {
+    playEffect(AudioActionType.SOUND_DRAW);
 
-  // 抽卡动画
-  const controller = new AbortController();
-  const unregister = registerDuelDialogReset(() => controller.abort());
-  try {
-    await Promise.all(
-      context.cardStore
-        .at(ygopro.CardZone.HAND, draw.player)
-        .map(async (card) => {
-          const index = newHands.findIndex((drawn) => drawn.uuid === card.uuid);
-          if (index > 0)
-            if (!container.context.headless)
+    // 抽卡动画
+    const controller = new AbortController();
+    const unregister = context.scope.register(() => controller.abort());
+    try {
+      await Promise.all(
+        context.cardStore
+          .at(ygopro.CardZone.HAND, draw.player)
+          .map(async (card) => {
+            const index = newHands.findIndex(
+              (drawn) => drawn.uuid === card.uuid,
+            );
+            if (index > 0)
               await presentationDelay(
                 index * duelAnimation.drawStagger,
                 controller.signal,
               );
-          if (!controller.signal.aborted && !container.conn.isClosed())
-            await callCardMove(card.uuid);
-        }),
-    );
-  } finally {
-    unregister();
-  }
+            if (!controller.signal.aborted && !container.conn.isClosed())
+              await callCardMove(card.uuid);
+          }),
+      );
+    } finally {
+      unregister();
+    }
+  });
 };

@@ -1,6 +1,6 @@
 import { fetchCard, ygopro } from "@/api";
 import { Container } from "@/container";
-import { AudioActionType, playEffect } from "@/infra/audio";
+import { AudioActionType } from "@/infra/audio";
 import { type CardType, replayStore } from "@/stores";
 import { callCardConfirm } from "@/ui/Duel/PlayMat/Card";
 
@@ -83,9 +83,9 @@ export default async (
     for (let start = 0; start < targets.length; start += groupSize) {
       if (!active()) return;
       const group = targets.slice(start, start + groupSize);
-      if (!container.context.headless) playEffect(AudioActionType.SOUND_REVEAL);
-      if (!context.headless)
-        await Promise.all(
+      context.presentation.sound(AudioActionType.SOUND_REVEAL);
+      await context.presentation.run(() =>
+        Promise.all(
           group.map((target, index) =>
             callCardConfirm(target.uuid, {
               signal: controller.signal,
@@ -95,7 +95,8 @@ export default async (
                   : undefined,
             }),
           ),
-        );
+        ),
+      );
       if (!needsDialog) {
         for (const target of group) {
           if (target.code === 0) target.meta = { id: 0, data: {}, text: {} };

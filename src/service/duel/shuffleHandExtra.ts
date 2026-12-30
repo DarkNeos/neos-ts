@@ -1,8 +1,7 @@
 import { type CardMeta, fetchCard, ygopro } from "@/api";
 import { Container } from "@/container";
-import { AudioActionType, playEffect } from "@/infra/audio";
+import { AudioActionType } from "@/infra/audio";
 import { CardType } from "@/stores";
-import { callCardMove, callCardShuffle } from "@/ui/Duel/PlayMat/Card";
 
 type MsgShuffleHandExtra = ygopro.StocGameMessage.MsgShuffleHandExtra;
 const { EXTRA, HAND } = ygopro.CardZone;
@@ -26,7 +25,7 @@ export default async (
 ) => {
   if (container.conn.cancelled) return;
   const context = container.context;
-  if (!container.context.headless) playEffect(AudioActionType.SOUND_SHUFFLE);
+  context.presentation.sound(AudioActionType.SOUND_SHUFFLE);
   const { cards: codes, player: controller, zone } = shuffleHandExtra;
 
   const cards = context.cardStore
@@ -61,13 +60,14 @@ export default async (
           setCardCode(card, code);
           card.descriptionHints = {};
         };
-        if (animateHand && !context.headless)
-          return callCardShuffle(card.uuid, {
-            signal: abort.signal,
-            onCovered: update,
-          });
+        if (animateHand)
+          return context.presentation.shuffleHand(
+            card.uuid,
+            abort.signal,
+            update,
+          );
         update();
-        if (!context.headless) return callCardMove(card.uuid);
+        return context.presentation.move(card.uuid);
       }),
     );
   } finally {

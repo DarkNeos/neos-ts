@@ -1,5 +1,6 @@
 import { expect, test, type Page, type WebSocketRoute } from "@playwright/test";
 import * as w from "ygopro-msg-encode";
+import { observeAudio, playback } from "./helpers/audio";
 import { clickCardAction, duelCard, getPlayerLife } from "./helpers/live";
 import { openOpponent } from "./helpers/opponent";
 test.use({ actionTimeout: 8000 });
@@ -1037,4 +1038,63 @@ test("interleaved time limits and stopping the guest leave the human clock runni
   await expect.poll(seconds).toBeLessThan(before);
   expect(await seconds()).toBeGreaterThan(95);
   expect(packets(0, 1)).toHaveLength(0);
+});
+
+test("guest damage and hand shuffle advance while only the host plays effects", async ({
+  page,
+}) => {
+  await observeAudio(page);
+  await page.addInitScript(() => {
+    localStorage.setItem(
+      "__neo_setting_config__",
+      JSON.stringify({
+        audio: { enableSoundEffects: true },
+        animation: { enabled: true, speed: 0.7 },
+      }),
+    );
+  });
+  const { sockets, begin, packets, call, respond } = await setup(page);
+  await begin(true);
+  const change = page.getByTestId("duel-life-change");
+  await expect(change).toHaveCount(0);
+  const now = Date.now();
+  await page.clock.install({ time: now });
+  await page.clock.pauseAt(now + 1000);
+  const before = (await playback(page)).length;
+  sockets[0].send(damage);
+  await expect(change).toHaveAttribute("data-player", "op");
+  await expect.poll(async () => (await playback(page)).length).toBe(before + 1);
+
+  // With the host animation frozen, guest packets must still reach the next prompt.
+  const shuffled = [46986414, 89631139];
+  sockets[1].send(
+    Buffer.concat([
+      damage,
+      draw(0, shuffled[0]),
+      game(
+        new w.YGOProMsgShuffleHand().fromPartial({
+          player: 0,
+          count: 2,
+          cards: shuffled,
+        }),
+      ),
+      game(new w.YGOProMsgSelectYesNo().fromPartial({ player: 0, desc: 1211 })),
+    ]),
+  );
+  const decision = await call("waitForDecision");
+  expect(decision.life.self).toBe(6600);
+  expect(
+    decision.cards
+      .filter((c) => c.side === "self" && c.zone === "HAND")
+      .map((c) => c.code),
+  ).toEqual(shuffled);
+  await respond("NO", decision);
+  await expect.poll(() => packets(1, 1).length).toBe(1);
+  expect(packets(0, 1)).toHaveLength(0);
+  await expect(change).toHaveAttribute("data-player", "op");
+  await page.clock.runFor(1000);
+  await expect(change).toHaveCount(0);
+  expect(await getPlayerLife(page, "op")).toBe(6600);
+  expect(await getPlayerLife(page, "me")).toBe(8000);
+  expect(await playback(page)).toHaveLength(before + 1);
 });

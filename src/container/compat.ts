@@ -10,6 +10,7 @@ import {
   trainingStore,
 } from "@/stores";
 import { uiScope } from "@/stores/duelDialogs";
+import { uiPresentation } from "@/ui/Duel/presentation";
 
 import { CONTAINERS } from ".";
 import { Context } from "./context";
@@ -40,6 +41,7 @@ export function socketOwner(conn: WebSocketStream) {
 export function initUIContainer(conn: WebSocketStream, source: SessionSource) {
   const context = new Context({
     scope: uiScope,
+    presentation: uiPresentation,
     matStore,
     cardStore,
     placeStore,

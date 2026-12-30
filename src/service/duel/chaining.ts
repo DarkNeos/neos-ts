@@ -1,8 +1,7 @@
 import { fetchCard, ygopro } from "@/api";
 import { Container } from "@/container";
-import { AudioActionType, playEffect } from "@/infra/audio";
+import { AudioActionType } from "@/infra/audio";
 import i18next from "@/infra/i18n";
-import { registerDuelDialogReset } from "@/stores/duelDialogs";
 import { callCardFocus } from "@/ui/Duel/PlayMat/Card";
 
 import { fetchEsHintMeta } from "./util";
@@ -12,8 +11,8 @@ export default async (
   chaining: ygopro.StocGameMessage.MsgChaining,
 ) => {
   if (container.conn.cancelled) return;
-  if (!container.context.headless) playEffect(AudioActionType.SOUND_ACTIVATE);
   const context = container.context;
+  context.presentation.sound(AudioActionType.SOUND_ACTIVATE);
   fetchEsHintMeta({
     context,
     originMsg: i18next.t("Hint:Chain"),
@@ -56,29 +55,30 @@ export default async (
 
     context.historyStore.putEffect(context, meta.id, location);
 
-    if (context.headless) return;
-    // 发动效果动画
-    const controller = new AbortController();
-    const unregister = registerDuelDialogReset(() => controller.abort());
-    // 收回开始后即可处理 CHAINED；卡片自身的队列继续等收回结束。
-    await new Promise<void>((resolve, reject) => {
-      void callCardFocus(target.uuid, {
-        signal: controller.signal,
-        onReturnStart: resolve,
-      }).then(
-        () => {
-          unregister();
-          resolve();
-        },
-        (error) => {
-          unregister();
-          reject(error);
-        },
+    await context.presentation.run(async () => {
+      // 发动效果动画
+      const controller = new AbortController();
+      const unregister = context.scope.register(() => controller.abort());
+      // 收回开始后即可处理 CHAINED；卡片自身的队列继续等收回结束。
+      await new Promise<void>((resolve, reject) => {
+        void callCardFocus(target.uuid, {
+          signal: controller.signal,
+          onReturnStart: resolve,
+        }).then(
+          () => {
+            unregister();
+            resolve();
+          },
+          (error) => {
+            unregister();
+            reject(error);
+          },
+        );
+      });
+      console.info(
+        `<Chaining>chain stack length = ${context.matStore.chains.length}`,
       );
     });
-    console.info(
-      `<Chaining>chain stack length = ${context.matStore.chains.length}`,
-    );
   } else {
     console.warn(`<Chaining>target from ${location} is null`);
   }

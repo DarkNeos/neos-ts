@@ -26,6 +26,24 @@ presentation and recording. Its private decision stream derives from its
 own incoming messages. The existing agent allowlist and takeover semantics
 apply only to the visible client outside this mode.
 
+## Presentation per seat
+
+Bind presentation once when creating a context. The visible client and
+replay use the table's sounds, animation callbacks and timing. An isolated
+context starts with silent presentation. A page-wide mute flag would also
+affect the player while the two socket queues run concurrently.
+
+Handlers apply state, publish prompts and clean up their own scope even
+when presentation is silent. Use the context's presentation methods for
+effects and its lazy runner for a sequence of UI work. Return or await the
+result when subsequent packets depend on the animation. A hand shuffle
+commits new identities when cards are covered on screen and immediately
+on a silent seat. Cancellation still invalidates that commit.
+
+Verify simultaneous host and guest damage, a shuffled guest hand and the
+next legal decision in Chrome. Check host animation, cancellation and the
+replay path independently. No packet, permission or replay format changes.
+
 ## Verification
 
 Exercise Koishi with two clients in one tab first. Check both perspectives,

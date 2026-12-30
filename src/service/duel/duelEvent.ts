@@ -1,7 +1,7 @@
 import { ygopro } from "@/api";
 import type { DuelEvent } from "@/api/ocgcore/protocol";
 import type { Container } from "@/container";
-import { AudioActionType, playEffect } from "@/infra/audio";
+import { AudioActionType } from "@/infra/audio";
 import { liveProgress } from "@/infra/diagnostics";
 import { duelAnimation } from "@/infra/duelAnimation";
 import i18next from "@/infra/i18n";
@@ -22,7 +22,7 @@ function updateDescription(
 }
 
 export default async (container: Container, event: DuelEvent) => {
-  const { cardStore, matStore, historyStore } = container.context;
+  const { cardStore, matStore, historyStore, presentation } = container.context;
   if (event.kind === "card-hint") {
     const card = cardStore.find(event.location);
     if (!card) return;
@@ -56,18 +56,17 @@ export default async (container: Container, event: DuelEvent) => {
     const entry = matStore.chainCards[event.index - 1];
     if (!entry || entry.solved) return;
     if (event.stage === "built") {
-      if (container.context.headless) return;
-      entry.building = true;
-      // 短闪与发动收回并行，不另加协议等待。
-      void presentationDelay(duelAnimation.chain.built).then(() => {
+      void presentation.run(async () => {
+        entry.building = true;
+        // 短闪与发动收回并行，不另加协议等待。
+        await presentationDelay(duelAnimation.chain.built);
         entry.building = false;
       });
     } else {
       for (const item of matStore.chainCards) item.resolving = false;
       entry.building = false;
       entry.resolving = true;
-      if (!container.context.headless)
-        await presentationDelay(duelAnimation.chain.solving);
+      await presentation.delay(duelAnimation.chain.solving);
     }
   } else if (event.kind === "chain-result") {
     const entry = matStore.chainCards[event.index - 1];
@@ -80,11 +79,10 @@ export default async (container: Container, event: DuelEvent) => {
     }`;
     matStore.hint.esHint = text;
     historyStore.putHint(container.context, entry.controller, text, entry.code);
-    if (!container.context.headless) playEffect(AudioActionType.SOUND_INFO);
+    presentation.sound(AudioActionType.SOUND_INFO);
     if (!entry.resolving) {
       entry.resolving = true;
-      if (!container.context.headless)
-        await presentationDelay(duelAnimation.chain.solving);
+      await presentation.delay(duelAnimation.chain.solving);
       entry.resolving = false;
     }
   }

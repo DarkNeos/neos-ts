@@ -77,12 +77,13 @@ export default async (container: Container, hint: MsgHint) => {
         `${i18next.t("Hint:Reveal")}${meta.text.name || hint.hint_data}`,
         hint.hint_data,
       );
-      if (context.headless) break;
-      showCardModal({ meta });
-      const card = context.cardStore.inner.find(
-        (card) => card.code === hint.hint_data,
-      );
-      if (card) await callCardFocus(card.uuid);
+      await context.presentation.run(async () => {
+        showCardModal({ meta });
+        const card = context.cardStore.inner.find(
+          (card) => card.code === hint.hint_data,
+        );
+        if (card) await callCardFocus(card.uuid);
+      });
       break;
     }
     case MsgHint.HintType.HINT_ZONE: {

@@ -2,7 +2,7 @@ import { fetchCard, fetchStrings, Region, ygopro } from "@/api";
 import i18next from "@/infra/i18n";
 import ErrorType = ygopro.StocErrorMsg.ErrorType;
 import { Container } from "@/container";
-import { AudioActionType, playEffect } from "@/infra/audio";
+import { AudioActionType } from "@/infra/audio";
 
 import { acknowledgeRoom } from "./actions";
 
@@ -21,7 +21,7 @@ export default async function handleErrorMsg(
   errorMsg: ygopro.StocErrorMsg,
 ) {
   const { error_type, error_code } = errorMsg;
-  if (!container.context.headless) playEffect(AudioActionType.SOUND_INFO);
+  container.context.presentation.sound(AudioActionType.SOUND_INFO);
 
   const roomStore = container.context.roomStore;
 

@@ -58,10 +58,11 @@ export default async (
     overlay.location.position = location1.position;
   }
 
-  if (context.headless) return;
-  await Promise.all(
-    [card1, card2, ...card1Overlays, ...card2Overlays].map((card) =>
-      callCardMove(card.uuid),
-    ),
-  );
+  await context.presentation.run(async () => {
+    await Promise.all(
+      [card1, card2, ...card1Overlays, ...card2Overlays].map((card) =>
+        callCardMove(card.uuid),
+      ),
+    );
+  });
 };

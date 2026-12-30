@@ -15,8 +15,11 @@ import {
 } from "@/stores";
 import { DuelScope, uiScope } from "@/stores/duelDialogs";
 
+import { type DuelPresentation, silentPresentation } from "./presentation";
+
 interface ContextInitInfo {
-  scope?: DuelScope;
+  scope: DuelScope;
+  presentation: DuelPresentation;
   matStore?: MatStore;
   cardStore?: CardStore;
   placeStore?: PlaceStore;
@@ -30,6 +33,7 @@ interface ContextInitInfo {
 
 export class Context {
   readonly scope: DuelScope;
+  readonly presentation: DuelPresentation;
   // A temporary play grant can request prompts without changing the user's saved setting.
   chainOverride?: { setting: ChainSetting };
   get headless() {
@@ -59,6 +63,7 @@ export class Context {
       trainingStore,
     } = initInfo ?? {};
     this.scope = initInfo?.scope ?? new DuelScope();
+    this.presentation = initInfo?.presentation ?? silentPresentation;
     this.matStore = matStore ?? proxy(new MatStore());
     this.cardStore = cardStore ?? proxy(new CardStore());
     this.placeStore = placeStore ?? proxy(new PlaceStore());

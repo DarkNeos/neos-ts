@@ -170,5 +170,7 @@ export default async (
   }
 
   // 开局停顿只控制节奏，不能保证懒加载的决斗页面已经挂载。
-  if (!context.headless && !isRebuilding()) await sleep(useConfig().startDelay);
+  await context.presentation.run(() => {
+    if (!isRebuilding()) return sleep(useConfig().startDelay);
+  });
 };
