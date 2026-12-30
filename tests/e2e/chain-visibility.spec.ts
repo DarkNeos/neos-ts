@@ -2384,8 +2384,10 @@ test("drawing several cards staggers their movement and waits for the last card"
   await expect(source(page, "draw-2")).toBeAttached();
   await page.waitForTimeout(800);
   await page.clock.pauseAt(new Date("2026-10-12T00:00:30Z"));
+  // The highest sequence is the top of the deck and becomes hand slot zero.
+  const drawn = [2, 1, 0].map((sequence) => source(page, `draw-${sequence}`));
   const initial = await Promise.all(
-    [0, 1, 2].map((i) => source(page, `draw-${i}`).getAttribute("style")),
+    drawn.map((card) => card.getAttribute("style")),
   );
   await page.evaluate(
     (payload) => {
@@ -2397,28 +2399,25 @@ test("drawing several cards staggers their movement and waits for the last card"
     [90, 0, 3, ...u32(1000001), ...u32(1000002), ...u32(1000003)],
   );
   await page.clock.runFor(40);
-  expect(await source(page, "draw-0").getAttribute("style")).not.toBe(
-    initial[0],
-  );
-  expect(await source(page, "draw-1").getAttribute("style")).toBe(initial[1]);
-  expect(await source(page, "draw-2").getAttribute("style")).toBe(initial[2]);
+  expect(await drawn[0].getAttribute("style")).not.toBe(initial[0]);
+  expect(await drawn[1].getAttribute("style")).toBe(initial[1]);
+  expect(await drawn[2].getAttribute("style")).toBe(initial[2]);
   await page.clock.runFor(60);
-  expect(await source(page, "draw-1").getAttribute("style")).not.toBe(
-    initial[1],
-  );
-  expect(await source(page, "draw-2").getAttribute("style")).toBe(initial[2]);
+  expect(await drawn[1].getAttribute("style")).not.toBe(initial[1]);
+  expect(await drawn[2].getAttribute("style")).toBe(initial[2]);
   await page.clock.runFor(60);
-  expect(await source(page, "draw-2").getAttribute("style")).not.toBe(
-    initial[2],
-  );
+  expect(await drawn[2].getAttribute("style")).not.toBe(initial[2]);
   expect(await page.evaluate(() => window.__pacingFinished)).toBe(false);
   await page.clock.runFor(220);
   expect(await page.evaluate(() => window.__pacingFinished)).toBe(true);
-  for (let i = 0; i < 3; i++)
-    await expect(source(page, `draw-${i}`)).toHaveAttribute(
-      "data-card-zone",
-      "HAND",
+  for (const [index, card] of drawn.entries()) {
+    await expect(card).toHaveAttribute("data-card-zone", "HAND");
+    await expect(card).toHaveAttribute("data-card-sequence", String(index));
+    await expect(card).toHaveAttribute(
+      "data-card-code",
+      String(1000001 + index),
     );
+  }
 });
 
 for (const [command, results] of [
