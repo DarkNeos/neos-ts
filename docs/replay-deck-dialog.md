@@ -4,7 +4,7 @@ Open **Replay** in the lobby, select a file and choose **Extract decks**. During
 
 ## Presentation
 
-Keep the shared dark LobbyDialog frame and its focus, scrolling and dismissal behavior. Compact only this dialog's banner. Keep a single reminder that server replays omit Side Decks. Show the recorded game number once before its players. Give names room to wrap and align Main Deck and Extra Deck counts (known cards / recorded slots), status and actions across players. On narrow screens move the actions below their player. Distinguish incomplete data from an empty deck in text as well as color.
+Keep the shared dark LobbyDialog frame and its focus, scrolling and dismissal behavior. Compact only this dialog's banner. Start the list directly below the title, without the Side Deck notice or its icon. Show the recorded game number once before its players. Keep extraction errors and the explanation for missing data visible. Give names room to wrap and align Main Deck and Extra Deck counts (known cards / recorded slots), status and actions across players. On narrow screens move the actions below their player. Distinguish incomplete data from an empty deck in text as well as color.
 
 ## Data and compatibility
 

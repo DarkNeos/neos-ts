@@ -1,8 +1,4 @@
-import {
-  DownloadOutlined,
-  InfoCircleOutlined,
-  SaveOutlined,
-} from "@ant-design/icons";
+import { DownloadOutlined, SaveOutlined } from "@ant-design/icons";
 import { Fragment } from "react";
 import { useTranslation } from "react-i18next";
 import { proxy, useSnapshot } from "valtio";
@@ -64,10 +60,6 @@ export const ReplayDecks = ({ rightClickCancelable = false }) => {
       flush
     >
       <div className={styles.content}>
-        <p className={styles.note}>
-          <InfoCircleOutlined aria-hidden />
-          {t("ReplayDecksDescription")}
-        </p>
         {deckError && <p role="alert">{deckError}</p>}
         {!decks.length && <p>{t("ReplayDecksUnavailable")}</p>}
         {decks.map((deck, index) => {

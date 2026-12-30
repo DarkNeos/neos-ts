@@ -533,7 +533,6 @@
     "DeckExtractionFailed": "Não foi possível extrair os decks.",
     "MissingDuelStart": "O replay não contém os dados de início do duelo e não pode ser reproduzido.",
     "ReplayDecksTitle": "Extrair decks do replay",
-    "ReplayDecksDescription": "Replays do servidor não incluem o Side Deck.",
     "ReplayDecksUnavailable": "Este replay não contém os dados completos dos decks. Para replays antigos do NEOS, obtenha o replay original do servidor.",
     "ReplayDeckGame": "Duelo {{game}}",
     "ReplayDeckComplete": "Completo",

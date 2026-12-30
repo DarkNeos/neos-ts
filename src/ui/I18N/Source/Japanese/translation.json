@@ -532,7 +532,6 @@
     "DeckExtractionFailed": "デッキを抽出できませんでした",
     "MissingDuelStart": "デュエル開始時のデータがないため再生できません",
     "ReplayDecksTitle": "リプレイからデッキを抽出",
-    "ReplayDecksDescription": "サーバーのリプレイにはサイドデッキが含まれません。",
     "ReplayDecksUnavailable": "完全なデッキ情報がないため抽出できません。旧形式のNEOSリプレイの場合はサーバーの元のリプレイを再取得してください。",
     "ReplayDeckGame": "第{{game}}戦",
     "ReplayDeckComplete": "取得済み",

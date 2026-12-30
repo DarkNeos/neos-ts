@@ -532,7 +532,6 @@
     "DeckExtractionFailed": "卡组提取失败",
     "MissingDuelStart": "录像没有开局数据，无法播放",
     "ReplayDecksTitle": "提取录像卡组",
-    "ReplayDecksDescription": "服务器录像不包含副卡组。",
     "ReplayDecksUnavailable": "这份录像未保存服务器完整卡组数据，无法提取。旧版 NEOS 录像需要重新获取服务器原始录像。",
     "ReplayDeckGame": "第 {{game}} 局",
     "ReplayDeckComplete": "完整",

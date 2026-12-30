@@ -433,7 +433,7 @@ test("exports and saves extracted decks from the replay picker", async ({
   await page.getByRole("button", { name: "提取卡组", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "提取录像卡组" });
   await expect(dialog.getByRole("heading")).toHaveText(["第 1 局"]);
-  await expect(dialog.getByText("服务器录像不包含副卡组。")).toBeVisible();
+  await expect(dialog).not.toContainText("服务器录像不包含副卡组");
   const alpha = dialog.getByRole("group", { name: "Alpha" });
   const beta = dialog.getByRole("group", { name: "Beta" });
   await expect(alpha.getByText("完整", { exact: true })).toBeVisible();
@@ -520,6 +520,7 @@ test("groups replay decks by game and explains disabled actions during playback"
   await page.getByTestId("replay-extract-decks").click();
   const dialog = page.getByRole("dialog", { name: "提取录像卡组" });
   await expect(dialog.getByRole("heading")).toHaveText(["第 1 局", "第 2 局"]);
+  await expect(dialog).not.toContainText("服务器录像不包含副卡组");
   const decks = dialog.getByTestId("replay-extracted-deck");
   await expect(decks).toHaveCount(4);
   await expect(decks.first()).toContainText(players[0].name);
