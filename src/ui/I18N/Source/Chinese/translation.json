@@ -286,6 +286,8 @@
     "Attribute": "属性",
     "Race": "种族",
     "Type": "类型",
+    "MatchAny": "满足任一",
+    "MatchAll": "满足全部",
     "Level": "星级",
     "PendulumScale": "灵摆刻度",
     "Attack": "攻击力",

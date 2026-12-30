@@ -286,6 +286,8 @@
     "Attribute": "Atributo",
     "Race": "Raça",
     "Type": "Tipo",
+    "MatchAny": "Qualquer",
+    "MatchAll": "Todos",
     "Level": "Nível",
     "PendulumScale": "Escala Pêndulo",
     "Attack": "Ataque",
