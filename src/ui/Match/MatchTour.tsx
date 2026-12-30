@@ -47,7 +47,11 @@ export function MatchTour({ ready }: { ready: boolean }) {
   const button = useRef<HTMLButtonElement>(null);
   const [tour, setTour] = useState<{ step: Step; automatic: boolean }>();
   const visit = useCallback((step?: Step, automatic = false) => {
-    if (!step && !automatic) button.current?.focus();
+    if (!step && !automatic) {
+      // Escape can leave focus on the launcher after the player scrolls away.
+      button.current?.scrollIntoView({ block: "nearest", inline: "nearest" });
+      button.current?.focus({ preventScroll: true });
+    }
     setTour(step ? { step, automatic } : undefined);
   }, []);
 

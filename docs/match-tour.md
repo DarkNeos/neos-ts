@@ -20,7 +20,8 @@ deck, edit a room draft or contact a server. A player can still click the
 highlighted button. Menus and dialogs take priority over the guide and own Escape
 while open. An automatic lobby start preserves focus on an active control.
 The editor still focuses Next. Closing or finishing the lobby guide brings
-the launcher back into view and restores focus.
+the launcher back into view and restores focus, even if it already had
+focus when the player scrolled away and pressed Escape.
 Reopening it always starts at Deck Edit.
 
 ## Ownership and compatibility

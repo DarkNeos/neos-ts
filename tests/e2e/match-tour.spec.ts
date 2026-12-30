@@ -55,14 +55,41 @@ test("waits for the entrance before displaying and remembering the first step", 
   await quietLobby(page);
 });
 
-test("a pending start rechecks the browser preference after a blocking dialog", async ({
-  page,
-}) => {
+async function delayDatabase(page: Page) {
   const database = Promise.withResolvers<void>();
   await page.route(/\.cdb(?:\?.*)?$/, async (route) => {
     await database.promise;
     await route.fallback();
   });
+  return database.resolve;
+}
+
+test("Escape reveals the launcher even when it already has focus", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 640 });
+  const resume = await delayDatabase(page);
+  try {
+    await page.goto("/match", { waitUntil: "domcontentloaded" });
+    await expect(page.getByTestId("site-entrance")).toBeHidden();
+    await launcher(page).focus();
+  } finally {
+    resume();
+  }
+  await expect(title(page)).toBeVisible();
+  await page.getByTestId("match-mode-appearance").scrollIntoViewIfNeeded();
+  await expect(launcher(page)).not.toBeInViewport();
+  await expect(launcher(page)).toBeFocused();
+  await page.keyboard.press("Escape");
+  await quietLobby(page);
+  await expect(launcher(page)).toBeFocused();
+  await expect(launcher(page)).toBeInViewport({ ratio: 0.99 });
+});
+
+test("a pending start rechecks the browser preference after a blocking dialog", async ({
+  page,
+}) => {
+  const resume = await delayDatabase(page);
   await page.goto("/match", { waitUntil: "domcontentloaded" });
   try {
     await expect(page.getByTestId("match-mode-competitive")).toBeDisabled();
@@ -70,7 +97,7 @@ test("a pending start rechecks the browser preference after a blocking dialog", 
     await page.getByTestId("match-mode-replay").click();
     await expect(page.getByRole("dialog", { name: "选择回放" })).toBeVisible();
   } finally {
-    database.resolve();
+    resume();
   }
   await expect(title(page)).toBeAttached();
   await expect(title(page)).toBeHidden();
