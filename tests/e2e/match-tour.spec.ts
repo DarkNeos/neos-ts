@@ -108,6 +108,76 @@ test("Enter cannot activate a mode scrolled away by the first hint", async ({
   await expect(page.getByRole("dialog")).toHaveCount(1);
 });
 
+test("resizing the lobby cannot leave focus on a mode scrolled out of sight", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 640 });
+  await page.goto("/match", { waitUntil: "domcontentloaded" });
+  await expect(next(page)).toBeFocused();
+  const appearance = page.getByTestId("match-mode-appearance");
+  await appearance.focus();
+  await expect(appearance).toBeInViewport();
+  await page.setViewportSize({ width: 390, height: 634 });
+  await expect(page.getByTestId("deck-edit")).toBeInViewport();
+  await expect(appearance).not.toBeInViewport();
+  await expect(next(page)).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(title(page)).toHaveText("单人模式");
+});
+
+test("the first hint preserves focus on a partly visible mode", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 620 });
+  const resume = await delayDatabase(page);
+  const classic = page.getByTestId("match-mode-classic");
+  try {
+    await page.goto("/match", { waitUntil: "domcontentloaded" });
+    await expect(page.getByTestId("site-entrance")).toBeHidden();
+    await classic.focus();
+    await expect(classic).toBeFocused();
+  } finally {
+    resume();
+  }
+  await expect(title(page)).toBeVisible();
+  await expect(classic).toBeInViewport();
+  await expect(classic).toBeFocused();
+});
+
+test("Escape when a room dialog mounts cannot dismiss the guide underneath", async ({
+  page,
+}) => {
+  await page.goto("/match", { waitUntil: "domcontentloaded" });
+  await expect(next(page)).toBeFocused();
+  for (let i = 0; i < 3; i++) await next(page).click();
+  await expect(title(page)).toHaveText("怀旧服");
+  // Deliver Escape before the scheduled tour layout has observed the dialog.
+  await page.getByTestId("match-mode-classic").evaluate(
+    (button) =>
+      new Promise<void>((resolve) => {
+        const observer = new MutationObserver(() => {
+          if (!document.querySelector('[data-testid="classic-408"]')) return;
+          observer.disconnect();
+          document.dispatchEvent(
+            new KeyboardEvent("keydown", { key: "Escape" }),
+          );
+          resolve();
+        });
+        observer.observe(document.body, { childList: true, subtree: true });
+        button.click();
+      }),
+  );
+  await expect(title(page)).toBeHidden();
+  await expect(launcher(page)).toHaveAttribute("data-tour-step", "Classic");
+  await expect(
+    page.locator('.neos-modal [data-testid="classic-408"]'),
+  ).toBeVisible();
+  await expect(page.locator(".neos-modal :focus")).toHaveCount(1);
+  await page.keyboard.press("Escape");
+  await expect(title(page)).toBeVisible();
+  await expect(title(page)).toHaveText("怀旧服");
+});
+
 test("a pending start rechecks the browser preference after a blocking dialog", async ({
   page,
 }) => {

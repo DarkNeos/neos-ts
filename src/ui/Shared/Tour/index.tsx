@@ -19,14 +19,14 @@ import {
 const find = (selector: string) =>
   document.querySelector<HTMLElement>(selector);
 
-function hasVisibleFocus() {
-  const active = document.activeElement;
-  if (!active || active === document.body) return false;
-  // Revealing the first target can scroll the focused control out of view
-  // or cover it with the callout. Check after both have been positioned.
-  const { left, top, width, height } = active.getBoundingClientRect();
-  return active.contains(
-    document.elementFromPoint(left + width / 2, top + height / 2),
+function pageBlocked() {
+  // The initial curtain and route veil are independent of this portal.
+  return (
+    !!find('[data-testid="site-entrance"]') ||
+    !!find("[data-tour-step]")?.closest("[inert]") ||
+    Array.from(document.querySelectorAll('.neos-modal[role="dialog"]')).some(
+      (dialog) => dialog.getClientRects().length,
+    )
   );
 }
 
@@ -46,10 +46,10 @@ function visible(
   element: HTMLElement | null | undefined,
   screen: Rect,
   origin: Rect,
-  measured: Set<Element>,
+  measured?: Set<Element>,
 ) {
   if (!element) return;
-  measured.add(element);
+  measured?.add(element);
   let rect = intersection(
     inLayer(element.getBoundingClientRect(), origin),
     screen,
@@ -58,7 +58,7 @@ function visible(
     element.closest("[data-overlayscrollbars-viewport]"),
     element.closest("[data-native-pinch-zoom], [data-tour-viewport]"),
   ]) {
-    if (parent) measured.add(parent);
+    if (parent) measured?.add(parent);
     if (rect && parent)
       rect = intersection(
         rect,
@@ -66,6 +66,17 @@ function visible(
       );
   }
   return rect;
+}
+
+function hasVisibleFocus(screen: Rect, origin: Rect, panel: HTMLElement) {
+  const active = document.activeElement;
+  if (!(active instanceof HTMLElement) || active === document.body)
+    return false;
+  if (panel.contains(active)) return true;
+  // A clipped button may still be usable even if its center is covered.
+  const box = visible(active, screen, origin);
+  const cover = inLayer(panel.getBoundingClientRect(), origin);
+  return !!box && !isEqual(intersection(box, cover), box);
 }
 
 interface Layout {
@@ -85,7 +96,6 @@ interface TourTargets {
   hint?: string;
   instruction?: string;
   reveal?: () => void;
-  paused?: boolean;
 }
 
 interface TourProps<Step extends string> {
@@ -95,7 +105,8 @@ interface TourProps<Step extends string> {
   preference: ReturnType<typeof createTourPreference>;
   resolveStep: (step: Step) => () => TourTargets;
   automatic: boolean;
-  preserveFocusOnStart?: boolean;
+  preservePageFocus?: boolean;
+  isMenuOpen?: () => boolean;
   onVisit: (next?: Step, automatic?: boolean) => void;
 }
 
@@ -106,7 +117,8 @@ export function Tour<Step extends string>({
   preference,
   resolveStep,
   automatic,
-  preserveFocusOnStart = false,
+  preservePageFocus = false,
+  isMenuOpen,
   onVisit,
 }: TourProps<Step>) {
   const { t } = useTranslation(namespace);
@@ -125,23 +137,9 @@ export function Tour<Step extends string>({
     const update = () => {
       const screen = viewport();
       const origin = layer.current!.getBoundingClientRect();
-      const {
-        target,
-        destination,
-        hint,
-        instruction,
-        reveal,
-        avoid,
-        paused: blocked,
-      } = targets();
-      // The initial curtain and route veil are independent of this portal.
-      const paused =
-        !!blocked ||
-        !!find('[data-testid="site-entrance"]') ||
-        !!find("[data-tour-step]")?.closest("[inert]") ||
-        Array.from(
-          document.querySelectorAll('.neos-modal[role="dialog"]'),
-        ).some((dialog) => dialog.getClientRects().length);
+      const { target, destination, hint, instruction, reveal, avoid } =
+        targets();
+      const paused = isMenuOpen?.() || pageBlocked();
       // Another tab may have shown the guide while this page was covered.
       // Cancel before scrolling the page or moving keyboard focus.
       if (
@@ -232,22 +230,41 @@ export function Tour<Step extends string>({
       window.visualViewport?.removeEventListener("resize", schedule);
       window.visualViewport?.removeEventListener("scroll", schedule);
     };
-  }, [step, automatic, onVisit, preference, resolveStep]);
+  }, [step, automatic, onVisit, preference, resolveStep, isMenuOpen]);
 
   const { screen, target, destination, paused, hint, instruction, menu } =
     layout;
   const [size, setSize] = useState({ width: 0, height: 0 });
   const visiblePanel = !!size.width && !paused;
+  const previousScreen = useRef(screen);
   useLayoutEffect(() => {
-    // A hidden callout cannot receive focus. Leave focus restoration after a
-    // modal to the invoking control unless the player moved to another step.
-    if (visiblePanel && focusedStep.current !== step) {
+    const resized = !isEqual(previousScreen.current, screen);
+    previousScreen.current = screen;
+    if (!visiblePanel) return;
+    const starting = focusedStep.current !== step;
+    if (starting) {
       preference.remember();
-      if (!automatic || !preserveFocusOnStart || !hasVisibleFocus())
-        next.current?.focus({ preventScroll: true });
       focusedStep.current = step;
+    } else if (
+      !resized ||
+      !preservePageFocus ||
+      document.activeElement === document.body
+    ) {
+      // Ordinary scrolling and closing a modal don't move focus.
+      return;
     }
-  }, [step, visiblePanel, preference, automatic, preserveFocusOnStart]);
+    // Revealing the target at startup or after a resize can hide a mode.
+    if (
+      !preservePageFocus ||
+      (starting && !automatic) ||
+      !hasVisibleFocus(
+        screen,
+        layer.current!.getBoundingClientRect(),
+        panel.current!,
+      )
+    )
+      next.current?.focus({ preventScroll: true });
+  }, [step, visiblePanel, preference, automatic, preservePageFocus, screen]);
   useLayoutEffect(() => {
     const element = panel.current!;
     const resize = new ResizeObserver(() => {
@@ -262,13 +279,16 @@ export function Tour<Step extends string>({
         event.key === "Escape" &&
         !event.isComposing &&
         !paused &&
-        !event.defaultPrevented
+        !event.defaultPrevented &&
+        // A dialog may have opened since the last animation frame.
+        !isMenuOpen?.() &&
+        !pageBlocked()
       )
         onVisit();
     };
     document.addEventListener("keydown", escape);
     return () => document.removeEventListener("keydown", escape);
-  }, [onVisit, paused]);
+  }, [onVisit, paused, isMenuOpen]);
 
   const width = Math.min(324, screen.right - screen.left - 24);
   // On a short screen keep the indicated item tappable even when the whole menu cannot fit.

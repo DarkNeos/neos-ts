@@ -24,13 +24,16 @@ const controls = {
 type Step = keyof typeof controls;
 const steps = Object.keys(controls) as Step[];
 
+function isMenuOpen() {
+  return !!document.querySelector(
+    ".neos-select-dropdown:not(.neos-select-dropdown-hidden), .neos-dropdown:not(.neos-dropdown-hidden)",
+  );
+}
+
 function resolveStep(step: Step) {
   return () => ({
     target: document.querySelector<HTMLElement>(
       `[data-testid="${controls[step]}"]`,
-    ),
-    paused: !!document.querySelector(
-      ".neos-select-dropdown:not(.neos-select-dropdown-hidden), .neos-dropdown:not(.neos-dropdown-hidden)",
     ),
     // Keep deck selection available next to the editor shortcut.
     avoid:
@@ -76,7 +79,8 @@ export function MatchTour({ ready }: { ready: boolean }) {
           {...tour}
           steps={steps}
           namespace="MatchTour"
-          preserveFocusOnStart
+          preservePageFocus
+          isMenuOpen={isMenuOpen}
           preference={preference}
           resolveStep={resolveStep}
           onVisit={visit}
