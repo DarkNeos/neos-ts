@@ -219,3 +219,54 @@ test("artwork aliases keep quoted labels in both directions even when translatio
     }
   }
 });
+
+test("eligible artwork contributes descriptions and series to a single representative", () => {
+  const base = card(100, "A", '"Material"');
+  const variant = card(
+    101,
+    "A",
+    '"Material" or "Other". Level 4 Warrior monster.',
+    {
+      alias: 100,
+      setcode: 42,
+    },
+  );
+  const material = card(200, "Material");
+  const other = card(201, "Other");
+  const member = card(300, "Member", "", { setcode: 42 });
+  const warrior = card(400, "Warrior", "", { type: 17, level: 4, race: 1 });
+  const rest = [material, other, member, warrior];
+  const races = new Map([[1, "Warrior"]]);
+  const find = indexRelatedCards([base, variant, ...rest], empty, races);
+  assert.deepEqual(find(100), find(101));
+  assert.deepEqual(find(100).cards, rest);
+  for (const target of rest) assert.deepEqual(find(target.id).cards, [base]);
+  const limited = indexRelatedCards([base, ...rest], empty, races);
+  assert.deepEqual(limited(100).cards, [material]);
+  assert.deepEqual(limited(variant.id).cards, []);
+  assert.deepEqual(limited(400).cards, []);
+});
+
+test("Japanese mentions match the localized card and series punctuation widths", () => {
+  const member = card(1426714, "Ｎｏ．４８ シャドー・リッチ", "", {
+    setcode: 0x48,
+  });
+  const wall = card(847915, "ナンバーズ・ウォール", "「Ｎｏ．」");
+  const name = card(1, "Material", "「Ｎｏ.４８ シャドー・リッチ」");
+  const hero = card(9411399, "Ｄ－ＨＥＲＯ ディアボリックガイ", "", {
+    setcode: 0xc008,
+  });
+  const spell = card(4008212, "Support", "「Ｄ－ＨＥＲＯ」");
+  const find = indexRelatedCards(
+    [member, wall, name, hero, spell],
+    new Map([
+      [0x48, "Ｎｏ."],
+      [0xc008, "Ｄ-ＨＥＲＯ"],
+    ]),
+    empty,
+  );
+  assert.deepEqual(find(wall.id).cards, [member]);
+  assert.deepEqual(find(member.id).cards, [name, wall]);
+  assert.deepEqual(find(hero.id).cards, [spell]);
+  assert.deepEqual(find(spell.id).cards, [hero]);
+});
