@@ -211,6 +211,45 @@ try {
   );
   await totals("two simultaneous new tabs", next, 4, 2);
 
+  // Exercise activation and an IndexedDB open that straddles midnight
+  // independently of the main two-day counts.
+  run("sh", "-c", "echo 2027-01-02T16:00:00Z > /tmp/clock");
+  const speculative = await profile("2027-01-02T15:59:59.999Z");
+  await speculative.addInitScript(() => {
+    Object.defineProperty(document, "prerendering", {
+      value: true,
+      configurable: true,
+    });
+    const open = indexedDB.open.bind(indexedDB);
+    indexedDB.open = (name, ...args) => {
+      if (name === "neos-visits")
+        Date.now = () => Date.parse("2027-01-02T16:00:00Z");
+      return open(name, ...args);
+    };
+  });
+  const discarded = await speculative.newPage();
+  await discarded.goto(origin);
+  await expect(discarded.getByRole("navigation")).toBeVisible();
+  await discarded.close();
+  const guide = await speculative.newPage();
+  await guide.goto(origin + "/for-agent");
+  await expect(guide.getByRole("main")).toBeVisible();
+  await totals("discarded and inactive prerenders", "2027-01-02", 0, 0);
+  await guide.evaluate(() => {
+    Object.defineProperty(document, "prerendering", { value: false });
+    document.dispatchEvent(new Event("prerenderingchange"));
+    document.dispatchEvent(new Event("prerenderingchange"));
+  });
+  await totals(
+    "single activation, midnight during storage",
+    "2027-01-02",
+    1,
+    1,
+  );
+  await totals("no carryover", "2027-01-03", 0, 0);
+  await speculative.close();
+  run("sh", "-c", "echo " + midnight + " > /tmp/clock");
+
   assert.equal(
     sql(
       "SELECT has_table_privilege('neos_reader','visit_events','SELECT'), has_table_privilege('neos_reader','visit_visitors','SELECT'), has_table_privilege('neos_reader','daily_visits','UPDATE'), has_function_privilege('neos_reader','collect_visit(date,uuid,uuid)','EXECUTE')",

@@ -11,12 +11,15 @@ in other time zones.
 The page observer mounts inside the successful outlet of the route veil
 and on the standalone agent guide. A fresh document, refresh or change of
 displayed section counts once, including back and forward navigation.
-Restoring a document from the back/forward cache also counts. The old outlet
+A prerender counts only upon activation. Restoring a document from the
+back/forward cache also counts. The old outlet
 can stay mounted during a transition. Pending destinations, dialogs, URL
 parameters, trailing slashes, state replacements and rerenders add nothing.
 
 On each view the browser determines the Beijing date and atomically reuses
-or replaces one random UUIDv4 in a dedicated IndexedDB store. A read-write
+or creates a random UUIDv4 for that date in a dedicated IndexedDB store.
+During the first minute it can also retain yesterday's key for an in-flight
+view. The next transaction outside that window drops the old key. A read-write
 transaction serializes first visits from multiple tabs. Each view has its own
 independent random event ID. Delivery runs outside navigation and duel
 processing. One short retry reuses the original body. Blocked storage, a

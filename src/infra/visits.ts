@@ -3,9 +3,8 @@ import { v4 as uuid, validate, version } from "uuid";
 
 import { postCollection } from "./collection.ts";
 
-interface Visitor {
-  day: string;
-  id: string;
+interface Visitors {
+  [day: string]: string;
 }
 
 let store: UseStore | undefined;
@@ -14,28 +13,33 @@ export function beijingDay(now: number) {
   return new Date(now + 8 * 3600_000).toISOString().slice(0, 10);
 }
 
-export function visitorForDay(day: string, previous?: Visitor): Visitor {
-  if (
-    previous?.day === day &&
-    validate(previous.id) &&
-    version(previous.id) === 4
-  )
-    return previous;
-  return { day, id: uuid() };
+export function updateVisitors(day: string, now: number, previous?: Visitors) {
+  // Match the receiver's grace period. A delayed read from yesterday can
+  // finish after another tab has already created today's visitor.
+  const today = beijingDay(now);
+  const earliest = beijingDay(now - 60_000);
+  if (day !== today && day !== earliest) throw new Error("Expired visit");
+  const visitors: Visitors = {};
+  for (const key of [today, earliest]) {
+    const id = previous?.[key];
+    if (typeof id === "string" && validate(id) && version(id) === 4)
+      visitors[key] = id.toLowerCase();
+  }
+  visitors[day] ??= uuid();
+  return visitors;
 }
 
 export async function recordVisit(diagnosticsUrl: string) {
   const day = beijingDay(Date.now());
   // One read-write transaction also covers concurrent first visits across tabs.
   store ??= createStore("neos-visits", "daily");
-  let visitor: Visitor | undefined;
-  await update<Visitor>(
+  let visitor: string | undefined;
+  await update<Visitors>(
     "visitor",
     (previous) => {
-      // A suspended tab must not overwrite a newer day's identity.
-      if (day !== beijingDay(Date.now())) throw new Error("Expired visit");
-      visitor = visitorForDay(day, previous);
-      return visitor;
+      const visitors = updateVisitors(day, Date.now(), previous);
+      visitor = visitors[day];
+      return visitors;
     },
     store,
   );
@@ -44,7 +48,7 @@ export async function recordVisit(diagnosticsUrl: string) {
   const body = JSON.stringify({
     day,
     event_id: uuid(),
-    visitor_id: visitor.id,
+    visitor_id: visitor,
   });
   const response = await postCollection(endpoint, body).catch(() => undefined);
   if (

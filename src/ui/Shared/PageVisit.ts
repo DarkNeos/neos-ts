@@ -14,15 +14,22 @@ export function PageVisit() {
       // Storage and delivery failures must never enter the diagnostic pipeline.
       void recordVisit(diagnosticsUrl).catch(() => undefined);
     }
-    if (!counted.current) {
+    function activate() {
+      if (counted.current) return;
       counted.current = true;
       report();
     }
+    if ("prerendering" in document && document.prerendering)
+      document.addEventListener("prerenderingchange", activate, { once: true });
+    else activate();
     function restore(event: PageTransitionEvent) {
       if (event.persisted) report();
     }
     window.addEventListener("pageshow", restore);
-    return () => window.removeEventListener("pageshow", restore);
+    return () => {
+      document.removeEventListener("prerenderingchange", activate);
+      window.removeEventListener("pageshow", restore);
+    };
   }, [diagnosticsUrl]);
   return null;
 }
