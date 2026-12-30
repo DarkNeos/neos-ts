@@ -21,6 +21,7 @@ import { useClockNow } from "./useClockNow";
 export const LifeBar: React.FC = () => {
   const [players, setPlayers] = useState<HTMLDivElement | null>(null);
   usePanelBounds(players, "--duel-player-edge");
+  const { showFps } = useSnapshot(settingStore).duel;
   const snapInitInfo = useSnapshot(matStore.initInfo);
   const snapPlayer = useSnapshot(roomStore);
   const { isReplay } = useSnapshot(replayStore);
@@ -71,6 +72,7 @@ export const LifeBar: React.FC = () => {
         isMe={true}
         hints={playerHints[me] ?? {}}
       />
+      {showFps && <FpsCounter />}
     </div>,
     document.body,
   );
@@ -97,7 +99,6 @@ const LifeBarItem: React.FC<{
 }) => {
   const [player, setPlayer] = useState<HTMLDivElement | null>(null);
   usePanelBounds(player, isMe ? "--duel-me-height" : "--duel-op-height");
-  const { showFps } = useSnapshot(settingStore).duel;
   const animatedLife = useAnimatedLifeNumber(life);
   const timer = playerTimer(timeLimit, totalTime);
   return (
@@ -138,7 +139,6 @@ const LifeBarItem: React.FC<{
             {timer.text}
           </span>
         )}
-        {!isMe && showFps && <FpsCounter />}
       </div>
       {timer && (
         <div

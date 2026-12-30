@@ -185,45 +185,101 @@ test("card hints show counters and declarations, retain duplicate descriptions, 
   await expect(detail.getByTestId("card-current-hint")).toHaveCount(0);
 });
 
-test("card details leave the FPS readout and opponent hints visible on short desktops", async ({
-  page,
-}, info) => {
+async function enableFps(page: Page) {
   await setup(page);
   await page.evaluate(async () => {
     const { settingStore } = await import("/src/stores/settingStore/index.ts");
     settingStore.saveDuelConfig({ showFps: true });
   });
+  await expect(page.getByTestId("duel-fps")).toHaveText(/^\d+ FPS$/);
+}
+
+async function expectTopRight(page: Page) {
+  const fps = page.getByTestId("duel-fps");
+  await expect(fps).toBeInViewport({ ratio: 1 });
+  await expect
+    .poll(() =>
+      fps.evaluate((el) => {
+        const { top, right } = el.getBoundingClientRect();
+        return Math.max(top, window.innerWidth - right);
+      }),
+    )
+    .toBeLessThanOrEqual(16);
+}
+
+test("FPS stays above history and clear of player hints on short desktops", async ({
+  page,
+}, info) => {
+  await enableFps(page);
   await playerHint(page, 1, 6, 1000001 * 16);
   await source(page).click();
-  const fps = page.getByTestId("duel-fps");
   const hint = page.getByTestId("duel-player-hint");
   const detail = page.locator(".duel-inspection-detail .neos-drawer-header");
-  await expect(fps).toHaveText(/^\d+ FPS$/);
   await expect(hint).toHaveText("附加效果说明");
   await expect(detail).toBeVisible();
+  await page.getByRole("button", { name: "操作历史" }).click();
+  const history = page.locator(".duel-history .neos-drawer-header");
+  await expect(history).toBeVisible();
 
   for (const viewport of [
     { width: 800, height: 500 },
     { width: 1360, height: 490 },
   ]) {
     await page.setViewportSize(viewport);
-    await expect
-      .poll(async () => {
-        const top = await detail.evaluate(
-          (el) => el.getBoundingClientRect().top,
-        );
-        const bottom = await fps
-          .or(hint)
-          .evaluateAll((els) =>
-            Math.max(...els.map((el) => el.getBoundingClientRect().bottom)),
-          );
-        return top - bottom;
-      })
-      .toBeGreaterThan(0);
+    await expectTopRight(page);
+    const fps = await page.getByTestId("duel-fps").boundingBox();
+    expect((await history.boundingBox())!.y).toBeGreaterThan(
+      fps!.y + fps!.height,
+    );
+    const label = await hint.boundingBox();
+    expect((await detail.boundingBox())!.y).toBeGreaterThan(
+      label!.y + label!.height,
+    );
     await page.screenshot({
       path: info.outputPath(`fps-${viewport.width}.png`),
     });
   }
+});
+
+test.describe("touch FPS", () => {
+  test.use({ isMobile: true, hasTouch: true });
+  test("keeps the top right corner free of life panels and incoming messages on rotation", async ({
+    page,
+  }) => {
+    await enableFps(page);
+    await page.setViewportSize({ width: 320, height: 568 });
+    await expect(page.locator("html")).toHaveAttribute(
+      "data-duel-portrait",
+      "",
+    );
+    await expectTopRight(page);
+    const fps = page.getByTestId("duel-fps");
+    const player = page.locator(
+      '[data-testid="duel-player-life"][data-player="me"]',
+    );
+    const life = await player.boundingBox();
+    expect((await fps.boundingBox())!.x).toBeGreaterThan(life!.x + life!.width);
+
+    await page.setViewportSize({ width: 844, height: 330 });
+    await expect(page.locator("html")).toHaveAttribute(
+      "data-duel-landscape",
+      "",
+    );
+    await page.evaluate(async () => {
+      const { chatStore } = await import("/src/stores/index.ts");
+      chatStore.sender = 8;
+      chatStore.message = "对局提示";
+    });
+    const notice = page
+      .locator(".neos-notification-notice")
+      .filter({ hasText: "对局提示" });
+    await expect(notice).toBeVisible();
+    await expectTopRight(page);
+    const badge = await fps.boundingBox();
+    expect((await notice.boundingBox())!.y).toBeGreaterThan(
+      badge!.y + badge!.height,
+    );
+  });
 });
 
 test("player hints update each side and enforce and release grave inspection restrictions", async ({
