@@ -11,7 +11,6 @@ import { YGOProStocJoinGame } from "ygopro-msg-encode";
 import { servers } from "../../../neos.config.prod.json";
 import { YgoProPacket } from "../../../src/api/ocgcore/ocgAdapter/packet";
 import {
-  CTOS_RESPONSE,
   MSG_DRAW,
   MSG_MOVE,
   MSG_NEW_TURN,
@@ -44,7 +43,9 @@ interface Session {
   socket: Socket;
   room?: YGOProStocJoinGame["info"];
   game: number[];
-  responses: number;
+  lastSend: number;
+  closedAt?: number;
+  timed: boolean;
   ended: boolean;
 }
 
@@ -53,7 +54,7 @@ async function observe(page: Page, mode: string) {
   const log = (event: string) => {
     const line = new Date().toISOString() + " " + event;
     events.push(line);
-    if (!event.startsWith("receive") || event.includes("game/40"))
+    if (!event.startsWith("receive") || event.includes(`game/${MSG_NEW_TURN}`))
       console.log(mode, line);
   };
   await page.exposeFunction("recordTrainingEvent", log);
@@ -68,6 +69,11 @@ async function observe(page: Page, mode: string) {
       log("unhandled_rejection"),
     );
     window.WebSocket = class extends WebSocket {
+      close(...args: Parameters<WebSocket["close"]>) {
+        if (new URL(this.url).origin === origin) log("client close requested");
+        super.close(...args);
+      }
+
       constructor(...args: ConstructorParameters<typeof WebSocket>) {
         super(...args);
         if (new URL(this.url).origin !== origin) return;
@@ -81,12 +87,21 @@ async function observe(page: Page, mode: string) {
   const sessions: Session[] = [];
   page.on("websocket", (socket) => {
     if (new URL(socket.url()).origin !== origin) return;
-    const session: Session = { socket, game: [], responses: 0, ended: false };
+    const session: Session = {
+      socket,
+      game: [],
+      lastSend: 0,
+      timed: false,
+      ended: false,
+    };
     sessions.push(session);
+    socket.on("close", () => {
+      session.closedAt = Date.now();
+    });
     socket.on("framesent", ({ payload }) => {
       if (!Buffer.isBuffer(payload)) return;
       log("send " + payload[2]);
-      if (payload[2] === CTOS_RESPONSE) session.responses++;
+      session.lastSend = Date.now();
     });
     socket.on("framereceived", ({ payload }) => {
       if (!Buffer.isBuffer(payload)) return;
@@ -111,7 +126,7 @@ async function observe(page: Page, mode: string) {
           if (exData[0] === MSG_WIN) session.ended = true;
         }
         if (proto === STOC_DUEL_END) session.ended = true;
-        if (proto === STOC_TIME_LIMIT) log("time_limit");
+        if (proto === STOC_TIME_LIMIT) session.timed = true;
       }
       log("receive " + kinds.join(" "));
     });
@@ -122,6 +137,7 @@ async function observe(page: Page, mode: string) {
 function checkLive(session: Session) {
   expect(session.socket.isClosed()).toBe(false);
   expect(session.ended).toBe(false);
+  expect(session.timed).toBe(false);
   expect(session.game.filter((kind) => kind === MSG_NEW_TURN)).toHaveLength(1);
 }
 
@@ -134,15 +150,53 @@ async function mainPhase(page: Page) {
   await expect(page.getByTestId("duel-phase-turn")).toContainText("1");
 }
 
+// The long idle case characterizes a server policy. Do not accept a generic
+// failure, an earlier transport loss, or a normal end of the game.
+async function checkIdleClose(page: Page, session: Session, events: string[]) {
+  expect(events.some((line) => line.endsWith("client close requested"))).toBe(
+    false,
+  );
+  expect(session.closedAt).toBeDefined();
+  expect(Math.abs(session.closedAt! - session.lastSend - 300_000)).toBeLessThan(
+    10_000,
+  );
+  expect(events.some((line) => line.endsWith("close 1000 clean=true"))).toBe(
+    true,
+  );
+  expect(session.ended).toBe(false);
+  expect(session.timed).toBe(false);
+  expect(session.game.filter((kind) => kind === MSG_NEW_TURN)).toHaveLength(1);
+  await expect(page.getByTestId("connection-status")).toHaveAttribute(
+    "data-phase",
+    "disconnected",
+  );
+  await expect(page.getByTestId("session-unavailable")).toBeVisible();
+  await expect(page.getByTestId("duel-end-modal")).toHaveCount(0);
+  const phase = page.getByTestId("duel-phase-select");
+  await expect(phase).toHaveAttribute("data-current-phase", "main1");
+  await expect(phase).toBeDisabled();
+}
+
+async function openEditor(page: Page) {
+  await page.goto("/build");
+  const start = page.getByTestId("deck-start-training");
+  const retry = page.getByRole("button", { name: "重新加载资源" });
+  await start.or(retry).first().waitFor({ timeout: 120000 });
+  if (await retry.isVisible()) await retry.click();
+  await start.click({ timeout: 120000 });
+}
+
 test.describe.configure({ mode: "parallel" });
-for (const mode of ["active", "idle"]) {
-  test(`editor training can summon after an ${mode} first main phase`, async ({
-    page,
-  }, info) => {
+for (const mode of long ? ["active", "thinking", "idle"] : ["active", "idle"]) {
+  const guard = mode === "idle" && long;
+  const title = guard
+    ? "editor training reports the five-minute server idle close without a duel result"
+    : `editor training accepts a summon and restarts after ${mode} play`;
+  test(title, async ({ page }, info) => {
     test.skip(!LIVE_E2E_ENABLED);
-    const interval = long ? 45000 : 3000;
+    const interval = long ? 45_000 : 3000;
     const rounds = long ? 20 : 2;
-    test.setTimeout(interval * rounds + 240000);
+    test.setTimeout(interval * rounds + 360000);
     await returningDeckEditor({ page });
     await installOnlyLiveDeck(page, {
       deckName: "Training",
@@ -152,8 +206,7 @@ for (const mode of ["active", "idle"]) {
     });
     const trace = await observe(page, mode);
     try {
-      await page.goto("/build");
-      await page.getByTestId("deck-start-training").click({ timeout: 90000 });
+      await openEditor(page);
       await expect(page.getByTestId("training-first")).toBeChecked();
       await expect(page.getByTestId("training-no-shuffle")).toBeChecked();
       await expect(page.getByTestId("training-hand-size")).toHaveValue("5");
@@ -182,20 +235,36 @@ for (const mode of ["active", "idle"]) {
       await setChainSetting(page, "ignore");
       trace.log("main1 ready");
       const start = Date.now();
-      const before = session.responses;
-      for (let i = 1; i <= rounds; i++) {
-        if (mode === "active") {
+      const before = session.lastSend;
+      for (let i = 0; i < rounds; i++) {
+        // For thinking, leave the prompt untouched for five intervals at
+        // a time. Only real spell activations should restart the idle timer.
+        if (
+          mode === "active" ||
+          (mode === "thinking" && i > 0 && i % 5 === 0)
+        ) {
           const mark = session.game.length;
           await activateHandCard(page, upstart);
           await expect.poll(() => session.game.slice(mark)).toContain(MSG_DRAW);
           await mainPhase(page);
         }
         await page.waitForTimeout(
-          Math.max(0, start + i * interval - Date.now()),
+          Math.max(0, start + (i + 1) * interval - Date.now()),
         );
-        checkLive(session);
+        if (!guard) checkLive(session);
       }
-      if (mode === "idle") expect(session.responses).toBe(before);
+      if (mode === "idle") expect(session.lastSend).toBe(before);
+      expect(trace.sessions).toHaveLength(1);
+      if (guard) {
+        await checkIdleClose(page, session, trace.events);
+        trace.log("idle close verified, input blocked at 15 minutes");
+        await page
+          .getByTestId("connection-status")
+          .getByRole("button", { name: "返回编辑器" })
+          .click();
+        await expect(page.getByTestId("deck-start-training")).toBeEnabled();
+        return;
+      }
       trace.log("summon");
       const mark = session.game.length;
       await normalSummonToMainMonsterZone(page, { cardCode: elf, sequence: 2 });

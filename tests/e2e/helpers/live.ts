@@ -456,7 +456,7 @@ export async function setHandCardToSpellTrapZone(
   });
   await expect(
     duelCard(page, {
-      controller,
+      controller: controller!,
       zone: "SZONE",
       sequence: options.sequence,
     }).first(),
@@ -1360,7 +1360,7 @@ export async function normalSummonToMainMonsterZone(
   await clickCardAction(page, handCard, "summon");
 
   await chooseSelectableMainMonsterZone(page, {
-    controller,
+    controller: controller!,
     sequence: options.sequence,
   });
 
@@ -1368,7 +1368,7 @@ export async function normalSummonToMainMonsterZone(
     duelCard(page, {
       code: options.cardCode,
       zone: "MZONE",
-      controller,
+      controller: controller!,
       sequence: options.sequence,
     }),
   ).toBeVisible({ timeout: 60000 });
