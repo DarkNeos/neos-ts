@@ -1,5 +1,6 @@
 import {
   AppstoreOutlined,
+  ArrowLeftOutlined,
   CloudOutlined,
   DeleteOutlined,
   FilterOutlined,
@@ -12,6 +13,7 @@ import React, {
   useCallback,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
 } from "react";
@@ -25,7 +27,11 @@ import { parse408Pool } from "@/api/pool408";
 import { isToken } from "@/common";
 import { envConfig } from "@/config/env";
 import { fetchCardResource } from "@/infra/cardResource";
-import { emptySearchConditions, FtsConditions } from "@/middleware/sqlite/fts";
+import {
+  emptySearchConditions,
+  FtsConditions,
+  type FtsParams,
+} from "@/middleware/sqlite/fts";
 import { banlistStore } from "@/stores/banlistStore";
 import { mdproDeckStore } from "@/stores/mdproDeckStore";
 import {
@@ -45,13 +51,21 @@ import { editDeckStore } from "../store";
 import { focusAtCurrentZoom } from "../utils";
 import { CardResults } from "./CardResults";
 import { DeckResults } from "./DeckResults";
+import { RelatedResults } from "./RelatedResults";
+
+export interface RelatedRequest {
+  id: number;
+  name?: string;
+}
 
 /** 卡片库，选择卡片加入正在编辑的卡组 */
 export const DeckDatabase: React.FC<{
   showMdproDecks: boolean;
   setShowMdproDecks: (show: boolean) => void;
   guideAdd: boolean;
-}> = ({ showMdproDecks, setShowMdproDecks, guideAdd }) => {
+  related?: RelatedRequest;
+  onReturn: () => void;
+}> = ({ showMdproDecks, setShowMdproDecks, guideAdd, related, onReturn }) => {
   const requireLogin = useRequireLogin();
   const [filterOpen, setFilterOpen] = useState(false);
   const filterButton = useRef<HTMLButtonElement>(null);
@@ -94,6 +108,7 @@ export const DeckDatabase: React.FC<{
   const [searchConditions, setSearchConditions] = useState<FtsConditions>(
     emptySearchConditions,
   );
+  const [catalog, setCatalog] = useState<CardMeta[]>([]);
   const [searchCardResult, setSearchCardResult] = useState<CardMeta[]>([]);
 
   const defaultSort = (a: CardMeta, b: CardMeta) => a.id - b.id;
@@ -106,7 +121,7 @@ export const DeckDatabase: React.FC<{
 
   const setSortRef = (sort: (a: CardMeta, b: CardMeta) => number) => {
     sortRef.current = sort;
-    setSearchCardResult([...searchCardResult.sort(sortRef.current)]);
+    setSearchCardResult([...searchCardResult].sort(sort));
     setSortEdited(true);
   };
 
@@ -162,24 +177,27 @@ export const DeckDatabase: React.FC<{
     };
   }, [environment, attempt]);
 
-  const searchPool = (conditions: FtsConditions) => {
-    if (deckPoolIssue(banlistStore)) {
-      setSearchCardResult([]);
-      return;
-    }
-    const params = { query: cardQuery, conditions, namesOnly };
+  const readPool = (params: FtsParams) => {
+    if (deckPoolIssue(banlistStore)) return [];
     const env = banlistStore.environment;
     const pool = banlistStore.pool1103;
     const cards =
       env === "1103" ? pool?.search(params) ?? [] : searchCards(params);
-    setSearchCardResult(
-      cards
-        .filter(
-          (card) =>
-            !isToken(card.data.type ?? 0) && inDeckPool(card, banlistStore),
-        )
-        .sort(sortRef.current),
+    return cards.filter(
+      (card) => !isToken(card.data.type ?? 0) && inDeckPool(card, banlistStore),
     );
+  };
+
+  const searchPool = (
+    conditions: FtsConditions,
+    all = catalog,
+    only = namesOnly,
+  ) => {
+    const cards =
+      !cardQuery && isEqual(conditions, emptySearchConditions)
+        ? [...all]
+        : readPool({ query: cardQuery, conditions, namesOnly: only });
+    setSearchCardResult(cards.sort(sortRef.current));
   };
 
   const handleSearch = (conditions: FtsConditions = searchConditions) => {
@@ -187,10 +205,13 @@ export const DeckDatabase: React.FC<{
     else searchPool(conditions);
   };
 
-  // Refresh the local tab even if the player is browsing online decks.
+  // Share the initial blank search with related cards. Refresh both views
+  // when the pool changes, including while browsing Deck Plaza.
   useLayoutEffect(() => {
-    searchPool(searchConditions);
-  }, [namesOnly, environment, pool1103, pool408]);
+    const all = readPool({ query: "", conditions: emptySearchConditions });
+    setCatalog(all);
+    searchPool(searchConditions, all);
+  }, [environment, pool1103, pool408]);
 
   const [_, dropRef] = useDrop({
     accept: ["Card"], // 指明该区域允许接收的拖放物。可以是单个，也可以是数组
@@ -211,6 +232,19 @@ export const DeckDatabase: React.FC<{
     if (viewport) viewport.scrollTop = 0;
   }, []);
   const { t: i18n } = useTranslation("BuildDeck");
+  // Each explicit request should reveal the results, even for the same ID.
+  const source = showMdproDecks ? undefined : related;
+  const sourceName = useMemo(() => {
+    if (source)
+      return (
+        catalog.find((card) => card.id === source.id)?.text.name ?? source.name
+      );
+  }, [source, catalog]);
+  const relatedHeader = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    scrollToTop();
+    if (source) relatedHeader.current?.scrollIntoView({ block: "start" });
+  }, [source, scrollToTop]);
   return (
     <div className={styles.container} ref={dropRef}>
       {filterOpen && (
@@ -248,7 +282,23 @@ export const DeckDatabase: React.FC<{
           {i18n("MDProOnlineDeck")}
         </button>
       </div>
+      {source && (
+        <div
+          className={styles.relatedHeader}
+          ref={relatedHeader}
+          data-testid="related-source"
+        >
+          <div>
+            <span>{t("RelatedCards")}</span>
+            <strong>{sourceName}</strong>
+          </div>
+          <Button icon={<ArrowLeftOutlined />} onClick={onReturn}>
+            {t("ReturnToSearch")}
+          </Button>
+        </div>
+      )}
       <div
+        hidden={!!source}
         data-tour="query"
         className={`${styles.title} ${styles["database-title"]}`}
       >
@@ -273,13 +323,16 @@ export const DeckDatabase: React.FC<{
           allowClear
         />
       </div>
-      <div className={styles["select-btns"]}>
+      <div hidden={!!source} className={styles["select-btns"]}>
         {!showMdproDecks && (
           <Checkbox
             className={styles["search-name-only"]}
             data-testid="deck-search-name-only"
             checked={namesOnly}
-            onChange={(event) => setNamesOnly(event.target.checked)}
+            onChange={(event) => {
+              setNamesOnly(event.target.checked);
+              searchPool(searchConditions, catalog, event.target.checked);
+            }}
           >
             {t("SearchNameOnly")}
           </Checkbox>
@@ -366,6 +419,12 @@ export const DeckDatabase: React.FC<{
           </div>
         ) : issue ? (
           <Loading />
+        ) : source ? (
+          <RelatedResults
+            catalog={catalog}
+            source={source.id}
+            scrollToTop={scrollToTop}
+          />
         ) : (
           <CardResults
             guideAdd={guideAdd}

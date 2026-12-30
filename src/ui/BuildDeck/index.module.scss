@@ -287,6 +287,43 @@
     color: var(--ink-light);
   }
 }
+.relatedHeader {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--line);
+  color: var(--ink-light);
+  scroll-margin-block: 64px min(45vh, 320px);
+
+  > div {
+    display: grid;
+    gap: 4px;
+    overflow-wrap: anywhere;
+  }
+  span {
+    font: 650 12px/1.3 system-ui;
+    color: var(--signal);
+  }
+  strong {
+    font: 750 16px/1.3 system-ui;
+  }
+  button {
+    flex: none;
+    font-size: 13px;
+    padding-inline: 8px;
+    @media (any-pointer: coarse) {
+      min-height: 44px;
+    }
+  }
+}
+.title.database-title[hidden],
+.select-btns[hidden] {
+  display: none;
+}
 .title.database-title {
   padding: 10px 10px 0;
   flex: none;
