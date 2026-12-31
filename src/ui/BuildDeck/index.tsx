@@ -49,6 +49,7 @@ import {
 } from "@/stores/banlistStore";
 import { deckDraftStore } from "@/stores/deckDraftStore";
 import { deckLibraryStore, localDeckId } from "@/stores/deckLibraryStore";
+import { LobbyDecoration } from "@/themes";
 import {
   Button,
   FeedbackProvider,
@@ -270,6 +271,7 @@ const Workbench = () => {
     >
       <header className={styles.masthead}>
         <h1>{i18n("StudioTitle")}</h1>
+        <LobbyDecoration slot="build" />
         {progress === 1 && <DeckPageSettings />}
         <Button
           ref={startButton}

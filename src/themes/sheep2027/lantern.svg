@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 160">
+  <defs>
+    <radialGradient id="light" cy=".4" r=".6">
+      <stop stop-color="#ffa42d"/><stop offset=".48" stop-color="#f73312"/><stop offset="1" stop-color="#9b0524"/>
+    </radialGradient>
+    <linearGradient id="brass">
+      <stop stop-color="#f79825"/><stop offset=".45" stop-color="#fff8a5"/><stop offset="1" stop-color="#e47d14"/>
+    </linearGradient>
+  </defs>
+  <path stroke="#f9b444" stroke-width="3" d="M40 0v116"/>
+  <path fill="#c11517" stroke="#ffc545" stroke-width="1.5" d="m40 99 9 9-9 9-9-9z"/>
+  <path fill="url(#light)" d="M35 118h10l4 36q-9 5-18 0Z"/>
+  <path stroke="#ffbd46" stroke-width="1.6" d="m38 121-2 29m6-29 2 29"/>
+  <circle cx="40" cy="120" r="5" fill="url(#brass)"/>
+  <ellipse cx="40" cy="63" rx="37" ry="29" fill="url(#light)" stroke="#ffbd45" stroke-width="2"/>
+  <g stroke="#ffcd55" stroke-width="1.5" fill="none">
+    <ellipse cx="40" cy="63" rx="26" ry="29"/>
+    <ellipse cx="40" cy="63" rx="11" ry="29"/>
+    <path d="M7 53q33-10 66 0M7 73q33 10 66 0"/>
+  </g>
+  <path d="M25 31h30l4 9H21Zm-4 55h38l-4 9H25Z" fill="url(#brass)"/>
+  <path d="M40 48q2 13 14 15-12 2-14 15-2-13-14-15 12-2 14-15" fill="#fff7a0"/>
+</svg>
