@@ -48,7 +48,12 @@ export enum Region {
 }
 
 export function fetchStrings(region: Region, id: string | number): string {
-  return localStorage.getItem(`${prefix}${region}_${id}`) ?? "?";
+  // UI languages can share a database while localizing its system prompts.
+  return (
+    i18next.getResource(i18next.language, region, String(id)) ??
+    localStorage.getItem(`${prefix}${region}_${id}`) ??
+    "?"
+  );
 }
 
 export function getStrings(description: number): string {

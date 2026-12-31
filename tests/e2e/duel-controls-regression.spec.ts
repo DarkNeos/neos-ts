@@ -488,6 +488,52 @@ test("card-effect rock-paper-scissors uses the same protocol mapping", async ({
   await expect(page.getByText(/我方出示拳头，对方出示剪刀/)).toBeVisible();
 });
 
+test("Taiwan waiting room, phases and declarations keep response values", async ({
+  page,
+}, info) => {
+  await mockLobbyResources(page);
+  await page.addInitScript(() => localStorage.setItem("language", "tw"));
+  await setup(page);
+  await navigate(page, "/waitroom");
+  await expect(page.getByTestId("waitroom-ready-toggle")).toHaveText(
+    "準備決鬥",
+  );
+  await expect(page.getByRole("heading", { name: "房間聊天" })).toBeVisible();
+  await page.screenshot({
+    path: info.outputPath("taiwan-room.png"),
+    animations: "disabled",
+  });
+  await navigate(page, "/duel");
+  const phase = page.getByTestId("duel-phase-select");
+  await expect(phase).toHaveAccessibleName("第 3 回合，主要階段 1，選擇階段");
+  await page.evaluate(() =>
+    window.__phaseMessage([11, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0]),
+  );
+  await phase.click();
+  await expect(page.getByTestId("duel-phase-end")).toHaveAccessibleName(
+    "結束階段",
+  );
+  await page.screenshot({
+    path: info.outputPath("taiwan-phase.png"),
+    animations: "disabled",
+  });
+  await page.getByTestId("duel-phase-end").click();
+  expect((await packets(page)).at(-1)!.slice(2)).toEqual([1, 7, 0, 0, 0]);
+  await page.evaluate(() => {
+    void window.__phaseMessage([140, 0, 2, 7, 0, 0, 0]);
+  });
+  await expect(page.getByText("請宣言 2 個種族")).toBeVisible();
+  const choices = page.getByTestId("duel-option-item");
+  await choices.filter({ hasText: "戰士" }).click();
+  await choices.filter({ hasText: "魔法師" }).click();
+  await page.screenshot({
+    path: info.outputPath("taiwan-prompt.png"),
+    animations: "disabled",
+  });
+  await page.getByTestId("duel-option-submit").click();
+  expect((await packets(page)).at(-1)!.slice(2)).toEqual([1, 3, 0, 0, 0]);
+});
+
 test("Japanese waiting room and duel prompts preserve the response and turn number", async ({
   page,
 }, info) => {

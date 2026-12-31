@@ -7,9 +7,12 @@ import translationChinese from "./Source/Chinese/translation.json";
 import translationEnglish from "./Source/English/translation.json";
 import japaneseCatalogue from "./Source/Japanese/catalogue.json";
 import translationJapanese from "./Source/Japanese/translation.json";
+import taiwanCatalogue from "./Source/TraditionalChinese/catalogue.json";
+import translationTraditionalChinese from "./Source/TraditionalChinese/translation.json";
 
 const resources = {
   cn: translationChinese,
+  tw: { ...translationTraditionalChinese, ...taiwanCatalogue },
   en: translationEnglish,
   br: translationBrazilian,
   ja: { ...translationJapanese, ...japaneseCatalogue },
