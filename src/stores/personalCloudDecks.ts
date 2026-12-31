@@ -100,6 +100,7 @@ function conflictsWithCopy(prior: CloudDeckRecord, next: MdproDeck) {
     !!prior.isDelete !== !!next.isDelete
   )
     return true;
+  if (!prior.needsRefresh && prior.deckYdk === next.deckYdk) return false;
   // A newer summary can retain an old YDK for display only.
   const before = parseDeck(
     prior.needsRefresh
@@ -161,12 +162,34 @@ export class PersonalCloudDecks {
       history.disputed = false;
       return;
     }
-    if (
-      !refreshed &&
-      (item.deckYdk === prior.deckYdk || parseDeck(prior, true))
-    )
+    if (refreshed) {
+      // Public/deleted summaries settle eligibility without card data.
+      if (
+        history.disputed ||
+        prior.isPublic ||
+        prior.isDelete ||
+        item.isPublic ||
+        item.isDelete ||
+        parseDeck(item, true)
+      ) {
+        history.latest = item;
+        history.disputed = false;
+      }
       return;
-    if (parseDeck(item, true) && (refreshed || !conflictsWithCopy(prior, item)))
+    }
+    if (conflictsWithCopy(prior, item)) {
+      if (
+        (!prior.isPublic && !prior.isDelete) ||
+        (!item.isPublic && !item.isDelete)
+      )
+        history.disputed = true;
+      return;
+    }
+    if (
+      prior.deckYdk !== item.deckYdk &&
+      !parseDeck(prior, true) &&
+      parseDeck(item, true)
+    )
       history.latest = item;
   }
 
@@ -644,6 +667,15 @@ export class PersonalCloudDecks {
         continue;
       }
       if (!group.length) {
+        // A newer tombstone can be seen only during preflight. Its detail
+        // can disappear along with the ID on the next no-deletions list.
+        const latest = history?.latest;
+        if (
+          latest &&
+          (latest.isPublic || latest.isDelete) &&
+          (!prior || !candidate(prior) || !conflictsWithCopy(prior, latest))
+        )
+          continue;
         summaries.set(id, history?.latest);
         continue;
       }

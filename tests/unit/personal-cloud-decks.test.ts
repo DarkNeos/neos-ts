@@ -895,6 +895,9 @@ test("equal-revision preflights cannot contradict a copy seen while syncing anot
     assert.equal(await check("Drytron"), "matched");
     data = [matches ? other : hero];
     await assert.rejects(() => check("Hero"));
+    data = [matches ? hero : other];
+    await assert.rejects(() => check("Hero"));
+    data = [matches ? other : hero];
     await cloud.refresh();
     assert.equal((await check("Hero")) === "matched", !matches);
   }
@@ -943,6 +946,48 @@ test("a colliding proposed ID cannot discard the other copies from its list", as
   data = [];
   assert.equal(await check("Hero", "new"), "matched");
   await assert.rejects(() => check("Drytron", "held"));
+});
+
+test("a refreshed public summary can resolve a visibility conflict without cards", async () => {
+  const { cloud, dependencies } = setup();
+  const saved = { ...record(), deckUpdateDate: 100 };
+  let data: MdproDeck[] = [saved];
+  dependencies.list = async () => ({ code: 0, message: "", data });
+  await cloud.setAccount(account);
+  const check = () =>
+    cloud.prepareLocalSync(
+      { deckName: "one", main: [100], extra: [200], side: [300] },
+      { deckId: "new", status: "reserved" },
+      () => true,
+      fresh,
+    );
+  data = [{ ...saved, isPublic: true, deckYdk: undefined }];
+  await assert.rejects(check);
+  await cloud.refresh();
+  assert.equal(typeof (await check()), "function");
+});
+
+test("an omitted ID superseded by a confirmed deletion needs no further detail", async () => {
+  const { cloud, dependencies } = setup();
+  let data: MdproDeck[] = [];
+  dependencies.list = async () => ({ code: 0, message: "", data });
+  await cloud.setAccount(account);
+  const check = () =>
+    cloud.prepareLocalSync(
+      { deckName: "one", main: [100], extra: [200], side: [300] },
+      { deckId: "new", status: "reserved" },
+      () => true,
+      fresh,
+    );
+  data = [{ ...record(), deckUpdateDate: 100 }];
+  assert.equal(await check(), "matched");
+  data = [{ ...record(), isDelete: true, deckUpdateDate: 200 }];
+  assert.equal(typeof (await check()), "function");
+  data = [];
+  dependencies.detail = async () => {
+    throw Error("deleted");
+  };
+  assert.equal(typeof (await check()), "function");
 });
 
 test("a strictly newer deletion wins over older live records in either order", async () => {
@@ -1045,6 +1090,8 @@ test("a missing, older or conflicting list cannot authorize either a duplicate o
       await assert.rejects(check);
     }
     data = [current];
+    await assert.rejects(check);
+    await cloud.refresh();
     const result = await check();
     assert.equal(result === "matched", matches);
   }

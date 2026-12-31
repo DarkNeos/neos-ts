@@ -46,7 +46,9 @@ Observe the entire list even when a proposed ID collides with a
 reservation or a cloud entry. Contradictory copies at the same
 revision stay unresolved until a clean refresh or a newer revision.
 A public record supersedes older private rows in a mixed list only
-when its revision is strictly newer.
+when its revision is strictly newer. An explicit refresh can confirm
+non-private visibility without a card list. If an undisputed newer
+deletion disappears from the list, no further detail is required.
 An older, missing or conflicting list entry cannot
 prove that a copy exists or that creation is safe. Without a verified match,
 leave uncertain rows pending until a refresh resolves the discrepancy.
