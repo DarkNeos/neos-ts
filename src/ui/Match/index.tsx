@@ -37,6 +37,7 @@ import { accountStore, initStore, resetUniverse, roomStore } from "@/stores";
 import { sleeveUrl } from "@/stores/appearanceStore";
 import { connectionStore } from "@/stores/connectionStore";
 import { deckLibraryStore } from "@/stores/deckLibraryStore";
+import { LobbyDecoration } from "@/themes";
 import { stopOpponent } from "@/ui/Agent/opponent";
 import { Button, useFeedback } from "@/ui/controls";
 import { DeckLibraryPicker } from "@/ui/Shared/DeckLibraryPicker";
@@ -309,6 +310,7 @@ export const Component: React.FC = () => {
                 {i18n("LobbyTitle")}
                 <img src={`${assetsPath}/neos-logo.svg`} alt="" />
               </h1>
+              <LobbyDecoration slot="match" />
               <MatchTour ready={inLobby && ready} />
             </div>
             <div className={styles.deckTools}>

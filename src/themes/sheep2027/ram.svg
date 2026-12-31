@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 228 168">
+  <defs>
+    <linearGradient id="gold" x2=".2" y2="1">
+      <stop stop-color="#fffcbe"/><stop offset=".38" stop-color="#ffd062"/>
+      <stop offset=".76" stop-color="#ee8627"/><stop offset="1" stop-color="#ab411e"/>
+    </linearGradient>
+    <linearGradient id="silk" x2="0" y2="1">
+      <stop stop-color="#ff6440"/><stop offset=".32" stop-color="#f63018"/>
+      <stop offset="1" stop-color="#a00420"/>
+    </linearGradient>
+    <radialGradient id="wool" cy=".3" r=".7">
+      <stop stop-color="#fff"/><stop offset=".74" stop-color="#fff7da"/><stop offset="1" stop-color="#ffbd6d"/>
+    </radialGradient>
+    <g id="horn" stroke-linejoin="round" stroke-width="3">
+      <path fill="url(#gold)" stroke="#982e1b"
+        d="M80 71C82 24 40 35 40 57c0 16 19 22 24 8-13 6-22-13-5-16 25-4 24 46-10 44C8 90 2 24 50 16 74 11 96 26 99 49Z"/>
+      <path fill="none" stroke="#fff4ad" d="M25 64C14 21 66 2 88 37M48 77q12 4 18-7"/>
+      <path fill="none" stroke="#b44319" opacity=".7" d="M42 20l9 16m-26 0 15 11m-20 9 17 2m1 7-12 10m20-2-5 14"/>
+      <path fill="url(#wool)" stroke="#a13d25" d="M68 81Q42 84 25 103q29 12 51-10Z"/>
+      <path fill="#ff8b71" d="M66 89q-14-1-28 12 17 3 28-12"/>
+    </g>
+    <g id="eye">
+      <ellipse cx="91" cy="85" rx="6" ry="8" fill="#4d201c"/>
+      <circle cx="89" cy="82" r="2" fill="white"/>
+      <ellipse cx="81" cy="94" rx="9" ry="4" fill="#ff8b72"/>
+    </g>
+    <g id="tail">
+      <path fill="url(#silk)" stroke="#ffcf68" stroke-width="2" d="m54 125-48 7 14 12-10 19 49-10Z"/>
+      <path fill="#790e21" d="m39 145 19 8-3-19Z"/>
+    </g>
+    <path id="two" d="M0 5C1-3 14-1 14 5c0 5-13 8-14 15h15"/>
+    <path id="spark" d="M0-11Q1-1 8 0 1 1 0 11-1 1-8 0-1-1 0-11" fill="#fff6a2"/>
+  </defs>
+  <circle cx="114" cy="74" r="70" fill="url(#silk)" stroke="#fff3a7" stroke-width="3"/>
+  <circle cx="114" cy="74" r="64" fill="none" stroke="#ffb742" stroke-width="2" stroke-dasharray="2 5"/>
+  <use xlink:href="#horn"/><use xlink:href="#horn" transform="translate(228) scale(-1 1)"/>
+  <path fill="url(#wool)" stroke="#a34221" stroke-width="3"
+    d="M65 68c-17 4-14 26 0 28-8 14 13 26 26 19 7 14 39 14 46 0 13 7 34-5 26-19 14-2 17-24 0-28l-21-30H86Z"/>
+  <path fill="#ffe1ad" d="M69 69c0 54 90 54 90 0Z"/>
+  <use xlink:href="#eye"/><use xlink:href="#eye" transform="translate(228) scale(-1 1)"/>
+  <path d="M109 90q5-4 10 0l-5 5Z" fill="#802c21"/>
+  <path d="M105 96q3 6 9-1 6 7 9 1" stroke="#802c21" stroke-width="2.6" stroke-linecap="round" fill="none"/>
+  <path fill="url(#wool)" stroke="#aa4022" stroke-width="3" d="M77 43c-16-2-23 19-12 27 6 6 17 3 20-1 5 9 20 11 29 3 9 8 24 6 29-3 3 4 14 7 20 1 11-8 4-29-12-27 0-13-10-20-21-17-5-16-32-16-37 0-9-1-17 7-16 17Z"/>
+  <path d="M112 33q-2-7-10-2c-10 9 6 20 17 8 6-7 3-15-1-18" fill="none" stroke="#f8be6c" stroke-width="3" stroke-linecap="round"/>
+  <path fill="#e32820" d="m114 45 9 10-9 11-9-11Z"/>
+  <circle cx="114" cy="55" r="3" fill="#ffe570"/>
+  <use xlink:href="#tail"/><use xlink:href="#tail" transform="translate(228) scale(-1 1)"/>
+  <path d="M33 116Q114 94 195 116l-9 36q-72-17-144 0Z" fill="url(#silk)" stroke="#ffde7d" stroke-width="3" stroke-linejoin="round"/>
+  <g fill="none" stroke="#fff4b8" stroke-width="4.8" stroke-linecap="round" stroke-linejoin="round" transform="translate(72 119)">
+    <use xlink:href="#two" transform="rotate(-6)"/>
+    <rect x="23" y="-2" width="14" height="20" rx="7"/>
+    <use xlink:href="#two" transform="translate(45 -2)"/>
+    <path d="m68-1 15 2-13 19"/>
+  </g>
+  <use xlink:href="#spark" x="55" y="131"/><use xlink:href="#spark" x="173" y="131"/>
+  <use xlink:href="#spark" x="17" y="20"/><use xlink:href="#spark" x="211" y="86"/>
+</svg>
