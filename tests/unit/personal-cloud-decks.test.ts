@@ -695,6 +695,7 @@ const fresh = { linkedIds: new Set<string>() };
 
 test("fresh sync skips only an owned private copy with the same name and ordered zones", async () => {
   const { cloud, dependencies } = setup();
+  dependencies.list = async () => ({ code: 0, data: [], message: "" });
   await cloud.setAccount(account);
   const deck = {
     deckName: "one",
@@ -730,6 +731,72 @@ test("fresh sync skips only an owned private copy with the same name and ordered
     throw Error("a full match already exists");
   };
   assert.equal(await check(), "matched");
+});
+
+test("a missing, older or conflicting list cannot authorize either a duplicate or a false match", async () => {
+  const deck = { deckName: "one", main: [100], extra: [200], side: [300] };
+  const link = { deckId: "new", status: "reserved" } as const;
+  const other = ydk.replace("100", "101");
+  for (const matches of [true, false]) {
+    const { cloud, dependencies } = setup();
+    const current = {
+      ...record(),
+      deckUpdateDate: 200,
+      deckYdk: matches ? ydk : other,
+    };
+    const stale = { ...current, deckYdk: matches ? other : ydk };
+    let data = [current];
+    dependencies.list = async () => ({ code: 0, message: "", data });
+    await cloud.setAccount(account);
+    const check = () => cloud.prepareLocalSync(deck, link, () => true, fresh);
+    for (data of [[], [{ ...stale, deckUpdateDate: 100 }], [stale]]) {
+      await assert.rejects(check);
+    }
+    data = [current];
+    const result = await check();
+    assert.equal(result === "matched", matches);
+  }
+});
+
+test("one verified historical copy suffices even if other details fail or contain no cards", async () => {
+  const { cloud, dependencies } = setup();
+  const deck = { deckName: "one", main: [100], extra: [200], side: [300] };
+  const link = { deckId: "new", status: "reserved" } as const;
+  const data = ["offline", "broken", "valid"].map((deckId) => ({
+    ...record(),
+    deckId,
+    deckYdk: deckId === "offline" ? undefined : "unreadable",
+  }));
+  dependencies.list = async () => ({ code: 0, message: "", data });
+  await cloud.setAccount(account);
+  let active = true;
+  const check = () => cloud.prepareLocalSync(deck, link, () => active, fresh);
+  const calls: string[] = [];
+  dependencies.detail = async (_owner, id) => {
+    calls.push(id);
+    if (id === "offline") throw Error("offline");
+    return {
+      code: 0,
+      message: "",
+      data: {
+        ...record(),
+        deckId: id,
+        deckYdk: id === "broken" ? "unreadable" : ydk,
+      },
+    };
+  };
+  assert.equal(await check(), "matched");
+  assert.deepEqual(calls, ["offline", "broken", "valid"]);
+  data.pop();
+  await assert.rejects(check);
+  dependencies.detail = async (_owner, id) => {
+    calls.push(id);
+    active = false;
+    throw Error("session changed");
+  };
+  calls.length = 0;
+  await assert.rejects(check);
+  assert.deepEqual(calls, ["offline"]);
 });
 
 test("matching a summary needs a current detail and an unchanged session", async () => {

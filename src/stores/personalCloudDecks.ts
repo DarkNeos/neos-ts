@@ -69,17 +69,43 @@ export interface PersonalCloudDeckDependencies {
   };
 }
 
-function parseDeck(deck: MdproDeck): IDeck | undefined {
-  if (deck.deckYdk === undefined) return;
-  const content = YGOProDeck.fromYdkString(
-    deck.deckYdk.replace(/\\r\\n|\\r|\\n/g, "\n"),
-  );
+function parseDeck(deck: MdproDeck, forSync = false): IDeck | undefined {
+  if (typeof deck.deckYdk !== "string") return;
+  const ydk = deck.deckYdk.replace(/\\r\\n|\\r|\\n/g, "\n");
+  // The YDK reader accepts arbitrary text as an empty deck. A summary
+  // without a recognizable card section must be resolved before syncing.
+  if (forSync && !/^#main\s*$/m.test(ydk)) return;
+  const content = YGOProDeck.fromYdkString(ydk);
   return {
     deckName: deck.deckName,
     main: [...content.main],
     extra: [...content.extra],
     side: [...content.side],
   };
+}
+
+function conflictsWithCopy(prior: CloudDeckRecord, next: MdproDeck) {
+  const known = prior.knownUpdateDate ?? prior.deckUpdateDate;
+  if (known !== undefined) {
+    if (next.deckUpdateDate === undefined || next.deckUpdateDate < known)
+      return true;
+    if (next.deckUpdateDate > known) return false;
+  }
+  if (
+    prior.deckName !== next.deckName ||
+    !!prior.isPublic !== !!next.isPublic ||
+    !!prior.isDelete !== !!next.isDelete
+  )
+    return true;
+  // A newer summary can retain an old YDK for display only.
+  const before = parseDeck(
+    prior.needsRefresh
+      ? { ...prior, deckYdk: prior.verifyAgainst?.deckYdk }
+      : prior,
+    true,
+  );
+  const after = parseDeck(next, true);
+  return !!before && !!after && deckVersion(before) !== deckVersion(after);
 }
 
 /** 个人云卡组的记录、账号归属、确认删除和离线缓存由同一处管理。 */
@@ -481,41 +507,70 @@ export class PersonalCloudDecks {
     linkedIds: ReadonlySet<string>,
     current: () => boolean,
   ) {
-    const candidates = list.filter(
-      (item) =>
-        item.userId === owner.id &&
-        item.deckName === deck.deckName &&
-        !linkedIds.has(item.deckId) &&
-        !item.isPublic &&
-        !item.isDelete &&
-        !this.isDeleted(item.deckId, owner.id),
-    );
     const version = deckVersion(deck);
-    // Check complete rows first. Historical duplicates can include summaries.
-    for (const item of candidates) {
-      const content = parseDeck(item);
-      if (content && deckVersion(content) === version) return true;
-    }
-    for (const item of candidates) {
-      if (item.deckYdk !== undefined) continue;
-      if (!current()) throw new Error(i18next.t("Errors:Account"));
-      const { code, data } = await this.dependencies.detail(owner, item.deckId);
+    const visible = new Map(
+      this.state.decks.map((item) => [item.deckId, item]),
+    );
+    const summaries: MdproDeck[] = [];
+    let uncertain = false;
+    // One verified copy suffices even if another candidate is incomplete.
+    for (const item of list) {
+      if (item.userId !== owner.id) continue;
+      const id = item.deckId;
+      const prior = visible.get(id) ?? this.knownDecks.get(id);
+      visible.delete(id);
       if (
-        !current() ||
-        code !== 0 ||
+        linkedIds.has(id) ||
+        this.isDeleted(id, owner.id) ||
+        (item.deckName !== deck.deckName && prior?.deckName !== deck.deckName)
+      )
+        continue;
+      if (prior && conflictsWithCopy(prior, item)) {
+        uncertain = true;
+        continue;
+      }
+      if (item.isPublic || item.isDelete || item.deckName !== deck.deckName)
+        continue;
+      const content = parseDeck(item, true);
+      if (!content) summaries.push(item);
+      else if (deckVersion(content) === version) return true;
+    }
+    // A single omitted row cannot prove that a previously visible copy is gone.
+    for (const item of visible.values()) {
+      if (
+        item.deckName === deck.deckName &&
+        !item.isPublic &&
+        !linkedIds.has(item.deckId)
+      )
+        uncertain = true;
+    }
+    for (const item of summaries) {
+      if (!current()) throw new Error(i18next.t("Errors:Account"));
+      const result = await this.dependencies
+        .detail(owner, item.deckId)
+        .catch(() => undefined);
+      if (!current()) throw new Error(i18next.t("Errors:Account"));
+      const data = result?.data;
+      const prior =
+        this.state.decks.find((row) => row.deckId === item.deckId) ??
+        this.knownDecks.get(item.deckId);
+      if (
+        result?.code !== 0 ||
         !data ||
         data.userId !== owner.id ||
         data.deckId !== item.deckId ||
-        (item.deckUpdateDate !== undefined &&
-          (data.deckUpdateDate === undefined ||
-            data.deckUpdateDate < item.deckUpdateDate))
-      )
-        throw new Error(i18next.t("Errors:Unavailable"));
+        conflictsWithCopy(item, data) ||
+        (prior && conflictsWithCopy(prior, data))
+      ) {
+        uncertain = true;
+        continue;
+      }
       if (data.isDelete || data.isPublic) continue;
-      const content = parseDeck(data);
-      if (!content) throw new Error(i18next.t("Errors:NoContent"));
-      if (deckVersion(content) === version) return true;
+      const content = parseDeck(data, true);
+      if (!content) uncertain = true;
+      else if (deckVersion(content) === version) return true;
     }
+    if (uncertain) throw new Error(i18next.t("Errors:Unavailable"));
     return false;
   }
 

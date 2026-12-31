@@ -25,9 +25,12 @@ the proposed ID before reserving it. Compare the name and the ordered card
 IDs in Main, Extra and Side, including duplicates. Ignore public, deleted
 and other players' records. Exclude IDs linked to another local row.
 For example, a pending rename may still show its old name and cards
-online after a player has reused the name. Read missing cards from the owner's detail
-endpoint. If a candidate cannot be verified, leave that row pending for
-retry. This check never uses the offline display cache.
+online after a player has reused the name. Read missing or unreadable
+cards from the owner's detail endpoint. Continue checking other candidates
+if one detail fails. An older, missing or conflicting list entry cannot
+prove that a copy exists or that creation is safe. Without a verified match,
+leave uncertain rows pending until a refresh resolves the discrepancy.
+This check never accepts the offline display cache as proof of a match.
 
 One or more exact copies satisfy the current save. Record only the account
 ID on that local version in the same IndexedDB transaction that guards ID
