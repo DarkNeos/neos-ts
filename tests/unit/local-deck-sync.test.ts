@@ -13,6 +13,7 @@ const second = { ...first, deckName: "two" };
 
 function setup() {
   const links = new Map<string, CloudLink>();
+  const matches = new Set<string>();
   const writes: string[] = [];
   let generated = 0;
   const deps: LocalSyncDependencies = {
@@ -22,12 +23,15 @@ function setup() {
     pending: async (id) =>
       [first, second].flatMap((deck) => {
         const link = links.get(id + deck.deckName);
-        return link?.status === "synced" ? [] : [{ deck, link }];
+        return link?.status === "synced" || matches.has(id + deck.deckName)
+          ? []
+          : [{ deck, link, linkedIds: new Set<string>() }];
       }),
     changeLink: async (deck, id, expected, next) => {
       const key = id + deck.deckName;
       if (links.get(key) !== expected) return false;
-      links.set(key, next);
+      if (next === "matched") matches.add(key);
+      else links.set(key, next);
       return true;
     },
     finish: async (deck, id, deckId, outcome) => {
@@ -42,8 +46,25 @@ function setup() {
       writes.push(link.deckId);
     },
   };
-  return { sync: new LocalDeckSync(deps), links, deps, writes };
+  return { sync: new LocalDeckSync(deps), links, matches, deps, writes };
 }
+
+test("an exact match completes only this account's save without reserving a writable ID", async () => {
+  const { sync, deps, links, matches, writes } = setup();
+  const prepare = deps.prepare;
+  deps.prepare = async (...args) =>
+    args[0] === first ? "matched" : prepare(...args);
+  await sync.request();
+  await sync.request();
+  assert.deepEqual([...matches], ["1one"]);
+  assert.equal(links.has("1one"), false);
+  assert.deepEqual(writes, ["2"]);
+  assert.equal(sync.state.failed, false);
+  deps.account = () => ({ ...account, id: 2 });
+  deps.prepare = prepare;
+  await sync.reset();
+  assert.deepEqual(writes, ["2", "3", "4"]);
+});
 
 test("a guest opt-out prevents backfill on login and enabling drains each row once", async () => {
   const { deps, sync, writes } = setup();
@@ -65,6 +86,7 @@ test("a lost response leaves a durable ID, continues the batch and retries only 
     async (...args) =>
     async (onCreate) => {
       const send = await prepare(...args);
+      assert.ok(send !== "matched");
       await send(onCreate);
       if (args[0] === first) throw Error("offline");
     };
@@ -104,6 +126,7 @@ test("disabling during an upload remembers success and never replays it over lat
     async (...args) =>
     async (onCreate) => {
       const send = await prepare(...args);
+      assert.ok(send !== "matched");
       await send(onCreate);
       void sync.reset(false);
     };
@@ -182,6 +205,7 @@ test("an ambiguous stale write schedules a repair and wakes other signed-in tabs
   const prepare = deps.prepare;
   deps.prepare = async (...args) => {
     const send = await prepare(...args);
+    assert.ok(send !== "matched");
     return async (onCreate) => {
       await send(onCreate);
       if (writes.length === 1) throw Error("lost response");

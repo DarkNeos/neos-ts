@@ -14,6 +14,31 @@ the starter decks saved by initialization. Refreshing My cloud decks also retrie
 failed uploads. Editing a draft, entering training, selecting a deck and deleting
 a local copy do not request a cloud write or a cloud deletion.
 
+## Signing in with a fresh local library
+
+An empty IndexedDB gets the three starter decks again. A different browser
+or a cleared site has no previous account links, so it used to upload the
+same three decks under new IDs on every fresh installation.
+
+For an unlinked local deck, check the fresh personal list used to validate
+the proposed ID before reserving it. Compare the name and the ordered card
+IDs in Main, Extra and Side, including duplicates. Ignore public, deleted
+and other players' records. Exclude IDs linked to another local row.
+For example, a pending rename may still show its old name and cards
+online after a player has reused the name. Read missing cards from the owner's detail
+endpoint. If a candidate cannot be verified, leave that row pending for
+retry. This check never uses the offline display cache.
+
+One or more exact copies satisfy the current save. Record only the account
+ID on that local version in the same IndexedDB transaction that guards ID
+reservation. The proposed ID is discarded without a cloud write. Matching
+cards do not establish ownership of a particular remote ID. A later local
+edit or rename clears this marker and can create its own private copy.
+Existing links continue to update their original ID. Leave historical
+duplicates visible and untouched. Two independent devices that both read
+an empty list before either writes still need server-side coordination for
+an atomic first upload.
+
 ## Storage and ordering
 
 - Keep the local name key and the public four-field deck shape. Each IndexedDB
@@ -56,12 +81,16 @@ a local copy do not request a cloud write or a cloud deletion.
   exact acknowledgement, list and cache updates. Create private records through
   ID generation and single sync only. For an existing link, verify the owned
   record before replacing the cards and name, preserving YDK metadata, grouping
-  and cosmetics. Skip public or deleted records. Never match a name or invoke
+  and cosmetics. Skip public or deleted records. Never match by name alone or invoke
   publication. This is one-way upload of local changes. An unchanged local copy
   does not continually overwrite separate cloud edits.
 
 ## Verification
 
+Sign in to the same simulated account from two isolated Chrome profiles.
+Check that the second startup, reload, refresh and opt-out cycle add no
+cloud rows or writes. Repeat with historical duplicates. Edit a matched
+local deck and verify the original remote IDs and contents are unchanged.
 Exercise account changes, interrupted writes, retries, renames and the private
 save contract in unit tests. In Chrome, use isolated MDPro responses and the
 editor to verify guest backfill, saved versus draft cards, import, rename,

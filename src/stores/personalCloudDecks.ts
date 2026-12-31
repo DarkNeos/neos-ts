@@ -9,7 +9,7 @@ import {
 import { updateCloudDeckYdk } from "../api/mdproDeck/ydk.ts";
 import i18next from "../infra/i18n.ts";
 import type { IDeck } from "./deckStore";
-import type { CloudLink } from "./localDeckSync";
+import { type CloudLink, deckVersion } from "./localDeckSync.ts";
 import type { DeckAccount } from "./onlineDecks";
 
 // sync/single 会回写这些字段。列表摘要可以省略其中一部分，省略不等于已清空。
@@ -474,11 +474,56 @@ export class PersonalCloudDecks {
     return this.saveRecord(deckId, deck);
   }
 
+  private async hasLocalCopy(
+    owner: DeckAccount,
+    deck: IDeck,
+    list: MdproDeck[],
+    linkedIds: ReadonlySet<string>,
+    current: () => boolean,
+  ) {
+    const candidates = list.filter(
+      (item) =>
+        item.userId === owner.id &&
+        item.deckName === deck.deckName &&
+        !linkedIds.has(item.deckId) &&
+        !item.isPublic &&
+        !item.isDelete &&
+        !this.isDeleted(item.deckId, owner.id),
+    );
+    const version = deckVersion(deck);
+    // Check complete rows first. Historical duplicates can include summaries.
+    for (const item of candidates) {
+      const content = parseDeck(item);
+      if (content && deckVersion(content) === version) return true;
+    }
+    for (const item of candidates) {
+      if (item.deckYdk !== undefined) continue;
+      if (!current()) throw new Error(i18next.t("Errors:Account"));
+      const { code, data } = await this.dependencies.detail(owner, item.deckId);
+      if (
+        !current() ||
+        code !== 0 ||
+        !data ||
+        data.userId !== owner.id ||
+        data.deckId !== item.deckId ||
+        (item.deckUpdateDate !== undefined &&
+          (data.deckUpdateDate === undefined ||
+            data.deckUpdateDate < item.deckUpdateDate))
+      )
+        throw new Error(i18next.t("Errors:Unavailable"));
+      if (data.isDelete || data.isPublic) continue;
+      const content = parseDeck(data);
+      if (!content) throw new Error(i18next.t("Errors:NoContent"));
+      if (deckVersion(content) === version) return true;
+    }
+    return false;
+  }
+
   async prepareLocalSync(
     deck: IDeck,
     link: CloudLink,
     current: () => boolean,
-    fresh = false,
+    fresh?: { linkedIds: ReadonlySet<string> },
   ) {
     const owner = this.account;
     const { deckId } = link;
@@ -499,6 +544,16 @@ export class PersonalCloudDecks {
         result.data.some((item) => item.deckId === deckId)
       )
         throw new Error(i18next.t("Errors:Unavailable"));
+      const valid = () => revision === this.revision && current();
+      const matched = await this.hasLocalCopy(
+        owner,
+        deck,
+        result.data,
+        fresh.linkedIds,
+        valid,
+      );
+      if (!valid()) throw new Error(i18next.t("Errors:ListUpdated"));
+      if (matched) return "matched" as const;
     } else if (
       link.status === "reserved" ||
       !this.state.decks.some((item) => item.deckId === deckId)
