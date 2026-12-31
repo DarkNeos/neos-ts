@@ -40,6 +40,7 @@ if (process.env.NEOS_DIAGNOSTICS_EDGE) {
 const browser = await chromium.launch({ channel: "chrome", args });
 try {
   const context = await browser.newContext({
+    locale: "zh-CN",
     permissions: ["clipboard-read", "clipboard-write"],
     viewport: { width: 1366, height: 900 },
   });

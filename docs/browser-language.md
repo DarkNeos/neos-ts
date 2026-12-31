@@ -29,8 +29,8 @@ There are no catalogue, layout, protocol or worker changes.
 ## Verification
 
 Exercise preference order, scripts, regions, malformed tags and unavailable
-preferences in unit tests. Pin the existing Chinese Playwright scenarios to
-a Chinese browser locale. In fresh Chrome profiles check the home button,
+preferences in unit tests. Pin the existing Chinese Playwright scenarios and the
+standalone diagnostics scripts to a Chinese browser locale. In fresh Chrome profiles check the home button,
 selected radio and HTML language for all five interfaces. Reopen pages with
 the same storage and different preferences, with and without manual choices.
 Check valid legacy IDs and invalid data. Recheck lobby, card resources,
