@@ -7,7 +7,7 @@
   align-items: center;
   gap: 10px;
   .text {
-    font-size: 14px;
+    font-size: var(--duel-ui-text, 14px);
   }
   .icon {
     font-size: 20px;

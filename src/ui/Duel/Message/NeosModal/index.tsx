@@ -13,10 +13,17 @@ import styles from "./index.module.scss";
 export const NeosModal: React.FC<
   React.ComponentProps<typeof LobbyDialog> & {
     dock?: boolean;
+    promptKey?: number;
     movable?: boolean;
     onRightClickCancel?: () => void;
   }
-> = ({ dock = false, movable = false, onRightClickCancel, ...props }) => {
+> = ({
+  dock = false,
+  movable = false,
+  promptKey,
+  onRightClickCancel,
+  ...props
+}) => {
   const [mini, setMini] = useState(false);
   const [offset, setOffset] = useState({ x: 0, y: 0 });
   const [surface, setSurface] = useState<HTMLDivElement | null>(null);
@@ -217,7 +224,11 @@ export const NeosModal: React.FC<
             }}
           >
             <span className={styles.grip} data-drag-grip aria-hidden="true" />
-            <span className={styles.prompt} data-testid="duel-selection-prompt">
+            <span
+              key={promptKey}
+              className={styles.prompt}
+              data-testid="duel-selection-prompt"
+            >
               {props.title}
             </span>
           </div>

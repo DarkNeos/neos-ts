@@ -48,7 +48,7 @@
 .neos-message,
 .neos-notification {
   font:
-    14px/1.5 system-ui,
+    var(--duel-ui-text, 14px) / 1.5 system-ui,
     sans-serif;
   color: var(--ink-light);
   color-scheme: dark;
@@ -96,7 +96,7 @@
     0 2px 5px #030f2936;
   color: var(--ink-light);
   font:
-    600 14px/1.45 system-ui,
+    600 var(--duel-ui-text, 14px) / 1.45 system-ui,
     sans-serif;
   cursor: pointer;
   touch-action: manipulation;
@@ -135,7 +135,7 @@
   min-height: 26px;
   min-width: 26px;
   padding: 2px 7px;
-  font-size: 13px;
+  font-size: var(--duel-ui-caption, 13px);
 }
 .neos-btn-large {
   min-height: 40px;
@@ -245,7 +245,7 @@
   border: 1px solid var(--edge);
   background: var(--raised);
   color: var(--signal);
-  font-size: 12px;
+  font-size: var(--duel-ui-caption, 12px);
   padding: 1px 6px;
   border-radius: 2px;
 }
@@ -264,7 +264,7 @@
 }
 .neos-data dt {
   color: var(--signal);
-  font-size: 12px;
+  font-size: var(--duel-ui-caption, 12px);
 }
 .neos-data dd {
   margin: 0;
@@ -397,7 +397,7 @@
   display: grid;
   place-items: center;
   cursor: pointer;
-  font-size: 13px;
+  font-size: var(--duel-ui-caption, 13px);
   line-height: 1;
 }
 .neos-number-handler:hover {
@@ -442,7 +442,7 @@
   margin-left: 14px;
 }
 .neos-training p {
-  font-size: 12px;
+  font-size: var(--duel-ui-caption, 12px);
   margin: 5px 0 0;
 }
 .neos-select {
@@ -495,7 +495,7 @@
   transform: translateY(-50%);
   color: var(--signal);
   display: flex;
-  font-size: 12px;
+  font-size: var(--duel-ui-caption, 12px);
   pointer-events: none;
 }
 .neos-select-clear {
@@ -599,7 +599,7 @@
   overscroll-behavior: contain;
 }
 .neos-select-item-group {
-  font-size: 12px;
+  font-size: var(--duel-ui-caption, 12px);
   padding: 6px 10px;
   color: var(--signal);
   font-weight: 750;
@@ -723,7 +723,7 @@
 .neos-modal-header {
   flex: none;
   background: var(--metal);
-  font-size: 18px;
+  font-size: var(--duel-ui-title, 18px);
   font-weight: 750;
 }
 .neos-modal-body {
@@ -811,7 +811,7 @@
 .neos-drawer-title {
   flex: 1;
   min-width: 0;
-  font-size: 16px;
+  font-size: var(--duel-ui-title, 16px);
   font-weight: 700;
 }
 .neos-modal-close,

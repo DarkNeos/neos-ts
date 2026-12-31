@@ -238,8 +238,30 @@ html[data-neos-animation="disabled"] {
   }
 }
 
+// Portals and the board share type, but only the board uses the mat transform.
+// The default touch layout includes tablets without a phone dock.
+html[data-duel] {
+  --duel-ui-text: clamp(13px, 11px + 0.55vmin, 18px);
+  --duel-ui-caption: calc(var(--duel-ui-text) - 1px);
+  --duel-ui-title: calc(var(--duel-ui-text) * 1.15);
+  // Readability floor in unscaled field coordinates.
+  --duel-board-text: calc(var(--duel-ui-text) / var(--neos-adaptive-scale));
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+
+  body {
+    font-size: var(--duel-ui-text);
+  }
+}
+
+html[data-duel-desktop] {
+  // Beyond the desktop design size, the portals already grow via UI zoom.
+  --duel-ui-text: clamp(12px, 9px + min(0.4vw, 0.7dvh), 15px);
+}
+
 // The unscaled body also contains fixed-position portals.
 html[data-duel-portrait] {
+  --duel-ui-text: clamp(11px, min(3.35vw, 2dvh), 16px);
   --duel-bottom-inset: env(safe-area-inset-bottom, 0px);
   --duel-dock-inset: 8px;
   --duel-dock-width: calc(100% - 16px);
@@ -272,20 +294,20 @@ html[data-duel-portrait] {
         min(10vw, (var(--duel-lower-space) - 16px) / 2),
         44px
       );
-      --duel-control-text: calc(var(--duel-control-size) / 3);
+      --duel-control-text: min(var(--duel-ui-text), var(--duel-control-size) / 3);
       // Three icons, the translated two-line label and the gaps/borders.
       --duel-menu-column: fit-content(calc(5.4 * var(--duel-control-size) + 14px));
+    }
+    &:has(> [data-training-menu]) {
+      --duel-menu-column: min(54%, 176px);
     }
     &:has(.duel-chain-panel) {
       --duel-tools-height: 104px;
     }
     .neos-btn {
       padding-inline: 7px;
-      font-size: var(--duel-control-text, 12px);
+      font-size: var(--duel-control-text, var(--duel-ui-text));
     }
-  }
-  .duel-inspection-detail .neos-drawer-title {
-    font-size: 13px;
   }
 
   // Both halves of the inspector replace the transient reader until closed.
@@ -406,12 +428,12 @@ html[data-duel-landscape] {
       .duel-notices
         :is(.neos-notification-notice, .neos-message-notice, [role="status"])
     ) {
-    --duel-notice-space: 42px;
+    --duel-notice-space: calc(var(--duel-notice-height, 38px) + 4px);
   }
-  --duel-dock-limit: min(
-    235px,
-    calc(var(--duel-rail-height) - 48px - var(--duel-notice-space))
+  --duel-dock-space: calc(
+    var(--duel-rail-height) - 48px - var(--duel-notice-space)
   );
+  --duel-dock-limit: min(235px, var(--duel-dock-space));
   // The latest decision wins over a previously open reader. The player can
   // still inspect a pile or open chat during that decision, then return to it.
   @each $reader in chat, history, inspection-list {
@@ -424,14 +446,16 @@ html[data-duel-landscape] {
   }
   body:has(.duel-docked) {
     .duel-right-rail {
-      top: calc(var(--duel-prompt-height, 0px) + 4px);
+      top: calc(
+        var(--duel-question-offset, 0px) + var(--duel-prompt-height, 0px) + 4px
+      );
     }
     @media (min-height: 301px) {
       &:has(.duel-chain-panel) {
-        --duel-dock-limit: min(
-          220px,
-          calc(var(--duel-rail-height) - 130px - var(--duel-notice-space))
+        --duel-dock-space: calc(
+          var(--duel-rail-height) - 130px - var(--duel-notice-space)
         );
+        --duel-dock-limit: min(220px, var(--duel-dock-space));
       }
     }
     @media (max-height: 300px) {
@@ -462,12 +486,12 @@ html[data-duel-landscape] {
 
   --duel-ui-text: clamp(
     11px,
-    min(calc(var(--duel-rail) / 12), calc(var(--duel-surface-height) / 26)),
-    14px
+    min(
+      6px + var(--duel-surface-height) * 0.01 + var(--duel-surface-width) * 0.0045,
+      var(--duel-rail) / 12.5
+    ),
+    16px
   );
-  --duel-ui-caption: clamp(10px, calc(var(--duel-ui-text) - 1px), 12px);
-  -webkit-text-size-adjust: 100%;
-  text-size-adjust: 100%;
 
   body {
     inset: auto;
@@ -491,13 +515,6 @@ html[data-duel-landscape] {
     > * {
       pointer-events: auto;
     }
-  }
-
-  .duel-right-rail .neos-btn,
-  .duel-right-rail .neos-select,
-  .neos-modal-body,
-  .neos-modal-footer .neos-btn {
-    font-size: var(--duel-ui-text);
   }
 
   .neos-modal {

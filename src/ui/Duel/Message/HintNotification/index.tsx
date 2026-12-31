@@ -1,5 +1,5 @@
 import { LoadingOutlined, MessageOutlined } from "@ant-design/icons";
-import React, { useEffect } from "react";
+import React, { useEffect, useState } from "react";
 import { useSnapshot } from "valtio";
 
 import { fetchStrings, Region } from "@/api";
@@ -10,11 +10,14 @@ import { useNotices } from "@/ui/controls";
 import i18next from "@/ui/I18N/resources";
 import { useChat } from "@/ui/Shared";
 
+import { usePanelBounds } from "../../usePanelBounds";
 import styles from "./index.module.scss";
 
 const NeosConfig = useConfig();
 
 export const HintNotification = () => {
+  const [notices, setNotices] = useState<HTMLDivElement | null>(null);
+  usePanelBounds(notices, "--duel-notice-height");
   const matSnap = useSnapshot(matStore);
   const hintState = matSnap.hint;
   const toss = matSnap.tossResult;
@@ -81,7 +84,7 @@ export const HintNotification = () => {
 
   return (
     <>
-      <div className={`duel-notices ${styles.notices}`}>
+      <div ref={setNotices} className={`duel-notices ${styles.notices}`}>
         {matSnap.waitingForPlayer && (
           <div
             className={styles.waiting}
