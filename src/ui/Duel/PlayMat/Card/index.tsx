@@ -7,7 +7,7 @@ import React, {
   useRef,
   useState,
 } from "react";
-import { useSnapshot } from "valtio";
+import { proxy, useSnapshot } from "valtio";
 
 import { getCardImgUrl, ygopro } from "@/api";
 import { isExtraDeckCard } from "@/common";
@@ -62,6 +62,8 @@ const { DECK, HAND, GRAVE, REMOVED, EXTRA, MZONE, SZONE, TZONE } =
   ygopro.CardZone;
 const CARD_HEIGHT = matConfig.DECK_CARD_HEIGHT;
 const mountedCards = new Set<string>();
+// Covered pile surfaces have no click target until exposed or animated.
+const inactiveField = proxy({ click: undefined });
 
 interface CardProps {
   card: CardType;
@@ -91,9 +93,12 @@ export const Card: React.FC<CardProps> = React.memo((props) => {
   const backSrcRef = useRef(backSrc);
   backSrcRef.current = backSrc;
   const destruction = useDestructionEffect();
-  const fieldClick = useSnapshot(fieldInteraction).click;
-  const selecting = !!fieldClick;
   const [presenting, setPresenting] = useState(false);
+  const showDetails = visible || presenting;
+  const fieldClick = useSnapshot(
+    showDetails ? fieldInteraction : inactiveField,
+  ).click;
+  const selecting = !!fieldClick;
   const [attacking, setAttacking] = useState(false);
 
   const [spring, api] = useSpring<SpringApiProps>(
@@ -435,7 +440,6 @@ export const Card: React.FC<CardProps> = React.memo((props) => {
   );
   const fieldButton =
     selecting && (snap.selectInfo.selectable || snap.selectInfo.selected);
-  const showDetails = visible || presenting;
   const showStack =
     !showDetails &&
     !location.is_overlay &&

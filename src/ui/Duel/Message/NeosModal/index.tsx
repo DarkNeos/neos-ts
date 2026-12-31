@@ -216,9 +216,7 @@ export const NeosModal: React.FC<
               drag.current = null;
             }}
           >
-            <span className={styles.grip} data-drag-grip aria-hidden="true">
-              ⠿
-            </span>
+            <span className={styles.grip} data-drag-grip aria-hidden="true" />
             <span className={styles.prompt} data-testid="duel-selection-prompt">
               {props.title}
             </span>

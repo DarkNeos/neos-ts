@@ -71,6 +71,15 @@
   touch-action: none;
   color: var(--gold);
   flex-shrink: 0;
+
+  // Avoid a cold font fallback for the Braille grip on the first prompt.
+  &::before {
+    content: "";
+    width: 10px;
+    height: 15px;
+    background: radial-gradient(circle, currentColor 1.5px, transparent 1.6px) 0
+      0 / 5px 5px;
+  }
 }
 
 .wrap {
