@@ -141,7 +141,7 @@ export class PersonalCloudDecks {
   // A conflict can span a rename, so the revision belongs to the ID alone.
   private copyHistory = new Map<
     string,
-    { names: Set<string>; latest: MdproDeck }
+    { names: Set<string>; latest: MdproDeck; disputed?: boolean }
   >();
 
   private observeCopy(item: MdproDeck, refreshed = false) {
@@ -158,6 +158,7 @@ export class PersonalCloudDecks {
     // and cards. A partial row cannot erase a full card list at that date.
     if (item.deckUpdateDate !== prior.deckUpdateDate) {
       history.latest = item;
+      history.disputed = false;
       return;
     }
     if (
@@ -175,6 +176,42 @@ export class PersonalCloudDecks {
       floor !== undefined &&
       (item.deckUpdateDate === undefined || item.deckUpdateDate < floor)
     );
+  }
+
+  // Observe the whole response before checking any individual copy or
+  // proposed ID. Rows later in this batch may have no other evidence.
+  private observeList(
+    owner: DeckAccount,
+    list: MdproDeck[],
+    refreshed = false,
+  ) {
+    const groups = new Map<string, MdproDeck[]>();
+    for (const item of list) {
+      if (item.userId !== owner.id) continue;
+      this.observeCopy(item, refreshed);
+      const group = groups.get(item.deckId);
+      if (group) group.push(item);
+      else groups.set(item.deckId, [item]);
+    }
+    for (const [id, group] of groups) {
+      const history = this.copyHistory.get(id);
+      if (!history || (group.length === 1 && !history.disputed)) continue;
+      const latest = group.filter((item) => !this.belowCopyRevision(item));
+      const reference =
+        latest.find((item) => parseDeck(item, true)) ?? latest[0];
+      if (!reference) continue;
+      if (
+        latest.some((item) => !item.isPublic && !item.isDelete) &&
+        latest.some((item) => conflictsWithCopy(reference, item))
+      )
+        history.disputed = true;
+      else if (
+        refreshed &&
+        (reference.isPublic || reference.isDelete || parseDeck(reference, true))
+      )
+        history.disputed = false;
+    }
+    return groups;
   }
 
   private dependencies: PersonalCloudDeckDependencies;
@@ -261,10 +298,10 @@ export class PersonalCloudDecks {
         );
       for (const deck of this.state.decks)
         this.knownDecks.set(deck.deckId, deck);
+      this.observeList(owner, response.data, true);
       const liveDates = new Map<string, number>();
       for (const deck of response.data) {
         if (deck.userId !== owner.id) continue;
-        this.observeCopy(deck, true);
         if (!deck.isDelete)
           liveDates.set(
             deck.deckId,
@@ -572,7 +609,7 @@ export class PersonalCloudDecks {
   private async hasLocalCopy(
     owner: DeckAccount,
     deck: IDeck,
-    list: MdproDeck[],
+    groups: Map<string, MdproDeck[]>,
     linkedIds: ReadonlySet<string>,
     current: () => boolean,
   ) {
@@ -584,16 +621,6 @@ export class PersonalCloudDecks {
       !item.isDelete;
     const known = new Map(this.knownDecks);
     for (const item of this.state.decks) known.set(item.deckId, item);
-    const groups = new Map<string, MdproDeck[]>();
-    // Capture the entire list before returning the first match. It may
-    // include the only reference to the next local row's cloud copy.
-    for (const item of list) {
-      if (item.userId !== owner.id) continue;
-      this.observeCopy(item);
-      const group = groups.get(item.deckId);
-      if (group) group.push(item);
-      else groups.set(item.deckId, [item]);
-    }
     // A refresh can hide a copy without confirming deletion. Ask for its
     // detail even when only a previous preflight saw the ID.
     for (const [id, item] of known)
@@ -612,24 +639,33 @@ export class PersonalCloudDecks {
         continue;
       }
       if (!candidate(prior) && !history?.names.has(deck.deckName)) continue;
+      if (history?.disputed) {
+        uncertain = true;
+        continue;
+      }
       if (!group.length) {
         summaries.set(id, history?.latest);
         continue;
       }
       // Newer public or deleted versions rule out a private copy. Their
       // card differences are immaterial, but stale evidence is insufficient.
-      if (group.every((row) => row.isPublic || row.isDelete)) {
-        const latest = history?.latest;
-        if (
-          !latest ||
-          (!latest.isPublic && !latest.isDelete) ||
-          !group.some(
-            (row) =>
-              !this.belowCopyRevision(row) &&
-              (!prior || !candidate(prior) || !conflictsWithCopy(prior, row)),
-          )
-        )
-          uncertain = true;
+      const latest = history?.latest;
+      if (latest?.isPublic || latest?.isDelete) {
+        const newer = group.some(
+          (row) =>
+            (row.isPublic || row.isDelete) &&
+            !this.belowCopyRevision(row) &&
+            (!prior || !candidate(prior) || !conflictsWithCopy(prior, row)),
+        );
+        const superseded = group.every(
+          (row) =>
+            row.isPublic ||
+            row.isDelete ||
+            (row.deckUpdateDate !== undefined &&
+              latest.deckUpdateDate !== undefined &&
+              row.deckUpdateDate < latest.deckUpdateDate),
+        );
+        if (!newer || !superseded) uncertain = true;
         continue;
       }
       // Compare all readable cards with one complete reference, even if
@@ -715,7 +751,12 @@ export class PersonalCloudDecks {
         revision !== this.revision ||
         !current() ||
         result.code !== 0 ||
-        !result.data ||
+        !result.data
+      )
+        throw new Error(i18next.t("Errors:Unavailable"));
+      const groups = this.observeList(owner, result.data);
+      if (
+        fresh.linkedIds.has(deckId) ||
         result.data.some((item) => item.deckId === deckId)
       )
         throw new Error(i18next.t("Errors:Unavailable"));
@@ -723,7 +764,7 @@ export class PersonalCloudDecks {
       const matched = await this.hasLocalCopy(
         owner,
         deck,
-        result.data,
+        groups,
         fresh.linkedIds,
         valid,
       );

@@ -42,6 +42,11 @@ A strictly newer deletion wins. Newer public versions cannot block
 a private save. Keep the actual record at the highest revision to
 detect conflicting cards or ownership flags across preflights, and
 exclude previously observed IDs from newly generated write targets.
+Observe the entire list even when a proposed ID collides with a
+reservation or a cloud entry. Contradictory copies at the same
+revision stay unresolved until a clean refresh or a newer revision.
+A public record supersedes older private rows in a mixed list only
+when its revision is strictly newer.
 An older, missing or conflicting list entry cannot
 prove that a copy exists or that creation is safe. Without a verified match,
 leave uncertain rows pending until a refresh resolves the discrepancy.
