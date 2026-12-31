@@ -30,6 +30,10 @@ cards from the owner's detail endpoint. Require all three YDK sections
 in order and valid card numbers before deciding that a zone is empty.
 Group records by ID first so conflicting versions of one ID cannot win
 by list order. Continue checking other IDs if one detail fails.
+Ignore conflicts confined to public or deleted copies. Treat CR, LF
+and CRLF line endings consistently. Remember uncertain candidates in
+the current session, including IDs seen only during preflight. If a
+refresh omits one, look up its detail before deciding to create a copy.
 An older, missing or conflicting list entry cannot
 prove that a copy exists or that creation is safe. Without a verified match,
 leave uncertain rows pending until a refresh resolves the discrepancy.

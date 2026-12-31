@@ -74,7 +74,7 @@ export interface PersonalCloudDeckDependencies {
 
 function parseDeck(deck: MdproDeck, forSync = false): IDeck | undefined {
   if (typeof deck.deckYdk !== "string") return;
-  const ydk = deck.deckYdk.replace(/\\r\\n|\\r|\\n/g, "\n");
+  const ydk = deck.deckYdk.replace(/\\r\\n|\\r|\\n|\r\n?/g, "\n");
   // The YDK reader accepts arbitrary text as an empty deck. A summary
   // without a recognizable card section must be resolved before syncing.
   if (forSync && !hasCompleteCardSections(ydk)) return;
@@ -137,6 +137,10 @@ export class PersonalCloudDecks {
   // 列表暂时漏项不代表卡组降版。只在本次登录内保留核对依据，缺席的卡组不会展示。
   private knownDecks = new Map<string, CloudDeckRecord>();
 
+  // Preflight can see a copy before the editor does. Keep its identity
+  // across retries, separate from display records and writable links.
+  private unresolvedCopies = new Map<string, MdproDeck>();
+
   private dependencies: PersonalCloudDeckDependencies;
 
   constructor(dependencies: PersonalCloudDeckDependencies) {
@@ -171,6 +175,7 @@ export class PersonalCloudDecks {
     this.reading = undefined;
     this.details.clear();
     this.knownDecks.clear();
+    this.unresolvedCopies.clear();
     Object.assign(this.state, {
       accountId: next?.id,
       decks: [],
@@ -511,61 +516,90 @@ export class PersonalCloudDecks {
     current: () => boolean,
   ) {
     const version = deckVersion(deck);
-    const visible = new Map(
-      this.state.decks.map((item) => [item.deckId, item]),
-    );
-    const summaries: MdproDeck[] = [];
-    let uncertain = false;
-    // Do not let the order of two revisions of the same ID decide a match.
-    const owned = new Map<string, MdproDeck>();
-    const conflicting = new Set<string>();
+    const candidate = (item?: MdproDeck) =>
+      item?.userId === owner.id &&
+      item.deckName === deck.deckName &&
+      !item.isPublic &&
+      !item.isDelete;
+    const known = new Map(this.knownDecks);
+    for (const item of this.state.decks) known.set(item.deckId, item);
+    const pending = this.unresolvedCopies;
+    const groups = new Map<string, MdproDeck[]>();
     for (const item of list) {
       if (item.userId !== owner.id) continue;
-      const previous = owned.get(item.deckId);
-      if (
-        previous &&
-        (previous.deckUpdateDate !== item.deckUpdateDate ||
-          previous.deckYdk !== item.deckYdk ||
-          conflictsWithCopy(previous, item))
-      )
-        conflicting.add(item.deckId);
-      if (!previous || item.deckName === deck.deckName)
-        owned.set(item.deckId, item);
+      const group = groups.get(item.deckId);
+      if (group) group.push(item);
+      else groups.set(item.deckId, [item]);
     }
-    // One verified copy suffices even if another candidate is incomplete.
-    for (const item of owned.values()) {
-      const id = item.deckId;
-      const prior = visible.get(id) ?? this.knownDecks.get(id);
-      visible.delete(id);
-      if (
-        linkedIds.has(id) ||
-        this.isDeleted(id, owner.id) ||
-        (item.deckName !== deck.deckName && prior?.deckName !== deck.deckName)
-      )
-        continue;
-      if (
-        !id?.trim() ||
-        conflicting.has(id) ||
-        (prior && conflictsWithCopy(prior, item))
-      ) {
+    // A refresh can hide a copy without confirming deletion. Ask for its
+    // detail even when only a previous preflight saw the ID.
+    for (const source of [known, pending]) {
+      for (const [id, item] of source) {
+        if (candidate(item) && !groups.has(id)) groups.set(id, []);
+      }
+    }
+    const summaries: MdproDeck[] = [];
+    let uncertain = false;
+    for (const [id, group] of groups) {
+      if (linkedIds.has(id) || this.isDeleted(id, owner.id)) continue;
+      const prior = known.get(id);
+      const held = pending.get(id);
+      const privateCopy = group.find(candidate);
+      if (!privateCopy && !candidate(prior) && !candidate(held)) continue;
+      const [item] = group;
+      if (!id?.trim()) {
         uncertain = true;
         continue;
       }
-      if (item.isPublic || item.isDelete || item.deckName !== deck.deckName)
+      if (!item) {
+        summaries.push(held ?? prior!);
         continue;
-      const content = parseDeck(item, true);
-      if (!content) summaries.push(item);
-      else if (deckVersion(content) === version) return true;
-    }
-    // A single omitted row cannot prove that a previously visible copy is gone.
-    for (const item of visible.values()) {
+      }
+      // An unrelated public/deleted group was excluded above. If a
+      // private version is involved, list order cannot resolve conflicts.
       if (
-        item.deckName === deck.deckName &&
-        !item.isPublic &&
-        !linkedIds.has(item.deckId)
-      )
+        group
+          .slice(1)
+          .some(
+            (other) =>
+              other.deckUpdateDate !== item.deckUpdateDate ||
+              other.deckYdk !== item.deckYdk ||
+              conflictsWithCopy(item, other),
+          ) ||
+        (prior && conflictsWithCopy(prior, item)) ||
+        (held && conflictsWithCopy(held, item))
+      ) {
+        // Keep the highest observed revision, never the cards of whichever
+        // conflicting version happened to arrive first.
+        if (privateCopy || held) {
+          const dates = group.flatMap((row) =>
+            row.deckUpdateDate === undefined ? [] : [row.deckUpdateDate],
+          );
+          if (held?.deckUpdateDate !== undefined)
+            dates.push(held.deckUpdateDate);
+          pending.set(id, {
+            ...(privateCopy ?? held!),
+            deckYdk: undefined,
+            deckUpdateDate: dates.length ? Math.max(...dates) : undefined,
+          });
+        }
         uncertain = true;
+        continue;
+      }
+      if (!candidate(item)) {
+        pending.delete(id);
+        continue;
+      }
+      const content = parseDeck(item, true);
+      if (!content) {
+        pending.set(id, item);
+        summaries.push(item);
+      } else {
+        pending.delete(id);
+        if (deckVersion(content) === version) return true;
+      }
     }
+    // One verified copy suffices even if another detail is unavailable.
     for (const item of summaries) {
       if (!current()) throw new Error(i18next.t("Errors:Account"));
       const result = await this.dependencies
@@ -573,9 +607,7 @@ export class PersonalCloudDecks {
         .catch(() => undefined);
       if (!current()) throw new Error(i18next.t("Errors:Account"));
       const data = result?.data;
-      const prior =
-        this.state.decks.find((row) => row.deckId === item.deckId) ??
-        this.knownDecks.get(item.deckId);
+      const prior = known.get(item.deckId);
       if (
         result?.code !== 0 ||
         !data ||
@@ -587,10 +619,17 @@ export class PersonalCloudDecks {
         uncertain = true;
         continue;
       }
-      if (data.isDelete || data.isPublic) continue;
+      if (!candidate(data)) {
+        pending.delete(item.deckId);
+        continue;
+      }
       const content = parseDeck(data, true);
-      if (!content) uncertain = true;
-      else if (deckVersion(content) === version) return true;
+      if (!content) {
+        uncertain = true;
+        continue;
+      }
+      pending.delete(item.deckId);
+      if (deckVersion(content) === version) return true;
     }
     if (uncertain) throw new Error(i18next.t("Errors:Unavailable"));
     return false;
