@@ -638,6 +638,11 @@
   "SelectCardModal": {
     "PleaseSelect": "選んでください",
     "Cards": "枚",
+    "ChooseRange": "{{count}}枚選択中（{{min}}～{{max}}枚選択）",
+    "CanSelectMore": "{{count}}枚選択中、あと{{more}}枚選択可",
+    "LimitReached": "{{count}}枚選択中（上限）",
+    "DeselectExcess": "{{count}}枚選択中、{{excess}}枚解除してください",
+    "ConfirmCount": "{{- action}}（{{count}}枚）",
     "SelectOneCardAtTime": "1枚ずつ選んでください"
   },
   "SystemSettings": {

@@ -638,6 +638,11 @@
   "SelectCardModal": {
     "PleaseSelect": "Por favor, selecione",
     "Cards": "Cartas",
+    "ChooseRange": "Seleção: {{count}} · Escolha de {{min}} a {{max}}",
+    "CanSelectMore": "Seleção: {{count}} · Até mais {{more}}",
+    "LimitReached": "Seleção: {{count}} · Limite atingido",
+    "DeselectExcess": "Seleção: {{count}} · Desmarque {{excess}}",
+    "ConfirmCount": "{{- action}} ({{count}})",
     "SelectOneCardAtTime": "Selecione uma carta por vez"
   },
   "SystemSettings": {
