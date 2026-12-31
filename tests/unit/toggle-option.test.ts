@@ -41,3 +41,22 @@ test("an old ordered list cannot edit or clear a replacement", (t) => {
     { kind: "sort", initiator: "human", stage: "edit" },
   ]);
 });
+
+test("full lists only accept removals from either controller", () => {
+  const choice = new DuelChoice<number[]>(() => {});
+  const { list } = openDuelList(
+    choice,
+    [0, 1, 2].map((response) => ({ response })),
+    2,
+    { respond: () => true },
+  )!;
+  assert.equal(list.toggle(0), true);
+  assert.equal(list.toggle(1, "agent"), true);
+  assert.equal(list.available(2), false);
+  assert.equal(list.toggle(2), false);
+  assert.equal(list.toggle(2, "agent"), false);
+  assert.deepEqual([...list.selected], [0, 1]);
+  assert.equal(list.toggle(0), true);
+  assert.equal(list.toggle(2, "agent"), true);
+  assert.deepEqual([...list.selected], [1, 2]);
+});

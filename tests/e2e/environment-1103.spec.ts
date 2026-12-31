@@ -52,7 +52,10 @@ test("1103 selects the exact endpoint without leaking state", async ({
   await expect(address).toHaveAttribute("readonly", "");
   await expect(roomLabel).toHaveText("房间密码(可选)");
   await expect(password).toHaveAttribute("placeholder", "房间密码(可选)");
-  await expect(page.getByTestId("match-advanced-toggle")).toHaveCount(0);
+  await expect(page.getByTestId("match-advanced-toggle")).toHaveAttribute(
+    "aria-expanded",
+    "false",
+  );
 
   await password.fill("neos-1103-e2e");
   await pick(page, "408环境");

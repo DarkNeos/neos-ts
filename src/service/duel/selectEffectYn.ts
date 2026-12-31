@@ -3,7 +3,7 @@ import { CardMeta, fetchCard } from "@/api/cards";
 import { formatCardName } from "@/api/cardText";
 
 import type { Offer } from "./agent/bridge";
-import { displayYesNoModal } from "./decisions";
+import { decisionsFor } from "./decisions";
 
 type MsgSelectEffectYn = ygopro.StocGameMessage.MsgSelectEffectYn;
 
@@ -47,10 +47,12 @@ export default async (selectEffectYn: MsgSelectEffectYn, offer?: Offer) => {
     effect_description === 0 ? 200 : effect_description,
   );
   const meta = fetchCard(code);
-  await displayYesNoModal(
+  await decisionsFor(offer).displayYesNoModal(
     textGenerator(desc, meta, location),
     false,
     code,
     offer,
+    undefined,
+    location,
   );
 };

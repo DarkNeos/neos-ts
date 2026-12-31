@@ -1,8 +1,7 @@
 import { fetchCard, ygopro } from "@/api";
 import { Container } from "@/container";
-import { AudioActionType, playEffect } from "@/infra/audio";
+import { AudioActionType } from "@/infra/audio";
 import i18next from "@/infra/i18n";
-import { displaySummonEffect } from "@/ui/Duel/PlayMat/SummonEffect";
 
 import { fetchEsHintMeta } from "./util";
 
@@ -11,9 +10,9 @@ export default async (
   summoning: ygopro.StocGameMessage.MsgSummoning,
 ) => {
   if (container.conn.cancelled) return;
-  playEffect(AudioActionType.SOUND_SUMMON);
-
   const context = container.context;
+  context.presentation.sound(AudioActionType.SOUND_SUMMON);
+
   fetchEsHintMeta({
     context: context,
     originMsg: i18next.t("Hint:Summon"),
@@ -21,7 +20,7 @@ export default async (
   });
 
   context.historyStore.putSummon(context, summoning.code, summoning.location);
-  await displaySummonEffect(
+  await context.presentation.summon(
     summoning.location,
     fetchCard(summoning.code).data.type ?? 0,
     "normal",

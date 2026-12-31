@@ -2,7 +2,14 @@ import React, { memo, useMemo, useRef, useState } from "react";
 import { useDrag, useDrop } from "react-dnd";
 import { useSnapshot } from "valtio";
 
-import { CardMeta, forbidden, forbidden_408 } from "@/api";
+import {
+  CardMeta,
+  forbidden,
+  forbidden_408,
+  forbidden_1103,
+  forbiddenFor,
+} from "@/api";
+import { deckPoolIssue, inDeckPool } from "@/api/deckPool";
 import { useConfig } from "@/config";
 import { banlistStore } from "@/stores/banlistStore";
 
@@ -37,11 +44,10 @@ export const DeckCard: React.FC<{
   onMouseUp?: (event: DeckCardMouseUpEvent) => void;
   onClick?: (card: CardMeta) => void;
   onDoubleClick?: (card: CardMeta) => void;
-  is408?: boolean;
   banlistHash?: number | null;
 }> = memo(
   ({
-    value,
+    value: original,
     source,
     index,
     canDrag = true,
@@ -50,29 +56,29 @@ export const DeckCard: React.FC<{
     onMouseUp,
     onClick,
     onDoubleClick,
-    is408,
     banlistHash,
   }) => {
-    const {
-      environment: editorEnvironment,
-      selected,
-      revision,
-    } = useSnapshot(banlistStore);
-    const environment = is408 ? "408" : editorEnvironment;
+    const { environment, pool408, pool1103, selected, revision } =
+      useSnapshot(banlistStore);
+    const pool =
+      banlistHash === undefined && environment === "1103"
+        ? pool1103
+        : undefined;
+    const value = pool?.cards.get(original.id) ?? original;
     const selectedKey = selected[environment];
     const limitCnt = useMemo(() => {
       if (banlistHash === null) return undefined;
       if (banlistHash !== undefined)
         return (
           forbidden.get(value, banlistHash) ??
-          forbidden_408.get(value, banlistHash)
+          forbidden_408.get(value, banlistHash) ??
+          forbidden_1103.get(value, banlistHash)
         );
-      return (environment === "408" ? forbidden_408 : forbidden).get(
-        value,
-        undefined,
-        environment,
-      );
-    }, [value, environment, banlistHash, selectedKey, revision]);
+      const env = banlistStore.environment;
+      if (deckPoolIssue(banlistStore)) return undefined;
+      if (!inDeckPool(value, banlistStore)) return 0;
+      return forbiddenFor(env).get(value, undefined, env);
+    }, [value, pool, pool408, environment, banlistHash, selectedKey, revision]);
     const text = value.text;
     const ref = useRef<HTMLDivElement>(null);
     // 浏览器在拖放结束后仍可能派发 mouseup，记录是否拖动以免误触详情。

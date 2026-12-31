@@ -52,6 +52,7 @@
     "config": "https://cdn02.moecube.com:444/ygopro-super-pre/data/test-release-v2.json"
   },
   "env408Resource": {
+    "pool": "https://masteryuten.github.io/ygo408/Articles/Cardpool%20Banlist/Cardpool.html",
     "lflist": "https://cdn02.moecube.com:444/cn-database/env408-zh-CN/expansions/lflist.conf"
   },
   "stringsUrl": "https://cdn02.moecube.com:444/ygopro-database/zh-CN/strings.conf",

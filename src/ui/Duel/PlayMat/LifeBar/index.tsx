@@ -13,6 +13,7 @@ import { settingStore } from "@/stores/settingStore";
 import i18next from "@/ui/I18N/resources";
 
 import { usePanelBounds } from "../../usePanelBounds";
+import { FpsCounter } from "./FpsCounter";
 import styles from "./index.module.scss";
 import { playerTimer } from "./playerTimer";
 import { useClockNow } from "./useClockNow";
@@ -20,6 +21,7 @@ import { useClockNow } from "./useClockNow";
 export const LifeBar: React.FC = () => {
   const [players, setPlayers] = useState<HTMLDivElement | null>(null);
   usePanelBounds(players, "--duel-player-edge");
+  const { showFps } = useSnapshot(settingStore).duel;
   const snapInitInfo = useSnapshot(matStore.initInfo);
   const snapPlayer = useSnapshot(roomStore);
   const { isReplay } = useSnapshot(replayStore);
@@ -70,6 +72,7 @@ export const LifeBar: React.FC = () => {
         isMe={true}
         hints={playerHints[me] ?? {}}
       />
+      {showFps && <FpsCounter />}
     </div>,
     document.body,
   );

@@ -26,7 +26,7 @@
       --duel-companion-size: 64px;
       --duel-companion-space: 0px;
       > .companion {
-        inset: 8px 12px auto auto;
+        inset: var(--duel-fps-clearance, 8px) 12px auto auto;
       }
     }
     @media (aspect-ratio > 3/4), (height < 500px) {
@@ -40,7 +40,7 @@
   @media (max-height: 559px) {
     --duel-companion-space: 0px;
     &:has(:global(.duel-inspection-detail.neos-drawer-open)) > .companion {
-      inset: 8px 8px auto auto;
+      inset: var(--duel-fps-clearance, 8px) 8px auto auto;
       @media (max-width: 800px) {
         display: none;
       }

@@ -89,6 +89,7 @@ function closeConnection() {
 
 function canResume(session: LiveSession) {
   return (
+    session.source !== "harness-host" &&
     session.game === "playing" &&
     !!session.deck &&
     roomStore.mode !== null &&
@@ -342,6 +343,7 @@ export const connectSrvpro = async (
     spectate?: boolean;
     rematch?: Rematch;
     handshake?: RematchHandshake;
+    onPacket?: Parameters<typeof initSocket>[0]["onPacket"];
     customOnConnected?: (conn: WebSocketStream) => void;
     singlePlayer?: boolean;
     deferDeckUpload?: boolean;
@@ -380,6 +382,7 @@ export const connectSrvpro = async (
     !params.training &&
     !params.singlePlayer &&
     isCustomAIRoom(params.passWd);
+  roomStore.pairLocked = source === "harness-host";
   roomStore.deferDeckUpload = params.deferDeckUpload ?? false;
   roomStore.allowSpectatorSwitch = params.allowSpectatorSwitch !== false;
   connectionStore.set("initializing");

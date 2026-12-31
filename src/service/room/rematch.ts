@@ -20,7 +20,7 @@ export function waitingTitle(code: string) {
 // SRVPro and SRVPro2 announce pre_reconnecting_to_room in system chat
 // before replaying the old JOIN_GAME and seats. Sending the deck at that
 // point would resume the old duel. Match the server notices, not player text.
-const reconnectNotice =
+export const reconnectNotice =
   /你有未完成的对局|reconnected to your previous game|reconectado a tu juego anterior|이전 게임에 다시 연결|先程のゲームに再接続|pre_reconnecting_to_room/i;
 
 // The old room can still accept an observer and even send its duel history.

@@ -3,6 +3,9 @@ import { proxy } from "valtio";
 import type { IDeck } from "./deckStore";
 import type { DeckAccount } from "./onlineDecks";
 
+export const deckVersion = ({ deckName, main, extra, side }: IDeck) =>
+  JSON.stringify([deckName, main, extra, side]);
+
 export interface CloudLink {
   deckId: string;
   status: "reserved" | "synced" | "changed";
@@ -15,12 +18,16 @@ export interface CloudLink {
 export type SyncOutcome = "unsent" | "uncertain" | "synced";
 
 export interface LocalSyncDependencies {
-  pending(userId: number): Promise<{ deck: IDeck; link?: CloudLink }[]>;
+  pending(
+    userId: number,
+  ): Promise<
+    { deck: IDeck; link?: CloudLink; linkedIds: ReadonlySet<string> }[]
+  >;
   changeLink(
     deck: IDeck,
     userId: number,
     expected: CloudLink | undefined,
-    next: CloudLink,
+    next: CloudLink | "matched",
   ): Promise<boolean>;
   finish(
     deck: IDeck,
@@ -35,8 +42,8 @@ export interface LocalSyncDependencies {
     deck: IDeck,
     link: CloudLink,
     current: () => boolean,
-    fresh: boolean,
-  ): Promise<(onCreate: () => void) => Promise<void>>;
+    fresh?: { linkedIds: ReadonlySet<string> },
+  ): Promise<((onCreate: () => void) => Promise<void>) | "matched">;
   account(): DeckAccount | undefined;
   exclusive(run: () => Promise<void>): Promise<void>;
 }
@@ -91,7 +98,7 @@ export class LocalDeckSync {
           await this.dependencies.exclusive(async () => {
             if (!current()) return;
             const rows = await this.dependencies.pending(id);
-            for (const { deck, link } of rows) {
+            for (const { deck, link, linkedIds } of rows) {
               if (!current()) return;
               try {
                 const target: CloudLink = link ?? {
@@ -105,9 +112,18 @@ export class LocalDeckSync {
                   deck,
                   target,
                   current,
-                  !link,
+                  link ? undefined : { linkedIds },
                 );
                 if (!current()) return;
+                if (send === "matched") {
+                  await this.dependencies.changeLink(
+                    deck,
+                    id,
+                    undefined,
+                    "matched",
+                  );
+                  continue;
+                }
                 if (
                   !(await this.dependencies.changeLink(deck, id, link, target))
                 ) {

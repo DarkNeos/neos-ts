@@ -170,14 +170,13 @@ async function openLibrary(
   await expect(page.getByTestId("deck-save-status")).toBeVisible();
 }
 
-test("auto-sync uploads saved decks privately, follows renames and catches up after opt-out", async ({
-  page,
-}) => {
-  const state = await mockLibrary(page);
-  const original = { ...state.decks[0] };
-  let generated = 0;
+async function mockUploads(
+  page: Page,
+  state: Awaited<ReturnType<typeof mockLibrary>>,
+  generate: () => string,
+) {
   await page.route("**/deck/deckId", (route) =>
-    route.fulfill({ json: { code: 0, data: "private-" + ++generated } }),
+    route.fulfill({ json: { code: 0, data: generate() } }),
   );
   await page.route("**/sync/single", (route) => {
     const body = route.request().postDataJSON();
@@ -196,6 +195,152 @@ test("auto-sync uploads saved decks privately, follows renames and catches up af
     else state.decks.push(row);
     return route.fulfill({ json: { code: 0, data: "true" } });
   });
+}
+
+async function drainLocalSync(page: Page) {
+  const failed = await page.evaluate(async () => {
+    const { localDeckSync } = await import("/src/stores/localDeckSyncStore.ts");
+    await localDeckSync.request();
+    return localDeckSync.state.failed;
+  });
+  expect(failed).toBe(false);
+}
+
+test("auto-sync leaves historical copies alone and syncs a changed local version independently", async ({
+  page,
+}) => {
+  const state = await mockLibrary(page);
+  state.decks.push(cloud("duplicate", localDeck.deckName));
+  const original = structuredClone(state.decks);
+  let generated = 0;
+  await mockUploads(page, state, () => "private-" + ++generated);
+  await openLibrary(page, [
+    {
+      ...localDeck,
+      main: [1000001, 1000002],
+      extra: [1000003],
+      side: [1000002],
+    },
+  ]);
+  await expect(entry(page, "cloud:12345:duplicate")).toBeVisible();
+  await drainLocalSync(page);
+  expect(state.writes).toEqual([]);
+  expect(state.decks).toEqual(original);
+  await page
+    .locator('[data-card-source="main"]')
+    .first()
+    .click({ button: "right" });
+  await page.getByTestId("deck-save").click();
+  await expect.poll(() => state.writes.length).toBe(1);
+  await drainLocalSync(page);
+  expect(state.decks.slice(0, 3)).toEqual(original);
+  expect(state.decks[3].deckName).toBe(localDeck.deckName);
+  expect(state.decks[3].deckYdk).toContain("#main\n1000002\n#extra");
+});
+
+test("auto-sync keeps a reused local name separate from a pending rename", async ({
+  page,
+}) => {
+  const state = await mockLibrary(page);
+  state.decks = [];
+  let generated = 0;
+  await mockUploads(page, state, () => "private-" + ++generated);
+  const original = { ...localDeck, deckName: "A" };
+  await openLibrary(page, [original]);
+  await expect(entry(page, "cloud:12345:private-1")).toBeVisible();
+  await drainLocalSync(page);
+  const toggle = page.getByRole("checkbox", { name: "自动同步本地卡组到云端" });
+  await toggle.uncheck();
+  await nameInput(page).fill("Z");
+  await page.getByTestId("deck-save").click();
+  await expect(entry(page, "local:Z")).toBeVisible();
+  // IndexedDB will scan the replacement A before sending the rename to Z.
+  await page.evaluate(async (deck) => {
+    const { deckStore } = await import("/src/stores/index.ts");
+    await deckStore.add(deck);
+  }, original);
+  await toggle.check();
+  await drainLocalSync(page);
+  await expect(entry(page, "cloud:12345:private-1")).toContainText("Z");
+  await expect(entry(page, "cloud:12345:private-2")).toContainText("A");
+});
+
+test("auto-sync does not recreate starter decks on a fresh browser or take over a matching ID", async ({
+  page,
+  browser,
+}) => {
+  const remote: ReturnType<typeof cloud>[] = [];
+  let generated = 0;
+  const signIn = async (tab: Page) => {
+    const state = await mockLibrary(tab);
+    state.decks = remote;
+    await mockUploads(tab, state, () => "private-" + ++generated);
+    await tab.goto("/build");
+    await expect(
+      tab.getByTestId("deck-library-local").getByTestId("deck-library-entry"),
+    ).toHaveCount(3);
+    await tab.evaluate(async (user) => {
+      const { accountStore } = await import("/src/stores/index.ts");
+      const { setCookie, CookieKeys } = await import("/src/api/index.ts");
+      setCookie(CookieKeys.USER, JSON.stringify(user));
+      accountStore.login(user);
+    }, user);
+    await expect(
+      tab.getByTestId("deck-library-cloud").getByTestId("deck-library-entry"),
+    ).toHaveCount(3);
+    await drainLocalSync(tab);
+    return state;
+  };
+  const first = await signIn(page);
+  expect(first.writes).toHaveLength(3);
+  expect(remote.map((deck) => deck.deckName).sort()).toEqual([
+    "Drytron",
+    "Hero",
+    "Sky Striker Ace",
+  ]);
+  const originals = structuredClone(remote);
+  const other = await browser.newPage();
+  try {
+    await returningDeckEditor({ page: other });
+    const second = await signIn(other);
+    const afterLogin = generated;
+    await other.reload();
+    const toggle = other.getByRole("checkbox", {
+      name: "自动同步本地卡组到云端",
+    });
+    await toggle.uncheck();
+    await toggle.check();
+    await other
+      .getByRole("button", { name: "刷新云卡组", exact: true })
+      .click();
+    await drainLocalSync(other);
+    expect(generated).toBe(afterLogin);
+    expect(second.writes).toEqual([]);
+    expect(remote).toEqual(originals);
+
+    await entry(other, "local:Hero")
+      .getByRole("button", { name: "Hero", exact: true })
+      .click();
+    await expect(nameInput(other)).toHaveValue("Hero");
+    await nameInput(other).fill("My Hero");
+    await other.getByTestId("deck-save").click();
+    await expect.poll(() => remote.length).toBe(4);
+    expect(remote.slice(0, 3)).toEqual(originals);
+    expect(remote[3].deckName).toBe("My Hero");
+    expect(second.writes).toHaveLength(1);
+  } finally {
+    await other.close();
+  }
+});
+
+test("auto-sync uploads saved decks privately, follows renames and catches up after opt-out", async ({
+  page,
+}) => {
+  // Same name, distinct cards. An exact copy is covered separately above.
+  const state = await mockLibrary(page, ydk.replace("1000001", "1000002"));
+  const original = { ...state.decks[0] };
+  let generated = 0;
+  await mockUploads(page, state, () => "private-" + ++generated);
   const toggle = page.getByRole("checkbox", { name: "自动同步本地卡组到云端" });
   const refresh = page.getByRole("button", { name: "刷新云卡组", exact: true });
   const cloudRows = page
@@ -1338,6 +1483,8 @@ test("a cloud deck is directly selectable in match and room and sends its exact 
       ...(await import("/src/api/index.ts")),
     };
     window.__cloudDeckPackets = [];
+    // The test connection represents a room after JOIN_GAME.
+    roomStore.joined = true;
     initUIContainer({
       isClosed: () => false,
       close: () => {},
@@ -1441,6 +1588,18 @@ test("Save changes is enabled only while the selected cloud deck differs from it
   await expect(
     page.getByRole("button", { name: "另存为本地", exact: true }),
   ).toBeEnabled();
+
+  // Loading historical metadata changes the view without editing the saved deck.
+  await page.route("**/1103/zh-CN.cdb", (route) => route.continue());
+  const environment = page.getByTestId("deck-environment-select");
+  await environment.click();
+  await page.getByTitle("1103", { exact: true }).click();
+  await expect(page.getByText("(5314)", { exact: true })).toBeVisible();
+  await expect(save).toBeDisabled();
+  await environment.click();
+  await page.getByTitle("OCG", { exact: true }).click();
+  await expect(save).toBeDisabled();
+  expect(state.writes).toEqual([]);
 
   await nameInput(page).fill("修改名称");
   await expect(save).toBeEnabled();
@@ -2363,6 +2522,8 @@ test.describe("deck editor tour", () => {
         .getByRole("menuitem", { name: /从剪贴板导入/ })
         .tap({ trial: true });
       await next(page).tap();
+      await pointsAt(page, page.getByTestId("deck-environment-select"));
+      await next(page).tap();
       await pointsAt(
         page,
         page.getByRole("button", { name: "筛选", exact: true }),
@@ -2385,7 +2546,7 @@ test.describe("deck editor tour", () => {
       await page.setViewportSize({ width: 844, height: 390 });
       await pointsAt(page, search(page));
       await next(page).tap();
-      await expect(page.getByText("第 9 步，共 9 步")).toBeVisible();
+      await expect(page.getByText("第 10 步，共 10 步")).toBeVisible();
       await expect(page.locator("#tour-body")).toContainText("若没有结果");
       await page.getByRole("button", { name: "完成", exact: true }).tap();
       await expect(highlights(page)).toHaveCount(0);
@@ -2509,7 +2670,7 @@ test.describe("deck editor tour", () => {
       page,
       page.getByRole("button", { name: "卡片数据库", exact: true }),
     );
-    for (let i = 1; i <= 7; i++) await next(page).click();
+    for (let i = 1; i <= 8; i++) await next(page).click();
     await pointsAt(page, scope);
     await expect(search(page)).toHaveValue("私人搜索");
     await next(page).click();
@@ -2526,7 +2687,7 @@ test.describe("deck editor tour", () => {
     await toggle.click();
     await expect(toggle).toHaveAttribute("aria-expanded", "false");
     await start(page).click();
-    for (let i = 0; i < 6; i++) await next(page).click();
+    for (let i = 0; i < 7; i++) await next(page).click();
     await pointsAt(page, toggle);
     await expect(page.locator("#tour-body")).toContainText("请先展开");
     await toggle.click();
@@ -2596,6 +2757,14 @@ test.describe("deck editor tour", () => {
     await dialog.getByRole("button", { name: "上传", exact: true }).click();
     await expect(entry(page, "local:导入示例")).toBeVisible();
     await next(page).click();
+    const environment = page.getByTestId("deck-environment-select");
+    await pointsAt(page, environment);
+    await expect(page.locator("#tour-body")).toHaveText(
+      "点「环境」选择 OCG、TCG、408 或 1103。",
+    );
+    await next(page).click();
+    await expect(environment).toHaveText("OCG");
+    await expect(page.locator("#tour-title")).toHaveText("筛选卡片");
     await search(page).fill("测试卡");
     await page.getByRole("button", { name: "筛选", exact: true }).click();
     const filter = page.getByRole("dialog", { name: "卡片筛选" });
@@ -2672,8 +2841,8 @@ test.describe("deck editor tour", () => {
       route.fulfill({ json: { code: 0, data: other } }),
     );
     await start(page).click();
-    for (let i = 1; i <= 6; i++) {
-      await expect(page.getByText(`第 ${i} 步，共 9 步`)).toBeVisible();
+    for (let i = 1; i <= 7; i++) {
+      await expect(page.getByText(`第 ${i} 步，共 10 步`)).toBeVisible();
       await next(page).click();
     }
     await entry(page, "local:同名卡组")

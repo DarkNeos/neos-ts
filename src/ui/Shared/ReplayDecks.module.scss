@@ -1,0 +1,121 @@
+.dialog {
+  :global(.neos-modal-title) > div {
+    min-height: 50px;
+    padding: 7px 56px 7px 16px;
+    gap: 10px;
+    font-size: 19px;
+
+    img {
+      width: 30px;
+      height: 30px;
+    }
+  }
+  :global(.neos-modal-close) {
+    top: 8px;
+    right: 12px;
+  }
+}
+
+.content {
+  container-type: inline-size;
+  padding: 12px 18px 6px;
+  overflow-wrap: anywhere;
+
+  p {
+    margin-bottom: 10px;
+  }
+  [role="alert"] {
+    color: var(--warning);
+  }
+}
+
+.game {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+  font-weight: 750;
+  color: var(--signal);
+
+  &::after {
+    content: "";
+    flex: 1;
+    height: 1px;
+    background: var(--edge);
+  }
+}
+
+.deck {
+  display: grid;
+  grid-template-columns: minmax(108px, 1fr) clamp(140px, 23cqi, 180px) 80px auto;
+  gap: 8px;
+  align-items: center;
+  padding-block: 12px;
+
+  & + & {
+    border-top: 1px solid var(--rim);
+  }
+  > strong {
+    font-size: 16px;
+    font-weight: 750;
+  }
+}
+
+.counts {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  align-items: end;
+  text-align: center;
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+
+  dt {
+    color: var(--muted);
+    font-size: 12px;
+  }
+  dd {
+    margin: 0;
+    font-weight: 650;
+  }
+}
+
+.status {
+  text-align: center;
+}
+
+.actions {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  justify-content: end;
+  gap: 8px;
+
+  button {
+    max-width: 100%;
+  }
+}
+
+@container (max-width: 560px) {
+  .deck {
+    grid-template-columns: minmax(0, 1fr) 180px 88px;
+  }
+  .actions {
+    grid-column: 1 / -1;
+  }
+}
+
+@container (max-width: 410px) {
+  .deck {
+    grid-template-columns: minmax(0, 1fr) 88px;
+  }
+  .counts {
+    grid-column: 1 / -1;
+  }
+  .status {
+    grid-area: 1 / 2;
+    text-align: right;
+  }
+  .actions {
+    justify-content: center;
+  }
+}

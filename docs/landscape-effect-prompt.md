@@ -21,8 +21,13 @@ offers and replay skipping unchanged.
 Use the safe duel surface and the dock's existing reservations for the toolbar,
 notices and chain. On very short screens the chain already moves above the
 inspector. Center the illustrated prompt in the remaining height. Include its
-top offset when positioning the rail below it. A transient notice can use
-the lower gap without moving the buttons. Use the panel's existing
+top offset when positioning the rail below it. Keep that offset separate
+from the optional FPS badge. The shared rail already excludes the badge
+and its gap. Add the centering offset to both the modal and the rail
+without counting the badge twice. With the counter, a chain and a full
+notice, keep at least 38px for the answer row and let the question scroll.
+A transient notice can use the lower gap without moving the buttons.
+Use the panel's existing
 untransformed height so a drag never pushes the other controls around.
 
 Allow the title to use the remaining height after the artwork and answers.

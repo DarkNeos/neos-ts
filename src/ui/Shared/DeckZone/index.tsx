@@ -33,7 +33,6 @@ export const DeckZone: React.FC<{
   onReorder?: (from: number, before: number) => void;
   onElementMouseUp: (event: DeckCardMouseUpEvent) => void;
   onDoubleClick?: (card: CardMeta) => void;
-  is408?: boolean;
   banlistHash?: number | null;
 }> = ({
   type,
@@ -46,7 +45,6 @@ export const DeckZone: React.FC<{
   onReorder,
   onElementMouseUp: onElementMouseUp,
   onDoubleClick,
-  is408,
   banlistHash,
 }) => {
   const { message } = useFeedback();
@@ -112,7 +110,6 @@ export const DeckZone: React.FC<{
             onReorder={onReorder}
             onMouseUp={onElementMouseUp}
             onDoubleClick={onDoubleClick}
-            is408={is408}
             banlistHash={banlistHash}
           />
         ))}

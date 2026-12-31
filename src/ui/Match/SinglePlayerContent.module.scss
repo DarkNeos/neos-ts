@@ -72,3 +72,32 @@
   font-weight: 700;
   color: var(--ink-light);
 }
+
+.invitation,
+.status {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  font-size: 0.85rem;
+  line-height: 1.8;
+}
+
+.invitation {
+  flex-wrap: wrap;
+  > button {
+    margin-left: auto;
+  }
+}
+
+.status {
+  position: fixed;
+  z-index: 4200;
+  top: 6px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 4px 8px;
+  border: 1px solid var(--edge);
+  background: var(--raised);
+  color: var(--ink-light);
+}

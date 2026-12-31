@@ -2,7 +2,11 @@ import { clear, createStore, del, promisifyRequest, values } from "idb-keyval";
 import { proxy } from "valtio";
 
 import i18next from "../infra/i18n.ts";
-import type { CloudLink, SyncOutcome } from "./localDeckSync";
+import {
+  type CloudLink,
+  deckVersion,
+  type SyncOutcome,
+} from "./localDeckSync.ts";
 import { type NeosStore } from "./shared";
 
 const IDB_NAME = "decks";
@@ -17,11 +21,10 @@ export interface IDeck {
 
 export const emptyDeck: IDeck = { deckName: "", main: [], extra: [], side: [] };
 
-const deckVersion = ({ deckName, main, extra, side }: IDeck) =>
-  JSON.stringify([deckName, main, extra, side]);
-
 interface StoredDeck extends IDeck {
   cloudLinks?: Record<number, CloudLink>;
+  // An equal private copy covers this save without granting a writable ID.
+  matchedAccounts?: number[];
 }
 
 function cards({ deckName, main, extra, side }: StoredDeck): IDeck {
@@ -31,9 +34,17 @@ function cards({ deckName, main, extra, side }: StoredDeck): IDeck {
 // The editor and exports never receive the private account links.
 export async function pendingLocalDecks(userId: number) {
   const rows = await values<StoredDeck>(deckIdb);
+  // A pending rename can leave the old name and cards online until its turn.
+  const linkedIds = new Set<string>();
+  for (const row of rows) {
+    const link = row.cloudLinks?.[userId];
+    if (link) linkedIds.add(link.deckId);
+  }
   return rows.flatMap((row) => {
     const link = row.cloudLinks?.[userId];
-    return link?.status === "synced" ? [] : [{ deck: cards(row), link }];
+    return link?.status === "synced" || row.matchedAccounts?.includes(userId)
+      ? []
+      : [{ deck: cards(row), link, linkedIds }];
   });
 }
 
@@ -41,7 +52,7 @@ export function changeCloudLink(
   deck: IDeck,
   userId: number,
   expected: CloudLink | undefined,
-  next: CloudLink,
+  next: CloudLink | "matched",
 ): Promise<boolean> {
   return deckIdb("readwrite", async (store) => {
     const row = await promisifyRequest<StoredDeck | undefined>(
@@ -50,13 +61,17 @@ export function changeCloudLink(
     const link = row?.cloudLinks?.[userId];
     if (
       !row ||
+      row.matchedAccounts?.includes(userId) ||
       deckVersion(row) !== deckVersion(deck) ||
       link?.deckId !== expected?.deckId ||
       link?.status !== expected?.status ||
       link?.revision !== expected?.revision
     )
       return false;
-    if (link) {
+    if (next === "matched") {
+      if (link) return false;
+      (row.matchedAccounts ??= []).push(userId);
+    } else if (link) {
       // A second tab may be taking over while the creator is about to cancel.
       // Mark the reservation before a retry can send, in the same transaction.
       if (link.status !== "reserved" || link.adopted) return true;
@@ -144,14 +159,17 @@ async function writeDeck(
           (!current || deckVersion(current) !== expectedVersion)
         )
           throw new Error(i18next.t("Errors:LocalChanged"));
-        if (current?.cloudLinks) {
-          if (deckVersion(current) !== deckVersion(saved))
+        if (current) {
+          if (deckVersion(current) === deckVersion(saved)) {
+            row = current;
+          } else if (current.cloudLinks) {
             for (const link of Object.values(current.cloudLinks)) {
               // Restoring an earlier set of cards is still a new local save.
               link.revision = (link.revision ?? 0) + 1;
               if (link.status === "synced") link.status = "changed";
             }
-          row = { ...saved, cloudLinks: current.cloudLinks };
+            row = { ...saved, cloudLinks: current.cloudLinks };
+          }
         }
       }
       if (name !== previousName && deckStore.get(name)) return false;

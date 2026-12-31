@@ -1,4 +1,5 @@
 import { useConfig } from "@/config";
+import { canCollect, postCollection } from "@/infra/collection";
 
 import { type CaseEvent, createCase, type DiagnosticCase } from "./cases";
 import {
@@ -11,7 +12,6 @@ import {
 
 const release: string = import.meta.env.NEOS_DIAGNOSTICS_RELEASE;
 const minute = 60_000;
-const allowedOrigins = ["https://neos.moecube.com", "https://www.neos.moe"];
 interface Pending {
   owner: DiagnosticCase;
   release: string;
@@ -51,24 +51,16 @@ async function deliver(item: Pending) {
   active++;
   const regular = !item.data.error_kind;
   if (regular) regularBusy = true;
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 8000);
   let retry = true;
   try {
-    const response = await fetch(useConfig().diagnosticsUrl, {
-      method: "POST",
-      credentials: "omit",
-      referrerPolicy: "no-referrer",
-      redirect: "error",
-      headers: { "Content-Type": "application/json" },
-      keepalive: true,
-      signal: controller.signal,
-      body: JSON.stringify({
+    const response = await postCollection(
+      useConfig().diagnosticsUrl,
+      JSON.stringify({
         case_id: item.owner.id,
         release: item.release,
         events: [item.data],
       }),
-    });
+    );
     retry = response.status >= 500 || [408, 409, 429].includes(response.status);
     if (
       response.status === 400 &&
@@ -82,7 +74,6 @@ async function deliver(item: Pending) {
   } catch {
     /* Retry temporary transport failures with the original sequence number. */
   } finally {
-    clearTimeout(timeout);
     active--;
     if (regular) regularBusy = false;
   }
@@ -128,7 +119,7 @@ export function flushDiagnostics() {
 }
 
 export function enqueue(owner: DiagnosticCase, event: Omit<CaseEvent, "seq">) {
-  if (!release || !allowedOrigins.includes(location.origin)) return;
+  if (!release || !canCollect()) return;
   const now = Date.now();
   const item = {
     owner,
@@ -164,7 +155,7 @@ export function enqueue(owner: DiagnosticCase, event: Omit<CaseEvent, "seq">) {
 
 export function resumeDiagnostics() {
   const items = savedFailures();
-  if (!allowedOrigins.includes(location.origin)) return;
+  if (!canCollect()) return;
   for (const { id, release, data, created } of items) {
     pending.push({
       owner: createCase(id),

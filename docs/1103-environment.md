@@ -1,12 +1,11 @@
-# 1103 custom-room support
+# 1103 rooms and deck editing
 
 ## Problem and scope
 
 Neos already exposes several custom-room WebSocket servers, but 1103 was only
 reachable through the free-form custom-server field. That field also dropped
 the path users had to remember. This change adds a first-class 1103 entry for
-the verified live-room flow, while keeping the format's unverified deck and
-feature boundaries explicit.
+the verified live-room flow, and a separate deck editor format.
 
 The 1103 server was checked on 2026-12-25 (Asia/Shanghai):
 
@@ -40,12 +39,12 @@ path, so the selected address is exactly
 `wss://ws.ocg1103nexus.com/neos`; the path is not discarded by
 `URL`/`normalizeWebSocketAddress`.
 
-The 1103 choice is only in the lobby's custom-room server selector. It uses the
+The 1103 choice is available in the lobby's Classic servers picker and custom-room server selector. It uses the
 existing room-password field (the server treats the submitted password as its room name) and the normal live
 room flow: join, wait room, upload deck, ready, host start, rock-paper-scissors,
 turn choice and duel. The room name creates or joins a named room; leaving it
-blank lets the server assign a room. The 1103 entry does not render the
-SRVPro2-only room-code advanced controls.
+blank lets the server assign a room. See [Classic rooms](classic-server-entry.md) for verified
+advanced controls shared by the two entry points.
 
 The 1103 selection also disables two other-room features whose compatibility
 with this server was not established:
@@ -58,18 +57,31 @@ There is no dedicated 1103 matchmaking or spectator-list entry. Existing MC
 lobby entries continue to point at their own servers and are unrelated to the
 1103 preset.
 
-## Deck-editor boundary
+## Deck editor
 
-The 1103 card list is not the current OCG/TCG/408 database. Its old banlist,
-5392-card pool, and errata-era effect text require a separate resource and
-parser path. This task does not bundle or load that resource and does not add a
-false 1103 environment option to the editor.
+The editor lists 1103 after 408. Use the operator's matching
+[1103-201103-v8 release](https://ocg1103nexus.com/environment/1103-201103-v8/manifest.json)
+for both the card database and the single 2011.3.1 list. The upstream asset
+responses omit cross-origin permission for Neos. Ship the pinned files as
+Vite assets and fetch only the player's card locale on first use. Portuguese
+uses English card data, consistent with the release database. Check each file
+against the manifest when updating the release.
 
-The editor is intentionally unchanged: no 1103 option and no added notice
-copy. The server still validates the uploaded deck; the editor remains a way
-to prepare the 40-card deck used by the live flow. This deliberately avoids
-reusing another format's banlist or effect text under a 1103 label. The task
-report records this boundary for reviewers without adding UI prose.
+Keep this SQLite connection separate from CardSources. Use the normal search
+and filter implementation over this database alone. Look up card details,
+including historical effect text, in the same pool. Hide modern stats and
+effects immediately while loading the pool. For unavailable cards, keep the
+name, artwork and removal controls alongside the reason. Keep existing deck IDs,
+order and edits across format switches. Mark cards outside the pool with the
+forbidden badge and prevent adding more copies. As in other formats, list
+limits are badges, with final legality checked by the room server. Side decking
+uses the room hash. Training, live card data and replay resources stay unchanged.
+
+Persist the environment and each list choice independently. A failed download
+must allow a retry without affecting startup or another format. Late loads
+must not overwrite a more recent selection. Test this with delayed and failed
+responses, saved preferences, a modern card, a historical effect and each
+limit badge. Check the release hashes, card counts and real room list hash.
 
 ## State and compatibility
 
@@ -82,14 +94,18 @@ report records this boundary for reviewers without adding UI prose.
   chat and replay code remain untouched. The default behavior of all existing
   server presets is unchanged (`allowRoomAI`/`allowSpectatorSwitch` default
   true when not explicitly disabled).
-- The only new player-facing copy is the localized `1103` server option in
-  Chinese, English, Japanese, and Brazilian Portuguese.
+- The server option, pool download error and message for cards outside the
+  pool are localized in Chinese, English, Japanese and Brazilian Portuguese.
 
 ## Verification
 
 - `npm run typecheck` and `npm run lint`.
-- `node --test tests/unit/server-address.test.ts tests/unit/language.test.ts`
-  and `npm run test:unit` (396 tests total).
+- `npm run test:unit` includes `tests/unit/deck-1103.test.ts` for file hashes,
+  pool membership, alternate artwork and list compatibility.
+- Run `npm run test:e2e -- --project=chrome tests/e2e/deck-1103.spec.ts`
+  to check historical search, effect text, limits, switching and recovery.
+  The cloud deck save test in `cloud-deck-library.spec.ts` also verifies that
+  changing formats leaves a saved cloud deck untouched.
 - `PLAYWRIGHT_BASE_URL=http://127.0.0.1:15172 npm run test:e2e --
 --project=chrome tests/e2e/environment-1103.spec.ts`: URL/path, localized
   limits, state reset, mock join, and suppression of unverified controls.

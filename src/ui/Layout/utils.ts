@@ -2,11 +2,13 @@ import {
   CookieKeys,
   forbidden,
   forbidden_408,
+  forbidden_1103,
   getCookie,
   initStrings,
   initSuperPrerelease,
   setCookie,
 } from "@/api";
+import list1103 from "@/assets/1103/lflist.conf?raw";
 import { useConfig } from "@/config";
 import { fetchCardResource } from "@/infra/cardResource";
 import { reportInitializationError } from "@/infra/diagnostics";
@@ -68,6 +70,7 @@ export const initForbidden = async () => {
       forbidden.init(releaseResource.lflist, fetchCardResource),
       forbidden_408.init(env408Resource.lflist, fetchCardResource),
     ]);
+    forbidden_1103.load(list1103);
     initStore.forbidden = true;
   }
 };

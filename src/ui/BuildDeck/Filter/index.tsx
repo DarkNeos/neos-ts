@@ -42,10 +42,11 @@ export const Filter: React.FC<{
   const handleSelectChange =
     <T extends keyof FtsConditions>(key: T) =>
     (value: FtsConditions[T]) => {
-      setNewConditions((prev) => ({
-        ...prev,
-        [key]: value,
-      }));
+      setNewConditions((prev) => {
+        const next = { ...prev, [key]: value };
+        if (!next.types.length) next.typeMatch = "any";
+        return next;
+      });
     };
   const genOptions = (map: Map<number, number>) =>
     Array.from(map.entries()).map(([key, value]) => ({
@@ -99,6 +100,21 @@ export const Filter: React.FC<{
       <div className={styles.form}>
         {T.map(([options, title, key]) => (
           <Item title={title} key={key}>
+            {key === "types" && (
+              <div className={styles.typeMatch} role="group" aria-label={title}>
+                {(["any", "all"] as const).map((mode) => (
+                  <button
+                    key={mode}
+                    type="button"
+                    aria-pressed={(newConditions.typeMatch ?? "any") === mode}
+                    disabled={newConditions.types.length < 2}
+                    onClick={() => handleSelectChange("typeMatch")(mode)}
+                  >
+                    {i18n(mode === "any" ? "MatchAny" : "MatchAll")}
+                  </button>
+                ))}
+              </div>
+            )}
             <CustomSelect
               title={title}
               options={options}

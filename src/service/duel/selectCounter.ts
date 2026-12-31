@@ -2,7 +2,7 @@ import { ygopro } from "@/api";
 import { Container } from "@/container";
 
 import { offerFor } from "./agent/bridge";
-import { displayCheckCounterModal } from "./counters";
+import { countersFor } from "./counters";
 type MsgSelectCounter = ygopro.StocGameMessage.MsgSelectCounter;
 
 export default async (
@@ -10,7 +10,7 @@ export default async (
   selectCounter: MsgSelectCounter,
 ) => {
   const context = container.context;
-  await displayCheckCounterModal(
+  await countersFor(container).displayCheckCounterModal(
     {
       counterType: selectCounter.counter_type,
       min: selectCounter.min,

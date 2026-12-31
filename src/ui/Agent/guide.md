@@ -79,6 +79,46 @@ chooseTurn(id, "first" | "second") -> Receipt
 Receipt = "submitted" (local send), "rejected" (invalid or failed)
 or "unknown" (delivery uncertain). Only wait again after "submitted".
 
+## window.neosAgent.opponent — one invited guest
+
+This namespace controls only the guest in a player-created My Harness game.
+Use trusted local CDP and a dedicated Chrome profile. A debugger has full
+page access. The player picks both decks and the server in Single Player. When given a
+copied invitation prompt, check its ID against pending() before create().
+Stop on a mismatch or expiry. Never substitute a different invitation.
+Leave navigation, the human seat, Start, UI prompts and replay to the player.
+The existing takeover API stays separate. Each call below uses this namespace.
+
+pending() -> {inviteId, expiresAt} | null
+  A one-use invitation for this document. Expires after ten minutes.
+create(inviteId) -> {sessionId} | null
+  Consumes the invitation immediately. Keep sessionId as sid in your client.
+heartbeat(sid) -> boolean
+  Renew every 10 seconds while waiting or thinking. A 60-second gap stops play.
+status(sid) -> {stage, reason?, result} | null
+  Stages include hosting, joining, waiting, duel, finished and stopped.
+  Guest result is win, loss, draw or null. Check promptly after termination.
+deck(sid) -> {main, extra, side} | null
+  Guest deck only. Each section groups copies as {code, count}.
+async waitForAction(sid) -> {action, requestId?} | null
+  Respond to ready, chooseHand or chooseTurn. Repeat after submission.
+  A tie has a new ID. On duel switch to waitForDecision in this namespace.
+ready(sid, id) -> Receipt
+chooseHand(sid, id, "rock" | "paper" | "scissors") -> Receipt
+chooseTurn(sid, id, "first" | "second") -> Receipt
+  Use the latest room requestId as id. Never retry uncertain sends.
+observe(sid) -> Decision | null
+async waitForDecision(sid, previousRequestId?) -> Decision | null
+  Allow one outstanding wait. Omit the ID initially, then use the last
+  submitted requestId. Answer reactions even during the human turn.
+declarations(sid, requestId, query, page = 0) -> Decision | null
+  Search legal declarations. Use the returned IDs on a hit.
+act(sid, {requestId, revision, actionId}, expiresAt?) -> "submitted" | "rejected"
+  Follow the Decision and act sections below. A local edit also changes IDs.
+stop(sid) -> void
+  Revoke this guest. Stop the heartbeat. Ask the player for a new invitation
+  to play again. Human clicks do not take over this seat.
+
 ## window.neosDuelAgent — one entire game
 
 Use direct calls in training or a controlled single game against AI.

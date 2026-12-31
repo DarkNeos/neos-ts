@@ -17,7 +17,7 @@ import {
   STOC_GAME_MSG,
 } from "@/api/ocgcore/ocgAdapter/protoDecl";
 import type { ReplayPlaybackInput } from "@/api/ocgcore/replay";
-import { currentUIContainer } from "@/container/compat";
+import { socketOwner } from "@/container/compat";
 import { LocalReplayStream, WebSocketStream } from "@/infra";
 import { failLive } from "@/infra/diagnostics";
 import i18next from "@/infra/i18n";
@@ -25,15 +25,9 @@ import type { SocketState } from "@/infra/stream";
 import { type DuelResume, LiveFrame } from "@/service/duelResume";
 import type { RematchHandshake } from "@/service/room/rematch";
 import { SpectatorHistory } from "@/service/spectatorHistory";
-import {
-  matStore,
-  replayStore,
-  resetDuel,
-  RoomStage,
-  roomStore,
-} from "@/stores";
+import { matStore, replayStore, resetDuel, RoomStage } from "@/stores";
 import { connectionStore } from "@/stores/connectionStore";
-import { duelPromptVersion, resetDuelDialogs } from "@/stores/duelDialogs";
+import { resetDuelDialogs } from "@/stores/duelDialogs";
 
 import handleSocketOpen from "../service/onSocketOpen";
 
@@ -74,6 +68,8 @@ export function receivedWinner(conn: WebSocketStream) {
 
 export function initSocket(initInfo: {
   duel: LiveDuel;
+  guest?: boolean;
+  onPacket?: (packet: YgoProPacket) => void;
   spectate?: boolean;
   resume?: DuelResume;
   handshake?: RematchHandshake;
@@ -101,6 +97,8 @@ export function initSocket(initInfo: {
     },
     initInfo.onState,
     (event) => {
+      const container = socketOwner(conn);
+      if (!container) return;
       const restoring = resume && !resume.restored;
       let raw = YgoProPacket.deserialize(event.data);
       if (handshake) {
@@ -129,6 +127,8 @@ export function initSocket(initInfo: {
         if (packet.proto === STOC_CHAT) duel.pendingChats.add(packet);
       }
       for (const [index, packet] of (frame?.recording ?? packets).entries()) {
+        initInfo.onPacket?.(packet);
+        if (conn.cancelled) return;
         const partners = frame?.partners[index];
         if (partners && !replayStore.isReplay)
           replayStore.restoreTagPartners(partners);
@@ -154,13 +154,13 @@ export function initSocket(initInfo: {
           // A result can arrive while the consumer awaits a player response.
           // Cancel that dialog without sending, then drain the queue in order.
           if (
-            currentUIContainer()?.conn === conn &&
-            [1, 2].includes(matStore.selfType) &&
+            [1, 2].includes(container.context.matStore.selfType) &&
             !replayStore.isReplay
           )
-            resetDuelDialogs("result");
+            container.context.scope.reset("result");
         }
-        if (!replayStore.isReplay) replayStore.record(packet);
+        if (!initInfo.guest && !replayStore.isReplay)
+          replayStore.record(packet);
         history?.received(packet);
       }
       return new LiveFrame(
@@ -187,9 +187,12 @@ export function sendSocketData(
   conn: WebSocketStream,
   payload: Uint8Array<ArrayBuffer>,
 ) {
-  if (conn.cancelled) return false;
+  const container = socketOwner(conn);
+  if (!container || conn.cancelled) return false;
+  const { scope, matStore, roomStore, headless } = container.context;
+  if (container.allowSend && !container.allowSend(payload[2])) return false;
   if (!navigator.onLine) {
-    connectionStore.offline = true;
+    if (!headless) connectionStore.offline = true;
     return false;
   }
   const live = duels.get(conn);
@@ -211,7 +214,7 @@ export function sendSocketData(
   };
   if (conn.ws.readyState !== WebSocket.OPEN)
     return fail("closed", i18next.t("Errors:NotSent"));
-  const owner = duelPromptVersion;
+  const owner = scope.version;
   try {
     conn.ws.send(payload);
   } catch {
@@ -224,13 +227,13 @@ export function sendSocketData(
       roomStore.stage === RoomStage.WAITING
     )
       live.duel.deck = payload.slice();
-    if (payload[2] === CTOS_RESPONSE && owner === duelPromptVersion) {
+    if (payload[2] === CTOS_RESPONSE && owner === scope.version) {
       matStore.stopClock();
-      if (owner === duelPromptVersion) matStore.clearPhaseCommands();
+      if (owner === scope.version) matStore.clearPhaseCommands();
     }
   } catch {
     // WebSocket.send 已成功，后续清理失败不能让调用方再次提交同一响应。
-    if (owner === duelPromptVersion) {
+    if (owner === scope.version) {
       try {
         fail("error", i18next.t("Errors:Sent"));
       } catch (error) {

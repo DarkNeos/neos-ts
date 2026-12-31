@@ -7,7 +7,7 @@ import {
 } from "react";
 import { useNavigation, useOutlet } from "react-router-dom";
 
-const routeSection = (pathname: string) => pathname.split("/")[1];
+export const routeSection = (pathname: string) => pathname.split("/")[1];
 const lobbySections = new Set(["", "match", "build"]);
 export const isLobbyPage = (path: string) =>
   lobbySections.has(routeSection(path));

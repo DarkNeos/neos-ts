@@ -65,7 +65,7 @@ export function getReplaySqlResources() {
   return { sqlWasm, databases: cardSources.resources };
 }
 // 多个初始化共用 WASM 加载，失败时清除缓存，让重新加载资源能够再次请求。
-const loadSql = () => {
+export const loadSql = () => {
   if (!sqlPromise) {
     sqlPromise = pfetch(sqlWasmUrl)
       .then((response) => response.arrayBuffer())

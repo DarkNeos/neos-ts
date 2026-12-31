@@ -16,7 +16,7 @@ export default async (container: Container, selectCard: MsgSelectCard) => {
   const context = container.context;
 
   if (conn.cancelled || conn.isClosed()) return;
-  const clearHints = selectionHintCleanup(context.matStore);
+  const clearHints = selectionHintCleanup(context.matStore, context.scope);
   const first = cards[0];
   // 卡组内的同名卡无需逐张区分；数量固定时可以直接响应，减少重复弹窗。
   // 自动响应仅用于不可取消的请求，保留需要玩家切换候选区域的取消入口。

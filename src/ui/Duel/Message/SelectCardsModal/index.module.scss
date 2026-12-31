@@ -17,6 +17,12 @@
   line-height: 1.5;
 }
 
+.range {
+  flex: 1 1 6em;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
 .option {
   position: relative;
   display: block;
@@ -227,7 +233,9 @@
 
 @media (max-height: 680px) {
   // A vertical button stack is taller than the exposed card row.
-  :global(html[data-duel-portrait]) .choice:global(.neos-modal) :global(.neos-modal-footer) {
+  :global(html[data-duel-portrait])
+    .choice:global(.neos-modal)
+    :global(.neos-modal-footer) {
     grid-auto-flow: column;
     grid-auto-columns: max-content;
     max-width: none;

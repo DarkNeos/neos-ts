@@ -32,11 +32,11 @@ export default async (container: Container, hint: MsgHint) => {
       break;
     }
     case MsgHint.HintType.HINT_MESSAGE: {
-      fetchCommonHintMeta(hint.hint_data);
+      fetchCommonHintMeta(context.matStore, hint.hint_data);
       break;
     }
     case MsgHint.HintType.HINT_SELECTMSG: {
-      fetchSelectHintMeta({
+      fetchSelectHintMeta(context.matStore, {
         selectHintData: hint.hint_data,
         selectPlace: hint.selectPlace,
         esHint: "",
@@ -77,11 +77,13 @@ export default async (container: Container, hint: MsgHint) => {
         `${i18next.t("Hint:Reveal")}${meta.text.name || hint.hint_data}`,
         hint.hint_data,
       );
-      showCardModal({ meta });
-      const card = context.cardStore.inner.find(
-        (card) => card.code === hint.hint_data,
-      );
-      if (card) await callCardFocus(card.uuid);
+      await context.presentation.run(async () => {
+        showCardModal({ meta });
+        const card = context.cardStore.inner.find(
+          (card) => card.code === hint.hint_data,
+        );
+        if (card) await callCardFocus(card.uuid);
+      });
       break;
     }
     case MsgHint.HintType.HINT_ZONE: {

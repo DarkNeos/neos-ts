@@ -324,3 +324,25 @@
     flex: 1;
   }
 }
+
+.container .related {
+  margin-bottom: 8px;
+  flex: none;
+  padding-inline: 4px;
+  font-size: 13px;
+}
+.sheetHeader:has(.related) {
+  > span {
+    flex: 1;
+    max-height: 2.6em;
+    overflow-y: auto;
+    touch-action: pan-y pinch-zoom;
+  }
+  .related {
+    flex: none;
+    min-height: 44px;
+    padding-inline: 8px;
+    color: var(--signal);
+    font-size: 13px;
+  }
+}

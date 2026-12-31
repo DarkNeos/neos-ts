@@ -6,7 +6,7 @@ import {
   intersection,
   panelHeight,
   placeCallout,
-} from "../../src/ui/BuildDeck/Tour/placement.ts";
+} from "../../src/ui/Shared/Tour/placement.ts";
 
 const box = { width: 320, height: 160 };
 

@@ -16,6 +16,8 @@ interface ActionRequest<T> {
 }
 interface ActionAdapter<T> {
   eligible: () => boolean;
+  currentPhase?: () => string | undefined;
+  finish?: typeof finishDuelAction;
   send: (
     source: ActionSource,
     response: number,
@@ -100,7 +102,9 @@ export class ActiveActionProcess<T> {
   phases(currentPhase?: string) {
     const request = this.current;
     if (!request || !this.isCurrent(request)) return [];
-    return Object.keys(request.phases).filter((id) => id !== currentPhase);
+    return Object.keys(request.phases).filter(
+      (id) => id !== (request.adapter.currentPhase?.() ?? currentPhase),
+    );
   }
 
   submitPhase(
@@ -110,7 +114,11 @@ export class ActiveActionProcess<T> {
     initiator: DuelActionInitiator = "human",
   ) {
     const request = this.current;
-    if (!request || request.id !== requestId || phase === currentPhase)
+    if (
+      !request ||
+      request.id !== requestId ||
+      phase === (request.adapter.currentPhase?.() ?? currentPhase)
+    )
       return false;
     const response = request.phases[phase];
     return response !== undefined && this.submit(request, response, initiator);
@@ -171,9 +179,13 @@ export class ActiveActionProcess<T> {
       sent = request.adapter.send(request.source, response, initiator);
       return (
         sent &&
-        finishDuelAction(request.source, initiator, () => {
-          if (this.current === request) this.reset();
-        })
+        (request.adapter.finish ?? finishDuelAction)(
+          request.source,
+          initiator,
+          () => {
+            if (this.current === request) this.reset();
+          },
+        )
       );
     } finally {
       if (!sent && this.current === request) request.submitted = false;

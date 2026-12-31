@@ -106,7 +106,9 @@
     }
   }
   :global(.duel-docked) .modal {
-    top: var(--duel-dock-top, 0px) !important;
+    top: calc(
+      var(--duel-dock-top, 0px) + var(--duel-question-offset, 0px)
+    ) !important;
     bottom: auto !important;
     left: auto;
     right: var(--duel-dock-inset, 0px);

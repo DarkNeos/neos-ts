@@ -7,22 +7,27 @@ import type {
   CardSelectionOption,
   CardSelectionRequest,
 } from "./cardSelectionTypes";
-import { duelSelection, openCardSelection } from "./duelSelection";
+import { uiScope } from "./duelDialogs";
+import { openCardSelection, selectionFor } from "./duelSelection";
 import { bindFieldCards, resolveFieldCard } from "./fieldCards";
 
 export type FieldSelectionOptions = CardSelectionRequest<CardSelectionOption>;
-export const fieldSelection = proxy({
-  hint: "",
-  fieldTapVersion: 0,
-  other: [] as number[],
-  mandatory: [] as number[],
-  effects: [] as number[],
-});
+const createFieldSelection = () =>
+  proxy({
+    hint: "",
+    fieldTapVersion: 0,
+    other: [] as number[],
+    mandatory: [] as number[],
+    effects: [] as number[],
+  });
 
+export const fieldSelection = uiScope.use(createFieldSelection);
 export function displayFieldSelection(
   container: Container,
   options: FieldSelectionOptions,
 ) {
+  const fieldSelection = container.context.scope.use(createFieldSelection);
+  const duelSelection = selectionFor(container);
   const resolve = (option: CardSelectionOption) =>
     resolveFieldCard(container, option.location, true);
   const cards = options.selectables.map(resolve);

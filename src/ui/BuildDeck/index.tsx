@@ -20,11 +20,18 @@ import {
   useNavigate,
   useNavigationType,
 } from "react-router-dom";
-import { type INTERNAL_Snapshot as Snapshot, proxy, useSnapshot } from "valtio";
+import {
+  type INTERNAL_Snapshot as Snapshot,
+  proxy,
+  ref,
+  useSnapshot,
+} from "valtio";
 import { subscribeKey } from "valtio/utils";
 
-import { type CardMeta, forbidden, forbidden_408 } from "@/api";
+import { type CardMeta, fetchCard, forbiddenFor } from "@/api";
+import { deckPoolIssue, inDeckPool } from "@/api/deckPool";
 import { AudioActionType, changeScene } from "@/infra/audio";
+import { load1103 } from "@/middleware/sqlite/format1103";
 import {
   accountStore,
   deckStore,
@@ -33,7 +40,13 @@ import {
   resetUniverse,
   trainingStore,
 } from "@/stores";
-import { banlistStore } from "@/stores/banlistStore";
+import {
+  banlistStore,
+  type DeckEnvironment,
+  deckEnvironments,
+  restoreDeckEnvironment,
+  selectDeckEnvironment,
+} from "@/stores/banlistStore";
 import { deckDraftStore } from "@/stores/deckDraftStore";
 import { deckLibraryStore, localDeckId } from "@/stores/deckLibraryStore";
 import {
@@ -58,12 +71,11 @@ import { useRequireLogin } from "@/ui/Shared/useRequireLogin";
 import { TrainingModal } from "@/ui/Training/TrainingModal";
 
 import { CardDetail } from "./CardDetail";
-import { DeckDatabase } from "./DeckDatabase";
+import { DeckDatabase, type RelatedRequest } from "./DeckDatabase";
 import { DeckSelect } from "./DeckSelect";
 import styles from "./index.module.scss";
 import { editDeckStore, hasDeckEdits } from "./store";
-import { DeckTour, type Step, steps } from "./Tour";
-import { hasSeenDeckTour } from "./Tour/firstVisit";
+import { DeckTour, deckTourPreference, type Step, steps } from "./Tour";
 import { useAddCard } from "./useAddCard";
 import {
   copyDeckToClipboard,
@@ -136,9 +148,11 @@ const Workbench = () => {
   const [tour, setTour] = useState<{ step: Step; automatic: boolean }>();
   const step = tour?.step;
   const [showDecks, setShowDecks] = useState(false);
+  const [related, setRelated] = useState<RelatedRequest>();
   const startButton = useRef<HTMLButtonElement>(null);
   const visit = useCallback((next?: Step, automatic = false) => {
     if (next) {
+      setRelated(undefined);
       selectedCard.open = false;
       if (next === "Search" || next === "Add" || next === "Filter")
         setShowDecks(false);
@@ -165,7 +179,7 @@ const Workbench = () => {
   }, [progress]);
 
   useEffect(() => {
-    if (progress === 1 && !hasSeenDeckTour()) visit(steps[0], true);
+    if (progress === 1 && !deckTourPreference.hasSeen()) visit(steps[0], true);
   }, [progress, visit]);
 
   const selectEntry = async (id: string) => {
@@ -256,6 +270,7 @@ const Workbench = () => {
     >
       <header className={styles.masthead}>
         <h1>{i18n("StudioTitle")}</h1>
+        {progress === 1 && <DeckPageSettings />}
         <Button
           ref={startButton}
           disabled={progress !== 1}
@@ -295,7 +310,16 @@ const Workbench = () => {
               else return false;
             }}
           />
-          <HigherCardDetail />
+          <HigherCardDetail
+            onRelated={
+              step
+                ? undefined
+                : (card) => {
+                    setShowDecks(false);
+                    setRelated({ id: card.id, name: card.text.name });
+                  }
+            }
+          />
         </div>
         <div className={styles.content}>
           {progress === 1 ? (
@@ -323,6 +347,8 @@ const Workbench = () => {
                   showMdproDecks={showDecks}
                   setShowMdproDecks={setShowDecks}
                   guideAdd={step === "Add"}
+                  related={related}
+                  onReturn={() => setRelated(undefined)}
                 />
               </div>
             </>
@@ -335,6 +361,87 @@ const Workbench = () => {
       </div>
       {tour && <DeckTour {...tour} onVisit={visit} />}
     </section>
+  );
+};
+
+const DeckPageSettings = () => {
+  const { t: i18n } = useTranslation("BuildDeck");
+  const { message } = useFeedback();
+  const {
+    environment: env,
+    selected,
+    revision,
+    pool408,
+    pool1103,
+  } = useSnapshot(banlistStore);
+  const selectedBanlist = forbiddenFor(env);
+  const banlistOptions = useMemo(
+    () =>
+      selectedBanlist.itemsFor(banlistStore.environment).map((item) => ({
+        value: selectedBanlist.key(item),
+        label: item.name,
+      })),
+    [selectedBanlist, env, revision],
+  );
+  const preferredBanlistKey = selected[env];
+  const selectedBanlistKey =
+    banlistOptions.find((option) => option.value === preferredBanlistKey)
+      ?.value ?? banlistOptions[0]?.value;
+  const previousEnvironment = useRef<DeckEnvironment>("ocg");
+  const loading1103 = env === "1103" && !pool1103;
+  useEffect(() => {
+    if (env !== "1103") previousEnvironment.current = env;
+    if (!loading1103) return;
+    let active = true;
+    load1103().then(
+      (pool) => {
+        if (active) banlistStore.pool1103 = ref(pool);
+      },
+      () => {
+        if (!active || banlistStore.environment !== "1103") return;
+        restoreDeckEnvironment(previousEnvironment.current);
+        message.error(i18n("Load1103Failed"));
+      },
+    );
+    return () => {
+      active = false;
+    };
+  }, [env, loading1103, message, i18n]);
+
+  return (
+    <div className={styles.pageFilters}>
+      <Select
+        title={i18n("Environment")}
+        aria-label={i18n("Environment")}
+        data-testid="deck-environment-select"
+        size="small"
+        value={env}
+        loading={loading1103 || (env === "408" && pool408 === undefined)}
+        options={deckEnvironments.map((value) => ({
+          value,
+          label: value.toUpperCase(),
+        }))}
+        onChange={(value) => {
+          const next = deckEnvironments.find((item) => item === value);
+          if (next) selectDeckEnvironment(next);
+        }}
+      />
+      <Select
+        title={i18n("Banlist")}
+        aria-label={i18n("Banlist")}
+        data-testid="banlist-select"
+        size="small"
+        showSearch
+        optionFilterProp="label"
+        placeholder={i18n("NoBanlist")}
+        disabled={!banlistOptions.length}
+        value={selectedBanlistKey}
+        options={banlistOptions}
+        onChange={(value) => {
+          if (typeof value === "string") selectedBanlist.select(value, env);
+        }}
+      />
+    </div>
   );
 };
 
@@ -374,27 +481,9 @@ export const DeckEditor: React.FC<{
   const edited = hasDeckEdits(snapEditDeck, cloud);
   const saveDisabled = loading || (!!cloud && !edited);
   const showSaveError = !!saveError && (!cloud || edited);
-  const { environment: env, selected, revision } = useSnapshot(banlistStore);
-  const selectedBanlist = env === "408" ? forbidden_408 : forbidden;
-  const banlistOptions = useMemo(
-    () =>
-      selectedBanlist.itemsFor(banlistStore.environment).map((item) => ({
-        value: selectedBanlist.key(item),
-        label: item.name,
-      })),
-    [selectedBanlist, env, revision],
-  );
-  const preferredBanlistKey = selected[env];
-  const selectedBanlistKey =
-    banlistOptions.find((option) => option.value === preferredBanlistKey)
-      ?.value ?? banlistOptions[0]?.value;
   const [trainingOpen, setTrainingOpen] = useState(false);
 
-  const handleEnvChange = (value: unknown) => {
-    if (value === "ocg" || value === "tcg" || value === "408")
-      banlistStore.environment = value;
-  };
-
+  const { t: i18n } = useTranslation("BuildDeck");
   // 中键换区域与右键删除都携带索引，保证操作用户选中的同名卡副本。
   const handleSwitchCard = (type: Type, card: CardMeta, index?: number) => {
     const targetType = type === "side" ? primaryZone(card) : "side";
@@ -430,7 +519,6 @@ export const DeckEditor: React.FC<{
     }
     event.preventDefault();
   };
-  const { t: i18n } = useTranslation("BuildDeck");
   const saveLabel = cloud ? i18n("SaveChanges") : i18n("SaveLocally");
   return (
     <div className={styles.container}>
@@ -559,39 +647,6 @@ export const DeckEditor: React.FC<{
               icon={<QuestionCircleOutlined />}
             />
           </Tooltip>
-        </div>
-        <div className={styles.editorSettings}>
-          <div className={styles.editorFilters}>
-            <Select
-              title={i18n("Environment")}
-              aria-label={i18n("Environment")}
-              data-testid="deck-environment-select"
-              size="small"
-              value={env}
-              options={[
-                { value: "ocg", label: "OCG" },
-                { value: "tcg", label: "TCG" },
-                { value: "408", label: "408" },
-              ]}
-              onChange={handleEnvChange}
-            />
-            <Select
-              title={i18n("Banlist")}
-              aria-label={i18n("Banlist")}
-              data-testid="banlist-select"
-              size="small"
-              showSearch
-              optionFilterProp="label"
-              placeholder={i18n("NoBanlist")}
-              disabled={!banlistOptions.length}
-              value={selectedBanlistKey}
-              options={banlistOptions}
-              onChange={(value) => {
-                if (typeof value === "string")
-                  selectedBanlist.select(value, env);
-              }}
-            />
-          </div>
           {/* 训练使用当前编辑内容，完整说明仍在训练设置中展示。 */}
           <div className={styles.editorTraining}>
             <Tooltip title={i18n("TrainingCurrentDeck")}>
@@ -633,7 +688,6 @@ export const DeckEditor: React.FC<{
                 editDeckStore.add(type, card);
               }
             }}
-            is408={env === "408"}
           />
         ))}
       </ScrollableArea>
@@ -647,7 +701,13 @@ export const DeckEditor: React.FC<{
   );
 };
 
-const CardQuantities = ({ card }: { card: CardMeta }) => {
+const CardQuantities = ({
+  card,
+  loading,
+}: {
+  card: CardMeta;
+  loading: boolean;
+}) => {
   const deck = useSnapshot(editDeckStore);
   const { zone: selectedZone } = useSnapshot(selectedCard);
   const { t } = useTranslation("BuildDeck");
@@ -683,6 +743,7 @@ const CardQuantities = ({ card }: { card: CardMeta }) => {
               : undefined
           }
           aria-label={t("AddToZone", { zone })}
+          disabled={loading}
           onClick={() => add(card, type)}
         >
           +
@@ -692,14 +753,34 @@ const CardQuantities = ({ card }: { card: CardMeta }) => {
   });
 };
 
-const HigherCardDetail: React.FC = () => {
+const HigherCardDetail: React.FC<{
+  onRelated?: (card: CardMeta) => void;
+}> = ({ onRelated }) => {
   const { id, open } = useSnapshot(selectedCard);
+  const selection = useSnapshot(banlistStore);
+  const { environment, pool1103 } = selection;
+  const issue = deckPoolIssue(selection);
+  const { t } = useTranslation("BuildDeck");
+  const historical = environment === "1103";
+  const current = useMemo(
+    () => (selectedCard.open ? fetchCard(selectedCard.id) : undefined),
+    [open, id],
+  );
+  const card = historical ? pool1103?.cards.get(id) ?? current : current;
+  const notice = issue
+    ? t(issue)
+    : card && !inDeckPool(card, selection)
+    ? t("OutsidePool", { environment: environment.toUpperCase() })
+    : undefined;
   return (
     <CardDetail
       open={open}
       code={id}
+      onRelated={onRelated}
+      override={card}
+      notice={notice}
       onClose={() => (selectedCard.open = false)}
-      renderFooter={(card) => <CardQuantities card={card} />}
+      renderFooter={(card) => <CardQuantities card={card} loading={!!issue} />}
     />
   );
 };

@@ -1,6 +1,6 @@
 # A guided tour of the deck editor
 
-The shortcuts tooltip covers only a few mouse gestures. A player entering /build also needs to find the library, filters and public decks without losing a draft. On the first visit to /build in a browser profile, start a nine-step tour when the card database is ready. If another tab shows it during the opening curtain, skip the pending automatic start. The header button always allows another run. Next advances even when a target is empty or offline. Close, Escape and Finish leave the editor usable.
+The shortcuts tooltip covers only a few mouse gestures. A player entering /build also needs to find the library, filters and public decks without losing a draft. On the first visit to /build in a browser profile, start a ten-step tour when the card database is ready. If another tab shows it during the opening curtain, skip the pending automatic start. The header button always allows another run. Next advances even when a target is empty or offline. Close, Escape and Finish leave the editor usable.
 
 ## First visit
 
@@ -16,8 +16,22 @@ Use actual search cards, the last Main Deck card and the Side Deck drop area, th
 
 Render the callout outside the scaled lobby. Measure visible controls in viewport pixels after React commits, reveal new targets inside nested scrollers, and follow layout, scroll, visual viewport and result changes. A non-interactive highlight must allow clicks and drags. Account for the offset of the fixed layer when Safari pans above the keyboard. If the keyboard leaves little space, allow the instructions to scroll. Keep the callout clear of the indicated controls, including both ends of a move, and keep navigation reachable on a phone.
 
+## Changing the environment
+
+After Import and before Filter, highlight the real Environment selector in
+the page header. Keep the options and the adjacent banlist readable while
+the player explores the formats. Use one sentence listing the four options.
+The existing selector and banlist store own that choice.
+Advancing or closing the tour must not change it, request a historical
+database or reset a draft. Preserve the first-visit preference. Returning
+players can replay the updated tour from the header.
+
+Check the sixth step on a fresh phone and during manual replay. Try opening
+the menu, selecting 1103 and advancing to Filter. Also cover skipping this
+step without changing the format, and the last step's Finish action.
+
 ## Compatibility and checks
 
 The Chinese tab, first publication action and cloud save button use consistent Deck Plaza terminology. A local deck is published from its saved library entry. The guest shortcut uses the same publication wording and opens the existing sign-in prompt. Saving an owned cloud record keeps its visibility. A public preview from someone else saves a new local copy. Existing store and MDPro permission checks, unsaved-edit prompts and the separate side-deck screen stay in place. Translate new tour text in all four languages.
 
-Test a fresh phone and desktop, reload during the guide, close and return through the lobby, and verify manual replay. Check blocked storage and a deferred database response. Unit-test callout placement and edges. In Chrome, advance all nine steps, inspect anchors on desktop and touch layouts, close mid-edit, exercise shortcuts and dragging, import YDK, filter, publish through an isolated test account, search, open and copy a result. Assert that browsing produces no writes. Recheck library and online-deck regressions, type checking, lint and build. Verify the built preview on iOS Safari and record live-service coverage separately from mocked responses.
+Test a fresh phone and desktop, reload during the guide, close and return through the lobby, and verify manual replay. Check blocked storage and a deferred database response. Unit-test callout placement and edges. In Chrome, advance all ten steps, inspect anchors on desktop and touch layouts, close mid-edit, exercise shortcuts and dragging, import YDK, filter, publish through an isolated test account, search, open and copy a result. Assert that browsing produces no writes. Recheck library and online-deck regressions, type checking, lint and build. Verify the built preview on iOS Safari and record live-service coverage separately from mocked responses.

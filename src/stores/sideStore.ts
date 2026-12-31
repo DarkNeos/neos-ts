@@ -16,6 +16,8 @@ export enum SideStage {
 }
 
 export class SideStore implements NeosStore {
+  private deck?: IDeck;
+  constructor(private readonly persist = false) {}
   stage: SideStage = SideStage.NONE;
 
   // 因为在上一局可能会出现断线重连，
@@ -26,6 +28,10 @@ export class SideStore implements NeosStore {
   // 这样一来卡组cdb还有文案的一些数据都可以做持久化存储，减少
   // 网络请求量。
   setSideDeck(deck: IDeck) {
+    if (!this.persist) {
+      this.deck = deck;
+      return;
+    }
     try {
       localStorage.setItem(KEY, JSON.stringify(deck));
     } catch (err) {
@@ -33,12 +39,14 @@ export class SideStore implements NeosStore {
     }
   }
   getSideDeck(): IDeck {
+    if (!this.persist) return this.deck ?? emptyDeck;
     const json = localStorage.getItem(KEY);
     return json ? JSON.parse(json) : emptyDeck;
   }
   reset(): void {
+    this.deck = undefined;
     this.stage = SideStage.NONE;
   }
 }
 
-export const sideStore = proxy(new SideStore());
+export const sideStore = proxy(new SideStore(true));

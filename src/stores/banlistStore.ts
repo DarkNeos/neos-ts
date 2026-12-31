@@ -1,7 +1,11 @@
 import { proxy, subscribe } from "valtio";
 
-export type DeckEnvironment = "ocg" | "tcg" | "408";
+import type { Pool1103 } from "@/middleware/sqlite/format1103";
+
+export const deckEnvironments = ["ocg", "tcg", "408", "1103"] as const;
+export type DeckEnvironment = (typeof deckEnvironments)[number];
 const STORAGE_KEY = "neos-banlist-selection";
+let lastPreference: string | null = null;
 interface BanlistPreference {
   environment: DeckEnvironment;
   selected: Record<DeckEnvironment, string>;
@@ -10,13 +14,14 @@ interface BanlistPreference {
 function loadPreference(): BanlistPreference {
   const defaults: BanlistPreference = {
     environment: "ocg",
-    selected: { ocg: "", tcg: "", "408": "" },
+    selected: { ocg: "", tcg: "", "408": "", "1103": "" },
   };
   try {
-    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "null");
-    if (saved?.environment === "tcg" || saved?.environment === "408")
+    lastPreference = localStorage.getItem(STORAGE_KEY);
+    const saved = JSON.parse(lastPreference ?? "null");
+    if (deckEnvironments.includes(saved?.environment))
       defaults.environment = saved.environment;
-    for (const env of ["ocg", "tcg", "408"] as const)
+    for (const env of deckEnvironments)
       if (typeof saved?.selected?.[env] === "string")
         defaults.selected[env] = saved.selected[env];
     // 旧版把 OCG 和 TCG 放在一起，将已有的 TCG 选择移到对应环境。
@@ -31,17 +36,41 @@ function loadPreference(): BanlistPreference {
   return defaults;
 }
 
-export const banlistStore = proxy({ ...loadPreference(), revision: 0 });
-subscribe(banlistStore, () => {
+export const banlistStore = proxy({
+  ...loadPreference(),
+  revision: 0,
+  // undefined while inactive or loading, null after a failed request.
+  pool408: undefined as ReadonlySet<number> | null | undefined,
+  pool1103: undefined as Pool1103 | undefined,
+});
+
+function savePreference() {
   try {
-    localStorage.setItem(
-      STORAGE_KEY,
-      JSON.stringify({
-        environment: banlistStore.environment,
-        selected: banlistStore.selected,
-      }),
-    );
+    const value = JSON.stringify({
+      environment: banlistStore.environment,
+      selected: banlistStore.selected,
+    });
+    localStorage.setItem(STORAGE_KEY, value);
+    lastPreference = value;
   } catch {
     // 私密模式等环境仍可在本次会话中切换。
   }
-});
+}
+
+// Loading a database is independent of changing a player's selection.
+subscribe(banlistStore.selected, savePreference);
+
+export function selectDeckEnvironment(environment: DeckEnvironment) {
+  banlistStore.environment = environment;
+  savePreference();
+}
+
+export function restoreDeckEnvironment(previous: DeckEnvironment) {
+  banlistStore.environment = previous;
+  // A failed download should only undo this tab's own saved selection.
+  try {
+    if (localStorage.getItem(STORAGE_KEY) === lastPreference) savePreference();
+  } catch {
+    // The local fallback still works when storage is unavailable.
+  }
+}

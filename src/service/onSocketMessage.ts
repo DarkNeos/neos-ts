@@ -229,8 +229,7 @@ async function handlePacket(
       break;
     }
     default: {
-      console.log(packet);
-
+      console.warn("Unhandled room packet", packet.proto);
       break;
     }
   }

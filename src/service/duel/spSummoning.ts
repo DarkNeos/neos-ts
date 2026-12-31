@@ -1,9 +1,8 @@
 import { fetchCard, ygopro } from "@/api";
 import { TYPE_TOKEN } from "@/common";
 import { Container } from "@/container";
-import { AudioActionType, playEffect } from "@/infra/audio";
+import { AudioActionType } from "@/infra/audio";
 import i18next from "@/infra/i18n";
-import { displaySummonEffect } from "@/ui/Duel/PlayMat/SummonEffect";
 
 import { fetchEsHintMeta } from "./util";
 
@@ -13,13 +12,13 @@ export default async (
 ) => {
   if (container.conn.cancelled) return;
   const type = fetchCard(spSummoning.code).data.type ?? 0;
-  playEffect(
+  const context = container.context;
+  context.presentation.sound(
     type & TYPE_TOKEN
       ? AudioActionType.SOUND_TOKEN
       : AudioActionType.SOUND_SPECIAL_SUMMON,
   );
 
-  const context = container.context;
   fetchEsHintMeta({
     context: context,
     originMsg: i18next.t("Hint:Special"),
@@ -31,5 +30,5 @@ export default async (
     spSummoning.code,
     spSummoning.location,
   );
-  await displaySummonEffect(spSummoning.location, type, "special");
+  await context.presentation.summon(spSummoning.location, type, "special");
 };
