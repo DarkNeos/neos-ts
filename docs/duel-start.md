@@ -18,8 +18,9 @@ the visible room establishes why a particular connection ended.
   Ignore a late loader when its navigation has been aborted.
 - After MSG_START, replace the waiting controls with the same shutter,
   emblem and rotation used for page transitions, plus one localized line
-  about loading duel resources. Keep the label visible when motion is
-  disabled. Do not delay a ready board to finish a transition.
+  about loading duel resources. Render this status outside the scaled
+  board to keep the label readable in landscape. Keep the label visible
+  when motion is disabled. Do not delay a ready board for a transition.
   Packets still update the game in order. Show the turn, phase and current
   prompt on the board as soon as it mounts. Browser Back can cancel the
   pending transition. ConnectionStatus still handles transport failures.

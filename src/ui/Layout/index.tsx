@@ -12,6 +12,7 @@ import {
   UserOutlined,
 } from "@ant-design/icons";
 import React, { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import {
   type LoaderFunction,
@@ -76,7 +77,7 @@ const ShutterEmblem = ({ label }: { label?: string }) => (
   </>
 );
 
-// Reuse the covered shutter without holding a live route for a transition.
+// Keep the status at viewport scale even on short landscape screens.
 export function LoadingShutter({
   label,
   testId,
@@ -84,7 +85,7 @@ export function LoadingShutter({
   label: string;
   testId: string;
 }) {
-  return (
+  return createPortal(
     <div
       className={styles.veil}
       data-phase="covered"
@@ -92,7 +93,8 @@ export function LoadingShutter({
       data-testid={testId}
     >
       <ShutterEmblem label={label} />
-    </div>
+    </div>,
+    document.body,
   );
 }
 

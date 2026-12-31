@@ -102,6 +102,14 @@ for (const outcome of [
     await expect(loading).toHaveText("正在加载决斗资源");
     await expect(loading.locator("img")).toBeVisible();
     await expect(loading.getByRole("button")).toHaveCount(0);
+    if (outcome === "disconnect") {
+      await page.setViewportSize({ width: 844, height: 390 });
+      const label = loading.getByText("正在加载决斗资源", { exact: true });
+      await expect(label).toBeInViewport();
+      // The scaled waiting room would shrink this 16px line below 16px high.
+      expect((await label.boundingBox())?.height).toBeGreaterThanOrEqual(24);
+      await page.setViewportSize({ width: 390, height: 844 });
+    }
     await expect
       .poll(() =>
         events
