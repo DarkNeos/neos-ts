@@ -188,6 +188,9 @@
     "ReplayHint": "选择本地录像文件，或把文件拖入窗口，再点「开始回放」。",
     "Watch": "MC观战列表",
     "WatchHint": "登录萌卡后打开「MC观战列表」，选中一个房间，再点「进入观战」。",
+    "Settings": "系统设置",
+    "SettingsViaAvatar": "点击头像，从菜单中打开「系统设置」。",
+    "SettingsHint": "在「语言」里切换界面语言，在「音频设置」里开启音乐和音效。",
     "Appearance": "更换卡套",
     "AppearanceHint": "这里可以更换卡套等外观。"
   },

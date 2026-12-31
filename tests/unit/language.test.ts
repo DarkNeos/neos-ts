@@ -48,6 +48,27 @@ test("translations cover the same labels and preserve interpolation and escaping
     assert.deepEqual(placeholders(language), expected, language);
 });
 
+test("the lobby tour names the settings menu and both tabs in every language", () => {
+  for (const folder of Object.values(folders)) {
+    const { Header, MatchTour, SystemSettings } = read(
+      `ui/I18N/Source/${folder}/translation.json`,
+    );
+    assert.equal(MatchTour.Settings, Header.SystemSettings, folder);
+    assert.ok(
+      MatchTour.SettingsViaAvatar.includes(Header.SystemSettings),
+      folder,
+    );
+    assert.ok(
+      MatchTour.SettingsHint.includes(SystemSettings.LanguageSettings),
+      folder,
+    );
+    assert.ok(
+      MatchTour.SettingsHint.includes(SystemSettings.AudioSettings),
+      folder,
+    );
+  }
+});
+
 test("Japanese catalogue labels cover the current sleeves and AI deck IDs", () => {
   const { Sleeve, BotDeck } = read("ui/I18N/Source/Japanese/catalogue.json");
   for (const { id } of read("config/sleeves.json"))

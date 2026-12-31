@@ -19,6 +19,7 @@ const controls = {
   Casual: "match-mode-casual",
   Replay: "match-mode-replay",
   Watch: "match-mode-watch",
+  Settings: "system-settings",
   Appearance: "match-mode-appearance",
 };
 type Step = keyof typeof controls;
@@ -30,19 +31,20 @@ function isMenuOpen() {
   );
 }
 
+const control = (id: string) =>
+  document.querySelector<HTMLElement>(`[data-testid="${id}"]`);
+
 function resolveStep(step: Step) {
-  return () => ({
-    target: document.querySelector<HTMLElement>(
-      `[data-testid="${controls[step]}"]`,
-    ),
-    // Keep deck selection available next to the editor shortcut.
-    avoid:
-      step === "Edit"
-        ? document.querySelector<HTMLElement>(
-            '[data-testid="match-deck-select"]',
-          )
-        : undefined,
-  });
+  return () => {
+    const target = control(controls[step]);
+    if (step === "Settings" && !target?.getClientRects().length)
+      return { target: control("account-menu"), hint: "SettingsViaAvatar" };
+    return {
+      target,
+      // Keep deck selection available next to the editor shortcut.
+      avoid: step === "Edit" ? control("match-deck-select") : undefined,
+    };
+  };
 }
 
 export function MatchTour({ ready }: { ready: boolean }) {
