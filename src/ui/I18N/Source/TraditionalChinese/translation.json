@@ -10,21 +10,11 @@
     "Case": "診斷編號",
     "Copy": "複製診斷編號",
     "Copied": "已複製",
-    "Recent": "最近診斷編號",
-    "Help": "說明與意見回饋",
-    "Empty": "最近七天沒有診斷編號。",
     "Failed": "網頁載入失敗",
     "RetryHelp": "請重新載入網頁後再試。",
-    "Redirect": "正在返回首頁，編號已嘗試儲存。",
+    "Redirect": "即將自動返回首頁，請先複製診斷編號。",
     "Reload": "重新載入",
-    "Return": "返回首頁",
-    "home": "首頁",
-    "lobby": "大廳",
-    "build": "組牌",
-    "duel": "決鬥",
-    "waiting_room": "候場",
-    "side": "換備牌",
-    "other": "其他"
+    "Return": "返回首頁"
   },
   "Header": {
     "Brand": "NEOS",

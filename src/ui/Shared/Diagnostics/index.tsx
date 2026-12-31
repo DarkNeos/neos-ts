@@ -8,11 +8,7 @@ import {
   pageError,
   showPage,
 } from "@/infra/diagnostics";
-import {
-  createCase,
-  type DiagnosticRoute,
-  recentCases,
-} from "@/infra/diagnostics/cases";
+import { createCase, type DiagnosticRoute } from "@/infra/diagnostics/cases";
 import { Button, Modal } from "@/ui/controls";
 import styles from "@/ui/RouteError.module.scss";
 
@@ -56,35 +52,6 @@ export function LiveCaseButton({ className }: { className?: string }) {
         <CopyCase id={id} />
       </Modal>
     </>
-  );
-}
-export function RecentDiagnostics({
-  open,
-  close,
-}: {
-  open: boolean;
-  close: () => void;
-}) {
-  const { t } = useTranslation("Diagnostics");
-  const cases = open ? recentCases() : [];
-  return (
-    <Modal title={t("Recent")} open={open} footer={null} onCancel={close}>
-      {cases.length ? (
-        <ul>
-          {cases.map((item) => (
-            <li key={item.id}>
-              <time>{new Date(item.time).toLocaleString()}</time>
-              {" · "}
-              {t(item.route)}
-              <br />
-              <CopyCase id={item.id} />
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p>{t("Empty")}</p>
-      )}
-    </Modal>
   );
 }
 

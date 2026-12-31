@@ -6,7 +6,6 @@ import {
   MenuFoldOutlined,
   MenuOutlined,
   MenuUnfoldOutlined,
-  QuestionCircleOutlined,
   ReloadOutlined,
   SettingFilled,
   TeamOutlined,
@@ -33,7 +32,7 @@ import { deckLibraryStore } from "@/stores/deckLibraryStore";
 import { mdproDeckStore } from "@/stores/mdproDeckStore";
 import { LobbyDecoration } from "@/themes";
 import { Avatar, Button, Dropdown } from "@/ui/controls";
-import { PageDiagnostics, RecentDiagnostics } from "@/ui/Shared/Diagnostics";
+import { PageDiagnostics } from "@/ui/Shared/Diagnostics";
 import { PageVisit } from "@/ui/Shared/PageVisit";
 import { signIn } from "@/ui/Shared/useRequireLogin";
 
@@ -152,7 +151,6 @@ export const Component = () => {
     /^\/duel\/?$/.test(pathname) ? DUEL_VIEWPORT_SCALE : DEFAULT_VIEWPORT_SCALE,
   );
   const pathnamesHideHeader = ["/waitroom", "/duel", "/duel/", "/side"];
-  const [feedbackOpen, setFeedbackOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const callbackUrl = `${location.origin}/match/`;
   const onLogout = () => {
@@ -188,18 +186,6 @@ export const Component = () => {
           },
         ]
       : []),
-    {
-      key: "feedback",
-      icon: <QuestionCircleOutlined />,
-      label: i18n("Diagnostics:Help"),
-      children: [
-        {
-          key: "recent-diagnostics",
-          label: i18n("Diagnostics:Recent"),
-          onClick: () => setFeedbackOpen(true),
-        },
-      ],
-    },
     {
       key: "profile",
       icon: <UserOutlined />,
@@ -419,10 +405,6 @@ export const Component = () => {
         </div>
       )}
       {guide.open && <HomeScreenGuide onClose={() => guide.setOpen(false)} />}
-      <RecentDiagnostics
-        open={feedbackOpen}
-        close={() => setFeedbackOpen(false)}
-      />
       <SettingDialog
         open={settingsOpen}
         onClose={() => setSettingsOpen(false)}

@@ -72,6 +72,39 @@ test("Safari and the web app manifest share a full-size Home Screen icon", async
   expect(size).toEqual([512, 512]);
 });
 
+for (const touch of [true, false]) {
+  test.describe(touch ? "portrait phone" : "desktop", () => {
+    test.use({
+      viewport: touch
+        ? { width: 390, height: 844 }
+        : { width: 1366, height: 900 },
+      hasTouch: touch,
+      isMobile: touch,
+    });
+
+    test("lobby account menu omits diagnostic history and still opens settings", async ({
+      page,
+    }) => {
+      await mockLobbyResources(page);
+      await page.goto("/match", { waitUntil: "domcontentloaded" });
+      const account = page.getByRole("button", { name: "账号菜单" });
+      const settings = page.getByRole("menuitem", { name: "系统设置" });
+      const heading = page.getByRole("heading", { name: "决斗大厅" });
+      const activate = touch ? "tap" : "click";
+      await account[activate]();
+      await expect(settings).toBeVisible();
+      await expect(page.getByText(/帮助与反馈|最近诊断编号/)).toHaveCount(0);
+      await heading[activate]();
+      await expect(settings).toBeHidden();
+      await account[activate]();
+      await settings[activate]();
+      await expect(
+        page.getByRole("dialog", { name: "系统设置" }),
+      ).toBeVisible();
+    });
+  });
+}
+
 test("account menu sign-in returns to the lobby and start works after reload", async ({
   page,
 }) => {
