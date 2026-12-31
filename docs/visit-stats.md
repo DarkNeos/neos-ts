@@ -42,9 +42,12 @@ minute for deliveries across midnight. Submissions are best effort.
 Origin checks and rate limits cannot establish that a visitor is human.
 
 Use the existing host, TLS virtual host, Rust receiver and PostgreSQL roles.
-Separate uniqueness tables hold event IDs and visitor IDs without a link
-between them. Only an unseen event can increment PV. Its visitor increments
-UV only on the first insert for that day. Commit both counts together.
+Separate uniqueness tables hold event IDs and visitor IDs. Neither the
+collector nor the reader can select the keys. Only an unseen event can
+increment PV. Its visitor increments UV only on the first insert for that
+day. Committing both counts together means a privileged database owner
+can correlate the two inserts for a first visit through PostgreSQL transaction
+metadata until the keys expire. The reader exposes only the daily totals.
 The daily expiry job discards deduplication keys for closed days after the
 grace period. Only the day and two totals remain. Diagnostic submissions,
 release checks, seven-day history and lookup by case ID remain independent.
@@ -93,5 +96,6 @@ integration test starts its own Debian container with nginx, the Rust binary
 and PostgreSQL 17. It mounts the checkout inputs read-only and publishes
 only nginx on a random loopback port. The fixture controls the receiver's
 clock with libfaketime and the browser clock with Playwright. It revokes
-only the test collector's visit privilege to exercise a 503. It stops the container on exit. Run `node tests/diagnostics/browser.mjs`
-with the live flag unset to check the original diagnostic flows locally.
+only the test collector's visit privilege to exercise a 503. It stops the
+container on exit. Run `node tests/diagnostics/browser.mjs` with the live flag
+unset to check the original diagnostic flows locally.

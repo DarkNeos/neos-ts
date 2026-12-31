@@ -45,7 +45,8 @@ $$;
 REVOKE ALL ON FUNCTION collect_batch(uuid, text, jsonb) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION collect_batch(uuid, text, jsonb) TO neos_collector;
 
--- Keep no event-to-visitor mapping. Only the day totals outlive deduplication.
+-- Only daily totals are readable. The owner can see the shared transaction
+-- ID on first inserts until the deduplication keys expire.
 CREATE TABLE IF NOT EXISTS visit_events (
     event_id uuid PRIMARY KEY, day date NOT NULL
 );

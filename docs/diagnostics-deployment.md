@@ -64,7 +64,9 @@ the retired scripts. It preserves the manual allowlist and the last seen
 release times. Check the units and timers with
 `systemctl status 'neos-diagnostics*'`. Test a registered build in an isolated environment.
 The receiver permits up to four concurrent writes per endpoint and returns
-503 on saturation or a database timeout. Only the release unit needs network
+503 on saturation or a database timeout. A stalled connection closes when
+the five-second request deadline expires, even if the database cannot respond
+to its own two-second statement timeout. Only the release unit needs network
 access to the public site.
 
 The installer checks the existing diagnostics nginx container and selects a dedicated numeric group available on both sides before changing any service. This establishes the database, dedicated roles, receiver and timers. The collector can execute the two insertion functions. The reader can select the seven-day view and daily totals. The expiration identity can execute the expiration function. The PostgreSQL server sets the reception time. The daily UTC timer removes expired rows. The dedicated installation has WAL archiving off. Operators enabling snapshots or archived WAL must limit recoverable copies to the additional seven days in the original retention design.

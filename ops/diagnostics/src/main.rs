@@ -18,7 +18,10 @@ use tokio::{
     sync::Semaphore,
     time::{sleep, timeout},
 };
-use tokio_postgres::{Client, Config, NoTls, types::Json};
+use tokio_postgres::{
+    Config, NoTls, Row,
+    types::{Json, ToSql},
+};
 
 const SOCKET: &str = "/var/lib/neos-ingress/http.sock";
 const ORIGINS: [&str; 2] = ["https://neos.moecube.com", "https://www.neos.moe"];
@@ -147,14 +150,11 @@ async fn dispatch(req: Request, response: &mut HeaderMap) -> Result<(), Status> 
     if visit {
         let (day, event, visitor) = payload::visit(raw, Utc::now()).ok_or(Status::BAD_REQUEST)?;
         let _permit = VISITS.try_acquire().map_err(|_| unavailable)?;
-        connect()
-            .await?
-            .query_one(
-                "SELECT collect_visit($1, $2, $3)",
-                &[&day, &event, &visitor],
-            )
-            .await
-            .map_err(|_| unavailable)?;
+        query(
+            "SELECT collect_visit($1, $2, $3)",
+            &[&day, &event, &visitor],
+        )
+        .await?;
     } else {
         let (id, release, events) = payload::batch(raw).ok_or(Status::BAD_REQUEST)?;
         if !releases::registered(&release)
@@ -164,14 +164,11 @@ async fn dispatch(req: Request, response: &mut HeaderMap) -> Result<(), Status> 
             return Err(Status::CONFLICT);
         }
         let _permit = EVENTS.try_acquire().map_err(|_| unavailable)?;
-        let result = connect()
-            .await?
-            .query_one(
-                "SELECT collect_batch($1, $2, $3)",
-                &[&id, &release, &Json(events)],
-            )
-            .await
-            .map_err(|_| unavailable)?;
+        let result = query(
+            "SELECT collect_batch($1, $2, $3)",
+            &[&id, &release, &Json(events)],
+        )
+        .await?;
         if !result.get::<_, bool>(0) {
             return Err(Status::TOO_MANY_REQUESTS);
         }
@@ -179,7 +176,7 @@ async fn dispatch(req: Request, response: &mut HeaderMap) -> Result<(), Status> 
     Ok(())
 }
 
-async fn connect() -> Result<Client, Status> {
+async fn query(sql: &str, params: &[&(dyn ToSql + Sync)]) -> Result<Row, Status> {
     let (client, connection) = Config::new()
         .host_path("/var/run/postgresql")
         .user("neos_collector")
@@ -189,6 +186,10 @@ async fn connect() -> Result<Client, Status> {
         .connect(NoTls)
         .await
         .map_err(|_| Status::SERVICE_UNAVAILABLE)?;
-    tokio::spawn(connection);
-    Ok(client)
+    // Drive the connection inside the request. Cancelling or timing out drops
+    // the socket before the caller releases the endpoint's semaphore permit.
+    tokio::select! {
+        result = client.query_one(sql, params) => result.map_err(|_| Status::SERVICE_UNAVAILABLE),
+        _ = connection => Err(Status::SERVICE_UNAVAILABLE),
+    }
 }
