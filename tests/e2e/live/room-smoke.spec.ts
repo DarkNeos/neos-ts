@@ -1,7 +1,8 @@
-import { test } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 
 import {
   chooseRockPaperScissors,
+  chooseTurnPlayer,
   completeDuelStartSelections,
   createCustomRoom,
   DEFAULT_AI_ROOM_PASSWORD,
@@ -40,7 +41,7 @@ test.describe("live interaction smoke", () => {
     await surrenderAndClosePage(page);
   });
 
-  test("treats rock as rock during AI room mora selection", async ({
+  test("offers another hand after a tie and lets rock beat the AI's scissors", async ({
     page,
   }, testInfo) => {
     testInfo.setTimeout(Number(process.env.LIVE_E2E_TIMEOUT ?? 180000));
@@ -55,15 +56,15 @@ test.describe("live interaction smoke", () => {
     });
 
     await waitForAutoBot(page, room.botName);
+    // The default SS room fixes the AI's hand to scissors.
+    const result = page
+      .getByTestId("waitroom-player-me")
+      .getByTestId("waitroom-mora-result");
+    await chooseRockPaperScissors(page, "scissors");
+    await expect(result).toHaveAttribute("data-hand", "scissors");
     await chooseRockPaperScissors(page, "rock");
-    await page.getByTestId("waitroom-mora-paper").waitFor({
-      state: "visible",
-      timeout: 60000,
-    });
-    await completeDuelStartSelections(page, {
-      mora: "paper",
-      tp: "first",
-    });
+    await expect(result).toHaveAttribute("data-hand", "rock");
+    await chooseTurnPlayer(page, "first");
     await expectDuelStarted(page);
     await surrenderAndClosePage(page);
   });
