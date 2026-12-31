@@ -188,6 +188,9 @@
     "ReplayHint": "選擇本機重播檔，或把檔案拖入視窗，再點「開始重播」。",
     "Watch": "MC 觀戰清單",
     "WatchHint": "登入萌卡後開啟「MC 觀戰清單」，選取一個房間，再點「進入觀戰」。",
+    "Settings": "系統設定",
+    "SettingsViaAvatar": "點選頭像，從選單中開啟「系統設定」。",
+    "SettingsHint": "在「語言」中切換介面語言，在「音訊設定」中開啟音樂和音效。",
     "Appearance": "更換卡套",
     "AppearanceHint": "這裡可以更換卡套等外觀。"
   },

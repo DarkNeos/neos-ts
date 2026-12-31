@@ -332,6 +332,7 @@ export const Component = () => {
               <button
                 type="button"
                 className={styles.utility}
+                data-testid="account-menu"
                 aria-label={i18n("AccountMenu")}
                 aria-haspopup="menu"
                 aria-expanded={accountOpen}
@@ -345,6 +346,7 @@ export const Component = () => {
             <button
               type="button"
               className={styles.utility}
+              data-testid="system-settings"
               onClick={showSettings}
               aria-label={i18n("SystemSettings")}
             >

@@ -259,13 +259,16 @@ test("closing early preserves independent first visits when starting in the edit
   for (let run = 0; run < 2; run++) {
     await launcher(page).click();
     await expect(title(page)).toHaveText("组建卡组");
-    await expect(page.getByText("第 1 步，共 10 步")).toBeVisible();
+    await expect(page.getByText("第 1 步，共 11 步")).toBeVisible();
     await next(page).click();
     await page.keyboard.press("Escape");
     await expect(launcher(page)).toBeFocused();
   }
 });
 
+const settingsHint =
+  "在「语言」里切换界面语言，在「音频设置」里开启音乐和音效。";
+const avatarHint = "点击头像，从菜单中打开「系统设置」。 " + settingsHint;
 const steps = [
   ["卡组编辑", "点击「卡组编辑」进入组卡页。"],
   ["单人模式", "和人机进行 1v1 对战。"],
@@ -282,6 +285,7 @@ const steps = [
   ],
   ["录像回放", /本地录像.*开始回放/],
   ["MC观战列表", /登录萌卡.*房间.*进入观战/],
+  ["系统设置", settingsHint],
   ["外观", "这里可以更换卡套等外观。"],
 ] as const;
 
@@ -347,13 +351,16 @@ for (const phone of [false, true]) {
       const deck = page.getByTestId("match-deck-select");
       const selected = await deck.textContent();
       for (const [index, [name, hint]] of steps.entries()) {
-        await expect(page.locator("#tour-body")).toHaveText(hint);
+        const viaAvatar = phone && name === "系统设置";
+        await expect(page.locator("#tour-body")).toHaveText(
+          viaAvatar ? avatarHint : hint,
+        );
         await expect(
-          page.getByText(`第 ${index + 1} 步，共 10 步`),
+          page.getByText(`第 ${index + 1} 步，共 ${steps.length} 步`),
         ).toBeVisible();
-        await checkPosition(page, name);
+        await checkPosition(page, viaAvatar ? "账号菜单" : name);
         await close(page).click({ trial: true });
-        if ([0, 2, 6, 9].includes(index))
+        if ([0, 2, 6, 9, 10].includes(index))
           await page.screenshot({
             path: info.outputPath(`step-${index + 1}.png`),
             animations: "disabled",
@@ -391,6 +398,57 @@ for (const phone of [false, true]) {
     });
   });
 }
+
+test("a manual tour follows the visible settings entry across a resize", async ({
+  page,
+}) => {
+  await page.goto("/match", { waitUntil: "domcontentloaded" });
+  await close(page).click();
+  await launcher(page).click();
+  for (let i = 0; i < 9; i++) await next(page).click();
+  await expect(title(page)).toHaveText("系统设置");
+  await checkPosition(page, "系统设置");
+  await page.getByRole("button", { name: "系统设置" }).click();
+  const dialog = page.getByRole("dialog", { name: "系统设置" });
+  await expect(title(page)).toBeHidden();
+  await dialog.getByRole("tab", { name: "音频设置" }).click();
+  const music = dialog.getByRole("checkbox", { name: "开启音乐" });
+  const effects = dialog.getByRole("checkbox", { name: "开启音效" });
+  await music.check();
+  await expect(effects).not.toBeChecked();
+  await effects.check();
+  await expect(music).toBeChecked();
+  await page.keyboard.press("Escape");
+  await expect(title(page)).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.locator("#tour-body")).toHaveText(avatarHint);
+  await checkPosition(page, "账号菜单");
+  await page.getByRole("button", { name: "账号菜单" }).click();
+  await expect(title(page)).toBeHidden();
+  await page.getByRole("menuitem", { name: "系统设置" }).click();
+  await expect(music).toBeChecked();
+  await expect(effects).toBeChecked();
+  await dialog.getByRole("tab", { name: "语言" }).click();
+  await dialog.getByText("English").click();
+  await expect(page.locator("html")).toHaveAttribute("lang", "en");
+  const start = page.getByRole("button", { name: "Lobby tour" });
+  await start.click();
+  for (let i = 0; i < 9; i++)
+    await page.getByRole("button", { name: "Next", exact: true }).click();
+  await expect(page.locator("#tour-body")).toContainText("avatar");
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await checkPosition(page, "System Settings");
+  await expect(page.locator("#tour-body")).not.toContainText("avatar");
+  await page.getByRole("button", { name: "Close tour" }).click();
+  await expect(start).toBeFocused();
+  await page.getByRole("button", { name: "System Settings" }).click();
+  await expect(
+    page.getByRole("checkbox", { name: "Music", exact: true }),
+  ).toBeChecked();
+  await expect(
+    page.getByRole("checkbox", { name: "Sound effects" }),
+  ).toBeChecked();
+});
 
 test("the highlighted room dialogs own Escape and expose the advertised options", async ({
   page,

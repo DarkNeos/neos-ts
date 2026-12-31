@@ -188,6 +188,9 @@
     "ReplayHint": "Selecione um arquivo de replay local ou arraste-o para a janela. Toque em Iniciar Replay.",
     "Watch": "Assista a um duelo",
     "WatchHint": "Entre no MyCard, abra a Lista de espectadores, selecione uma sala e toque em Assistir.",
+    "Settings": "Configurações do sistema",
+    "SettingsViaAvatar": "Abra o menu do avatar e escolha Configurações do sistema.",
+    "SettingsHint": "Em Idioma, altere o idioma da interface. Em Configurações de áudio, ative a música e os efeitos sonoros.",
     "Appearance": "Troque os protetores",
     "AppearanceHint": "Abra Aparência, escolha a posição do deck e selecione o protetor. A escolha é salva neste dispositivo."
   },

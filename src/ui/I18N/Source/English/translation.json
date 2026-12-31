@@ -188,6 +188,9 @@
     "ReplayHint": "Choose a local replay file or drop it into the dialog, then click Start Replay.",
     "Watch": "Spectate a duel",
     "WatchHint": "Sign in to MyCard, open Spectator List, pick a room and click Enter Spectator Mode.",
+    "Settings": "System Settings",
+    "SettingsViaAvatar": "Open your avatar menu and choose System Settings.",
+    "SettingsHint": "Change the interface language under Language. Turn on music and sound effects under Audio.",
     "Appearance": "Change sleeves",
     "AppearanceHint": "Open Appearance, choose a deck slot and select a sleeve. Your choice is saved on this device."
   },
