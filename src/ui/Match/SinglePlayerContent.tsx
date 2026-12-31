@@ -30,7 +30,9 @@ export const SinglePlayerContent: React.FC<{
           { value: "", label: t("RandomAI") },
           ...aiBots.map((bot) => ({
             value: bot.deck,
-            label: `${bot.name} · ${deckLabel(bot)} (${bot.deck})`,
+            label: `${t(`BotName:${bot.deck}`, {
+              defaultValue: bot.name,
+            })} · ${deckLabel(bot)} (${bot.deck})`,
           })),
         ]}
         notFoundContent={t("AINotFound")}
