@@ -107,7 +107,6 @@ const adapter: ReplayImportAdapter<ReplayDeck, ReplayPlaybackInput> = {
     replayStore.deckError = deckError;
   },
   startPlayback(data, signal) {
-    replayStore.beginReplay();
     return connectSrvpro({
       ip: "",
       player: "",

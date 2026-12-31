@@ -399,6 +399,8 @@ export const connectSrvpro = async (
       throw new Error(i18next.t("Errors:Offline"));
     let conn: WebSocketStream;
     if (replay) {
+      // A rejected or cancelled import must not put the next live game in replay mode.
+      replayStore.beginReplay();
       conn = initReplaySocket(params.replayData);
     } else {
       live = {

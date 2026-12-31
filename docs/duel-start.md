@@ -30,6 +30,9 @@ the visible room establishes why a particular connection ended.
   action in the lobby and prevent a new live or replay stream from starting
   with the abandoned request. Vite can mark styles as seen even when they
   failed, so reloading the document is safer than calling import again.
+  Keep both matchmaking queues disabled until the field is available.
+  Start replay mode only when opening the replay stream, so an aborted
+  attempt cannot suppress input in the next live game.
 - No protocol, engine, animation delay, replay checkpoint or deck changes.
 
 ## Verification

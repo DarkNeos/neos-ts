@@ -17,7 +17,9 @@ test.use({
 });
 
 const game = (msg: wire.YGOProMsgBase) =>
-  new wire.YGOProStocGameMsg().fromPartial({ msg }).toFullPayload();
+  Buffer.from(
+    new wire.YGOProStocGameMsg().fromPartial({ msg }).toFullPayload(),
+  );
 
 for (const outcome of [
   "leave",
@@ -107,24 +109,49 @@ for (const outcome of [
         ["waiting_room", 1, "MAIN1"],
       ]);
     const lobby = page.getByTestId("match-mode-custom-room");
-    if (outcome === "late failure") {
+    const queues = ["competitive", "casual"].map((name) =>
+      page.getByTestId("match-mode-" + name),
+    );
+    if (outcome === "late failure" || outcome === "leave") {
       await loading.getByRole("button", { name: "返回大厅" }).click();
       await expect(lobby).toBeVisible();
       const notice = page.getByTestId("connection-status");
       await expect(notice).toContainText("正在加载决斗场");
-      await route.abort();
-      await expect(notice).toContainText("决斗场加载失败");
-      await page.screenshot({ path: info.outputPath("late-failure.png") });
-      // Even an immediate retry must not open another socket in a broken document.
-      await lobby.click();
-      await page.getByTestId("match-modal-password").fill("NC#retry");
-      await page.getByTestId("match-modal-join").click();
-      await expect(page.getByTestId("match-modal-join")).toBeEnabled();
-      expect(sockets).toBe(1);
-      await page.unroute("**/Duel/Main.tsx*");
-      await notice.getByRole("button", { name: "重新加载" }).click();
+      for (const queue of queues) await expect(queue).toBeDisabled();
+      if (outcome === "leave") {
+        // A replay rejected before playback must not change the next live session.
+        await page.getByTestId("match-mode-replay").click();
+        const dialog = page.getByRole("dialog", { name: "选择回放" });
+        await dialog
+          .locator('input[type="file"]')
+          .setInputFiles(
+            "tests/e2e/fixtures/replays/minimal-duel/replay.yrp3d",
+          );
+        await dialog.getByRole("button", { name: "开始回放" }).click();
+        await expect(page.locator(".neos-message-error")).toHaveText(
+          "正在加载决斗场",
+        );
+        await page.keyboard.press("Escape");
+        await expect(dialog).toBeHidden();
+        await route.continue();
+      } else {
+        await route.abort();
+        await expect(notice).toContainText("决斗场加载失败");
+        for (const queue of queues) await expect(queue).toBeDisabled();
+        await page.screenshot({ path: info.outputPath("late-failure.png") });
+        // Even an immediate retry must not open another socket in a broken document.
+        await lobby.click();
+        await page.getByTestId("match-modal-password").fill("NC#retry");
+        await page.getByTestId("match-modal-join").click();
+        await expect(page.getByTestId("match-modal-join")).toBeEnabled();
+        expect(sockets).toBe(1);
+        await page.unroute("**/Duel/Main.tsx*");
+        await notice.getByRole("button", { name: "重新加载" }).click();
+      }
       await expect(notice).toBeHidden();
       await expect(lobby).toBeVisible();
+      await expect(page).toHaveURL(/\/match$/);
+      for (const queue of queues) await expect(queue).toBeEnabled();
       await lobby.click();
       await page.getByTestId("match-modal-player").fill("Host");
       await page.getByTestId("match-modal-password").fill("NC#retry");
@@ -132,23 +159,37 @@ for (const outcome of [
       await expect(page.getByTestId("waitroom-start")).toBeVisible();
       expect(sockets).toBe(2);
       server!.send(opening);
+      server!.send(
+        game(
+          new wire.YGOProMsgSelectIdleCmd().fromPartial({
+            player: 0,
+            summonableCount: 0,
+            spSummonableCount: 0,
+            reposableCount: 0,
+            msetableCount: 0,
+            ssetableCount: 0,
+            activatableCount: 0,
+            canBp: 0,
+            canEp: 1,
+            canShuffle: 0,
+          }),
+        ),
+      );
+      await expect(page.getByTestId("duel-surrender")).toBeVisible();
+      await expect(page.getByTestId("duel-phase-select")).toBeEnabled();
       await expect(page.getByTestId("duel-phase-select")).toHaveAttribute(
         "data-current-phase",
         "main1",
       );
       return;
     }
-    if (outcome === "disconnect" || outcome === "leave") {
+    if (outcome === "disconnect") {
       const notice = page.getByTestId("connection-status");
-      if (outcome === "disconnect") {
-        await server!.close();
-        await expect(notice).toContainText("连接已断开");
-        await expect(loading).toBeHidden();
-        await page.screenshot({ path: info.outputPath("disconnect.png") });
-      }
-      await (outcome === "disconnect" ? notice : loading)
-        .getByRole("button", { name: "返回大厅" })
-        .click();
+      await server!.close();
+      await expect(notice).toContainText("连接已断开");
+      await expect(loading).toBeHidden();
+      await page.screenshot({ path: info.outputPath("disconnect.png") });
+      await notice.getByRole("button", { name: "返回大厅" }).click();
       await expect(lobby).toBeVisible();
       await route.continue();
       // Wait for the same late module to finish evaluating, including its imports.
