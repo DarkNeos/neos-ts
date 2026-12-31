@@ -6,7 +6,10 @@ import {
   type MdproDeck,
   type MdproResp,
 } from "../api/mdproDeck/schema.ts";
-import { updateCloudDeckYdk } from "../api/mdproDeck/ydk.ts";
+import {
+  hasCompleteCardSections,
+  updateCloudDeckYdk,
+} from "../api/mdproDeck/ydk.ts";
 import i18next from "../infra/i18n.ts";
 import type { IDeck } from "./deckStore";
 import { type CloudLink, deckVersion } from "./localDeckSync.ts";
@@ -74,7 +77,7 @@ function parseDeck(deck: MdproDeck, forSync = false): IDeck | undefined {
   const ydk = deck.deckYdk.replace(/\\r\\n|\\r|\\n/g, "\n");
   // The YDK reader accepts arbitrary text as an empty deck. A summary
   // without a recognizable card section must be resolved before syncing.
-  if (forSync && !/^#main\s*$/m.test(ydk)) return;
+  if (forSync && !hasCompleteCardSections(ydk)) return;
   const content = YGOProDeck.fromYdkString(ydk);
   return {
     deckName: deck.deckName,
@@ -513,9 +516,24 @@ export class PersonalCloudDecks {
     );
     const summaries: MdproDeck[] = [];
     let uncertain = false;
-    // One verified copy suffices even if another candidate is incomplete.
+    // Do not let the order of two revisions of the same ID decide a match.
+    const owned = new Map<string, MdproDeck>();
+    const conflicting = new Set<string>();
     for (const item of list) {
       if (item.userId !== owner.id) continue;
+      const previous = owned.get(item.deckId);
+      if (
+        previous &&
+        (previous.deckUpdateDate !== item.deckUpdateDate ||
+          previous.deckYdk !== item.deckYdk ||
+          conflictsWithCopy(previous, item))
+      )
+        conflicting.add(item.deckId);
+      if (!previous || item.deckName === deck.deckName)
+        owned.set(item.deckId, item);
+    }
+    // One verified copy suffices even if another candidate is incomplete.
+    for (const item of owned.values()) {
       const id = item.deckId;
       const prior = visible.get(id) ?? this.knownDecks.get(id);
       visible.delete(id);
@@ -525,7 +543,11 @@ export class PersonalCloudDecks {
         (item.deckName !== deck.deckName && prior?.deckName !== deck.deckName)
       )
         continue;
-      if (prior && conflictsWithCopy(prior, item)) {
+      if (
+        !id?.trim() ||
+        conflicting.has(id) ||
+        (prior && conflictsWithCopy(prior, item))
+      ) {
         uncertain = true;
         continue;
       }

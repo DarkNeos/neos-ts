@@ -26,8 +26,11 @@ IDs in Main, Extra and Side, including duplicates. Ignore public, deleted
 and other players' records. Exclude IDs linked to another local row.
 For example, a pending rename may still show its old name and cards
 online after a player has reused the name. Read missing or unreadable
-cards from the owner's detail endpoint. Continue checking other candidates
-if one detail fails. An older, missing or conflicting list entry cannot
+cards from the owner's detail endpoint. Require all three YDK sections
+in order and valid card numbers before deciding that a zone is empty.
+Group records by ID first so conflicting versions of one ID cannot win
+by list order. Continue checking other IDs if one detail fails.
+An older, missing or conflicting list entry cannot
 prove that a copy exists or that creation is safe. Without a verified match,
 leave uncertain rows pending until a refresh resolves the discrepancy.
 This check never accepts the offline display cache as proof of a match.

@@ -724,12 +724,64 @@ test("fresh sync skips only an owned private copy with the same name and ordered
     { ...match, deckYdk: match.deckYdk.replace("200", "201") },
     { ...match, deckYdk: match.deckYdk.replace("300", "301") },
   ];
-  dependencies.list = async () => ({ code: 0, data, message: "" });
+  dependencies.list = async () => ({
+    code: 0,
+    data: data.map((item, index) => ({ ...item, deckId: String(index) })),
+    message: "",
+  });
   assert.equal(typeof (await check()), "function");
   data.push({ ...match, deckId: "older", deckYdk: undefined }, match);
   dependencies.detail = async () => {
     throw Error("a full match already exists");
   };
+  assert.equal(await check(), "matched");
+});
+
+test("two versions of one ID cannot hide a missing copy in either order", async () => {
+  const { cloud, dependencies } = setup();
+  let data: MdproDeck[] = [];
+  dependencies.list = async () => ({ code: 0, message: "", data });
+  await cloud.setAccount(account);
+  const deck = { deckName: "one", main: [100], extra: [200], side: [300] };
+  const link = { deckId: "new", status: "reserved" } as const;
+  const check = () => cloud.prepareLocalSync(deck, link, () => true, fresh);
+  const match = { ...record(), deckUpdateDate: 100 };
+  const other = {
+    ...match,
+    deckUpdateDate: 200,
+    deckYdk: ydk.replace("100", "101"),
+  };
+  for (data of [
+    [match, other],
+    [other, match],
+    [match, { ...other, deckName: "renamed" }],
+  ]) {
+    await assert.rejects(check);
+    data.push({ ...match, deckId: "independent" });
+    assert.equal(await check(), "matched");
+  }
+});
+
+test("incomplete YDK needs a usable detail even for an empty local deck", async () => {
+  const { cloud, dependencies } = setup();
+  const deck = { deckName: "one", main: [], extra: [], side: [] };
+  const link = { deckId: "new", status: "reserved" } as const;
+  const check = () => cloud.prepareLocalSync(deck, link, () => true, fresh);
+  const item = { ...record(), deckYdk: "#main" };
+  dependencies.list = async () => ({ code: 0, message: "", data: [item] });
+  await cloud.setAccount(account);
+  dependencies.detail = async () => ({ code: 0, message: "", data: item });
+  for (const invalid of [
+    "#main",
+    "#main\n#extra",
+    "#main\n12x\n#extra\n!side",
+    "#main\n!side\n#extra",
+  ]) {
+    item.deckYdk = invalid;
+    await assert.rejects(check);
+  }
+  const complete = { ...record(), deckYdk: "#main\n#extra\n!side" };
+  dependencies.detail = async () => ({ code: 0, message: "", data: complete });
   assert.equal(await check(), "matched");
 });
 
