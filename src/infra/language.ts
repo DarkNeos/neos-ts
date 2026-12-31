@@ -12,6 +12,23 @@ function isSupportedLanguage(value: string): value is Language {
   return Object.hasOwn(languageLocales, value);
 }
 
+// Older versions wrote "cn" on mount, even when the player made no choice.
+const manualChinese = "manual:cn";
+
+export function parseLanguagePreference(
+  value: string | null,
+): Language | undefined {
+  if (value === manualChinese) return "cn";
+  if (value && value !== "cn" && isSupportedLanguage(value)) return value;
+}
+
+export function saveLanguage(language: Language) {
+  localStorage.setItem(
+    "language",
+    language === "cn" ? manualChinese : language,
+  );
+}
+
 export function detectLanguage(
   browser: Pick<Navigator, "languages" | "language">,
 ): Language {
@@ -49,8 +66,8 @@ export function detectLanguage(
 let detectedLanguage: Language | undefined;
 
 export function getLanguage(): Language {
-  const saved = localStorage.getItem("language");
-  if (saved && isSupportedLanguage(saved)) return saved;
+  const saved = parseLanguagePreference(localStorage.getItem("language"));
+  if (saved) return saved;
   return (detectedLanguage ??= detectLanguage(navigator));
 }
 

@@ -8,6 +8,7 @@ import {
   detectLanguage,
   type Language,
   languageLocales,
+  parseLanguagePreference,
 } from "../../src/infra/language.ts";
 
 const folders = {
@@ -186,4 +187,14 @@ test("empty lists use the primary language and unreadable preferences fall back 
     }),
     "cn",
   );
+});
+
+test("only explicit Simplified Chinese overrides browser preferences", () => {
+  for (const value of [null, "", "cn", "pt", "constructor", "manual:unknown"]) {
+    assert.equal(parseLanguagePreference(value), undefined);
+  }
+  assert.equal(parseLanguagePreference("manual:cn"), "cn");
+  for (const value of ["tw", "en", "ja", "br"]) {
+    assert.equal(parseLanguagePreference(value), value);
+  }
 });

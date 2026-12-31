@@ -30,6 +30,12 @@ export const I18NSelector: React.FC = () => {
             name="neos-language"
             checked={language === lang.value}
             onChange={() => changeLanguage(lang.value)}
+            // Selecting the automatic choice again does not fire a change event.
+            onClick={
+              language === lang.value
+                ? () => changeLanguage(lang.value)
+                : undefined
+            }
           />
           <span className={styles.art} aria-hidden="true">
             <FlagIcon code={lang.flag} alt="" />

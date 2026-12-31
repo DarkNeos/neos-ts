@@ -1,7 +1,12 @@
 import React, { createContext, useContext, useEffect, useState } from "react";
 import { I18nextProvider } from "react-i18next";
 
-import { getLanguage, type Language, languageLocales } from "@/infra/language";
+import {
+  getLanguage,
+  type Language,
+  languageLocales,
+  saveLanguage,
+} from "@/infra/language";
 import i18next from "@/ui/I18N/resources";
 
 interface I18NContextType {
@@ -17,10 +22,9 @@ export const I18NProvider: React.FC<{ children: React.ReactNode }> = ({
   const [language, setLanguage] = useState(getLanguage);
 
   const changeLanguage = (newLanguage: Language) => {
+    saveLanguage(newLanguage);
+    if (newLanguage === language) return;
     setLanguage(newLanguage);
-    localStorage.setItem("language", newLanguage);
-
-    //Force a reload of the page to apply the language change
     window.location.reload();
   };
 

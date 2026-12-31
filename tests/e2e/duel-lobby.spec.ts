@@ -266,7 +266,7 @@ test("invalid language is ignored and Taiwan and Japanese choices persist", asyn
     animations: "disabled",
   });
   await dialog.getByText("简体中文").click();
-  await check("cn", "zh-CN", "主页", "开始游戏");
+  await check("manual:cn", "zh-CN", "主页", "开始游戏");
   await openLanguage("系统设置", "语言");
   const database = page.waitForRequest("**/ja-JP/cards.cdb*");
   const strings = page.waitForRequest("**/ja-JP/strings.conf*");
@@ -282,7 +282,7 @@ test("invalid language is ignored and Taiwan and Japanese choices persist", asyn
     animations: "disabled",
   });
   await dialog.getByText("简体中文").click();
-  await check("cn", "zh-CN", "主页", "开始游戏");
+  await check("manual:cn", "zh-CN", "主页", "开始游戏");
   await openLanguage("系统设置", "语言");
   await dialog.getByText("English").click();
   await check("en", "en", "Home Page", "Start game");

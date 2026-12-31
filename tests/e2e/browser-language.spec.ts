@@ -98,16 +98,63 @@ test("the latest manual choice survives reload and a new browser language", asyn
   ).toBeVisible();
   await reopened.reload({ waitUntil: "domcontentloaded" });
   await expect(reopened.locator("html")).toHaveAttribute("lang", "zh-CN");
-  expect(await reopened.evaluate(() => localStorage.getItem("language"))).toBe(
-    "cn",
-  );
+  await reopened.close();
+  const next = await context.newPage();
+  await openHome(next, ["en-GB"]);
+  await expect(next.getByRole("button", { name: "开始游戏" })).toBeVisible();
 });
 
-test("a saved Simplified Chinese choice from an older profile takes precedence", async ({
-  page,
+test("an old cn value follows each browser preference until the player confirms Simplified Chinese", async ({
+  context,
 }) => {
-  await page.addInitScript(() => localStorage.setItem("language", "cn"));
-  await openHome(page, ["ja-JP"]);
-  await expect(page.getByRole("button", { name: "开始游戏" })).toBeVisible();
-  await expect(page.locator("html")).toHaveAttribute("lang", "zh-CN");
+  const first = await context.newPage();
+  await first.addInitScript(() => localStorage.setItem("language", "cn"));
+  await openHome(first, ["ja-JP"]);
+  await expect(first.getByRole("button", { name: "ゲーム開始" })).toBeVisible();
+  await expect(first.locator("html")).toHaveAttribute("lang", "ja");
+  await first.close();
+
+  const fallback = await context.newPage();
+  await openHome(fallback, ["fr"]);
+  await fallback.getByRole("button", { name: "系统设置" }).click();
+  await fallback.getByRole("tab", { name: "语言" }).click();
+  await expect(fallback.getByRole("radio", { name: "简体中文" })).toBeChecked();
+  await expect(fallback.locator("html")).toHaveAttribute("lang", "zh-CN");
+  expect(await fallback.evaluate(() => localStorage.getItem("language"))).toBe(
+    "cn",
+  );
+  await fallback.getByText("简体中文", { exact: true }).click();
+  await expect(fallback.getByRole("dialog")).toBeVisible();
+  await fallback.close();
+
+  const reopened = await context.newPage();
+  await openHome(reopened, ["en-GB"]);
+  await expect(
+    reopened.getByRole("button", { name: "开始游戏" }),
+  ).toBeVisible();
+  await expect(reopened.locator("html")).toHaveAttribute("lang", "zh-CN");
 });
+
+for (const [saved, html, start] of [
+  ["tw", "zh-TW", "開始遊戲"],
+  ["en", "en", "Start game"],
+  ["ja", "ja", "ゲーム開始"],
+  ["br", "pt-BR", "Iniciar jogo"],
+]) {
+  test(`a legacy ${saved} preference still overrides the browser`, async ({
+    page,
+  }) => {
+    await page.addInitScript(
+      (value) => localStorage.setItem("language", value),
+      saved,
+    );
+    await openHome(page, ["zh-CN"]);
+    await expect(
+      page.getByRole("button", { name: start, exact: true }),
+    ).toBeVisible();
+    await expect(page.locator("html")).toHaveAttribute("lang", html);
+    expect(await page.evaluate(() => localStorage.getItem("language"))).toBe(
+      saved,
+    );
+  });
+}
