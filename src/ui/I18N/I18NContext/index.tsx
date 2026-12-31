@@ -25,10 +25,8 @@ export const I18NProvider: React.FC<{ children: React.ReactNode }> = ({
   };
 
   useEffect(() => {
-    const current = getLanguage();
-    localStorage.setItem("language", current);
-    document.documentElement.lang = languageLocales[current].html;
-  }, []);
+    document.documentElement.lang = languageLocales[language].html;
+  }, [language]);
 
   return (
     <I18NContext.Provider value={{ language, changeLanguage }}>
