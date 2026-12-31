@@ -29,9 +29,12 @@ import {
   roomStore,
   trainingStore,
 } from "@/stores";
+import { connectionStore } from "@/stores/connectionStore";
 import { deckLibraryStore } from "@/stores/deckLibraryStore";
 import { bindRoomControls } from "@/ui/Agent/room";
 import { Avatar, Button, Space, useFeedback } from "@/ui/controls";
+import { loadDuelRoute } from "@/ui/Duel/route";
+import { LoadingShutter } from "@/ui/Layout";
 import { disconnectSession } from "@/ui/Match/util";
 import { IconFont } from "@/ui/Shared";
 import { DeckLibraryPicker } from "@/ui/Shared/DeckLibraryPicker";
@@ -204,12 +207,16 @@ const ActiveRoom: React.FC = () => {
     training,
   ]);
   useEffect(() => bindRoomControls(controls));
+  const choosing =
+    room.stage !== RoomStage.WAITING && room.stage !== RoomStage.DUEL_START;
+  useEffect(() => {
+    if (choosing) void loadDuelRoute();
+  }, [choosing]);
   useEffect(() => {
     if (room.stage === RoomStage.DUEL_START) {
       // 决斗开始，跳转决斗页面
       // 训练替换等待页记录，避免浏览器后退进入已经开始的房间。
       navigate("/duel", { replace: !!trainingStore.session });
-      // TODO: 重置房间状态(也可能是在这个页面的loader之中重置，就看是进房间重置还是离开时重置，可能需要考虑意外离开的情况)
     }
   }, [room.stage]);
   useEffect(() => {
@@ -219,6 +226,8 @@ const ActiveRoom: React.FC = () => {
       roomStore.errorMsg = undefined;
     }
   }, [errorMsg]);
+
+  if (room.stage === RoomStage.DUEL_START) return <DuelLoading />;
 
   return (
     <div className={styles.sheet}>
@@ -416,6 +425,19 @@ const ActiveRoom: React.FC = () => {
     </div>
   );
 };
+
+function DuelLoading() {
+  const { t } = useTranslation("WaitRoom");
+  const connection = useSnapshot(connectionStore);
+  // ConnectionStatus owns the blocking notice and exit while disconnected.
+  if (
+    connection.offline ||
+    connection.phase === "error" ||
+    connection.phase === "disconnected"
+  )
+    return null;
+  return <LoadingShutter testId="duel-loading" label={t("LoadingField")} />;
+}
 
 const moraByHand: Partial<Record<HandType, Mora>> = {
   [HandType.ROCK]: Mora.Rock,

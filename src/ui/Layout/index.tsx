@@ -12,6 +12,7 @@ import {
   UserOutlined,
 } from "@ant-design/icons";
 import React, { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import {
   type LoaderFunction,
@@ -66,14 +67,36 @@ export const loader: LoaderFunction = async () => {
   return null;
 };
 
-const ShutterEmblem = () => (
+const ShutterEmblem = ({ label }: { label?: string }) => (
   <>
     <i className={styles.veilTrace} />
     <div className={styles.veilMark}>
       <img src={`${NeosConfig.assetsPath}/neos-emblem.svg`} alt="" />
+      {label && <span className={styles.veilLabel}>{label}</span>}
     </div>
   </>
 );
+
+// Keep the status at viewport scale even on short landscape screens.
+export function LoadingShutter({
+  label,
+  testId,
+}: {
+  label: string;
+  testId: string;
+}) {
+  return createPortal(
+    <div
+      className={styles.veil}
+      data-phase="covered"
+      role="status"
+      data-testid={testId}
+    >
+      <ShutterEmblem label={label} />
+    </div>,
+    document.body,
+  );
+}
 
 let entranceShown = false;
 

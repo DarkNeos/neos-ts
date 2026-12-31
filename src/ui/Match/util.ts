@@ -35,6 +35,7 @@ import {
 } from "@/stores";
 import { connectionStore } from "@/stores/connectionStore";
 import { resetDuelDialogs } from "@/stores/duelDialogs";
+import { duelRouteState } from "@/ui/Duel/route";
 import i18next from "@/ui/I18N/resources";
 
 import { initializeApp } from "../Layout/utils";
@@ -361,6 +362,9 @@ export const connectSrvpro = async (
   if (params.signal?.aborted) return false;
   if (params.handshake) closeConnection();
   else disconnectSession();
+  // Leaving a room cancels navigation, but the previous field request can
+  // still be pending or failed. Never open a new live or replay stream into it.
+  if (duelRouteState.notice) throw new Error(i18next.t(duelRouteState.notice));
   // 必须先结束旧会话再保存训练快照，避免旧连接的清理覆盖新状态。
   if (params.training) {
     resetUniverse();
@@ -395,6 +399,8 @@ export const connectSrvpro = async (
       throw new Error(i18next.t("Errors:Offline"));
     let conn: WebSocketStream;
     if (replay) {
+      // A rejected or cancelled import must not put the next live game in replay mode.
+      replayStore.beginReplay();
       conn = initReplaySocket(params.replayData);
     } else {
       live = {

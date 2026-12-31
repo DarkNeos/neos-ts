@@ -146,21 +146,13 @@ try {
         "utf8",
       );
       const wrapped = js.replace(
-        /path:"([^"]+)",lazy:\(\)=>(\w+)\(/g,
-        (_, name, preload) =>
-          "path:" +
-          JSON.stringify(name) +
-          ",lazy:()=>window.wrapDiagnosticLoad(" +
-          JSON.stringify(name) +
-          "," +
-          preload +
-          ")(",
+        /path:"([^"]+)",lazy:(\(\)=>)?([\w$]+)(?=[(,}])/g,
+        (_, name, arrow, preload) =>
+          `path:"${name}",lazy:${
+            arrow ?? ""
+          }window.wrapDiagnosticLoad("${name}",${preload})`,
       );
-      assert.notEqual(
-        wrapped,
-        js,
-        "the test must wrap the compiled lazy routes",
-      );
+      assert.ok(wrapped.includes('window.wrapDiagnosticLoad("/duel",'));
       return route.fulfill({
         headers: { "Access-Control-Allow-Origin": origin },
         body: wrapped,
@@ -209,9 +201,11 @@ try {
       .toBeGreaterThan(0);
   }
   async function capture(name, kind = "render_error") {
-    const alert = page
-      .getByRole("alert")
-      .filter({ has: page.getByText("页面加载失败", { exact: true }) });
+    const alert = page.getByRole("alert").filter({
+      has: page.getByText(name === "live" ? "决斗场加载失败" : "页面加载失败", {
+        exact: true,
+      }),
+    });
     const id = await copy(alert);
     output[name] = id;
     if (save) {
@@ -461,7 +455,7 @@ try {
   await delivered(live, "phase_changed");
   await page.evaluate(() => window.allowDuelRender());
   assert.equal(await capture("live"), live);
-  // Navigate away before the automatic full reload to exercise replay replacement
+  // Bypass the full-document lobby link to exercise replay replacement
   // in the same document and module instances as the previous connection.
   await page.evaluate(() => {
     history.pushState({}, "", "/match");
