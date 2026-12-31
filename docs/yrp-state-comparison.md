@@ -37,6 +37,37 @@ the opening pause, release the route, and check that inspection returns the
 requested rendered boards in order. Run the CLI with the original resource set
 to check pairing and report any remaining state differences.
 
+## Losing the inspection page during a seek
+
+In `23012.yrp` the report stopped pairing boards after record 302. The
+next record is a SelectChain for 101307067. The same input and resources
+can pass all 370 checkpoints. Playwright reports a lost execution context
+for several Chrome protocol errors. That message alone cannot establish
+that a navigation occurred or that the card caused the failure.
+
+The diagnostic runner awaits one page evaluation for the whole seek.
+Reloading the duel document after writing record 302 destroys that wait.
+The worker has already posted the complete reference, so treating this
+as a terminal failure leaves 155 core snapshots without rendered boards.
+
+On loss of that evaluation's context, retire the page, drain accepted
+writes and allow one fresh lobby import. Keep the original reference and
+the report prefix, including any differences. Check that the new import
+reproduces the same engine checkpoints and card redirects before accepting
+more boards. Seek from the beginning through the normal dispatcher, asking
+for render acknowledgements only at records still missing from the report.
+The write cursor advances over all batches for a record together.
+
+A second loss, a changed reference, a failed import, a page or write error,
+a stalled render or an interrupt must still produce an error report. This
+recovery belongs only to the CLI. It changes neither player controls nor
+gameplay, comparison rules or report format.
+
+In Chrome, force a main-document reload from a real board callback. Compare
+the recovered report with an uninterrupted run and repeat the loss to check
+the failure prefix. With the original replay and resource bundle, check
+records 302, 303 and 505, all 370 pairs and zero unpaired checkpoints.
+
 ## Progress after a rendered board is written
 
 In 00734.yrp the last paired record was 136 (checkpoint 88, response 36).

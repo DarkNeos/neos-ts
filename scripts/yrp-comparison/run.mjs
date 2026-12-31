@@ -81,7 +81,7 @@ async function run({ input, output, resources, port }) {
   };
   const spool = [];
   let browser,
-    page,
+    activePage,
     server,
     next = 0,
     paired = 0,
@@ -153,7 +153,7 @@ async function run({ input, output, resources, port }) {
     interrupted = true;
     collecting = false;
     // Closing the page rejects the pending navigation, wait or evaluation.
-    page?.close().catch((error) => console.warn(error.message));
+    activePage?.close().catch((error) => console.warn(error.message));
   }
   process.on("SIGINT", interrupt);
   try {
@@ -238,13 +238,31 @@ async function run({ input, output, resources, port }) {
           ? fileURLToPath(new URL("chrome-mac.sh", import.meta.url))
           : undefined,
     });
-    page = await browser.newPage({
+    const upload = {
+      name: meta.input.name,
+      mimeType: "application/octet-stream",
+      buffer: bytes,
+    };
+    const complete = await inspect(origin, files, upload);
+    if (!complete) await inspect(origin, files, upload, true);
+    if (interruption) throw Error(interruption);
+    if (!paired || paired !== spool.length || !termination)
+      throw Error("Incomplete replay comparison");
+  } catch (e) {
+    meta.error = e.message;
+  }
+
+  async function inspect(origin, files, upload, recovering = false) {
+    const page = await browser.newPage({
       locale: "zh-CN",
       serviceWorkers: "block",
     });
     if (interrupted) throw Error("Interrupted by SIGINT");
+    activePage = page;
+    let checked = 0;
+    let changed = false;
     page.on("pageerror", (e) => {
-      inspectionError ??= e.message;
+      if (page === activePage) inspectionError ??= e.message;
     });
     await page.context().route("**/*", async (route) => {
       const u = new URL(route.request().url());
@@ -253,11 +271,11 @@ async function run({ input, output, resources, port }) {
         return route.fulfill({ body: files.get("script.zip") });
       if (u.origin === origin) {
         if (u.pathname !== "/__yrp_checkpoint") return route.continue();
-        if (!collecting) return route.abort();
+        if (!collecting || page !== activePage) return route.abort();
         try {
           const sample = route.request().postDataJSON();
           if (Object.hasOwn(sample, "inputResponses")) {
-            meta.responses = sample.inputResponses;
+            if (!recovering) meta.responses = sample.inputResponses;
             return route.fulfill({ status: 200, body: "ok" });
           }
           if (sample.interruption) {
@@ -265,8 +283,21 @@ async function run({ input, output, resources, port }) {
             return route.fulfill({ status: 200, body: "ok" });
           }
           await collect(async () => {
-            if (sample.batch === -1) spool.length = 0; // core restarted to load a missing script
-            await writeFile(pointFile(spool.length), JSON.stringify(sample));
+            const serialized = JSON.stringify(sample);
+            // A missing script can restart the core. Only the final run counts.
+            if (recovering) {
+              if (sample.batch === -1) {
+                checked = 0;
+                changed = false;
+              }
+              changed ||=
+                checked >= spool.length ||
+                serialized !== (await readFile(pointFile(checked), "utf8"));
+              checked++;
+              return;
+            }
+            if (sample.batch === -1) spool.length = 0;
+            await writeFile(pointFile(spool.length), serialized);
             spool.push(sample.record);
           });
           return await route.fulfill({ status: 200, body: "ok" });
@@ -284,6 +315,7 @@ async function run({ input, output, resources, port }) {
           const data = await readFile(
             path.join(resources, "pre-release", name),
           );
+          files.set(name, data);
           meta.resources["pre-release/" + name] = hash(data);
           return await route.fulfill({ body: data });
         } catch {
@@ -298,8 +330,9 @@ async function run({ input, output, resources, port }) {
         JSON.stringify({ animation: { enabled: false, speed: 0.7 } }),
       ),
     );
-    await page.exposeFunction("receiveNeos", (record, neos) =>
-      collect(async () => {
+    await page.exposeFunction("receiveNeos", (record, neos) => {
+      if (page !== activePage) return;
+      return collect(async () => {
         if (spool[next] !== record)
           throw Error("Out-of-order rendered record " + record);
         while (next < spool.length && spool[next] === record) {
@@ -309,21 +342,23 @@ async function run({ input, output, resources, port }) {
           );
           next++;
         }
-      }),
-    );
+      });
+    });
     await page.exposeFunction("lastWrittenRecord", async () => {
       // One rendered record can cover multiple batches. Wait for the whole
       // collection task before reading the cursor, including any write failure.
       await pending;
       if (inspectionError) throw Error(inspectionError);
-      return collecting && next > 0 ? spool[next - 1] : null;
+      return collecting && page === activePage && next > 0
+        ? spool[next - 1]
+        : null;
     });
     await page.goto(origin + "/match");
     await page.evaluate(async () => {
       (await import("/scripts/yrp-comparison/neos.mjs")).install();
     });
     await page.getByText("录像回放", { exact: true }).click();
-    await page.locator('input[type="file"]').setInputFiles(input);
+    await page.locator('input[type="file"]').setInputFiles(upload);
     await page.getByRole("button", { name: "开始回放", exact: true }).click();
     await page.waitForFunction(
       () => window.importError() || location.pathname.includes("/duel"),
@@ -333,9 +368,18 @@ async function run({ input, output, resources, port }) {
     const error = await page.evaluate(() => window.importError());
     if (error) throw Error(error);
     if (!spool.length) throw Error("No WASM checkpoints");
-    meta.releasedCardCodes = await page.evaluate(async () =>
+    const codes = await page.evaluate(async () =>
       (await import("/scripts/yrp-comparison/neos.mjs")).releasedCardCodes(),
     );
+    if (recovering) {
+      if (interruption) throw Error(interruption);
+      if (
+        changed ||
+        checked !== spool.length ||
+        JSON.stringify(codes) !== JSON.stringify(meta.releasedCardCodes)
+      )
+        throw Error("Replay reference changed during recovery");
+    } else meta.releasedCardCodes = codes;
     // Surface page and binding failures even if the dispatch loop no longer resolves a seek.
     let timer;
     try {
@@ -346,7 +390,10 @@ async function run({ input, output, resources, port }) {
           .getByTestId("replay-toggle")
           .waitFor({ state: "attached", timeout: 0 })
           .then(() =>
-            page.evaluate((records) => window.inspectTimeline(records), spool),
+            page.evaluate(
+              (records) => window.inspectTimeline(records),
+              spool.slice(next),
+            ),
           ),
         new Promise((_, reject) => {
           timer = setInterval(() => {
@@ -363,14 +410,30 @@ async function run({ input, output, resources, port }) {
           }, 500);
         }),
       ]);
+      return true;
+    } catch (error) {
+      if (
+        recovering ||
+        interrupted ||
+        interruption ||
+        inspectionError ||
+        !/^page\.evaluate: Execution context was destroyed, most likely because of a navigation\.?$/.test(
+          error.message,
+        )
+      )
+        throw error;
+
+      // Retire the old bindings before draining writes. A lost evaluation
+      // can race the write of several checkpoints sharing a single record.
+      activePage = undefined;
+      await page.close();
+      await pending;
+      if (inspectionError) throw Error(inspectionError);
+      if (interrupted || next === spool.length) throw error;
+      return false;
     } finally {
       clearInterval(timer);
     }
-    if (interruption) throw Error(interruption);
-    if (!paired || paired !== spool.length || !termination)
-      throw Error("Incomplete replay comparison");
-  } catch (e) {
-    meta.error = e.message;
   }
 
   collecting = false;
