@@ -36,6 +36,12 @@ export const I18NSelector: React.FC = () => {
                 ? () => changeLanguage(lang.value)
                 : undefined
             }
+            // Chrome also skips click for Space on a checked radio.
+            onKeyDown={(event) => {
+              if (event.key !== " " || !event.currentTarget.checked) return;
+              event.preventDefault();
+              if (!event.repeat) event.currentTarget.click();
+            }}
           />
           <span className={styles.art} aria-hidden="true">
             <FlagIcon code={lang.flag} alt="" />

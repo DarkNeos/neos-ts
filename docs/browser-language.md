@@ -15,7 +15,9 @@ Only the storage helper translates this value to and from the internal `cn`
 ID. This keeps each choice atomic and avoids a separate migration flag.
 Other languages keep their existing IDs. Activating an already checked radio
 also saves the choice, so a player can keep the current automatic language
-without switching away first. Reload only when the interface language changes.
+without switching away first. Support both a click and Space on the focused
+radio. Moving focus alone never confirms a choice. Reload only when the
+interface language changes.
 
 On each new document without a valid choice, read `navigator.languages` in
 order. Use `navigator.language` when the list is absent or empty. Skip malformed
