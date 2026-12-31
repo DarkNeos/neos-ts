@@ -141,27 +141,36 @@ export class PersonalCloudDecks {
   // A conflict can span a rename, so the revision belongs to the ID alone.
   private copyHistory = new Map<
     string,
-    { names: Set<string>; floor?: number }
+    { names: Set<string>; latest: MdproDeck }
   >();
 
-  private observeCopy(item: MdproDeck) {
+  private observeCopy(item: MdproDeck, refreshed = false) {
     if (!item.deckId?.trim()) return;
     let history = this.copyHistory.get(item.deckId);
     if (!history) {
-      history = { names: new Set() };
+      history = { names: new Set(), latest: item };
       this.copyHistory.set(item.deckId, history);
     }
     if (!item.isPublic && !item.isDelete) history.names.add(item.deckName);
-    const date = item.deckUpdateDate;
+    const prior = history.latest;
+    if (prior === item || this.belowCopyRevision(item)) return;
+    // Keep one real record at the highest revision, including its flags
+    // and cards. A partial row cannot erase a full card list at that date.
+    if (item.deckUpdateDate !== prior.deckUpdateDate) {
+      history.latest = item;
+      return;
+    }
     if (
-      date !== undefined &&
-      (history.floor === undefined || date > history.floor)
+      !refreshed &&
+      (item.deckYdk === prior.deckYdk || parseDeck(prior, true))
     )
-      history.floor = date;
+      return;
+    if (parseDeck(item, true) && (refreshed || !conflictsWithCopy(prior, item)))
+      history.latest = item;
   }
 
   private belowCopyRevision(item: MdproDeck) {
-    const floor = this.copyHistory.get(item.deckId)?.floor;
+    const floor = this.copyHistory.get(item.deckId)?.latest.deckUpdateDate;
     return (
       floor !== undefined &&
       (item.deckUpdateDate === undefined || item.deckUpdateDate < floor)
@@ -252,18 +261,28 @@ export class PersonalCloudDecks {
         );
       for (const deck of this.state.decks)
         this.knownDecks.set(deck.deckId, deck);
-      const liveIds = new Set<string>();
+      const liveDates = new Map<string, number>();
       for (const deck of response.data) {
         if (deck.userId !== owner.id) continue;
-        this.observeCopy(deck);
-        if (!deck.isDelete) liveIds.add(deck.deckId);
+        this.observeCopy(deck, true);
+        if (!deck.isDelete)
+          liveDates.set(
+            deck.deckId,
+            Math.max(
+              liveDates.get(deck.deckId) ?? -Infinity,
+              deck.deckUpdateDate ?? Infinity,
+            ),
+          );
       }
       for (const deck of response.data) {
-        // A contradictory list cannot permanently tombstone a live ID.
+        // Only a strictly newer deletion can override a live row in this list.
+        const liveDate = liveDates.get(deck.deckId);
         if (
           deck.userId !== owner.id ||
           !deck.isDelete ||
-          liveIds.has(deck.deckId) ||
+          (liveDate !== undefined &&
+            (deck.deckUpdateDate === undefined ||
+              deck.deckUpdateDate <= liveDate)) ||
           this.belowCopyRevision(deck)
         )
           continue;
@@ -587,17 +606,30 @@ export class PersonalCloudDecks {
     for (const [id, group] of groups) {
       if (linkedIds.has(id) || this.isDeleted(id, owner.id)) continue;
       const prior = known.get(id);
+      const history = this.copyHistory.get(id);
       if (!id?.trim()) {
         if (group.some(candidate)) uncertain = true;
         continue;
       }
-      if (
-        !candidate(prior) &&
-        !this.copyHistory.get(id)?.names.has(deck.deckName)
-      )
-        continue;
+      if (!candidate(prior) && !history?.names.has(deck.deckName)) continue;
       if (!group.length) {
-        summaries.set(id, undefined);
+        summaries.set(id, history?.latest);
+        continue;
+      }
+      // Newer public or deleted versions rule out a private copy. Their
+      // card differences are immaterial, but stale evidence is insufficient.
+      if (group.every((row) => row.isPublic || row.isDelete)) {
+        const latest = history?.latest;
+        if (
+          !latest ||
+          (!latest.isPublic && !latest.isDelete) ||
+          !group.some(
+            (row) =>
+              !this.belowCopyRevision(row) &&
+              (!prior || !candidate(prior) || !conflictsWithCopy(prior, row)),
+          )
+        )
+          uncertain = true;
         continue;
       }
       // Compare all readable cards with one complete reference, even if
@@ -611,13 +643,15 @@ export class PersonalCloudDecks {
             this.belowCopyRevision(row) ||
             (row !== item && conflictsWithCopy(item, row)),
         ) ||
-        (prior && conflictsWithCopy(prior, item))
+        (prior && conflictsWithCopy(prior, item)) ||
+        (history && conflictsWithCopy(history.latest, item))
       ) {
         uncertain = true;
         continue;
       }
       if (!candidate(item)) continue;
-      if (parsed.some((content) => !content)) summaries.set(id, item);
+      if (parsed.some((content) => !content))
+        summaries.set(id, history?.latest ?? item);
       else if (parsed[0] && deckVersion(parsed[0]) === version) return true;
     }
     // One verified copy suffices even if another detail is unavailable.
@@ -708,7 +742,10 @@ export class PersonalCloudDecks {
     }
     if (owner !== this.account || !current())
       throw new Error(i18next.t("Errors:Account"));
-    if (this.isDeleted(deckId) || (fresh && this.knownDecks.has(deckId)))
+    if (
+      this.isDeleted(deckId) ||
+      (fresh && (this.knownDecks.has(deckId) || this.copyHistory.has(deckId)))
+    )
       throw new Error(i18next.t("Errors:Unavailable"));
     const record = this.state.decks.find((item) => item.deckId === deckId);
     if (record) {

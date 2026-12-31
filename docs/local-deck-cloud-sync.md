@@ -38,6 +38,10 @@ copy. Track the newest revision separately from possible names, even
 when the detail cannot be parsed. This lets a clean list resolve a
 rename without pairing an old name with its new timestamp. A stale
 deletion in a mixed list does not permanently hide a live record.
+A strictly newer deletion wins. Newer public versions cannot block
+a private save. Keep the actual record at the highest revision to
+detect conflicting cards or ownership flags across preflights, and
+exclude previously observed IDs from newly generated write targets.
 An older, missing or conflicting list entry cannot
 prove that a copy exists or that creation is safe. Without a verified match,
 leave uncertain rows pending until a refresh resolves the discrepancy.

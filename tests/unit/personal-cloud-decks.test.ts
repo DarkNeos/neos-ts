@@ -849,6 +849,14 @@ test("a preflight protects other local rows when the next list omits their copie
   assert.equal(await check("Drytron"), "matched");
   data = [];
   assert.equal(await check("Hero"), "matched");
+  await assert.rejects(() =>
+    cloud.prepareLocalSync(
+      { deckName: "Sky Striker Ace", main: [101], extra: [], side: [] },
+      { deckId: "Hero", status: "reserved" },
+      () => true,
+      fresh,
+    ),
+  );
 });
 
 test("a stale deletion beside a live copy cannot authorize a duplicate", async () => {
@@ -866,6 +874,74 @@ test("a stale deletion beside a live copy cannot authorize a duplicate", async (
   await assert.rejects(check);
   data = [current];
   assert.equal(await check(), "matched");
+});
+
+test("equal-revision preflights cannot contradict a copy seen while syncing another row", async () => {
+  for (const matches of [true, false]) {
+    const { cloud, dependencies } = setup();
+    let data: MdproDeck[] = [];
+    dependencies.list = async () => ({ code: 0, message: "", data });
+    await cloud.setAccount(account);
+    const check = (deckName: string) =>
+      cloud.prepareLocalSync(
+        { deckName, main: [100], extra: [200], side: [300] },
+        { deckId: "new", status: "reserved" },
+        () => true,
+        fresh,
+      );
+    const hero = { ...record("Hero"), deckUpdateDate: 200 };
+    const other = { ...hero, deckYdk: ydk.replace("100", "101") };
+    data = [record("Drytron"), matches ? hero : other];
+    assert.equal(await check("Drytron"), "matched");
+    data = [matches ? other : hero];
+    await assert.rejects(() => check("Hero"));
+    await cloud.refresh();
+    assert.equal((await check("Hero")) === "matched", !matches);
+  }
+});
+
+test("a strictly newer deletion wins over older live records in either order", async () => {
+  for (const reverse of [false, true]) {
+    const { cloud, dependencies } = setup();
+    const live = { ...record(), deckUpdateDate: 100 };
+    let data: MdproDeck[] = [
+      live,
+      { ...live, deckUpdateDate: 200, isDelete: true },
+    ];
+    if (reverse) data.reverse();
+    dependencies.list = async () => ({ code: 0, message: "", data });
+    await cloud.setAccount(account);
+    assert.equal(cloud.isDeleted("one"), true);
+    assert.equal(cloud.state.decks.length, 0);
+    data = [live];
+    await cloud.refresh();
+    assert.equal(cloud.state.decks.length, 0);
+  }
+});
+
+test("only newer public versions can rule out a previously private copy", async () => {
+  const { cloud, dependencies } = setup();
+  const saved = { ...record(), deckUpdateDate: 200 };
+  let data: MdproDeck[] = [saved];
+  dependencies.list = async () => ({ code: 0, message: "", data });
+  await cloud.setAccount(account);
+  const deck = { deckName: "one", main: [100], extra: [200], side: [300] };
+  const link = { deckId: "new", status: "reserved" } as const;
+  const check = () => cloud.prepareLocalSync(deck, link, () => true, fresh);
+  data = [100, 150].map((deckUpdateDate) => ({
+    ...saved,
+    isPublic: true,
+    deckUpdateDate,
+  }));
+  await assert.rejects(check);
+  data = [300, 400].map((deckUpdateDate) => ({
+    ...saved,
+    isPublic: true,
+    deckUpdateDate,
+  }));
+  assert.equal(typeof (await check()), "function");
+  await cloud.refresh();
+  assert.equal(typeof (await check()), "function");
 });
 
 test("incomplete YDK needs a usable detail even for an empty local deck", async () => {
