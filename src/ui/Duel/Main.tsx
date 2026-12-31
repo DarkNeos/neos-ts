@@ -44,9 +44,9 @@ import { LifeChange } from "./PlayMat/LifeChange";
 import { PhaseBanner } from "./PlayMat/PhaseBanner";
 import { RematchDialog } from "./RematchDialog";
 
-export const loader: LoaderFunction = async () => {
-  // 更新场景
-  changeScene(AudioActionType.BGM_DUEL);
+export const loader: LoaderFunction = async ({ request }) => {
+  // An interrupted lazy navigation can still run its loader after leaving.
+  if (!request.signal.aborted) changeScene(AudioActionType.BGM_DUEL);
   return null;
 };
 

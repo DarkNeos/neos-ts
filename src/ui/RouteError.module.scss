@@ -17,3 +17,40 @@
   display: block;
   margin-top: 12px;
 }
+
+.viewport {
+  position: fixed;
+  inset: 0;
+  z-index: 3100;
+  display: flex;
+  overflow: auto;
+  padding: 12px 0;
+  background: var(--void);
+
+  .error {
+    border: 1px solid var(--edge);
+    font-size: 16px;
+    line-height: 1.5;
+
+    h1 {
+      font-size: 24px;
+      margin-bottom: 8px;
+    }
+    code {
+      display: block;
+      margin: 16px 0 8px;
+      color: var(--muted);
+    }
+    button,
+    a {
+      min-height: 44px;
+    }
+    a {
+      padding: 10px;
+      color: var(--void);
+      background: var(--gold);
+      text-align: center;
+      text-decoration: none;
+    }
+  }
+}

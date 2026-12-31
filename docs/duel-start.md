@@ -1,0 +1,38 @@
+# Entering a live duel on a slow connection
+
+The room asks for hands and turn order before the game starts. Only the
+ordered MSG_START handler sets RoomStage.DUEL_START. At that point the
+waiting room requests /duel. React Router retains the old outlet until the
+lazy module and loader finish. Meanwhile the same connection can apply the
+first turn, reach Main Phase 1 and wait for player input. The old disabled
+waiting button hides that progress. A rejected import can produce a route
+TypeError without a transport close. Neither the exception class alone nor
+the visible room establishes why a particular connection ended.
+
+## Behavior and ownership
+
+- Warm the duel module while players choose hands and turn order. Keep the
+  route loader responsible for changing music. A speculative load must
+  never navigate, block selection or mutate a session. Reuse the import
+  promise, including any stylesheet failure, until the document is replaced.
+  Ignore a late loader when its navigation has been aborted.
+- After MSG_START, replace waiting controls with loading feedback showing
+  the latest turn and phase from the same stores as the board. Offer an
+  immediate exit and explain the delay after eight seconds. Keep processing
+  packets in order and allow a late board to mount at the current prompt.
+  Leave the existing connection notice responsible for transport failures.
+- Keep a failed live duel on a readable error page with its diagnostic code
+  and an explicit link to /match. Record the failure before retiring the
+  session. Load a fresh document on return so a rejected module cannot
+  poison a new game. Preserve home, replay and direct URL recovery.
+- No protocol, engine, animation delay, replay checkpoint or deck changes.
+
+## Verification
+
+Use two independent Chrome contexts in one Koishi room, one in portrait.
+Play rock against scissors, choose first and end the turn. Check both
+boards and the second player's controls. Hold the portrait module through
+Main Phase 1 and test release and rejection separately. With controlled
+packets also check socket loss and leaving before a late module resolves.
+Exercise recovery policy in Node and run the route, spectator and replay
+regressions in Chrome.

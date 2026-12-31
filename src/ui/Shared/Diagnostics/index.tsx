@@ -1,4 +1,5 @@
 import { Component, type PropsWithChildren, useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 
 import {
@@ -10,7 +11,10 @@ import {
 } from "@/infra/diagnostics";
 import { createCase, type DiagnosticRoute } from "@/infra/diagnostics/cases";
 import { Button, Modal } from "@/ui/controls";
+import { disconnectSession } from "@/ui/Match/util";
 import styles from "@/ui/RouteError.module.scss";
+
+import { errorRecovery } from "./recovery";
 
 export function CopyCase({ id }: { id: string }) {
   const { t } = useTranslation("Diagnostics");
@@ -57,17 +61,34 @@ export function LiveCaseButton({ className }: { className?: string }) {
 
 export function DiagnosticErrorPage({
   id,
-  home,
+  route,
 }: {
   id: string;
-  home: boolean;
+  route: DiagnosticRoute;
 }) {
   const { t } = useTranslation("Diagnostics");
+  const [recovery] = useState(() => errorRecovery(route, id, activeId()));
   useEffect(() => {
-    if (home) return;
+    if (recovery === "lobby" && activeId() === id) disconnectSession();
+    if (recovery !== "redirect") return;
     const timer = setTimeout(() => location.replace("/"), 4000);
     return () => clearTimeout(timer);
-  }, [home]);
+  }, [id, recovery]);
+  if (recovery === "lobby") {
+    // The adaptive board transform can shrink a root fallback on phones.
+    return createPortal(
+      <div className={styles.viewport}>
+        <section role="alert" className={styles.error}>
+          <h1>{t("FieldFailed")}</h1>
+          <p>{t("FieldHelp")}</p>
+          <CopyCase id={id} />
+          <a href="/match">{t("WaitRoom:ReturnLobby")}</a>
+        </section>
+      </div>,
+      document.body,
+    );
+  }
+  const home = recovery === "reload";
   return (
     <main role="alert" className={styles.error}>
       <h1>{t("Failed")}</h1>
@@ -116,8 +137,6 @@ export class PageDiagnostics extends Component<PageProps, { failed: boolean }> {
     const { route } = this.props;
     if (!this.state.failed) return this.props.children;
     this.failedCase ??= caseFor(route, this.record);
-    return (
-      <DiagnosticErrorPage id={this.failedCase.id} home={route === "home"} />
-    );
+    return <DiagnosticErrorPage id={this.failedCase.id} route={route} />;
   }
 }

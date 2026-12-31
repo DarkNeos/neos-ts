@@ -24,14 +24,18 @@ import { AudioActionType, changeScene } from "@/infra/audio";
 import {
   accountStore,
   IDeck,
+  matStore,
   resetUniverse,
   RoomStage,
   roomStore,
   trainingStore,
 } from "@/stores";
+import { connectionStore } from "@/stores/connectionStore";
 import { deckLibraryStore } from "@/stores/deckLibraryStore";
+import { phaseIds } from "@/stores/phaseIds";
 import { bindRoomControls } from "@/ui/Agent/room";
 import { Avatar, Button, Space, useFeedback } from "@/ui/controls";
+import { loadDuelRoute } from "@/ui/Duel/route";
 import { disconnectSession } from "@/ui/Match/util";
 import { IconFont } from "@/ui/Shared";
 import { DeckLibraryPicker } from "@/ui/Shared/DeckLibraryPicker";
@@ -204,12 +208,17 @@ const ActiveRoom: React.FC = () => {
     training,
   ]);
   useEffect(() => bindRoomControls(controls));
+  const choosing =
+    room.stage !== RoomStage.WAITING && room.stage !== RoomStage.DUEL_START;
+  useEffect(() => {
+    // The router owns error reporting if the module is still unavailable at start.
+    if (choosing) void loadDuelRoute().catch(() => undefined);
+  }, [choosing]);
   useEffect(() => {
     if (room.stage === RoomStage.DUEL_START) {
       // 决斗开始，跳转决斗页面
       // 训练替换等待页记录，避免浏览器后退进入已经开始的房间。
       navigate("/duel", { replace: !!trainingStore.session });
-      // TODO: 重置房间状态(也可能是在这个页面的loader之中重置，就看是进房间重置还是离开时重置，可能需要考虑意外离开的情况)
     }
   }, [room.stage]);
   useEffect(() => {
@@ -219,6 +228,8 @@ const ActiveRoom: React.FC = () => {
       roomStore.errorMsg = undefined;
     }
   }, [errorMsg]);
+
+  if (room.stage === RoomStage.DUEL_START) return <DuelLoading />;
 
   return (
     <div className={styles.sheet}>
@@ -417,6 +428,51 @@ const ActiveRoom: React.FC = () => {
   );
 };
 
+function DuelLoading() {
+  const { t } = useTranslation("WaitRoom");
+  const { turnCount, phase } = useSnapshot(matStore);
+  const connection = useSnapshot(connectionStore);
+  const { session } = useSnapshot(trainingStore);
+  const current = phaseIds[phase.currentPhase];
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setSlow(true), 8000);
+    return () => window.clearTimeout(timer);
+  }, []);
+  // ConnectionStatus owns the blocking notice and exit while disconnected.
+  if (
+    connection.offline ||
+    connection.phase === "error" ||
+    connection.phase === "disconnected"
+  )
+    return null;
+  return (
+    <section className={styles.offline} data-testid="duel-loading">
+      <div role="status">
+        <header className={styles.header}>
+          <LoadingOutlined aria-hidden style={{ fontSize: 24 }} />
+          <h1>{t("LoadingField")}</h1>
+        </header>
+        {turnCount > 0 && (
+          <p>
+            {t("Duel:Turn", { turn: turnCount })}
+            {current && " · " + t("Duel:" + current)}
+          </p>
+        )}
+        {slow && <p>{t("SlowField")}</p>}
+      </div>
+      <div className={styles.utilities}>
+        <LeaveRoom
+          label={
+            session ? t("BuildDeck:TrainingReturnToEditor") : t("ReturnLobby")
+          }
+        />
+        <LiveCaseButton />
+      </div>
+    </section>
+  );
+}
+
 const moraByHand: Partial<Record<HandType, Mora>> = {
   [HandType.ROCK]: Mora.Rock,
   [HandType.SCISSORS]: Mora.Scissors,
@@ -557,7 +613,6 @@ const SideButtons: React.FC<{
   switchCollapse: () => void;
   collapsed: boolean;
 }> = ({ switchCollapse, collapsed }) => {
-  const navigate = useNavigate();
   const { t: i18n } = useTranslation("WaitRoom");
   return (
     <div className={styles.utilities}>
@@ -569,20 +624,27 @@ const SideButtons: React.FC<{
       >
         {i18n("Chat")}
       </Button>
-      <Button
-        icon={<ArrowLeftOutlined />}
-        onClick={() => {
-          const destination = trainingStore.session ? "/build" : "/match";
-          disconnectSession();
-          resetUniverse();
-          navigate(destination, { replace: destination === "/build" });
-        }}
-      >
-        {i18n("LeaveRoom")}
-      </Button>
+      <LeaveRoom label={i18n("LeaveRoom")} />
     </div>
   );
 };
+
+function LeaveRoom({ label }: { label: string }) {
+  const navigate = useNavigate();
+  return (
+    <Button
+      icon={<ArrowLeftOutlined />}
+      onClick={() => {
+        const destination = trainingStore.session ? "/build" : "/match";
+        disconnectSession();
+        resetUniverse();
+        navigate(destination, { replace: destination === "/build" });
+      }}
+    >
+      {label}
+    </Button>
+  );
+}
 
 const ActionButton: React.FC<{
   ready: boolean;
@@ -637,11 +699,6 @@ const ActionButton: React.FC<{
               <>
                 <IconFont type="icon-one" size={18} />
                 <span>{i18n("PlsChooseWhoGoesFirst")}</span>
-              </>
-            ) : stage === RoomStage.TP_SELECTED ? (
-              <>
-                <LoadingOutlined aria-hidden />
-                <span>{i18n("WaitingForGameToStart")}</span>
               </>
             ) : (
               <>
