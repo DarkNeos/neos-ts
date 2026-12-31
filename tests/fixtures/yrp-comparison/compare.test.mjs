@@ -65,7 +65,7 @@ test("lobby reconstruction writes independently readable core and rendered board
         }
     }
   }
-  function withStall(kind, replay, output) {
+  function withStall(kind, replay, output, env = {}) {
     return spawnSync(
       process.execPath,
       [
@@ -78,7 +78,12 @@ test("lobby reconstruction writes independently readable core and rendered board
         "--output",
         output,
       ],
-      { encoding: "utf8", timeout: 90000, killSignal: "SIGKILL" },
+      {
+        encoding: "utf8",
+        timeout: 90000,
+        killSignal: "SIGKILL",
+        env: { ...process.env, ...env },
+      },
     );
   }
 
@@ -90,8 +95,52 @@ test("lobby reconstruction writes independently readable core and rendered board
   const ordinary = JSON.parse(
     await readFile(path.join(dir, "finished.json"), "utf8"),
   );
-  assert.ok(new Set(ordinary.checkpoints.map((c) => c.record)).size > 2);
+  const records = [...new Set(ordinary.checkpoints.map((c) => c.record))];
+  assert.ok(records.length > 4);
   assert.deepEqual(recovered, ordinary);
+
+  for (const scenario of ["once", "twice", "changed"]) {
+    const file = path.join(dir, "reload-" + scenario + ".json");
+    const result = withStall("reload", "finished", file, {
+      RELOAD_CASE: scenario,
+    });
+    assert.equal(result.status, scenario === "once" ? 0 : 2, result.stderr);
+    assert.equal(
+      result.stderr.match(/Inspection page/g)?.length,
+      2,
+      result.stderr,
+    );
+    const report = JSON.parse(await readFile(file, "utf8"));
+    if (scenario === "once") {
+      assert.deepEqual(report, ordinary);
+      continue;
+    }
+    assert.equal(report.result, "execution-error");
+    assert.match(
+      report.error,
+      scenario === "twice"
+        ? /Execution context was destroyed/
+        : /reference changed/,
+    );
+    const { compared, unpaired } = report.coverage;
+    // Each loss follows two more rendered records. A changed reference
+    // must be rejected before taking any boards from the second page.
+    const missing = records[scenario === "twice" ? 4 : 2];
+    assert.equal(
+      compared,
+      ordinary.checkpoints.findIndex((c) => c.record === missing),
+    );
+    assert.ok(unpaired > 0);
+    assert.equal(compared + unpaired, ordinary.checkpointCount);
+    assert.deepEqual(
+      report.checkpoints.slice(0, compared),
+      ordinary.checkpoints.slice(0, compared),
+    );
+    for (const [i, point] of report.checkpoints.entries()) {
+      assert.deepEqual(point.coreState, ordinary.checkpoints[i].coreState);
+      if (i >= compared) assert.equal(point.neosState, null);
+    }
+  }
 
   // Interrupt a real inspection with a binding reply still outstanding.
   const partialFile = path.join(dir, "partial.json");
