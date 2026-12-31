@@ -107,3 +107,12 @@ that both labels fit, the visible button faces are shorter than the touch
 areas, tapping near an edge still submits once, and the minimize glyph
 restores the same request. Repeat with long translations, a pending chain,
 a scrolling question and a real training session on Safari.
+
+### Replay deck text
+
+When a player opens the deck list during playback, the title, game number,
+player name and pile labels use the same responsive sizes as the other
+duel dialogs. The lobby shares this component and keeps its original
+sizes through the CSS fallbacks. Check a multi-game replay at 667 × 320,
+390 × 844 and 1440 × 900. The last deck and export action must stay
+reachable, and closing the dialog must return to playback.
