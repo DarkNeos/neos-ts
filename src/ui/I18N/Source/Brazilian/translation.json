@@ -10,21 +10,11 @@
     "Case": "ID de diagnóstico",
     "Copy": "Copiar ID de diagnóstico",
     "Copied": "Copiado",
-    "Recent": "IDs de diagnóstico recentes",
-    "Help": "Ajuda e feedback",
-    "Empty": "Nenhum ID nos últimos sete dias.",
     "Failed": "Falha ao carregar a página",
     "RetryHelp": "Recarregue a página para tentar novamente.",
-    "Redirect": "Voltando ao início. Procure este ID em Ajuda e feedback.",
+    "Redirect": "Copie o ID antes de voltar automaticamente à página inicial.",
     "Reload": "Recarregar",
-    "Return": "Voltar ao início",
-    "home": "Início",
-    "lobby": "Saguão",
-    "build": "Editor de baralho",
-    "duel": "Duelo",
-    "waiting_room": "Sala de espera",
-    "side": "Baralho auxiliar",
-    "other": "Outro"
+    "Return": "Voltar ao início"
   },
   "Header": {
     "Brand": "NEOS",
