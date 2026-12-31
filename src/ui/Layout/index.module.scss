@@ -429,6 +429,19 @@ $part: cubic-bezier(0.62, 0, 0.2, 1);
   }
 }
 
+.veilLabel {
+  position: absolute;
+  top: calc(100% + clamp(32px, 5vmin, 46px));
+  width: max-content;
+  max-width: 90vw;
+  text-align: center;
+  color: var(--ink-light);
+  font:
+    600 clamp(16px, 2vmin, 20px) / 1.5 system-ui,
+    sans-serif;
+  letter-spacing: 0.08em;
+}
+
 .entrance {
   inset: 0;
   z-index: 12;
@@ -527,13 +540,19 @@ $part: cubic-bezier(0.62, 0, 0.2, 1);
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .veil,
+  .veil[role="status"] .veilMark {
+    &::before,
+    &::after {
+      animation: none;
+    }
+  }
+  .veil[aria-hidden],
   .entrance {
     display: none;
   }
 }
 :global(html[data-neos-animation="disabled"]) {
-  .veil,
+  .veil[aria-hidden],
   .entrance {
     display: none;
   }

@@ -24,7 +24,6 @@ import { AudioActionType, changeScene } from "@/infra/audio";
 import {
   accountStore,
   IDeck,
-  matStore,
   resetUniverse,
   RoomStage,
   roomStore,
@@ -32,10 +31,10 @@ import {
 } from "@/stores";
 import { connectionStore } from "@/stores/connectionStore";
 import { deckLibraryStore } from "@/stores/deckLibraryStore";
-import { phaseIds } from "@/stores/phaseIds";
 import { bindRoomControls } from "@/ui/Agent/room";
 import { Avatar, Button, Space, useFeedback } from "@/ui/controls";
 import { loadDuelRoute } from "@/ui/Duel/route";
+import { LoadingShutter } from "@/ui/Layout";
 import { disconnectSession } from "@/ui/Match/util";
 import { IconFont } from "@/ui/Shared";
 import { DeckLibraryPicker } from "@/ui/Shared/DeckLibraryPicker";
@@ -429,15 +428,7 @@ const ActiveRoom: React.FC = () => {
 
 function DuelLoading() {
   const { t } = useTranslation("WaitRoom");
-  const { turnCount, phase } = useSnapshot(matStore);
   const connection = useSnapshot(connectionStore);
-  const { session } = useSnapshot(trainingStore);
-  const current = phaseIds[phase.currentPhase];
-  const [slow, setSlow] = useState(false);
-  useEffect(() => {
-    const timer = window.setTimeout(() => setSlow(true), 8000);
-    return () => window.clearTimeout(timer);
-  }, []);
   // ConnectionStatus owns the blocking notice and exit while disconnected.
   if (
     connection.offline ||
@@ -445,31 +436,7 @@ function DuelLoading() {
     connection.phase === "disconnected"
   )
     return null;
-  return (
-    <section className={styles.offline} data-testid="duel-loading">
-      <div role="status">
-        <header className={styles.header}>
-          <LoadingOutlined aria-hidden style={{ fontSize: 24 }} />
-          <h1>{t("LoadingField")}</h1>
-        </header>
-        {turnCount > 0 && (
-          <p>
-            {t("Duel:Turn", { turn: turnCount })}
-            {current && " · " + t("Duel:" + current)}
-          </p>
-        )}
-        {slow && <p>{t("SlowField")}</p>}
-      </div>
-      <div className={styles.utilities}>
-        <LeaveRoom
-          label={
-            session ? t("BuildDeck:TrainingReturnToEditor") : t("ReturnLobby")
-          }
-        />
-        <LiveCaseButton />
-      </div>
-    </section>
-  );
+  return <LoadingShutter testId="duel-loading" label={t("LoadingField")} />;
 }
 
 const moraByHand: Partial<Record<HandType, Mora>> = {
@@ -612,6 +579,7 @@ const SideButtons: React.FC<{
   switchCollapse: () => void;
   collapsed: boolean;
 }> = ({ switchCollapse, collapsed }) => {
+  const navigate = useNavigate();
   const { t: i18n } = useTranslation("WaitRoom");
   return (
     <div className={styles.utilities}>
@@ -623,27 +591,20 @@ const SideButtons: React.FC<{
       >
         {i18n("Chat")}
       </Button>
-      <LeaveRoom label={i18n("LeaveRoom")} />
+      <Button
+        icon={<ArrowLeftOutlined />}
+        onClick={() => {
+          const destination = trainingStore.session ? "/build" : "/match";
+          disconnectSession();
+          resetUniverse();
+          navigate(destination, { replace: destination === "/build" });
+        }}
+      >
+        {i18n("LeaveRoom")}
+      </Button>
     </div>
   );
 };
-
-function LeaveRoom({ label }: { label: string }) {
-  const navigate = useNavigate();
-  return (
-    <Button
-      icon={<ArrowLeftOutlined />}
-      onClick={() => {
-        const destination = trainingStore.session ? "/build" : "/match";
-        disconnectSession();
-        resetUniverse();
-        navigate(destination, { replace: destination === "/build" });
-      }}
-    >
-      {label}
-    </Button>
-  );
-}
 
 const ActionButton: React.FC<{
   ready: boolean;
@@ -698,6 +659,11 @@ const ActionButton: React.FC<{
               <>
                 <IconFont type="icon-one" size={18} />
                 <span>{i18n("PlsChooseWhoGoesFirst")}</span>
+              </>
+            ) : stage === RoomStage.TP_SELECTED ? (
+              <>
+                <LoadingOutlined aria-hidden />
+                <span>{i18n("WaitingForGameToStart")}</span>
               </>
             ) : (
               <>

@@ -16,11 +16,13 @@ the visible room establishes why a particular connection ended.
   never navigate, block selection or mutate a session. Reuse the import
   promise, including any stylesheet failure, until the document is replaced.
   Ignore a late loader when its navigation has been aborted.
-- After MSG_START, replace waiting controls with loading feedback showing
-  the latest turn and phase from the same stores as the board. Offer an
-  immediate exit and explain the delay after eight seconds. Keep processing
-  packets in order and allow a late board to mount at the current prompt.
-  Leave the existing connection notice responsible for transport failures.
+- After MSG_START, replace the waiting controls with the same shutter,
+  emblem and rotation used for page transitions, plus one localized line
+  about loading duel resources. Keep the label visible when motion is
+  disabled. Do not delay a ready board to finish a transition.
+  Packets still update the game in order. Show the turn, phase and current
+  prompt on the board as soon as it mounts. Browser Back can cancel the
+  pending transition. ConnectionStatus still handles transport failures.
 - Keep a failed live duel on a readable error page with its diagnostic code
   and an explicit link to /match. Record the failure before retiring the
   session. Load a fresh document on return so a rejected module cannot
@@ -40,7 +42,9 @@ the visible room establishes why a particular connection ended.
 Use two independent Chrome contexts in one Koishi room, one in portrait.
 Play rock against scissors, choose first and end the turn. Check both
 boards and the second player's controls. Hold the portrait module through
-Main Phase 1 and test release and rejection separately. With controlled
+Main Phase 1 and test release and rejection separately. Check the single
+status line on desktop and in both phone orientations, including after the
+former eight-second threshold. Verify the static reduced-motion state. With controlled
 packets also check socket loss, leaving before a late module resolves, and
 rejoining after a late rejection and an explicit reload.
 Exercise recovery policy in Node and run the route, spectator and replay

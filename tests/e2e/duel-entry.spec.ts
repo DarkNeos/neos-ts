@@ -31,6 +31,8 @@ for (const outcome of [
   test(`live duel entry during a pending import: ${outcome}`, async ({
     page,
   }, info) => {
+    if (outcome === "leave")
+      await page.emulateMedia({ reducedMotion: "reduce" });
     await mockLobbyResources(page);
     // Collect only synthetic milestones in memory, with no external delivery.
     const events: CaseEvent[] = [];
@@ -96,7 +98,10 @@ for (const outcome of [
     server!.send(opening);
     const route = await module.promise;
     const loading = page.getByTestId("duel-loading");
-    await expect(loading).toContainText("TURN 1 · Main1");
+    await expect(loading).toBeVisible();
+    await expect(loading).toHaveText("正在加载决斗资源");
+    await expect(loading.locator("img")).toBeVisible();
+    await expect(loading.getByRole("button")).toHaveCount(0);
     await expect
       .poll(() =>
         events
@@ -113,10 +118,10 @@ for (const outcome of [
       page.getByTestId("match-mode-" + name),
     );
     if (outcome === "late failure" || outcome === "leave") {
-      await loading.getByRole("button", { name: "返回大厅" }).click();
+      await page.goBack();
       await expect(lobby).toBeVisible();
       const notice = page.getByTestId("connection-status");
-      await expect(notice).toContainText("正在加载决斗场");
+      await expect(notice).toContainText("正在加载决斗资源");
       for (const queue of queues) await expect(queue).toBeDisabled();
       if (outcome === "leave") {
         // A replay rejected before playback must not change the next live session.
@@ -129,7 +134,7 @@ for (const outcome of [
           );
         await dialog.getByRole("button", { name: "开始回放" }).click();
         await expect(page.locator(".neos-message-error")).toHaveText(
-          "正在加载决斗场",
+          "正在加载决斗资源",
         );
         await page.keyboard.press("Escape");
         await expect(dialog).toBeHidden();

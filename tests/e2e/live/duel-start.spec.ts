@@ -64,9 +64,9 @@ for (const scenario of ["normal", "slow", "failed"]) {
 
       if (route) {
         const loading = host.getByTestId("duel-loading");
-        await expect(loading).toContainText("正在加载决斗场");
+        await expect(loading).toHaveText("正在加载决斗资源");
         await expect(host.getByTestId("waitroom-start")).toBeHidden();
-        await expect(loading).toContainText("TURN 1 · Main1");
+        await expect(loading).toBeVisible();
         await expect(host).toHaveURL(/\/waitroom$/);
         await expect(guest.getByTestId("duel-phase-select")).toHaveAttribute(
           "data-current-phase",
@@ -86,7 +86,9 @@ for (const scenario of ["normal", "slow", "failed"]) {
           ).toBeVisible();
           return;
         }
-        await expect(loading).toContainText("加载时间较长");
+        // The former slow-load timer must not expand the status into a panel.
+        await host.waitForTimeout(8500);
+        await expect(loading).toHaveText("正在加载决斗资源");
         await shot(host, "slow");
         await route.continue();
       }

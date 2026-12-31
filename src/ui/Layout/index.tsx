@@ -66,14 +66,35 @@ export const loader: LoaderFunction = async () => {
   return null;
 };
 
-const ShutterEmblem = () => (
+const ShutterEmblem = ({ label }: { label?: string }) => (
   <>
     <i className={styles.veilTrace} />
     <div className={styles.veilMark}>
       <img src={`${NeosConfig.assetsPath}/neos-emblem.svg`} alt="" />
+      {label && <span className={styles.veilLabel}>{label}</span>}
     </div>
   </>
 );
+
+// Reuse the covered shutter without holding a live route for a transition.
+export function LoadingShutter({
+  label,
+  testId,
+}: {
+  label: string;
+  testId: string;
+}) {
+  return (
+    <div
+      className={styles.veil}
+      data-phase="covered"
+      role="status"
+      data-testid={testId}
+    >
+      <ShutterEmblem label={label} />
+    </div>
+  );
+}
 
 let entranceShown = false;
 
