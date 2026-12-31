@@ -182,6 +182,13 @@
   display: inline-flex;
   scroll-margin-block: 8px;
 }
+:global(.neos-popover):has(.handChoices) {
+  border-color: var(--gold);
+  box-shadow:
+    0 0 0 1px var(--gold),
+    0 0 18px #ffda8280,
+    var(--panel-shadow);
+}
 .actions {
   white-space: normal;
   height: auto;

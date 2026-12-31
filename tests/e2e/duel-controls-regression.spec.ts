@@ -197,6 +197,7 @@ test.describe("landscape player controls", () => {
   }) => {
     // Safari reports the width between the two landscape insets.
     await page.setViewportSize({ width: 750, height: 280 });
+    await mockLobbyResources(page);
     await setup(page);
     await navigate(page, "/waitroom");
     const start = page.getByTestId("waitroom-start");
@@ -217,6 +218,7 @@ test.describe("landscape player controls", () => {
       await expect(start).toBeInViewport({ ratio: 1 });
       const popup = page.locator(".neos-popover:visible");
       await expect(popup).toBeInViewport({ ratio: 1 });
+      await expect(popup).toHaveCSS("border-color", "rgb(255, 218, 130)");
       const panel = (await popup.boundingBox())!;
       const prompt = (await start.boundingBox())!;
       expect(panel.y + panel.height).toBeLessThan(prompt.y);
@@ -224,6 +226,7 @@ test.describe("landscape player controls", () => {
       await expect(buttons).toHaveText(["石头", "剪刀", "布"]);
       for (const button of await buttons.all()) {
         await expect(button).toBeInViewport({ ratio: 1 });
+        await expect(button).not.toHaveCSS("border-color", "rgba(0, 0, 0, 0)");
       }
       await page.getByTestId(`waitroom-mora-${hand}`).tap();
       await expect(popup).toBeHidden();

@@ -5,6 +5,7 @@ import { RoomStage, roomStore } from "@/stores";
 import { Button, Popover, Space } from "@/ui/controls";
 
 import { IconFont } from "../Shared";
+import styles from "./index.module.scss";
 
 export enum Mora {
   Rock = "rock",
@@ -32,13 +33,12 @@ export const MoraPopover: React.FC<
   return (
     <Popover
       content={
-        <Space>
+        <Space className={styles.handChoices}>
           {[Mora.Rock, Mora.Scissors, Mora.Paper].map((mora) => (
             <Button
               key={mora}
               data-testid={`waitroom-mora-${mora}`}
               size="large"
-              type="text"
               icon={<IconFont type={`icon-hand-${mora}`} size={16} />}
               onClick={() => onSelect?.(mora)}
             >
