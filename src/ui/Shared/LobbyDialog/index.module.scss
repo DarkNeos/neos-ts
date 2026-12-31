@@ -82,8 +82,8 @@
   }
 }
 
-:global(html[data-duel-landscape]) .banner {
-  font-size: calc(var(--duel-ui-text) + 2px);
+:global(html[data-duel]) .banner {
+  font-size: calc(var(--duel-ui-text) * 1.5);
 }
 
 // Focus moves immediately. Only the title glint outlasts the short lift.
@@ -157,8 +157,8 @@ $dialog-ease: cubic-bezier(0.16, 0.84, 0.24, 1);
 :global(html:is([data-duel-portrait], [data-duel-landscape])) .dialog {
   .banner {
     min-height: 42px;
-    padding: 4px 44px 5px 8px;
-    font-size: 15px;
+    padding: 4px 40px 5px 4px;
+    font-size: var(--duel-ui-title);
     line-height: 1.35;
     background: linear-gradient(110deg, #73e1ff25, transparent);
     > img {
@@ -179,12 +179,10 @@ $dialog-ease: cubic-bezier(0.16, 0.84, 0.24, 1);
     gap: 6px;
   }
   :global(.neos-btn) {
-    font-size: 14px;
     padding-inline: 10px;
     min-height: 38px;
   }
   &:global(.neos-modal) :global(.neos-modal-body) {
-    font-size: 14px;
     overscroll-behavior: contain;
   }
   &.padded :global(.neos-modal-body) {
@@ -196,19 +194,14 @@ $dialog-ease: cubic-bezier(0.16, 0.84, 0.24, 1);
   .banner {
     min-height: 36px;
     padding: 1px 40px 1px 5px;
-    font-size: 14px;
   }
   :global(.neos-modal-close) {
     top: 0;
     right: 2px;
   }
   :global(.neos-btn) {
-    font-size: 12px;
     padding-inline: 8px;
     min-height: 36px;
-  }
-  &:global(.neos-modal) :global(.neos-modal-body) {
-    font-size: 13px;
   }
   &.padded :global(.neos-modal-body) {
     padding: 3px 6px;

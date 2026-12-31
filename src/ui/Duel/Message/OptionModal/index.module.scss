@@ -25,7 +25,7 @@
 
   span {
     margin-bottom: 0.25rem;
-    font-size: 0.75rem;
+    font-size: var(--duel-ui-caption);
     opacity: 0.7;
   }
 }
@@ -75,7 +75,6 @@
 
 :global(html:is([data-duel-portrait], [data-duel-landscape])) .container {
   .description {
-    font-size: 14px;
     line-height: 1.4;
   }
   .check-card {
@@ -83,8 +82,5 @@
   }
   .check-card {
     min-height: 42px;
-  }
-  .source span {
-    font-size: 12px;
   }
 }

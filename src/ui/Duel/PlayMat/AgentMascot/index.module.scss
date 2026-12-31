@@ -87,7 +87,7 @@
     background: #101934;
     padding: 2px clamp(3px, var(--duel-companion-size) - 70px, 9px);
     font:
-      700 clamp(10px, 1.4vw, 12px) / 1.1 system-ui,
+      700 min(13px, var(--duel-ui-caption)) / 1.1 system-ui,
       sans-serif;
   }
 }

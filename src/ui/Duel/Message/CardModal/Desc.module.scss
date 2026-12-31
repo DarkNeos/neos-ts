@@ -2,7 +2,7 @@
 
 .desc {
   line-height: 1.6;
-  font-size: 0.875rem;
+  font-size: var(--duel-ui-text);
 
   .maro-item {
     display: flex;
@@ -11,10 +11,9 @@
 }
 
 @include utils.portrait-duel-phone {
-  .desc { font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }
+  .desc { line-height: 1.5; overflow-wrap: anywhere; }
 }
 
 :global(html[data-duel-landscape]) .desc {
-  font-size: max(12px, var(--duel-ui-text));
   line-height: 1.5;
 }

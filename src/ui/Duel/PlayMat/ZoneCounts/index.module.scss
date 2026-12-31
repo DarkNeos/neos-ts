@@ -37,7 +37,7 @@
   border-radius: 5px;
   background: rgb(7 16 28 / 42%);
   color: rgb(231 238 246 / 92%);
-  font-size: max(20px, calc(13px / var(--neos-adaptive-scale)));
+  font-size: max(20px, var(--duel-board-text));
   font-weight: 500;
   font-variant-numeric: tabular-nums;
   line-height: 1.15;
@@ -72,7 +72,7 @@
 }
 
 :global(html[data-duel-portrait]) .number {
-  font-size: max(18px, calc(11px / var(--neos-adaptive-scale)));
+  font-size: max(18px, var(--duel-board-text) * 0.85);
   padding: 0.1em 0.2em;
   &[data-zone="DECK"],
   &[data-zone="EXTRA"] {

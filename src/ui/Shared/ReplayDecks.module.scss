@@ -3,7 +3,7 @@
     min-height: 50px;
     padding: 7px 56px 7px 16px;
     gap: 10px;
-    font-size: 19px;
+    font-size: var(--duel-ui-title, 19px);
 
     img {
       width: 30px;
@@ -33,7 +33,7 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  font-size: 14px;
+  font-size: var(--duel-ui-text, 14px);
   font-weight: 750;
   color: var(--signal);
 
@@ -51,12 +51,13 @@
   gap: 8px;
   align-items: center;
   padding-block: 12px;
+  scroll-margin-block: 4px;
 
   & + & {
     border-top: 1px solid var(--rim);
   }
   > strong {
-    font-size: 16px;
+    font-size: var(--duel-ui-title, 16px);
     font-weight: 750;
   }
 }
@@ -71,7 +72,7 @@
 
   dt {
     color: var(--muted);
-    font-size: 12px;
+    font-size: var(--duel-ui-caption, 12px);
   }
   dd {
     margin: 0;

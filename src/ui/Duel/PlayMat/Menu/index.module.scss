@@ -35,7 +35,7 @@
 }
 
 .replayStatus {
-  font-size: 11px;
+  font-size: var(--duel-ui-caption);
   white-space: nowrap;
   color: var(--signal);
   padding-inline: 4px;
@@ -179,6 +179,12 @@
 }
 
 :global(html:is([data-duel-portrait], [data-duel-landscape])) {
+  // Both training actions must fit before the horizontally scrollable icons.
+  .menu-container[data-training-menu] > :global(.neos-btn:not(.neos-btn-icon-only)) {
+    padding-inline: 2px;
+    gap: 0.2em;
+  }
+
   // Touch browsers keep hover labels above the input after a tap.
   .readerTip { display: none; }
 

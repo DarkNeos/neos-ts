@@ -8,7 +8,6 @@
     padding-inline: 8px;
     :global(.neos-btn) {
       padding-inline: 2px;
-      font-size: 13px;
     }
   }
 }
@@ -66,25 +65,19 @@
   border-radius: 0.25rem;
   color: var(--void);
   background: var(--signal);
-  font-size: 1rem;
+  font-size: var(--duel-ui-text);
   font-weight: 600;
 }
 
 .progress {
   margin: 0.5rem 0 0;
   color: var(--muted);
-  font-size: 0.875rem;
+  font-size: var(--duel-ui-text);
 }
 
 :global(html:is([data-duel-portrait], [data-duel-landscape])) {
-  .progress {
-    font-size: 13px;
-  }
   .card {
     --order-height: 22px;
-  }
-  .order {
-    font-size: 14px;
   }
 }
 

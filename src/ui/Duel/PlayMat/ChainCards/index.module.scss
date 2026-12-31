@@ -15,7 +15,7 @@
   @include glass.pane(12px, 9px, var(--field-glass));
   overflow: hidden;
   font:
-    12px/1.4 system-ui,
+    var(--duel-ui-caption) / 1.4 system-ui,
     sans-serif;
 }
 
@@ -78,7 +78,7 @@
     left: 2px;
     width: 28px;
     height: 28px;
-    --chain-number-size: 18px;
+    --chain-number-size: var(--duel-ui-title);
   }
 }
 .info {
@@ -102,7 +102,7 @@
   border-radius: 9px;
   background: var(--metal);
   color: #e2d0fa;
-  font: 600 14px/1.2 var(--theme-font);
+  font: 600 var(--duel-ui-text) / 1.2 var(--theme-font);
 }
 .card[data-negated] {
   border-color: #a95240;
@@ -154,7 +154,6 @@
     min-height: 0;
     max-height: calc(100% - 52px);
     overflow: hidden;
-    font-size: var(--duel-ui-caption);
     line-height: 1.25;
   }
   .heading {
@@ -208,7 +207,6 @@
     width: 100%;
     flex-direction: row;
     height: 60px;
-    font-size: 11px;
     flex: none;
     margin-bottom: 4px;
     min-height: 0;
@@ -231,7 +229,7 @@
     overflow: auto;
     overscroll-behavior: contain;
     > li {
-      flex: 1 0 min(100%, 158px);
+      flex: 1 0 min(100%, 14em);
     }
   }
   .card {
@@ -244,12 +242,13 @@
     > .badge {
       width: 22px;
       height: 22px;
-      --chain-number-size: 14px;
+      --chain-number-size: var(--duel-ui-text);
     }
   }
   .info {
     flex-flow: row wrap;
-    gap: 2px 6px;
+    gap: 1px 6px;
+    line-height: 1.15;
     > strong {
       display: none;
     }
@@ -266,7 +265,6 @@
   .panel {
     margin: 0;
     height: var(--duel-toolbar-height);
-    font-size: calc(var(--duel-control-size) * 0.3);
   }
   .cards {
     padding: 0 2px;

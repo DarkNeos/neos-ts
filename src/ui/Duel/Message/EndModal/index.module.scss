@@ -3,7 +3,7 @@
   text-align: center;
 
   .result {
-    font-size: 1.875rem;
+    font-size: calc(var(--duel-ui-text) * 2);
     font-family: var(--theme-font);
     font-weight: 800;
     color: var(--signal);
@@ -13,12 +13,11 @@
     color: var(--warning);
   }
   .reason {
-    font-size: 1.25rem;
+    font-size: calc(var(--duel-ui-text) * 1.25);
     font-family: var(--theme-font);
   }
 }
 
 :global(html:is([data-duel-portrait], [data-duel-landscape])) .end-container {
-  .result { font-size: 24px; }
-  .reason { font-size: 15px; overflow-wrap: anywhere; }
+  .reason { font-size: var(--duel-ui-title); overflow-wrap: anywhere; }
 }

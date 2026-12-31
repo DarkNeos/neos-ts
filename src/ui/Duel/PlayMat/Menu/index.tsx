@@ -180,6 +180,7 @@ export const Menu = () => {
     <div
       ref={toolbarRef}
       data-testid="duel-toolbar"
+      data-training-menu={!!training || undefined}
       data-live-menu={
         (!training && !watching && !isReplay && !permission) || undefined
       }
@@ -189,7 +190,6 @@ export const Menu = () => {
       {!isReplay && !watching && allowsAgent(container.source) && (
         <AgentControl />
       )}
-      <LiveCaseButton className={styles.caseButton} />
       {isReplay && <ReplayDecks rightClickCancelable />}
       {training && (
         <>
@@ -216,6 +216,7 @@ export const Menu = () => {
           <TrainingExitButton />
         </>
       )}
+      <LiveCaseButton className={styles.caseButton} />
       <Tooltip title={i18n("History")} rootClassName={styles.readerTip}>
         <Button
           aria-label={i18n("History")}

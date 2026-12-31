@@ -93,6 +93,7 @@
 .turn {
   color: #c1cbd1;
   font-size: 11px;
+  white-space: nowrap;
   letter-spacing: 1.4px;
   line-height: 18px;
 }
@@ -125,7 +126,7 @@
 .pickerTurn {
   text-align: center;
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--duel-ui-caption);
   letter-spacing: 3px;
   margin-bottom: 25px;
 }
@@ -225,7 +226,7 @@
   display: block;
   height: 24px;
   line-height: 24px;
-  font-size: 15px;
+  font-size: var(--duel-ui-title);
   color: var(--signal);
 }
 .cancel {
@@ -281,24 +282,24 @@
   }
   .turn,
   .step {
-    font-size: max(12px, calc(8px / var(--neos-adaptive-scale)));
+    font-size: clamp(12px, var(--duel-board-text) * 0.6, 24px);
     line-height: 1.1;
   }
   .button strong {
-    font-size: max(23px, calc(12px / var(--neos-adaptive-scale)));
+    font-size: clamp(23px, var(--duel-board-text) * 0.9, 34px);
   }
 }
 
 :global(html[data-duel-portrait]) {
   .turn, .step {
-    font-size: max(13px, calc(8px / var(--neos-adaptive-scale)));
+    font-size: max(13px, var(--duel-board-text) * 0.6);
     line-height: 1;
   }
-  .button strong { font-size: max(24px, calc(11px / var(--neos-adaptive-scale))); }
+  .button strong { font-size: max(24px, var(--duel-board-text) * 0.85); }
   .button { padding: 12px 0 6px; justify-content: center; }
   .phases { grid-template-columns: repeat(3, 1fr); }
   .disc { width: min(72px, 100%); margin: auto; }
-  .disc span { font-size: 12px; }
+  .disc span { font-size: var(--duel-ui-caption); }
   .node::after { display: none; }
   .nodeMark { height: 16px; line-height: 16px; }
 }
