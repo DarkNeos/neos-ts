@@ -208,7 +208,7 @@ test("shows the full Brazilian Portuguese deck label on hover and keyboard focus
   await expect.poll(rightInset).toBeGreaterThan(0);
 });
 
-test("invalid language falls back to Chinese and Taiwan and Japanese choices persist", async ({
+test("invalid language is ignored and Taiwan and Japanese choices persist", async ({
   page,
 }, info) => {
   await mockLobbyResources(page);
@@ -225,7 +225,7 @@ test("invalid language falls back to Chinese and Taiwan and Japanese choices per
     await dialog.getByRole("tab", { name: language }).click();
   };
   const check = async (
-    lang: string,
+    stored: string,
     html: string,
     home: string,
     start: string,
@@ -236,11 +236,11 @@ test("invalid language falls back to Chinese and Taiwan and Japanese choices per
       page.getByRole("button", { name: start, exact: true }),
     ).toBeEnabled();
     expect(await page.evaluate(() => localStorage.getItem("language"))).toBe(
-      lang,
+      stored,
     );
   };
   await page.goto("/", { waitUntil: "domcontentloaded" });
-  await check("cn", "zh-CN", "主页", "开始游戏");
+  await check("pt", "zh-CN", "主页", "开始游戏");
   await openLanguage("系统设置", "语言");
   await expect(choices).toHaveCount(5);
   for (const [index, label] of [
@@ -266,7 +266,7 @@ test("invalid language falls back to Chinese and Taiwan and Japanese choices per
     animations: "disabled",
   });
   await dialog.getByText("简体中文").click();
-  await check("cn", "zh-CN", "主页", "开始游戏");
+  await check("manual:cn", "zh-CN", "主页", "开始游戏");
   await openLanguage("系统设置", "语言");
   const database = page.waitForRequest("**/ja-JP/cards.cdb*");
   const strings = page.waitForRequest("**/ja-JP/strings.conf*");
@@ -282,7 +282,7 @@ test("invalid language falls back to Chinese and Taiwan and Japanese choices per
     animations: "disabled",
   });
   await dialog.getByText("简体中文").click();
-  await check("cn", "zh-CN", "主页", "开始游戏");
+  await check("manual:cn", "zh-CN", "主页", "开始游戏");
   await openLanguage("系统设置", "语言");
   await dialog.getByText("English").click();
   await check("en", "en", "Home Page", "Start game");

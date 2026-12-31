@@ -43,6 +43,7 @@ const browser = await chromium.launch({ channel: "chrome" });
 
 async function profile(time) {
   const context = await browser.newContext({
+    locale: "zh-CN",
     timezoneId: "America/Los_Angeles",
   });
   await context.clock.setFixedTime(new Date(time));

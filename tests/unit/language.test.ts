@@ -4,7 +4,12 @@ import { test } from "node:test";
 
 import { formatCardName } from "../../src/api/cardText.ts";
 import i18next from "../../src/infra/i18n.ts";
-import { type Language, languageLocales } from "../../src/infra/language.ts";
+import {
+  detectLanguage,
+  type Language,
+  languageLocales,
+  parseLanguagePreference,
+} from "../../src/infra/language.ts";
 
 const folders = {
   cn: "Chinese",
@@ -136,4 +141,60 @@ test("Japanese and bracketed selection prompts substitute a literal card name on
     }),
     "端末でリプレイを処理しています（2/15操作）",
   );
+});
+
+test("browser languages match in preference order, including scripts and regions", () => {
+  for (const [tag, expected] of [
+    ["zh", "cn"],
+    ["zh-SG", "cn"],
+    ["zh-Hans-TW", "cn"],
+    ["zh-hant-CN", "tw"],
+    ["zh-TW", "tw"],
+    ["zh-HK", "tw"],
+    ["zh-MO", "tw"],
+    ["EN-gb", "en"],
+    ["ja-JP-u-ca-japanese", "ja"],
+    ["pt", "br"],
+    ["pt-BR", "br"],
+  ]) {
+    assert.equal(
+      detectLanguage({
+        languages: ["fr", "bad_tag", tag, "ja"],
+        language: "fr",
+      }),
+      expected,
+      tag,
+    );
+  }
+  assert.equal(
+    detectLanguage({ languages: ["pt-PT", "ja", "en"], language: "pt-PT" }),
+    "ja",
+  );
+});
+
+test("empty lists use the primary language and unreadable preferences fall back to Chinese", () => {
+  assert.equal(detectLanguage({ languages: [], language: "en-US" }), "en");
+  assert.equal(
+    detectLanguage({ languages: ["fr", "de"], language: "fr" }),
+    "cn",
+  );
+  assert.equal(
+    detectLanguage({
+      get languages(): never {
+        throw new Error("unavailable");
+      },
+      language: "ja",
+    }),
+    "cn",
+  );
+});
+
+test("only explicit Simplified Chinese overrides browser preferences", () => {
+  for (const value of [null, "", "cn", "pt", "constructor", "manual:unknown"]) {
+    assert.equal(parseLanguagePreference(value), undefined);
+  }
+  assert.equal(parseLanguagePreference("manual:cn"), "cn");
+  for (const value of ["tw", "en", "ja", "br"]) {
+    assert.equal(parseLanguagePreference(value), value);
+  }
 });

@@ -14,6 +14,8 @@ export default defineConfig({
   },
   use: {
     baseURL,
+    // Most scenarios use Chinese labels and card fixtures.
+    locale: "zh-CN",
     screenshot: "only-on-failure",
     trace: "on-first-retry",
     video: "off",
