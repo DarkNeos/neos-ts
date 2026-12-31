@@ -23,6 +23,14 @@ const sql = (query) =>
     "-c",
     query,
   );
+const setTime = (time) =>
+  run(
+    "sh",
+    "-c",
+    'echo "$1" > /tmp/clock',
+    "clock",
+    time.slice(0, 19).replace("T", " "),
+  );
 const address = docker("port", container, "80/tcp");
 assert.match(address, /^127\.0\.0\.1:\d+$/);
 const local = "http://" + address;
@@ -199,7 +207,7 @@ try {
   );
 
   const midnight = "2026-12-31T16:00:00Z";
-  run("sh", "-c", "echo " + midnight + " > /tmp/clock");
+  setTime(midnight);
   await first.clock.setFixedTime(new Date(midnight));
   await page.goBack();
   await expect(page.getByTestId("match-mode-custom-room")).toBeVisible();
@@ -218,7 +226,7 @@ try {
 
   // Exercise activation and an IndexedDB open that straddles midnight
   // independently of the main two-day counts.
-  run("sh", "-c", "echo 2027-01-02T16:00:00Z > /tmp/clock");
+  setTime("2027-01-02T16:00:00Z");
   const speculative = await profile("2027-01-02T15:59:59.999Z");
   await speculative.addInitScript(() => {
     Object.defineProperty(document, "prerendering", {
@@ -257,7 +265,7 @@ try {
   // Reproduce both persisted pageshow sequences without depending on
   // whether the test browser elects to cache a document under automation.
   const restoreTime = "2027-01-04T00:00:00Z";
-  run("sh", "-c", "echo " + restoreTime + " > /tmp/clock");
+  setTime(restoreTime);
   await fresh.clock.setFixedTime(new Date(restoreTime));
   const restored = fresh.pages()[0];
   await restored.evaluate(() => {
@@ -275,7 +283,7 @@ try {
   await expect(restored.getByTestId("deck-editor-header")).toBeHidden();
   await expect(restored.getByTestId("route-veil")).toBeHidden();
   await totals("restored editor then popstate to home", "2027-01-04", 3, 1);
-  run("sh", "-c", "echo " + midnight + " > /tmp/clock");
+  setTime(midnight);
 
   assert.equal(
     sql(
@@ -360,6 +368,45 @@ try {
     "\n" + result,
   );
   await totals("outage", next, 4, 2);
+
+  // Exercise the original diagnostic contract against the same database.
+  const batch = {
+    case_id: crypto.randomUUID(),
+    release: run("cat", "/etc/neos-diagnostics/releases"),
+    events: [
+      {
+        seq: 1,
+        event: "resource_error",
+        route: "home",
+        error_kind: "cdb_release_etag",
+      },
+    ],
+  };
+  const postEvents = (body) =>
+    fetch(local + "/v1/events", {
+      method: "POST",
+      headers: { origin, "content-type": "application/json; charset=UTF-8" },
+      body: JSON.stringify(body),
+    });
+  assert.equal(
+    (await postEvents({ ...batch, release: "unknown" })).status,
+    409,
+  );
+  assert.equal((await postEvents({ ...batch, url: "/" })).status, 400);
+  assert.equal((await postEvents(batch)).status, 204);
+  assert.equal((await postEvents(batch)).status, 204);
+  const rows = run("/receiver/lookup", batch.case_id).split("\n");
+  assert.equal(rows.length, 2);
+  assert.match(rows[1], /resource_error,,,,cdb_release_etag$/);
+  const errors = Array.from({ length: 5 }, (_, i) => ({
+    ...batch.events[0],
+    seq: i + 2,
+  }));
+  assert.equal((await postEvents({ ...batch, events: errors })).status, 429);
+  assert.equal(run("/receiver/lookup", batch.case_id), rows.join("\n"));
+  console.log(
+    "events: unknown release 409, invalid field 400, duplicate 204, over quota 429, original row unchanged",
+  );
 } finally {
   await browser.close();
 }

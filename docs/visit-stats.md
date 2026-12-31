@@ -41,7 +41,7 @@ date against Beijing time and allows the previous day during the first
 minute for deliveries across midnight. Submissions are best effort.
 Origin checks and rate limits cannot establish that a visitor is human.
 
-Use the existing host, TLS virtual host, WSGI receiver and PostgreSQL roles.
+Use the existing host, TLS virtual host, Rust receiver and PostgreSQL roles.
 Separate uniqueness tables hold event IDs and visitor IDs without a link
 between them. Only an unseen event can increment PV. Its visitor increments
 UV only on the first insert for that day. Commit both counts together.
@@ -89,9 +89,9 @@ expiry independently.
 
 Run `npm run test:unit`, `npm run build`, then `sh tests/diagnostics/visits.sh`
 from the repository root with Docker and Google Chrome installed. The
-integration test starts its own Debian container with nginx, Gunicorn and
-PostgreSQL 17, mounts the checkout inputs read-only and publishes only nginx
-on a random loopback port. The fixture controls the receiver and browser
-clocks and revokes only the test collector's visit privilege to exercise a
-503. It stops the container on exit. Run `node tests/diagnostics/browser.mjs`
+integration test starts its own Debian container with nginx, the Rust binary
+and PostgreSQL 17. It mounts the checkout inputs read-only and publishes
+only nginx on a random loopback port. The fixture controls the receiver's
+clock with libfaketime and the browser clock with Playwright. It revokes
+only the test collector's visit privilege to exercise a 503. It stops the container on exit. Run `node tests/diagnostics/browser.mjs`
 with the live flag unset to check the original diagnostic flows locally.

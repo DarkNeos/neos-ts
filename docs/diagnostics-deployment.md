@@ -9,6 +9,25 @@ A player can copy a case ID from a failed page or a disconnected duel. Home and 
 3. Browser delivery is asynchronous and bounded. Only enum values, a registered release, a random UUID, event sequence numbers and numeric duel state cross the network. Suppress cookies, referrers and request logging. The receiver rejects unknown keys and commits the whole validated batch before replying. A unique case and sequence pair makes retries idempotent.
 4. A read-only database view hides events older than seven days. A daily timer deletes expired rows. Keep database roles separate for collection, lookup and expiration. No browser endpoint provides lookup access.
 
+## Rust service design
+
+One Cargo binary has two entry points. The collector runs Axum on Tokio
+behind nginx, on the existing group-restricted Unix socket. It validates
+the origin, body size and exact JSON fields before using tokio-postgres
+over the local peer-authenticated socket. Each request commits one existing
+database function call. Bound the number and duration of database operations
+so a blocked write cannot accumulate unbounded work. Emit aggregate status
+counts only. Both routes retain the same CORS and retry contract.
+[Visit statistics](visit-stats.md) have no dependency on release tracking.
+
+The separate release timer runs the same binary as the release user. Fetch
+only the configured HTTPS manifest with a time and size limit and no
+redirects. Atomically replace the existing JSON state after validation.
+Keep the existing database, reader scripts, expiry job and release history.
+Exercise old and new payloads, duplicate keys and retries, release expiry,
+midnight and storage failures with Cargo tests and a disposable Linux
+stack running nginx, the compiled binary, PostgreSQL 17 and Chrome.
+
 ## Acceptance
 
 Exercise public preflight, POST, duplicate delivery, independent database lookup and expiration. Use a production browser build to trigger controlled errors in the lobby, deck editor, live duel and replay. Compare the copied or recovered ID with committed events and check the previous live phase. Run the repository type, lint, build and browser checks on the reviewed change.
@@ -25,7 +44,30 @@ It identifies a change, including a missing validator, without exposing
 the response values. A receiver that returns HTTP 400 for a new kind gets
 a retry with the original generic `Error` and the same sequence number.
 
-On the dedicated Debian 13 host install `postgresql-17`, `python3-psycopg2` and `gunicorn`. Check that the cluster listens on localhost and uses local peer authentication. Run `sh ops/diagnostics/install.sh` as root. The installer checks the existing diagnostics nginx container and selects a dedicated numeric group available on both sides before changing any service. This establishes the database, dedicated roles, receiver and timers. The receiver's OS identity can execute the insertion function. The reader can select the seven-day view. The expiration identity can execute the expiration function. The PostgreSQL server sets the reception time. The daily UTC timer removes expired rows. The dedicated installation has WAL archiving off. Operators enabling snapshots or archived WAL must limit recoverable copies to the additional seven days in the original retention design.
+Build the receiver on a trusted Linux builder matching the Debian 13
+host architecture and libc. Use stable Rust with Cargo and a C toolchain.
+Run these commands from the repository root.
+
+```sh
+cd ops/diagnostics
+cargo test --locked
+cargo build --release --locked
+```
+
+Stage the files in `ops/diagnostics` with the executable at
+`target/release/neos-diagnostics` relative to that directory. The service
+host needs PostgreSQL 17 and the existing nginx container. Check that the
+cluster listens on localhost and uses peer authentication via
+`/var/run/postgresql`. Run `sh ops/diagnostics/install.sh` as root from the
+staged repository root. The installer replaces both entry points and removes
+the retired scripts. It preserves the manual allowlist and the last seen
+release times. Check the units and timers with
+`systemctl status 'neos-diagnostics*'`. Test a registered build in an isolated environment.
+The receiver permits up to four concurrent writes per endpoint and returns
+503 on saturation or a database timeout. Only the release unit needs network
+access to the public site.
+
+The installer checks the existing diagnostics nginx container and selects a dedicated numeric group available on both sides before changing any service. This establishes the database, dedicated roles, receiver and timers. The collector can execute the two insertion functions. The reader can select the seven-day view and daily totals. The expiration identity can execute the expiration function. The PostgreSQL server sets the reception time. The daily UTC timer removes expired rows. The dedicated installation has WAL archiving off. Operators enabling snapshots or archived WAL must limit recoverable copies to the additional seven days in the original retention design.
 
 Mount `/var/lib/neos-ingress` read-only at `/run/neos-ingress` inside the existing diagnostics nginx service. Bind the executable [worker group setup](../ops/diagnostics/25-neos-ingress.sh) at `/docker-entrypoint.d/25-neos-ingress.sh` read-only and install [its server configuration](../ops/diagnostics/app.conf). Keep the previous configuration available for rollback. On the upstream diagnostics virtual host disable the access and error logs, disable caching, and set the client body limit to 16 KiB. Validate both nginx configurations before applying them. The existing TLS virtual host forwards only the exact event and visit submission paths for collection. The health check remains at `/healthz`. A rollback can restore the prior virtual host, app configuration and container mounts while leaving existing rows available to maintainers.
 
@@ -35,7 +77,7 @@ An authorized maintainer on the host runs `/opt/neos-diagnostics/lookup CASE_UUI
 
 ## Reproducing the checks
 
-Run the receiver unit suite on Debian with `cd ops/diagnostics && python3 -m unittest test_receiver`. To exercise the browser, build with `npm run build:prod`, then run `node tests/diagnostics/browser.mjs` from the repository root. The harness serves the built assets to a fresh Chrome profile under the site origin. It uses controlled resource and duel-protocol fixtures, injects faults into the displayed route and exercises the clipboard, history menu and replay importer. Set `NEOS_DIAGNOSTICS_LIVE=1` after registering this build to send synthetic events to the real collector. To exercise the registration window, start with an unregistered build and set `NEOS_DIAGNOSTICS_FRESH_RELEASE=1` as well as the evidence directory. Register that release when the harness prints its post-redirect readiness message. The harness verifies that the recovered event keeps its original sequence. The harness prints the case IDs for the internal lookup. `NEOS_DIAGNOSTICS_EVIDENCE` selects an output directory for screenshots and a JSON case list. If local resolution requires an override, `NEOS_DIAGNOSTICS_EDGE` can specify the public IPv4 address returned by DNS for the receiver. Chrome verifies its certificate for the original hostname.
+Run `cargo test --locked --manifest-path ops/diagnostics/Cargo.toml` for receiver validation. Run `sh tests/diagnostics/visits.sh` after the site build for an isolated end-to-end test of both endpoints. To exercise the browser, build with `npm run build:prod`, then run `node tests/diagnostics/browser.mjs` from the repository root. The harness serves the built assets to a fresh Chrome profile under the site origin. It uses controlled resource and duel-protocol fixtures, injects faults into the displayed route and exercises the clipboard, history menu and replay importer. Set `NEOS_DIAGNOSTICS_LIVE=1` after registering this build to send synthetic events to the real collector. To exercise the registration window, start with an unregistered build and set `NEOS_DIAGNOSTICS_FRESH_RELEASE=1` as well as the evidence directory. Register that release when the harness prints its post-redirect readiness message. The harness verifies that the recovered event keeps its original sequence. The harness prints the case IDs for the internal lookup. `NEOS_DIAGNOSTICS_EVIDENCE` selects an output directory for screenshots and a JSON case list. If local resolution requires an override, `NEOS_DIAGNOSTICS_EDGE` can specify the public IPv4 address returned by DNS for the receiver. Chrome verifies its certificate for the original hostname.
 
 ## Daily visits
 

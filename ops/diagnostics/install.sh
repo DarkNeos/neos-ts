@@ -2,6 +2,8 @@
 # Run as root from the staged directory on the dedicated Debian host.
 set -eu
 cd "$(dirname "$0")"
+binary=target/release/neos-diagnostics
+test -x "$binary" || { echo 'Stage the release binary before installing.' >&2; exit 1; }
 # Choose a dedicated group that the existing diagnostics nginx can also use.
 container_groups=$(docker exec neos-diagnostics cat /etc/group)
 container_gid=$(echo "$container_groups" | awk -F: '$1=="neos_ingress"{print $3}')
@@ -36,7 +38,8 @@ fi
 aspg psql -X -v ON_ERROR_STOP=1 -d neos_diagnostics -c 'SET ROLE neos_owner' -f - < schema.sql
 install -d -m 755 /opt/neos-diagnostics /etc/neos-diagnostics
 install -d -m 750 -o neos_collector -g neos_ingress /var/lib/neos-ingress
-install -m 644 receiver.py sync_release.py /opt/neos-diagnostics/
+install -m 755 "$binary" /opt/neos-diagnostics/neos-diagnostics.new
+mv -f /opt/neos-diagnostics/neos-diagnostics.new /opt/neos-diagnostics/neos-diagnostics
 install -m 755 lookup visits /opt/neos-diagnostics/
 touch /etc/neos-diagnostics/releases
 chmod 644 /etc/neos-diagnostics/releases
@@ -45,3 +48,6 @@ systemctl daemon-reload
 systemctl enable neos-diagnostics.service neos-diagnostics-expiry.timer neos-diagnostics-release.timer
 systemctl restart neos-diagnostics.service neos-diagnostics-expiry.timer neos-diagnostics-release.timer
 systemctl start neos-diagnostics-expiry.service
+# Remove the retired entry points only after switching the units.
+rm -f /opt/neos-diagnostics/receiver.py /opt/neos-diagnostics/sync_release.py \
+    /opt/neos-diagnostics/__pycache__/receiver.*.pyc /opt/neos-diagnostics/__pycache__/sync_release.*.pyc
