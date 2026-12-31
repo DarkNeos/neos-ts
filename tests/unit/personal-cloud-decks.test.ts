@@ -691,6 +691,559 @@ test("guest access skips the account cache and personal deck transport even afte
   assert.deepEqual(calls, ["cache", "list"]);
 });
 
+const fresh = { linkedIds: new Set<string>() };
+
+test("fresh sync skips only an owned private copy with the same name and ordered zones", async () => {
+  const { cloud, dependencies } = setup();
+  dependencies.list = async () => ({ code: 0, data: [], message: "" });
+  await cloud.setAccount(account);
+  const deck = {
+    deckName: "one",
+    main: [100, 101, 101],
+    extra: [200],
+    side: [300],
+  };
+  const link = { deckId: "new", status: "reserved" } as const;
+  const check = () => cloud.prepareLocalSync(deck, link, () => true, fresh);
+  const match = {
+    ...record(),
+    deckYdk: ydk.replace("100\n", "100\n101\n101\n").replaceAll("\n", "\\r\\n"),
+  };
+  const data: MdproDeck[] = [
+    { ...match, userId: 2 },
+    { ...match, isPublic: true },
+    { ...match, isDelete: true },
+    { ...match, deckName: "other" },
+    {
+      ...match,
+      deckYdk: match.deckYdk
+        .replace("100", "101")
+        .replace("101\\r\\n#extra", "100\\r\\n#extra"),
+    },
+    { ...match, deckYdk: match.deckYdk.replace("101\\r\\n", "") },
+    { ...match, deckYdk: match.deckYdk.replace("200", "201") },
+    { ...match, deckYdk: match.deckYdk.replace("300", "301") },
+  ];
+  dependencies.list = async () => ({
+    code: 0,
+    data: data.map((item, index) => ({ ...item, deckId: String(index) })),
+    message: "",
+  });
+  assert.equal(typeof (await check()), "function");
+  data.push({ ...match, deckId: "older", deckYdk: undefined }, match);
+  dependencies.detail = async () => {
+    throw Error("a full match already exists");
+  };
+  assert.equal(await check(), "matched");
+});
+
+test("two versions of one ID cannot hide a missing copy in either order", async () => {
+  const { cloud, dependencies } = setup();
+  let data: MdproDeck[] = [];
+  dependencies.list = async () => ({ code: 0, message: "", data });
+  await cloud.setAccount(account);
+  const deck = { deckName: "one", main: [100], extra: [200], side: [300] };
+  const link = { deckId: "new", status: "reserved" } as const;
+  const check = () => cloud.prepareLocalSync(deck, link, () => true, fresh);
+  const match = { ...record(), deckUpdateDate: 100 };
+  const other = {
+    ...match,
+    deckUpdateDate: 200,
+    deckYdk: ydk.replace("100", "101"),
+  };
+  for (data of [
+    [match, other],
+    [other, match],
+    [match, { ...other, deckName: "renamed" }],
+  ]) {
+    await assert.rejects(check);
+    const conflict = data;
+    data = [match];
+    await assert.rejects(check);
+    data = [...conflict, { ...match, deckId: "independent" }];
+    assert.equal(await check(), "matched");
+  }
+});
+
+test("equivalent YDK summaries agree across line endings and partial ones require detail", async () => {
+  const { cloud, dependencies } = setup();
+  const item = { ...record(), deckUpdateDate: 100 };
+  const second = { ...item, deckYdk: ydk.replaceAll("\n", "\\r\\n") };
+  dependencies.list = async () => ({
+    code: 0,
+    message: "",
+    data: [item, second],
+  });
+  await cloud.setAccount(account);
+  const deck = { deckName: "one", main: [100], extra: [200], side: [300] };
+  const link = { deckId: "new", status: "reserved" } as const;
+  const check = () => cloud.prepareLocalSync(deck, link, () => true, fresh);
+  let calls = 0;
+  dependencies.detail = async () => {
+    ++calls;
+    return { code: 0, message: "", data: item };
+  };
+  assert.equal(await check(), "matched");
+  assert.equal(calls, 0);
+  second.deckYdk = "#main";
+  assert.equal(await check(), "matched");
+  assert.equal(calls, 1);
+});
+
+test("a clean refresh at the newest revision resolves a conflicting rename", async () => {
+  const { cloud, dependencies } = setup();
+  const old = { ...record(), deckUpdateDate: 100 };
+  const renamed = { ...old, deckName: "renamed", deckUpdateDate: 200 };
+  let data = [old];
+  dependencies.list = async () => ({ code: 0, message: "", data });
+  await cloud.setAccount(account);
+  const deck = { deckName: "one", main: [100], extra: [200], side: [300] };
+  const link = { deckId: "new", status: "reserved" } as const;
+  const check = () => cloud.prepareLocalSync(deck, link, () => true, fresh);
+  data = [old, renamed];
+  await assert.rejects(check);
+  data = [old];
+  await assert.rejects(check);
+  data = [renamed];
+  await cloud.refresh();
+  assert.equal(typeof (await check()), "function");
+});
+
+test("an unreadable newer detail sets the revision floor for the next preflight", async () => {
+  const { cloud, dependencies } = setup();
+  let data: MdproDeck[] = [];
+  dependencies.list = async () => ({ code: 0, message: "", data });
+  await cloud.setAccount(account);
+  const deck = { deckName: "one", main: [100], extra: [200], side: [300] };
+  const link = { deckId: "new", status: "reserved" } as const;
+  const check = () => cloud.prepareLocalSync(deck, link, () => true, fresh);
+  const old = { ...record(), deckUpdateDate: 100 };
+  data = [{ ...old, deckYdk: undefined }];
+  dependencies.detail = async () => ({
+    code: 0,
+    message: "",
+    data: { ...old, deckYdk: "#main", deckUpdateDate: 200 },
+  });
+  await assert.rejects(check);
+  data = [old];
+  await assert.rejects(check);
+  data = [{ ...old, deckYdk: ydk.replace("100", "101") }];
+  await assert.rejects(check);
+  data = [{ ...old, deckUpdateDate: 200 }];
+  assert.equal(await check(), "matched");
+});
+
+test("a preflight protects other local rows when the next list omits their copies", async () => {
+  const { cloud, dependencies } = setup();
+  let data: MdproDeck[] = [];
+  dependencies.list = async () => ({ code: 0, message: "", data });
+  await cloud.setAccount(account);
+  const check = (deckName: string) =>
+    cloud.prepareLocalSync(
+      { deckName, main: [100], extra: [200], side: [300] },
+      { deckId: "new", status: "reserved" },
+      () => true,
+      fresh,
+    );
+  data = [record("Drytron"), record("Hero")];
+  assert.equal(await check("Drytron"), "matched");
+  data = [];
+  assert.equal(await check("Hero"), "matched");
+  await assert.rejects(() =>
+    cloud.prepareLocalSync(
+      { deckName: "Sky Striker Ace", main: [101], extra: [], side: [] },
+      { deckId: "Hero", status: "reserved" },
+      () => true,
+      fresh,
+    ),
+  );
+});
+
+test("a stale deletion beside a live copy cannot authorize a duplicate", async () => {
+  const { cloud, dependencies } = setup();
+  const current = { ...record(), deckUpdateDate: 200 };
+  let data: MdproDeck[] = [
+    current,
+    { ...record(), deckUpdateDate: 100, isDelete: true },
+  ];
+  dependencies.list = async () => ({ code: 0, message: "", data });
+  await cloud.setAccount(account);
+  const deck = { deckName: "one", main: [100], extra: [200], side: [300] };
+  const link = { deckId: "new", status: "reserved" } as const;
+  const check = () => cloud.prepareLocalSync(deck, link, () => true, fresh);
+  await assert.rejects(check);
+  data = [current];
+  assert.equal(await check(), "matched");
+});
+
+test("equal-revision preflights cannot contradict a copy seen while syncing another row", async () => {
+  for (const matches of [true, false]) {
+    const { cloud, dependencies } = setup();
+    let data: MdproDeck[] = [];
+    dependencies.list = async () => ({ code: 0, message: "", data });
+    await cloud.setAccount(account);
+    const check = (deckName: string) =>
+      cloud.prepareLocalSync(
+        { deckName, main: [100], extra: [200], side: [300] },
+        { deckId: "new", status: "reserved" },
+        () => true,
+        fresh,
+      );
+    const hero = { ...record("Hero"), deckUpdateDate: 200 };
+    const other = { ...hero, deckYdk: ydk.replace("100", "101") };
+    data = [record("Drytron"), matches ? hero : other];
+    assert.equal(await check("Drytron"), "matched");
+    data = [matches ? other : hero];
+    await assert.rejects(() => check("Hero"));
+    data = [matches ? hero : other];
+    await assert.rejects(() => check("Hero"));
+    data = [{ ...hero, deckYdk: undefined }];
+    await cloud.refresh();
+    data = [matches ? hero : other];
+    await assert.rejects(() => check("Hero"));
+    data = [matches ? other : hero];
+    await cloud.refresh();
+    assert.equal((await check("Hero")) === "matched", !matches);
+  }
+});
+
+test("conflicting preflight rows stay unresolved until a clean refresh or newer revision", async () => {
+  for (const reverse of [false, true]) {
+    const { cloud, dependencies } = setup();
+    let data: MdproDeck[] = [];
+    dependencies.list = async () => ({ code: 0, message: "", data });
+    await cloud.setAccount(account);
+    const check = (deckName: string, deckId = "new") =>
+      cloud.prepareLocalSync(
+        { deckName, main: [100], extra: [200], side: [300] },
+        { deckId, status: "reserved" },
+        () => true,
+        fresh,
+      );
+    const hero = { ...record("Hero"), deckUpdateDate: 200 };
+    const other = { ...hero, deckYdk: ydk.replace("100", "101") };
+    data = [record("Drytron"), hero, other];
+    if (reverse) data.reverse();
+    assert.equal(await check("Drytron"), "matched");
+    data = [reverse ? other : hero];
+    await assert.rejects(() => check("Hero"));
+    if (reverse) data = [{ ...hero, deckUpdateDate: 300 }];
+    else await cloud.refresh();
+    assert.equal(await check("Hero"), "matched");
+  }
+});
+
+test("a colliding proposed ID cannot discard the other copies from its list", async () => {
+  const { cloud, dependencies } = setup();
+  let data: MdproDeck[] = [];
+  dependencies.list = async () => ({ code: 0, message: "", data });
+  await cloud.setAccount(account);
+  const check = (deckName: string, deckId: string) =>
+    cloud.prepareLocalSync(
+      { deckName, main: [100], extra: [200], side: [300] },
+      { deckId, status: "reserved" },
+      () => true,
+      { linkedIds: new Set(["held"]) },
+    );
+  data = [record("taken"), record("Hero"), record("foreign", 2)];
+  await assert.rejects(() => check("Drytron", "taken"));
+  data = [];
+  assert.equal(await check("Hero", "new"), "matched");
+  await assert.rejects(() => check("Drytron", "held"));
+  await assert.rejects(() => check("Drytron", "foreign"));
+  await cloud.setAccount({ ...account, id: 3 });
+  assert.equal(typeof (await check("Drytron", "foreign")), "function");
+});
+
+test("a refreshed public summary can resolve a visibility conflict without cards", async () => {
+  const { cloud, dependencies } = setup();
+  const saved = { ...record(), deckUpdateDate: 100 };
+  let data: MdproDeck[] = [saved];
+  dependencies.list = async () => ({ code: 0, message: "", data });
+  await cloud.setAccount(account);
+  const check = () =>
+    cloud.prepareLocalSync(
+      { deckName: "one", main: [100], extra: [200], side: [300] },
+      { deckId: "new", status: "reserved" },
+      () => true,
+      fresh,
+    );
+  data = [{ ...saved, isPublic: true, deckYdk: undefined }];
+  await assert.rejects(check);
+  await cloud.refresh();
+  assert.equal(typeof (await check()), "function");
+});
+
+test("an omitted ID superseded by a confirmed deletion needs no further detail", async () => {
+  const { cloud, dependencies } = setup();
+  let data: MdproDeck[] = [];
+  dependencies.list = async () => ({ code: 0, message: "", data });
+  await cloud.setAccount(account);
+  const check = () =>
+    cloud.prepareLocalSync(
+      { deckName: "one", main: [100], extra: [200], side: [300] },
+      { deckId: "new", status: "reserved" },
+      () => true,
+      fresh,
+    );
+  data = [{ ...record(), deckUpdateDate: 100 }];
+  assert.equal(await check(), "matched");
+  data = [{ ...record(), isDelete: true, deckUpdateDate: 200 }];
+  assert.equal(typeof (await check()), "function");
+  data = [];
+  dependencies.detail = async () => {
+    throw Error("deleted");
+  };
+  assert.equal(typeof (await check()), "function");
+});
+
+test("a strictly newer deletion wins over older live records in either order", async () => {
+  for (const reverse of [false, true]) {
+    const { cloud, dependencies } = setup();
+    const live = { ...record(), deckUpdateDate: 100 };
+    let data: MdproDeck[] = [
+      live,
+      { ...live, deckUpdateDate: 200, isDelete: true },
+    ];
+    if (reverse) data.reverse();
+    dependencies.list = async () => ({ code: 0, message: "", data });
+    await cloud.setAccount(account);
+    assert.equal(cloud.isDeleted("one"), true);
+    assert.equal(cloud.state.decks.length, 0);
+    data = [live];
+    await cloud.refresh();
+    assert.equal(cloud.state.decks.length, 0);
+  }
+});
+
+test("only newer public versions can rule out a previously private copy", async () => {
+  const { cloud, dependencies } = setup();
+  const saved = { ...record(), deckUpdateDate: 200 };
+  let data: MdproDeck[] = [saved];
+  dependencies.list = async () => ({ code: 0, message: "", data });
+  await cloud.setAccount(account);
+  const deck = { deckName: "one", main: [100], extra: [200], side: [300] };
+  const link = { deckId: "new", status: "reserved" } as const;
+  const check = () => cloud.prepareLocalSync(deck, link, () => true, fresh);
+  data = [100, 150].map((deckUpdateDate) => ({
+    ...saved,
+    isPublic: true,
+    deckUpdateDate,
+  }));
+  await assert.rejects(check);
+  data = [300, 400].map((deckUpdateDate) => ({
+    ...saved,
+    isPublic: true,
+    deckUpdateDate,
+  }));
+  assert.equal(typeof (await check()), "function");
+  await cloud.refresh();
+  assert.equal(typeof (await check()), "function");
+  data.push(saved);
+  assert.equal(typeof (await check()), "function");
+  data.reverse();
+  assert.equal(typeof (await check()), "function");
+  data.push({
+    ...saved,
+    isPublic: true,
+    deckUpdateDate: 400,
+    deckYdk: ydk.replace("100", "101"),
+  });
+  assert.equal(typeof (await check()), "function");
+  data.push({ ...saved, deckUpdateDate: 400 });
+  await assert.rejects(check);
+});
+
+test("incomplete YDK needs a usable detail even for an empty local deck", async () => {
+  const { cloud, dependencies } = setup();
+  const deck = { deckName: "one", main: [], extra: [], side: [] };
+  const link = { deckId: "new", status: "reserved" } as const;
+  const check = () => cloud.prepareLocalSync(deck, link, () => true, fresh);
+  const item = { ...record(), deckYdk: "#main" };
+  dependencies.list = async () => ({ code: 0, message: "", data: [item] });
+  await cloud.setAccount(account);
+  dependencies.detail = async () => ({ code: 0, message: "", data: item });
+  for (const invalid of [
+    "#main",
+    "#main\n#extra",
+    "#main\n12x\n#extra\n!side",
+    "#main\n!side\n#extra",
+  ]) {
+    item.deckYdk = invalid;
+    await assert.rejects(check);
+  }
+  const complete = { ...record(), deckYdk: "#main\n#extra\n!side" };
+  dependencies.detail = async () => ({ code: 0, message: "", data: complete });
+  assert.equal(await check(), "matched");
+});
+
+test("a missing, older or conflicting list cannot authorize either a duplicate or a false match", async () => {
+  const deck = { deckName: "one", main: [100], extra: [200], side: [300] };
+  const link = { deckId: "new", status: "reserved" } as const;
+  const other = ydk.replace("100", "101");
+  for (const matches of [true, false]) {
+    const { cloud, dependencies } = setup();
+    const current = {
+      ...record(),
+      deckUpdateDate: 200,
+      deckYdk: matches ? ydk : other,
+    };
+    const stale = { ...current, deckYdk: matches ? other : ydk };
+    let data = [current];
+    dependencies.list = async () => ({ code: 0, message: "", data });
+    await cloud.setAccount(account);
+    const check = () => cloud.prepareLocalSync(deck, link, () => true, fresh);
+    for (data of [[], [{ ...stale, deckUpdateDate: 100 }], [stale]]) {
+      await assert.rejects(check);
+    }
+    data = [current];
+    await assert.rejects(check);
+    await cloud.refresh();
+    const result = await check();
+    assert.equal(result === "matched", matches);
+  }
+});
+
+test("retries verify an omitted copy even after refreshing the editor or only seeing a preflight summary", async () => {
+  const deck = { deckName: "one", main: [100], extra: [200], side: [300] };
+  const link = { deckId: "new", status: "reserved" } as const;
+  for (const inEditor of [true, false]) {
+    const { cloud, dependencies } = setup();
+    const saved = { ...record(), deckUpdateDate: 200 };
+    let data: MdproDeck[] = inEditor ? [saved] : [];
+    dependencies.list = async () => ({ code: 0, message: "", data });
+    await cloud.setAccount(account);
+    const check = () => cloud.prepareLocalSync(deck, link, () => true, fresh);
+    data = inEditor ? [] : [{ ...saved, deckYdk: undefined }];
+    dependencies.detail = async () => {
+      throw Error("offline");
+    };
+    await assert.rejects(check);
+    data = [];
+    await cloud.refresh();
+    await assert.rejects(check);
+    dependencies.detail = async () => ({ code: 0, message: "", data: saved });
+    assert.equal(await check(), "matched");
+    await cloud.setAccount({ ...account, id: 2 });
+    assert.equal(typeof (await check()), "function");
+  }
+});
+
+test("public and deleted versions cannot block a same-name private save", async () => {
+  const { cloud, dependencies } = setup();
+  let data: MdproDeck[] = [];
+  dependencies.list = async () => ({ code: 0, message: "", data });
+  await cloud.setAccount(account);
+  const deck = { deckName: "one", main: [100], extra: [200], side: [300] };
+  const link = { deckId: "new", status: "reserved" } as const;
+  const check = () => cloud.prepareLocalSync(deck, link, () => true, fresh);
+  data = [
+    { ...record(), isPublic: true, deckUpdateDate: 100 },
+    { ...record(), isPublic: true, deckUpdateDate: 200 },
+    { ...record(), deckId: "gone", isDelete: true },
+    { ...record(), deckId: "gone", isDelete: true, deckYdk: undefined },
+  ];
+  assert.equal(typeof (await check()), "function");
+  data.push(record());
+  await assert.rejects(check);
+});
+
+test("bare CR separators preserve the same cards in both validation and comparison", async () => {
+  const { cloud, dependencies } = setup();
+  const remote = { ...record(), deckYdk: ydk.replaceAll("\n", "\r") };
+  dependencies.list = async () => ({ code: 0, message: "", data: [remote] });
+  await cloud.setAccount(account);
+  const deck = { deckName: "one", main: [100], extra: [200], side: [300] };
+  const link = { deckId: "new", status: "reserved" } as const;
+  assert.deepEqual(await cloud.resolve("one"), deck);
+  assert.equal(
+    await cloud.prepareLocalSync(deck, link, () => true, fresh),
+    "matched",
+  );
+  const empty = { deckName: "one", main: [], extra: [], side: [] };
+  assert.equal(
+    typeof (await cloud.prepareLocalSync(empty, link, () => true, fresh)),
+    "function",
+  );
+});
+
+test("one verified historical copy suffices even if other details fail or contain no cards", async () => {
+  const { cloud, dependencies } = setup();
+  const deck = { deckName: "one", main: [100], extra: [200], side: [300] };
+  const link = { deckId: "new", status: "reserved" } as const;
+  const data = ["offline", "broken", "valid"].map((deckId) => ({
+    ...record(),
+    deckId,
+    deckYdk: deckId === "offline" ? undefined : "unreadable",
+  }));
+  dependencies.list = async () => ({ code: 0, message: "", data });
+  await cloud.setAccount(account);
+  let active = true;
+  const check = () => cloud.prepareLocalSync(deck, link, () => active, fresh);
+  const calls: string[] = [];
+  dependencies.detail = async (_owner, id) => {
+    calls.push(id);
+    if (id === "offline" || !data.some((item) => item.deckId === id))
+      throw Error("offline");
+    return {
+      code: 0,
+      message: "",
+      data: {
+        ...record(),
+        deckId: id,
+        deckYdk: id === "broken" ? "unreadable" : ydk,
+      },
+    };
+  };
+  assert.equal(await check(), "matched");
+  assert.deepEqual(calls, ["offline", "broken", "valid"]);
+  data.pop();
+  await assert.rejects(check);
+  dependencies.detail = async (_owner, id) => {
+    calls.push(id);
+    active = false;
+    throw Error("session changed");
+  };
+  calls.length = 0;
+  await assert.rejects(check);
+  assert.deepEqual(calls, ["offline"]);
+});
+
+test("matching a summary needs a current detail and an unchanged session", async () => {
+  const { cloud, dependencies } = setup();
+  await cloud.setAccount(account);
+  const deck = { deckName: "one", main: [100], extra: [200], side: [300] };
+  const link = { deckId: "new", status: "reserved" } as const;
+  let active = true;
+  const check = () => cloud.prepareLocalSync(deck, link, () => active, fresh);
+  const detail = { ...record(), deckUpdateDate: 100 };
+  dependencies.list = async () => ({
+    code: 0,
+    message: "",
+    data: [{ ...detail, deckYdk: undefined }],
+  });
+  for (const invalid of [
+    { userId: 2 },
+    { deckId: "other" },
+    { deckUpdateDate: 99 },
+    { deckYdk: undefined },
+  ]) {
+    dependencies.detail = async () => ({
+      code: 0,
+      message: "",
+      data: { ...detail, ...invalid },
+    });
+    await assert.rejects(check);
+  }
+  dependencies.detail = async () => ({ code: 0, message: "", data: detail });
+  assert.equal(await check(), "matched");
+  dependencies.detail = async () => {
+    active = false;
+    return { code: 0, message: "", data: detail };
+  };
+  await assert.rejects(check);
+});
+
 test("local sync reserves a new private identity and only installs acknowledged cards", async () => {
   const { cloud, dependencies, cache } = setup();
   await cloud.setAccount(account);
@@ -705,13 +1258,13 @@ test("local sync reserves a new private identity and only installs acknowledged 
       data: saved.length === 1 ? "false" : "true",
     };
   };
-  await assert.rejects(
-    (await cloud.prepareLocalSync(deck, link, () => true, true))(),
-  );
+  const create = await cloud.prepareLocalSync(deck, link, () => true, fresh);
+  assert.ok(create !== "matched");
+  await assert.rejects(create());
   assert.equal(cloud.state.decks.length, 1);
-  await (
-    await cloud.prepareLocalSync(deck, link, () => true)
-  )();
+  const retry = await cloud.prepareLocalSync(deck, link, () => true);
+  assert.ok(retry !== "matched");
+  await retry();
   assert.equal(saved[1].isPublic, false);
   assert.equal(saved[1].userId, account.id);
   assert.equal(saved[1].deckId, "new");
@@ -738,9 +1291,9 @@ test("local sync checks private ownership and rechecks the switch after loading 
   };
   await assert.rejects(cloud.prepareLocalSync(deck, link, () => enabled));
   dependencies.detail = detail;
-  await (
-    await cloud.prepareLocalSync(deck, link, () => true)
-  )();
+  const save = await cloud.prepareLocalSync(deck, link, () => true);
+  assert.ok(save !== "matched");
+  await save();
   assert.equal(saved[0].deckType, "saved group");
   assert.match(saved[0].deckYdk!, /#custom metadata/);
   assert.equal(saved[0].deckName, "renamed");
@@ -779,9 +1332,9 @@ test("a reserved ID with a lost acknowledgement needs a fresh list and must not 
   assert.equal(saves.length, 0);
   remote.isPublic = false;
   dependencies.detail = async () => ({ code: 0, message: "", data: remote });
-  await (
-    await cloud.prepareLocalSync(deck, link, () => true)
-  )();
+  const retry = await cloud.prepareLocalSync(deck, link, () => true);
+  assert.ok(retry !== "matched");
+  await retry();
   assert.equal(saves.length, 1);
   assert.equal(saves[0].deckType, remote.deckType);
   assert.equal(saves[0].deckCase, remote.deckCase);
@@ -797,7 +1350,7 @@ test("an existing ID discovered during initial loading never authorizes creation
     { deckName: "local", main: [1], extra: [], side: [] },
     { deckId: "one", status: "reserved" },
     () => true,
-    true,
+    fresh,
   );
   list.resolve({ code: 0, message: "", data: [record()] });
   await loading;
@@ -811,7 +1364,7 @@ test("a refresh during reservation rejects a colliding ID before creation starts
     { deckName: "local", main: [1], extra: [], side: [] },
     { deckId: "collision", status: "reserved" },
     () => true,
-    true,
+    fresh,
   );
   dependencies.list = async () => ({
     code: 0,
@@ -820,6 +1373,7 @@ test("a refresh during reservation rejects a colliding ID before creation starts
   });
   await cloud.refresh();
   let started = false;
+  assert.ok(send !== "matched");
   await assert.rejects(
     send(() => {
       started = true;
@@ -838,7 +1392,7 @@ test("a new private deck created elsewhere after loading blocks a fresh ID", asy
     message: "",
     data: [record("elsewhere")],
   });
-  await assert.rejects(cloud.prepareLocalSync(deck, link, () => true, true));
+  await assert.rejects(cloud.prepareLocalSync(deck, link, () => true, fresh));
   dependencies.list = async () => ({ code: 1, message: "offline", data: [] });
-  await assert.rejects(cloud.prepareLocalSync(deck, link, () => true, true));
+  await assert.rejects(cloud.prepareLocalSync(deck, link, () => true, fresh));
 });
