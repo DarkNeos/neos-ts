@@ -192,7 +192,7 @@ test("rock, scissors and paper use the server's wire values and display each pla
 test.describe("landscape player controls", () => {
   test.use({ hasTouch: true, isMobile: true });
 
-  test("a scrolled room keeps repeated hand choices clear of the prompt", async ({
+  test("a scrolled room keeps hand and turn choices clear of the prompt", async ({
     page,
   }) => {
     // Safari reports the width between the two landscape insets.
@@ -203,6 +203,22 @@ test.describe("landscape player controls", () => {
     const start = page.getByTestId("waitroom-start");
     await expect(start).toBeVisible();
     await start.evaluate((element) => element.scrollIntoView({ block: "end" }));
+    const popup = page.locator(".neos-popover:visible");
+    async function expectChoices(labels: string[]) {
+      await expect(start).toBeInViewport({ ratio: 1 });
+      await expect(popup).toBeInViewport({ ratio: 1 });
+      await expect(popup).toHaveCSS("border-color", "rgb(255, 218, 130)");
+      const panel = (await popup.boundingBox())!;
+      const prompt = (await start.boundingBox())!;
+      expect(panel.y + panel.height).toBeLessThan(prompt.y);
+      const buttons = popup.getByRole("button");
+      await expect(buttons).toHaveText(labels);
+      for (const button of await buttons.all()) {
+        await expect(button).toBeInViewport({ ratio: 1 });
+        await expect(button).not.toHaveCSS("border-color", "rgba(0, 0, 0, 0)");
+      }
+    }
+
     for (const hand of ["rock", "scissors", "paper"]) {
       await page.evaluate(async () => {
         const { default: selectHand } = await import(
@@ -215,21 +231,29 @@ test.describe("landscape player controls", () => {
         });
       });
       await expect(start).toHaveText("请猜拳");
-      await expect(start).toBeInViewport({ ratio: 1 });
-      const popup = page.locator(".neos-popover:visible");
-      await expect(popup).toBeInViewport({ ratio: 1 });
-      await expect(popup).toHaveCSS("border-color", "rgb(255, 218, 130)");
-      const panel = (await popup.boundingBox())!;
-      const prompt = (await start.boundingBox())!;
-      expect(panel.y + panel.height).toBeLessThan(prompt.y);
-      const buttons = popup.getByRole("button");
-      await expect(buttons).toHaveText(["石头", "剪刀", "布"]);
-      for (const button of await buttons.all()) {
-        await expect(button).toBeInViewport({ ratio: 1 });
-        await expect(button).not.toHaveCSS("border-color", "rgba(0, 0, 0, 0)");
-      }
+      await expectChoices(["石头", "剪刀", "布"]);
       await page.getByTestId(`waitroom-mora-${hand}`).tap();
       await expect(popup).toBeHidden();
+    }
+    for (const turn of ["first", "second"]) {
+      await page.evaluate(async () => {
+        const { default: selectTp } = await import(
+          "/src/service/mora/selectTp.ts"
+        );
+        const { getUIContainer } = await import("/src/container/compat.ts");
+        selectTp(getUIContainer(), {
+          msg: "stoc_select_tp",
+          stoc_select_tp: {},
+        });
+      });
+      await expect(start).toHaveText("请选择先后手");
+      await expectChoices(["先手", "后手"]);
+      await page.getByTestId(`waitroom-tp-${turn}`).tap();
+      await expect(popup).toBeHidden();
+      expect((await packets(page)).at(-1)!.slice(2)).toEqual([
+        4,
+        turn === "first" ? 1 : 0,
+      ]);
     }
   });
 

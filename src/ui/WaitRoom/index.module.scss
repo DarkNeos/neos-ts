@@ -182,7 +182,7 @@
   display: inline-flex;
   scroll-margin-block: 8px;
 }
-:global(.neos-popover):has(.handChoices) {
+:global(.neos-popover):has(.roomChoices) {
   border-color: var(--gold);
   box-shadow:
     0 0 0 1px var(--gold),

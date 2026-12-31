@@ -33,7 +33,7 @@ export const MoraPopover: React.FC<
   return (
     <Popover
       content={
-        <Space className={styles.handChoices}>
+        <Space className={styles.roomChoices}>
           {[Mora.Rock, Mora.Scissors, Mora.Paper].map((mora) => (
             <Button
               key={mora}
@@ -69,7 +69,7 @@ export const TpPopover: React.FC<
   return (
     <Popover
       content={
-        <Space>
+        <Space className={styles.roomChoices}>
           {[Tp.First, Tp.Second].map((item) => (
             <Button
               key={item}
@@ -77,7 +77,6 @@ export const TpPopover: React.FC<
                 item === Tp.First ? "first" : "second"
               }`}
               size="large"
-              type="text"
               icon={
                 <IconFont
                   type={`icon-${item === Tp.First ? "one" : "two"}`}
