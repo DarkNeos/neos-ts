@@ -19,7 +19,13 @@ test.use({
 const game = (msg: wire.YGOProMsgBase) =>
   new wire.YGOProStocGameMsg().fromPartial({ msg }).toFullPayload();
 
-for (const outcome of ["leave", "disconnect", "route_error", "render_error"]) {
+for (const outcome of [
+  "leave",
+  "disconnect",
+  "late failure",
+  "route_error",
+  "render_error",
+]) {
   test(`live duel entry during a pending import: ${outcome}`, async ({
     page,
   }, info) => {
@@ -42,7 +48,9 @@ for (const outcome of ["leave", "disconnect", "route_error", "render_error"]) {
     const module = Promise.withResolvers<Route>();
     await page.route("**/Duel/Main.tsx*", (route) => module.resolve(route));
     let server: WebSocketRoute;
+    let sockets = 0;
     await page.routeWebSocket(/koishi.*:7211/, (socket) => {
+      sockets++;
       server = socket;
       socket.onMessage((packet) => {
         if (Buffer.from(packet)[2] !== wire.YGOProCtosJoinGame.identifier)
@@ -66,25 +74,24 @@ for (const outcome of ["leave", "disconnect", "route_error", "render_error"]) {
       playerName: "Host",
       roomPassword: "NC#start",
     });
-    server!.send(
-      Buffer.concat([
-        new wire.YGOProStocDuelStart().toFullPayload(),
-        game(
-          new wire.YGOProMsgStart().fromPartial({
-            playerType: 0,
-            duelRule: 5,
-            startLp0: 8000,
-            startLp1: 8000,
-            player0: { deckCount: 40, extraCount: 0 },
-            player1: { deckCount: 40, extraCount: 0 },
-          }),
-        ),
-        game(new wire.YGOProMsgNewTurn().fromPartial({ player: 0 })),
-        ...[1, 2, 4].map((phase) =>
-          game(new wire.YGOProMsgNewPhase().fromPartial({ phase })),
-        ),
-      ]),
-    );
+    const opening = Buffer.concat([
+      new wire.YGOProStocDuelStart().toFullPayload(),
+      game(
+        new wire.YGOProMsgStart().fromPartial({
+          playerType: 0,
+          duelRule: 5,
+          startLp0: 8000,
+          startLp1: 8000,
+          player0: { deckCount: 40, extraCount: 0 },
+          player1: { deckCount: 40, extraCount: 0 },
+        }),
+      ),
+      game(new wire.YGOProMsgNewTurn().fromPartial({ player: 0 })),
+      ...[1, 2, 4].map((phase) =>
+        game(new wire.YGOProMsgNewPhase().fromPartial({ phase })),
+      ),
+    ]);
+    server!.send(opening);
     const route = await module.promise;
     const loading = page.getByTestId("duel-loading");
     await expect(loading).toContainText("TURN 1 · Main1");
@@ -100,6 +107,37 @@ for (const outcome of ["leave", "disconnect", "route_error", "render_error"]) {
         ["waiting_room", 1, "MAIN1"],
       ]);
     const lobby = page.getByTestId("match-mode-custom-room");
+    if (outcome === "late failure") {
+      await loading.getByRole("button", { name: "返回大厅" }).click();
+      await expect(lobby).toBeVisible();
+      const notice = page.getByTestId("connection-status");
+      await expect(notice).toContainText("正在加载决斗场");
+      await route.abort();
+      await expect(notice).toContainText("决斗场加载失败");
+      await page.screenshot({ path: info.outputPath("late-failure.png") });
+      // Even an immediate retry must not open another socket in a broken document.
+      await lobby.click();
+      await page.getByTestId("match-modal-password").fill("NC#retry");
+      await page.getByTestId("match-modal-join").click();
+      await expect(page.getByTestId("match-modal-join")).toBeEnabled();
+      expect(sockets).toBe(1);
+      await page.unroute("**/Duel/Main.tsx*");
+      await notice.getByRole("button", { name: "重新加载" }).click();
+      await expect(notice).toBeHidden();
+      await expect(lobby).toBeVisible();
+      await lobby.click();
+      await page.getByTestId("match-modal-player").fill("Host");
+      await page.getByTestId("match-modal-password").fill("NC#retry");
+      await page.getByTestId("match-modal-join").click();
+      await expect(page.getByTestId("waitroom-start")).toBeVisible();
+      expect(sockets).toBe(2);
+      server!.send(opening);
+      await expect(page.getByTestId("duel-phase-select")).toHaveAttribute(
+        "data-current-phase",
+        "main1",
+      );
+      return;
+    }
     if (outcome === "disconnect" || outcome === "leave") {
       const notice = page.getByTestId("connection-status");
       if (outcome === "disconnect") {

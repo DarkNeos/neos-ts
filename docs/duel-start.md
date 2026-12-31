@@ -25,6 +25,11 @@ the visible room establishes why a particular connection ended.
   and an explicit link to /match. Record the failure before retiring the
   session. Load a fresh document on return so a rejected module cannot
   poison a new game. Preserve home, replay and direct URL recovery.
+- Leaving during selection or loading cancels navigation, but the browser
+  can still finish or reject the import. Until it succeeds, show a reload
+  action in the lobby and prevent a new live or replay stream from starting
+  with the abandoned request. Vite can mark styles as seen even when they
+  failed, so reloading the document is safer than calling import again.
 - No protocol, engine, animation delay, replay checkpoint or deck changes.
 
 ## Verification
@@ -33,6 +38,7 @@ Use two independent Chrome contexts in one Koishi room, one in portrait.
 Play rock against scissors, choose first and end the turn. Check both
 boards and the second player's controls. Hold the portrait module through
 Main Phase 1 and test release and rejection separately. With controlled
-packets also check socket loss and leaving before a late module resolves.
+packets also check socket loss, leaving before a late module resolves, and
+rejoining after a late rejection and an explicit reload.
 Exercise recovery policy in Node and run the route, spectator and replay
 regressions in Chrome.

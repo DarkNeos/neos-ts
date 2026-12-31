@@ -211,8 +211,7 @@ const ActiveRoom: React.FC = () => {
   const choosing =
     room.stage !== RoomStage.WAITING && room.stage !== RoomStage.DUEL_START;
   useEffect(() => {
-    // The router owns error reporting if the module is still unavailable at start.
-    if (choosing) void loadDuelRoute().catch(() => undefined);
+    if (choosing) void loadDuelRoute();
   }, [choosing]);
   useEffect(() => {
     if (room.stage === RoomStage.DUEL_START) {
