@@ -82,3 +82,23 @@ surfaces and portrait, plus tablet and desktop. Compare computed sizes and
 rendered bounds, check the full question, toolbar, chain and answers, and
 ensure returning to the lobby restores shared styles. Exercise long prompts,
 real training, replay controls and iOS rotation.
+
+## Revision • Compact illustrated controls
+
+At 568 × 240 a 38px painted answer almost fills the height of the 45px
+card. The 36px minimize disc competes with the question set in 11px
+type. Keep the action targets and make the visible controls lighter.
+For illustrated landscape prompts, draw a compact label inside each real
+button and leave the minimize and restore glyphs unframed. The painted
+height follows the text, with room to grow for wrapped translations.
+Keep feedback on press, keyboard focus and the primary answer distinct.
+
+YesNoModal owns the two answers. NeosModal still owns the movement and
+minimized state. Keep the same buttons, names, event handlers and request.
+Do not change shared dialog styles, portrait layout or replay behavior.
+
+Compare the same small touch viewport before and after the change. Check
+that both labels fit, the visible button faces are shorter than the touch
+areas, tapping near an edge still submits once, and the minimize glyph
+restores the same request. Repeat with long translations, a pending chain,
+a scrolling question and a real training session on Safari.

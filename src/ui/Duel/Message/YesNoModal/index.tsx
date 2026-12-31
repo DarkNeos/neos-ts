@@ -35,7 +35,7 @@ export const YesNoModal: React.FC = () => {
         <>
           {!confirmOnly && (
             <Button data-testid="duel-yesno-no" onClick={() => submit?.(false)}>
-              {i18next.t("Menu:Cancel")}
+              <span className={styles.answer}>{i18next.t("Menu:Cancel")}</span>
             </Button>
           )}
           <Button
@@ -43,7 +43,7 @@ export const YesNoModal: React.FC = () => {
             type="primary"
             onClick={() => submit?.(true)}
           >
-            {i18next.t("Duel:Confirm")}
+            <span className={styles.answer}>{i18next.t("Duel:Confirm")}</span>
           </Button>
         </>
       }

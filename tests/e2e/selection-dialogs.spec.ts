@@ -1653,6 +1653,12 @@ test.describe("landscape touch dialogs", () => {
         const button = page.getByTestId("duel-yesno-" + answer);
         await button.tap({ trial: true });
         expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(36);
+        if (small[0] > small[1]) {
+          const face = button.locator("span");
+          await expect(face).toBeVisible();
+          expect((await face.boundingBox())!.height).toBeLessThanOrEqual(26);
+          await button.tap({ position: { x: 10, y: 3 }, trial: true });
+        }
       }
       await page.setViewportSize({ width: large[0], height: large[1] });
       await expect
@@ -1818,12 +1824,22 @@ test.describe("landscape touch dialogs", () => {
           .poll(async () => (await panel.boundingBox())!.x)
           .toBeLessThan(start.x - 30);
         const minimize = panel.locator(".neos-modal-close");
+        await expect(minimize).toHaveCSS(
+          "background-color",
+          "rgba(0, 0, 0, 0)",
+        );
+        expect((await minimize.boundingBox())!.height).toBeGreaterThanOrEqual(
+          36,
+        );
         await minimize.tap();
         await expect(card).toBeHidden();
         await minimize.tap();
         await expect(card).toBeVisible();
       }
-      await page.getByTestId("duel-yesno-" + answer).tap();
+      // The unpainted edge is still part of the answer's touch target.
+      await page.getByTestId("duel-yesno-" + answer).tap({
+        position: { x: 10, y: 2 },
+      });
       await expect(prompt).toBeHidden();
     }
     expect(
