@@ -897,6 +897,10 @@ test("equal-revision preflights cannot contradict a copy seen while syncing anot
     await assert.rejects(() => check("Hero"));
     data = [matches ? hero : other];
     await assert.rejects(() => check("Hero"));
+    data = [{ ...hero, deckYdk: undefined }];
+    await cloud.refresh();
+    data = [matches ? hero : other];
+    await assert.rejects(() => check("Hero"));
     data = [matches ? other : hero];
     await cloud.refresh();
     assert.equal((await check("Hero")) === "matched", !matches);
@@ -941,11 +945,14 @@ test("a colliding proposed ID cannot discard the other copies from its list", as
       () => true,
       { linkedIds: new Set(["held"]) },
     );
-  data = [record("taken"), record("Hero")];
+  data = [record("taken"), record("Hero"), record("foreign", 2)];
   await assert.rejects(() => check("Drytron", "taken"));
   data = [];
   assert.equal(await check("Hero", "new"), "matched");
   await assert.rejects(() => check("Drytron", "held"));
+  await assert.rejects(() => check("Drytron", "foreign"));
+  await cloud.setAccount({ ...account, id: 3 });
+  assert.equal(typeof (await check("Drytron", "foreign")), "function");
 });
 
 test("a refreshed public summary can resolve a visibility conflict without cards", async () => {

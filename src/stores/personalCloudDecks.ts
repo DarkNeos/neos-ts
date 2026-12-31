@@ -137,6 +137,8 @@ export class PersonalCloudDecks {
   private deleted = new Set<string>();
   // 列表暂时漏项不代表卡组降版。只在本次登录内保留核对依据，缺席的卡组不会展示。
   private knownDecks = new Map<string, CloudDeckRecord>();
+  // Even foreign IDs seen in a list are unavailable as new write targets.
+  private observedIds = new Set<string>();
 
   // Names identify possible copies to recheck, never proof of a match.
   // A conflict can span a rename, so the revision belongs to the ID alone.
@@ -164,14 +166,7 @@ export class PersonalCloudDecks {
     }
     if (refreshed) {
       // Public/deleted summaries settle eligibility without card data.
-      if (
-        history.disputed ||
-        prior.isPublic ||
-        prior.isDelete ||
-        item.isPublic ||
-        item.isDelete ||
-        parseDeck(item, true)
-      ) {
+      if (item.isPublic || item.isDelete || parseDeck(item, true)) {
         history.latest = item;
         history.disputed = false;
       }
@@ -210,6 +205,7 @@ export class PersonalCloudDecks {
   ) {
     const groups = new Map<string, MdproDeck[]>();
     for (const item of list) {
+      if (item.deckId?.trim()) this.observedIds.add(item.deckId);
       if (item.userId !== owner.id) continue;
       this.observeCopy(item, refreshed);
       const group = groups.get(item.deckId);
@@ -271,6 +267,7 @@ export class PersonalCloudDecks {
     this.reading = undefined;
     this.details.clear();
     this.knownDecks.clear();
+    this.observedIds.clear();
     this.copyHistory.clear();
     Object.assign(this.state, {
       accountId: next?.id,
@@ -787,10 +784,7 @@ export class PersonalCloudDecks {
       )
         throw new Error(i18next.t("Errors:Unavailable"));
       const groups = this.observeList(owner, result.data);
-      if (
-        fresh.linkedIds.has(deckId) ||
-        result.data.some((item) => item.deckId === deckId)
-      )
+      if (fresh.linkedIds.has(deckId) || this.observedIds.has(deckId))
         throw new Error(i18next.t("Errors:Unavailable"));
       const valid = () => revision === this.revision && current();
       const matched = await this.hasLocalCopy(
@@ -815,10 +809,7 @@ export class PersonalCloudDecks {
     }
     if (owner !== this.account || !current())
       throw new Error(i18next.t("Errors:Account"));
-    if (
-      this.isDeleted(deckId) ||
-      (fresh && (this.knownDecks.has(deckId) || this.copyHistory.has(deckId)))
-    )
+    if (this.isDeleted(deckId) || (fresh && this.knownDecks.has(deckId)))
       throw new Error(i18next.t("Errors:Unavailable"));
     const record = this.state.decks.find((item) => item.deckId === deckId);
     if (record) {
