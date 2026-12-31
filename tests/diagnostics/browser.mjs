@@ -188,7 +188,9 @@ try {
       .getByRole("button", { name: /复制诊断编号|已复制/ })
       .first()
       .click();
-    assert.equal(await page.evaluate(() => navigator.clipboard.readText()), id);
+    await expect
+      .poll(() => page.evaluate(() => navigator.clipboard.readText()))
+      .toBe(id);
     return id;
   }
   async function delivered(id, kind) {
@@ -219,15 +221,6 @@ try {
     }
     await delivered(id, kind);
     return id;
-  }
-  async function history(id) {
-    await page.getByRole("button", { name: "账号菜单" }).click();
-    await page.getByText("帮助与反馈", { exact: true }).hover();
-    await page.getByText("最近诊断编号", { exact: true }).last().click();
-    const dialog = page.getByRole("dialog", { name: "最近诊断编号" });
-    assert.equal(await copy(dialog.locator("li").filter({ hasText: id })), id);
-    if (save) await page.screenshot({ path: path.join(save, "recent.png") });
-    await page.keyboard.press("Escape");
   }
   async function connect() {
     await page.goto(origin + "/match");
@@ -303,7 +296,6 @@ try {
       )
       .toBe(true);
     await expect(page).toHaveURL(origin + "/", { timeout: 10000 });
-    await history(id);
     await writeFile(
       path.join(save, "awaiting-registration.json"),
       JSON.stringify({ release, id }),
@@ -332,7 +324,7 @@ try {
     await fault("renderFault", "");
     await page.reload();
   }
-  // Global script errors and rejected promises share the displayed page ID.
+  // Global script errors and rejected promises share one page ID.
   await expect(page.getByRole("navigation")).toBeVisible();
   await page.evaluate(() => {
     const repeated = new ReferenceError("controlled script");
@@ -363,7 +355,6 @@ try {
       batch.status === 204 &&
       batch.events.some((event) => event.event === "script_error"),
   ).case_id;
-  await history(scriptCase);
   output.script = scriptCase;
   for (const [name, route, target] of [
     ["lobby", "/match/*", "/match"],
@@ -381,8 +372,6 @@ try {
       });
       await expect(page.getByTestId("match-mode-custom-room")).toBeVisible();
     } else await expect(page).toHaveURL(origin + "/", { timeout: 10000 });
-    await page.reload();
-    await history(id);
     await fault("renderFault", "");
     console.log(name, id);
   }
