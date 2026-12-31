@@ -12,6 +12,7 @@ const languageOptions: {
   flag: FlagIconCode;
 }[] = [
   { value: "cn", flag: "CN" },
+  { value: "tw", flag: "TW" },
   { value: "en", flag: "US" },
   { value: "br", flag: "BR" },
   { value: "ja", flag: "JP" },

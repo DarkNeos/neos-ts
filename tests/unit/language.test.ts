@@ -8,6 +8,7 @@ import { type Language, languageLocales } from "../../src/infra/language.ts";
 
 const folders = {
   cn: "Chinese",
+  tw: "TraditionalChinese",
   en: "English",
   br: "Brazilian",
   ja: "Japanese",
@@ -44,7 +45,7 @@ function placeholders(language: Language) {
 
 test("translations cover the same labels and preserve interpolation and escaping", () => {
   const expected = placeholders("cn");
-  for (const language of ["ja", "en", "br"] as const)
+  for (const language of ["tw", "ja", "en", "br"] as const)
     assert.deepEqual(placeholders(language), expected, language);
 });
 
@@ -69,12 +70,43 @@ test("the lobby tour names the settings menu and both tabs in every language", (
   }
 });
 
-test("Japanese catalogue labels cover the current sleeves and AI deck IDs", () => {
-  const { Sleeve, BotDeck } = read("ui/I18N/Source/Japanese/catalogue.json");
-  for (const { id } of read("config/sleeves.json"))
-    assert.ok(Sleeve[id]?.trim(), id);
-  for (const { deck } of read("config/aiBots.json").bots)
-    assert.ok(BotDeck[deck]?.trim(), deck);
+for (const folder of [folders.ja, folders.tw]) {
+  test(folder + " covers the current sleeves and AI deck IDs", () => {
+    const { Sleeve, BotDeck, BotName } = read(
+      "ui/I18N/Source/" + folder + "/catalogue.json",
+    );
+    for (const { id } of read("config/sleeves.json"))
+      assert.ok(Sleeve[id]?.trim(), id);
+    for (const { deck } of read("config/aiBots.json").bots) {
+      assert.ok(BotDeck[deck]?.trim(), deck);
+      if (folder === folders.tw) assert.ok(BotName[deck]?.trim(), deck);
+    }
+  });
+}
+
+test("Taiwan uses the published Chinese card resources with localized prompts", () => {
+  assert.deepEqual(languageLocales.tw, {
+    html: "zh-TW",
+    cards: "zh-CN",
+    images: "zh-CN",
+  });
+  const system = read("ui/I18N/Source/TraditionalChinese/catalogue.json")[
+    "!system"
+  ];
+  for (const id of [200, 221]) {
+    const template = system[id].replace("[%ls]", system[1002]);
+    assert.match(
+      formatCardName(template, "A$&B", "[%ls]"),
+      /^是否在怪獸區發動『A\$&B』的/,
+    );
+  }
+  assert.equal(
+    i18next.getFixedT("tw", "ReplayModal")("Simulating", {
+      done: 2,
+      total: 15,
+    }),
+    "正在本機模擬決鬥：已完成 2／15 個操作",
+  );
 });
 
 test("Japanese uses Japanese card text and English release images", () => {

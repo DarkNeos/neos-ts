@@ -31,6 +31,7 @@ import { routeCategory } from "@/infra/diagnostics/cases";
 import { accountStore, initStore } from "@/stores";
 import { deckLibraryStore } from "@/stores/deckLibraryStore";
 import { mdproDeckStore } from "@/stores/mdproDeckStore";
+import { LobbyDecoration } from "@/themes";
 import { Avatar, Button, Dropdown } from "@/ui/controls";
 import { PageDiagnostics, RecentDiagnostics } from "@/ui/Shared/Diagnostics";
 import { PageVisit } from "@/ui/Shared/PageVisit";
@@ -414,7 +415,11 @@ export const Component = () => {
       >
         <ShutterEmblem />
       </div>
-      {lobbyPage && <div className={styles.lobbyBackdrop} aria-hidden="true" />}
+      {lobbyPage && (
+        <div className={styles.lobbyBackdrop} aria-hidden="true">
+          <LobbyDecoration slot="backdrop" />
+        </div>
+      )}
       {guide.open && <HomeScreenGuide onClose={() => guide.setOpen(false)} />}
       <RecentDiagnostics
         open={feedbackOpen}

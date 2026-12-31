@@ -1,5 +1,6 @@
 export const languageLocales = {
   cn: { html: "zh-CN", cards: "zh-CN", images: "zh-CN" },
+  tw: { html: "zh-TW", cards: "zh-CN", images: "zh-CN" },
   en: { html: "en", cards: "en-US", images: "en-US" },
   ja: { html: "ja", cards: "ja-JP", images: "en-US" },
   br: { html: "pt-BR", cards: "en-US", images: "en-US" },

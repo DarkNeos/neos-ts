@@ -170,6 +170,7 @@ test("a password lookup can recover after an outage and only accepts targets in 
 
 for (const [language, imageLocale] of [
   ["cn", "zh-CN"],
+  ["tw", "zh-CN"],
   ["en", "en-US"],
   ["ja", "en-US"],
   ["br", "en-US"],
